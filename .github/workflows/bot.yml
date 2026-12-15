@@ -37,7 +37,10 @@ jobs:
           mkdir -p data
           touch data/.gitkeep
 
-      - name: Run Meme Hunter AI
+      - name: Run risk manager tests
+        run: npm test
+
+      - name: Run Meme Hunter AI scanner
         run: npm start
 
       - name: Save trading data
