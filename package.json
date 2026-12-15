@@ -1,4 +1,3 @@
-
 {
   "name": "meme-hunter-ai",
   "version": "1.0.0",
@@ -7,7 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "start": "node bot.js",
-    "scan": "node bot.js"
+    "scan": "node bot.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
