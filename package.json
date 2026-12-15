@@ -1,0 +1,16 @@
+
+{
+  "name": "meme-hunter-ai",
+  "version": "1.0.0",
+  "description": "Solana meme coin scanning and risk management bot",
+  "main": "bot.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node bot.js",
+    "scan": "node bot.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {}
+}
