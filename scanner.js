@@ -1,64 +1,98 @@
 
-const API_URL = "https://api.dexscreener.com/token-profiles/latest/v1";
+const API_URL =
+  "https://api.dexscreener.com/token-profiles/latest/v1";
 
-const MIN_LIQUIDITY_USD = 10000;
-const MIN_VOLUME_24H_USD = 25000;
-const MIN_TXNS_24H = 50;
+const SETTINGS = {
+  minLiquidity: 10000,
+  minVolume24h: 25000,
+  minTransactions24h: 50,
+  maxTokensToCheck: 10,
+  requestDelayMs: 1000
+};
 
-async function scanTokens() {
+const wait = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+async function fetchJSON(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
   try {
-    console.log("Meme Hunter AI: Scanning Solana tokens...");
-
-    const response = await fetch(API_URL);
+    const response = await fetch(url, {
+      signal: controller.signal
+    });
 
     if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
+      throw new Error(`HTTP ${response.status}`);
     }
 
-    const tokens = await response.json();
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
-    const solanaTokens = tokens.filter(
-      token => token.chainId === "solana"
-    );
+async function scanTokens() {
+  console.log("Meme Hunter AI: Starting Solana scan...");
+
+  try {
+    const profiles = await fetchJSON(API_URL);
+
+    if (!Array.isArray(profiles)) {
+      throw new Error("Unexpected token profile response.");
+    }
+
+    const tokens = [
+      ...new Set(
+        profiles
+          .filter(token =>
+            token.chainId === "solana" &&
+            typeof token.tokenAddress === "string"
+          )
+          .map(token => token.tokenAddress)
+      )
+    ].slice(0, SETTINGS.maxTokensToCheck);
+
+    console.log(`Checking ${tokens.length} Solana tokens...`);
 
     const opportunities = [];
 
-    for (const token of solanaTokens) {
+    for (const address of tokens) {
       try {
-        const pairResponse = await fetch(
-          `https://api.dexscreener.com/latest/dex/tokens/${token.tokenAddress}`
+        const data = await fetchJSON(
+          `https://api.dexscreener.com/latest/dex/tokens/${address}`
         );
 
-        if (!pairResponse.ok) continue;
-
-        const pairData = await pairResponse.json();
-
-        const pairs = (pairData.pairs || [])
+        const pairs = (data.pairs || [])
           .filter(pair => pair.chainId === "solana")
-          .sort((a, b) =>
-            (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0)
+          .sort(
+            (a, b) =>
+              (b.liquidity?.usd || 0) -
+              (a.liquidity?.usd || 0)
           );
 
-        if (!pairs.length) continue;
+        if (pairs.length === 0) continue;
 
         const pair = pairs[0];
 
-        const liquidity = pair.liquidity?.usd || 0;
-        const volume = pair.volume?.h24 || 0;
-        const transactions =
-          (pair.txns?.h24?.buys || 0) +
-          (pair.txns?.h24?.sells || 0);
+        const liquidity = Number(pair.liquidity?.usd || 0);
+        const volume = Number(pair.volume?.h24 || 0);
+        const buys = Number(pair.txns?.h24?.buys || 0);
+        const sells = Number(pair.txns?.h24?.sells || 0);
+        const transactions = buys + sells;
+        const price = Number(pair.priceUsd || 0);
 
         if (
-          liquidity >= MIN_LIQUIDITY_USD &&
-          volume >= MIN_VOLUME_24H_USD &&
-          transactions >= MIN_TXNS_24H
+          liquidity >= SETTINGS.minLiquidity &&
+          volume >= SETTINGS.minVolume24h &&
+          transactions >= SETTINGS.minTransactions24h &&
+          price > 0
         ) {
           opportunities.push({
-            name: pair.baseToken?.name,
-            symbol: pair.baseToken?.symbol,
-            address: token.tokenAddress,
-            price: pair.priceUsd,
+            name: pair.baseToken?.name || "Unknown",
+            symbol: pair.baseToken?.symbol || "Unknown",
+            address,
+            price,
             liquidity,
             volume24h: volume,
             transactions24h: transactions,
@@ -66,17 +100,26 @@ async function scanTokens() {
           });
         }
       } catch (error) {
-        console.error("Token scan failed:", error.message);
+        console.error(
+          `Could not check ${address}:`,
+          error.message
+        );
       }
+
+      await wait(SETTINGS.requestDelayMs);
     }
 
-    console.log("Qualified opportunities:", opportunities);
+    console.log(
+      `Scan complete. ${opportunities.length} candidates found.`
+    );
+
+    console.log(JSON.stringify(opportunities, null, 2));
 
     return opportunities;
 
   } catch (error) {
-    console.error("Scanner error:", error.message);
-    return [];
+    console.error("Scanner failed:", error.message);
+    throw error;
   }
 }
 
