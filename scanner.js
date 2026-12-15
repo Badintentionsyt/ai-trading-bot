@@ -15,7 +15,10 @@ const wait = ms =>
 
 async function fetchJSON(url) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    15000
+  );
 
   try {
     const response = await fetch(url, {
@@ -39,7 +42,7 @@ async function scanTokens() {
     const profiles = await fetchJSON(API_URL);
 
     if (!Array.isArray(profiles)) {
-      throw new Error("Unexpected token profile response.");
+      throw new Error("Unexpected API response.");
     }
 
     const tokens = [
@@ -53,7 +56,7 @@ async function scanTokens() {
       )
     ].slice(0, SETTINGS.maxTokensToCheck);
 
-    console.log(`Checking ${tokens.length} Solana tokens...`);
+    console.log(`Checking ${tokens.length} tokens...`);
 
     const opportunities = [];
 
@@ -64,11 +67,14 @@ async function scanTokens() {
         );
 
         const pairs = (data.pairs || [])
-          .filter(pair => pair.chainId === "solana")
+          .filter(pair =>
+            pair.chainId === "solana" &&
+            pair.liquidity?.usd
+          )
           .sort(
             (a, b) =>
-              (b.liquidity?.usd || 0) -
-              (a.liquidity?.usd || 0)
+              (Number(b.liquidity.usd) || 0) -
+              (Number(a.liquidity.usd) || 0)
           );
 
         if (pairs.length === 0) continue;
@@ -77,8 +83,10 @@ async function scanTokens() {
 
         const liquidity = Number(pair.liquidity?.usd || 0);
         const volume = Number(pair.volume?.h24 || 0);
+
         const buys = Number(pair.txns?.h24?.buys || 0);
         const sells = Number(pair.txns?.h24?.sells || 0);
+
         const transactions = buys + sells;
         const price = Number(pair.priceUsd || 0);
 
@@ -96,6 +104,15 @@ async function scanTokens() {
             liquidity,
             volume24h: volume,
             transactions24h: transactions,
+            buys,
+            sells,
+            buyRatio: transactions > 0
+              ? buys / transactions
+              : 0,
+            volumeLiquidityRatio: liquidity > 0
+              ? volume / liquidity
+              : 0,
+            pairCreatedAt: pair.pairCreatedAt || null,
             pairAddress: pair.pairAddress
           });
         }
@@ -112,8 +129,6 @@ async function scanTokens() {
     console.log(
       `Scan complete. ${opportunities.length} candidates found.`
     );
-
-    console.log(JSON.stringify(opportunities, null, 2));
 
     return opportunities;
 
