@@ -1,0 +1,12 @@
+{
+  "name": "Predator X",
+  "network": "solana",
+  "tradeSizeUsd": 20,
+  "maxOpenPositions": 5,
+  "maxPositionExposureUsd": 100,
+  "maxDailyLossUsd": 50,
+  "liveTradingEnabled": false,
+  "requirePersistentPositionStore": true,
+  "requireDuplicateOrderProtection": true,
+  "requireVerifiedExecution": true
+}
