@@ -1,83 +1,24 @@
-
+l
 const CONFIG = {
   bankroll: 100,
   tradeAmount: 20,
   maxPositions: 5,
+
+  // Capital protection
+  maxPortfolioExposurePercent: 80,
+  maxPositionPercent: 20,
+  maxDailyLossUSD: 20,
+
+  // Trade exits
   stopLossPercent: 15,
   takeProfitPercent: 30,
+  partialTakeProfitPercent: 20,
+  trailingActivationPercent: 15,
+  trailingDrawdownPercent: 10,
+
+  // Token screening
   minLiquidity: 10000,
   minVolume24h: 25000,
-  maxPositionPercent: 20
-};
-
-function checkTokenRisk(token) {
-  const checks = {
-    validLiquidity:
-      Number(token.liquidity) >= CONFIG.minLiquidity,
-
-    validVolume:
-      Number(token.volume24h) >= CONFIG.minVolume24h,
-
-    validTransactions:
-      Number(token.transactions24h) >= 50,
-
-    validPrice:
-      Number(token.price) > 0,
-
-    validAddress:
-      typeof token.address === "string" &&
-      /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(token.address)
-  };
-
-  const approved = Object.values(checks).every(Boolean);
-
-  return {
-    approved,
-    checks,
-    reason: approved
-      ? "Passed basic screening"
-      : "Failed one or more risk checks"
-  };
-}
-
-function calculatePositionSize(openPositions = 0) {
-  if (openPositions >= CONFIG.maxPositions) {
-    return 0;
-  }
-
-  return Math.min(
-    CONFIG.tradeAmount,
-    CONFIG.bankroll * CONFIG.maxPositionPercent / 100
-  );
-}
-
-function checkExit(currentPrice, entryPrice) {
-  if (
-    !Number.isFinite(currentPrice) ||
-    !Number.isFinite(entryPrice) ||
-    currentPrice <= 0 ||
-    entryPrice <= 0
-  ) {
-    return "INVALID_PRICE";
-  }
-
-  const change =
-    ((currentPrice - entryPrice) / entryPrice) * 100;
-
-  if (change <= -CONFIG.stopLossPercent) {
-    return "STOP_LOSS";
-  }
-
-  if (change >= CONFIG.takeProfitPercent) {
-    return "TAKE_PROFIT";
-  }
-
-  return "HOLD";
-}
-
-module.exports = {
-  CONFIG,
-  checkTokenRisk,
-  calculatePositionSize,
-  checkExit
+  minTransactions24h: 50,
+  maxSlippagePercent: 3
 };
