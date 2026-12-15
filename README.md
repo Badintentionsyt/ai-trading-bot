@@ -1,27 +1,39 @@
 Meme Hunter AI
 
-An aggressive Solana meme coin trading bot project.
+An aggressive Solana meme coin trading bot designed for live trading.
 
-Strategy
+Trading Strategy
 
-* $100 starting bankroll (testing allocation)
+* $100 starting bankroll
 * Up to 5 simultaneous positions
-* $20 target per position
+* $20 per position
+* Automatic buying and selling
 * Automatic stop-loss execution
 * Automatic profit-taking
-* Momentum and volume scanning
-* Liquidity and scam-token screening
+* Reinvest available profits
+* Scan for high-momentum meme coins
+* Monitor volume and liquidity
+* Filter suspicious tokens
 
-Safety
+Risk Controls
 
-* Paper trading before live trading
+* Maximum $100 bankroll
+* Never spend more than available funds
 * No leverage or borrowing
-* Never exceed available funds
-* No deposits without owner approval
-* Track every trade and result
+* Automatic loss protection
+* No additional deposits without owner approval
+* Dedicated bot wallet
+
+Automation
+
+* Continuously scan for opportunities within free-service limits
+* Automatically identify potential entries
+* Execute approved live trading rules
+* Automatically sell at stop-loss or profit targets
+* Record every transaction and result
 
 Goal
 
-Build, test, and evaluate an automated trading system using free tools wherever possible.
+Build an aggressive, automated live Solana meme coin trading system using free tools wherever possible.
 
-Status: Initial setup — paper trading first.
+Status: Building live trading system.
