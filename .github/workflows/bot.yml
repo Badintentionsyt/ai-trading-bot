@@ -1,18 +1,28 @@
+
 name: Meme Hunter AI
 
 'on':
   workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: meme-hunter-ai
+  cancel-in-progress: false
 
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -22,5 +32,22 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Run Meme Hunter AI scanner
+      - name: Prepare persistent data folder
+        run: |
+          mkdir -p data
+          touch data/.gitkeep
+
+      - name: Run Meme Hunter AI
         run: npm start
+
+      - name: Save trading data
+        run: |
+          git config user.name "Meme Hunter AI"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Meme Hunter AI trading data"
+            git push
+          else
+            echo "No trading data changes to save."
+          fi
