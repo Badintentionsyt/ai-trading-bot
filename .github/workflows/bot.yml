@@ -45,6 +45,8 @@ jobs:
         run: npm test
 
       - name: Run Meme Hunter AI scanner
+        env:
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
         run: npm start
 
       - name: Save trading data
