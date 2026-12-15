@@ -1,0 +1,60 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { RiskManager } = require("../risk-manager");
+
+async function fixture(t) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const manager = new RiskManager(path.join(dir, "risk.json"));
+  await manager.init();
+  return manager;
+}
+
+test("limits positions to five $20 entries", async t => {
+  const manager = await fixture(t);
+  for (let i = 0; i < 5; i++) {
+    await manager.recordOpen({
+      mint: "mint-" + i, costUsd: 20, tokenAmount: "100",
+      entryPrice: 0.2, orderId: "buy-" + i
+    });
+  }
+  assert.deepEqual(await manager.canOpen({ mint: "mint-6", costUsd: 20 }), {
+    ok: false, reason: "MAX_OPEN_POSITIONS"
+  });
+  assert.equal(manager.snapshot().exposureUsd, 100);
+});
+
+test("halts new entries when marked-to-market daily loss reaches $50", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "loss-token", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "buy-loss"
+  });
+  await manager.updateMark("loss-token", -30);
+  assert.equal(manager.snapshot().dailyLossUsd, 50);
+  assert.equal(manager.snapshot().tradingHalted, true);
+  assert.deepEqual(await manager.canOpen({ mint: "another-token", costUsd: 20 }), {
+    ok: false, reason: "DAILY_LOSS_LIMIT"
+  });
+});
+
+test("persists positions across manager restarts", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-restart-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const first = new RiskManager(file);
+  await first.init();
+  await first.recordOpen({
+    mint: "persisted-mint", costUsd: 20, tokenAmount: "42",
+    entryPrice: 0.5, orderId: "buy-persist"
+  });
+  const second = new RiskManager(file);
+  await second.init();
+  assert.equal(second.snapshot().openPositions, 1);
+  assert.equal(second.snapshot().exposureUsd, 20);
+});
