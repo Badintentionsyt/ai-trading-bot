@@ -1,44 +1,97 @@
 
+"use strict";
+
+/*
+=========================================================
+ PREDATOR X — ADVANCED SOLANA MARKET SCANNER
+=========================================================
+
+FREE DATA:
+DexScreener public API.
+
+DISCOVERY:
+- Latest token profiles
+- Latest boosted tokens
+- Top boosted tokens
+- Community takeover listings
+- User-defined token watchlist
+
+MARKET DATA:
+- Multiple pairs per token
+- 5m / 1h / 6h / 24h volume
+- 5m / 1h / 6h / 24h transactions
+- Buy/sell imbalance
+- Liquidity and price changes
+- Pair age and market information
+
+IMPORTANT:
+This scanner does NOT execute trades.
+It does NOT provide complete Solana transaction coverage.
+Its rolling time windows are not a substitute for a
+true real-time transaction stream.
+=========================================================
+*/
+
 const API_BASE = "https://api.dexscreener.com";
 
+// =======================================================
+// 1. SETTINGS
+// =======================================================
+
 const SETTINGS = {
-  minLiquidity: 8000,
-  minVolume24h: 15000,
+  network: "solana",
+
+  minLiquidity: 8_000,
+  minVolume24h: 15_000,
   minTransactions24h: 30,
 
-  maxTokensToCheck: 30,
-  requestDelayMs: 250,
-  requestTimeoutMs: 12000,
+  maxTokensToCheck: 120,
+  batchSize: 30,
 
-  // How far back we consider a new launch
-  newTokenHours: 48
+  requestTimeoutMs: 15_000,
+  retryAttempts: 3,
+  retryDelayMs: 1_000,
+
+  newTokenHours: 48,
+
+  // Pair quality settings.
+  preferredQuoteTokens: [
+    "So11111111111111111111111111111111111111112",
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+  ],
+
+  // Minimum quality for an eligible candidate.
+  minimumScore: 0,
+
+  // Discovery sources.
+  useLatestProfiles: true,
+  useLatestBoosts: true,
+  useTopBoosts: true,
+  useCommunityTakeovers: true
 };
+
+// =======================================================
+// 2. HELPERS
+// =======================================================
 
 const wait = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
 
-async function fetchJSON(url) {
-  const controller = new AbortController();
+function number(value, fallback = 0) {
+  const parsed = Number(value);
 
-  const timeout = setTimeout(
-    () => controller.abort(),
-    SETTINGS.requestTimeoutMs
-  );
+  return Number.isFinite(parsed)
+    ? parsed
+    : fallback;
+}
 
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { accept: "application/json" }
-    });
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    return await response.json();
-  } finally {
-    clearTimeout(timeout);
-  }
+function unique(values) {
+  return [...new Set(values.filter(Boolean))];
 }
 
 function getTokenAgeHours(createdAt) {
@@ -50,219 +103,735 @@ function getTokenAgeHours(createdAt) {
 
   return Math.max(
     0,
-    (Date.now() - timestamp) / 3600000
+    (Date.now() - timestamp) / 3_600_000
   );
-}
-
-function calculateScore(token) {
-  let score = 0;
-
-  // Liquidity: maximum 25 points
-  score += Math.min(
-    25,
-    (token.liquidity / 50000) * 25
-  );
-
-  // 24-hour volume: maximum 20 points
-  score += Math.min(
-    20,
-    (token.volume24h / 100000) * 20
-  );
-
-  // Transactions: maximum 15 points
-  score += Math.min(
-    15,
-    (token.transactions24h / 500) * 15
-  );
-
-  // Buy pressure: maximum 25 points
-  if (token.buyRatio >= 0.55 && token.buyRatio <= 0.75) {
-    score += 25;
-  } else if (token.buyRatio >= 0.45 && token.buyRatio <= 0.85) {
-    score += 15;
-  } else if (token.buyRatio >= 0.35) {
-    score += 8;
-  }
-
-  // Volume relative to liquidity: maximum 15 points
-  if (
-    token.volumeLiquidityRatio >= 0.5 &&
-    token.volumeLiquidityRatio <= 5
-  ) {
-    score += 15;
-  } else if (token.volumeLiquidityRatio > 0) {
-    score += 7;
-  }
-
-  return Math.round(score);
 }
 
 function classifyToken(ageHours) {
-  if (ageHours === null) return "ESTABLISHED_OR_UNKNOWN";
+  if (ageHours === null) {
+    return "ESTABLISHED_OR_UNKNOWN";
+  }
 
   return ageHours <= SETTINGS.newTokenHours
     ? "NEW_LAUNCH"
     : "ESTABLISHED";
 }
 
-async function discoverTokens() {
-  const [profiles, boosted] = await Promise.allSettled([
-    fetchJSON(`${API_BASE}/token-profiles/latest/v1`),
-    fetchJSON(`${API_BASE}/token-boosts/latest/v1`)
-  ]);
+// =======================================================
+// 3. HTTP ENGINE WITH RETRIES
+// =======================================================
 
-  const addresses = new Set();
+async function fetchJSON(url) {
+  let lastError;
 
-  for (const result of [profiles, boosted]) {
-    if (result.status !== "fulfilled") continue;
+  for (
+    let attempt = 1;
+    attempt <= SETTINGS.retryAttempts;
+    attempt++
+  ) {
+    const controller = new AbortController();
 
-    if (!Array.isArray(result.value)) continue;
+    const timeout = setTimeout(
+      () => controller.abort(),
+      SETTINGS.requestTimeoutMs
+    );
 
-    for (const token of result.value) {
-      if (
-        token.chainId === "solana" &&
-        typeof token.tokenAddress === "string"
-      ) {
-        addresses.add(token.tokenAddress);
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          accept: "application/json",
+          "user-agent": "PredatorX/1.0"
+        }
+      });
+
+      if (response.status === 429) {
+        throw new Error("Rate limited by API (429)");
       }
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      return await response.json();
+
+    } catch (error) {
+      lastError = error;
+
+      console.error(
+        `API request attempt ${attempt}/${SETTINGS.retryAttempts}:`,
+        error.message
+      );
+
+      if (attempt < SETTINGS.retryAttempts) {
+        await wait(
+          SETTINGS.retryDelayMs * attempt
+        );
+      }
+
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
-  return [...addresses];
+  throw lastError || new Error("API request failed");
 }
 
-async function scanTokens() {
-  console.log("\n================================");
-  console.log("MEME HUNTER AI - PREDATOR MODE");
-  console.log("Scanning Solana opportunities...");
-  console.log("================================");
+// =======================================================
+// 4. TOKEN DISCOVERY
+// =======================================================
 
-  const addresses = await discoverTokens();
+async function fetchDiscoveryFeed(name, enabled, url) {
+  if (!enabled) return [];
 
-  console.log(`Discovered ${addresses.length} token addresses.`);
+  try {
+    const result = await fetchJSON(url);
 
-  const opportunities = [];
+    if (!Array.isArray(result)) {
+      return [];
+    }
 
-  // Keep discovery broad, but limit API requests per scan.
-  const selected = addresses.slice(
-    0,
-    SETTINGS.maxTokensToCheck
+    return result
+      .filter(item =>
+        item.chainId === "solana" &&
+        typeof item.tokenAddress === "string"
+      )
+      .map(item => ({
+        address: item.tokenAddress,
+        source: name
+      }));
+
+  } catch (error) {
+    console.error(
+      `Discovery feed ${name} failed:`,
+      error.message
+    );
+
+    return [];
+  }
+}
+
+function getManualWatchlist() {
+  const raw = process.env.WATCHLIST_TOKENS || "";
+
+  return raw
+    .split(",")
+    .map(address => address.trim())
+    .filter(Boolean)
+    .map(address => ({
+      address,
+      source: "MANUAL_WATCHLIST"
+    }));
+}
+
+async function discoverTokens() {
+  console.log("\nDISCOVERING SOLANA TOKENS...");
+
+  const feeds = await Promise.all([
+    fetchDiscoveryFeed(
+      "LATEST_PROFILES",
+      SETTINGS.useLatestProfiles,
+      `${API_BASE}/token-profiles/latest/v1`
+    ),
+
+    fetchDiscoveryFeed(
+      "LATEST_BOOSTS",
+      SETTINGS.useLatestBoosts,
+      `${API_BASE}/token-boosts/latest/v1`
+    ),
+
+    fetchDiscoveryFeed(
+      "TOP_BOOSTS",
+      SETTINGS.useTopBoosts,
+      `${API_BASE}/token-boosts/top/v1`
+    ),
+
+    fetchDiscoveryFeed(
+      "COMMUNITY_TAKEOVERS",
+      SETTINGS.useCommunityTakeovers,
+      `${API_BASE}/community-takeovers/latest/v1`
+    )
+  ]);
+
+  const all = [
+    ...feeds.flat(),
+    ...getManualWatchlist()
+  ];
+
+  const sourceMap = new Map();
+
+  for (const item of all) {
+    const existing = sourceMap.get(item.address) || [];
+
+    existing.push(item.source);
+
+    sourceMap.set(
+      item.address,
+      unique(existing)
+    );
+  }
+
+  const addresses = [...sourceMap.keys()]
+    .slice(0, SETTINGS.maxTokensToCheck);
+
+  console.log(
+    `Discovered ${addresses.length} unique token addresses.`
   );
 
-  for (const address of selected) {
+  return addresses.map(address => ({
+    address,
+    discoverySources: sourceMap.get(address) || []
+  }));
+}
+
+// =======================================================
+// 5. BATCH MARKET DATA
+// =======================================================
+
+async function fetchTokenBatch(addresses) {
+  if (!addresses.length) return [];
+
+  const url =
+    `${API_BASE}/tokens/v1/solana/` +
+    addresses.join(",");
+
+  const data = await fetchJSON(url);
+
+  return Array.isArray(data) ? data : [];
+}
+
+async function fetchAllMarketPairs(tokens) {
+  const batches = [];
+
+  for (
+    let i = 0;
+    i < tokens.length;
+    i += SETTINGS.batchSize
+  ) {
+    batches.push(
+      tokens.slice(i, i + SETTINGS.batchSize)
+    );
+  }
+
+  const allPairs = [];
+
+  for (let i = 0; i < batches.length; i++) {
+    const batch = batches[i];
+
+    console.log(
+      `Fetching market batch ${i + 1}/${batches.length}...`
+    );
+
     try {
-      const data = await fetchJSON(
-        `${API_BASE}/latest/dex/tokens/${address}`
+      const pairs = await fetchTokenBatch(
+        batch.map(token => token.address)
       );
 
-      const pairs = (data.pairs || [])
-        .filter(pair =>
-          pair.chainId === "solana" &&
-          Number(pair.liquidity?.usd) > 0
-        )
-        .sort((a, b) =>
-          Number(b.liquidity.usd) -
-          Number(a.liquidity.usd)
-        );
-
-      if (!pairs.length) continue;
-
-      const pair = pairs[0];
-
-      const liquidity = Number(pair.liquidity?.usd || 0);
-      const volume = Number(pair.volume?.h24 || 0);
-
-      const buys = Number(pair.txns?.h24?.buys || 0);
-      const sells = Number(pair.txns?.h24?.sells || 0);
-
-      const transactions = buys + sells;
-      const price = Number(pair.priceUsd || 0);
-
-      const buyRatio = transactions > 0
-        ? buys / transactions
-        : 0;
-
-      const volumeLiquidityRatio = liquidity > 0
-        ? volume / liquidity
-        : 0;
-
-      const ageHours = getTokenAgeHours(
-        pair.pairCreatedAt
-      );
-
-      const token = {
-        name: pair.baseToken?.name || "Unknown",
-        symbol: pair.baseToken?.symbol || "Unknown",
-        address,
-        pairAddress: pair.pairAddress || null,
-
-        price,
-        liquidity,
-        volume24h: volume,
-        transactions24h: transactions,
-
-        buys,
-        sells,
-        buyRatio,
-        volumeLiquidityRatio,
-
-        pairCreatedAt: pair.pairCreatedAt || null,
-        ageHours,
-
-        category: classifyToken(ageHours)
-      };
-
-      if (
-        liquidity < SETTINGS.minLiquidity ||
-        volume < SETTINGS.minVolume24h ||
-        transactions < SETTINGS.minTransactions24h ||
-        price <= 0
-      ) {
-        continue;
-      }
-
-      // Avoid extreme one-sided buying or selling.
-      if (buyRatio > 0.85 || buyRatio < 0.30) {
-        continue;
-      }
-
-      token.score = calculateScore(token);
-
-      opportunities.push(token);
+      allPairs.push(...pairs);
 
     } catch (error) {
       console.error(
-        `Token check failed ${address}:`,
+        `Batch ${i + 1} failed:`,
         error.message
       );
     }
 
-    await wait(SETTINGS.requestDelayMs);
+    // Small delay between batches.
+    if (i < batches.length - 1) {
+      await wait(300);
+    }
   }
 
-  opportunities.sort((a, b) => b.score - a.score);
+  return allPairs;
+}
 
-  console.log("\nTOP OPPORTUNITIES:");
+// =======================================================
+// 6. PAIR QUALITY
+// =======================================================
 
-  for (const token of opportunities.slice(0, 10)) {
-    console.log(
-      `${token.symbol} | ${token.category} | ` +
-      `Score: ${token.score}/100 | ` +
-      `Liquidity: $${Math.round(token.liquidity)} | ` +
-      `Volume: $${Math.round(token.volume24h)} | ` +
-      `Buy ratio: ${(token.buyRatio * 100).toFixed(1)}%`
-    );
-  }
+function getQuotePreference(pair) {
+  const quoteAddress = pair.quoteToken?.address || "";
 
-  console.log(
-    `\nScan complete: ${opportunities.length} candidates found.`
+  const index = SETTINGS.preferredQuoteTokens.indexOf(
+    quoteAddress
   );
 
-  return opportunities;
+  return index === -1 ? 0 : 1;
 }
+
+function getPairQuality(pair) {
+  const liquidity = number(pair.liquidity?.usd);
+  const volume24h = number(pair.volume?.h24);
+
+  const txns = pair.txns?.h24 || {};
+
+  const buys = number(txns.buys);
+  const sells = number(txns.sells);
+
+  const transactions = buys + sells;
+
+  const quoteBonus = getQuotePreference(pair) * 5;
+
+  const liquidityScore = Math.min(
+    40,
+    Math.log10(Math.max(1, liquidity)) * 8
+  );
+
+  const volumeScore = Math.min(
+    30,
+    Math.log10(Math.max(1, volume24h)) * 6
+  );
+
+  const activityScore = Math.min(
+    20,
+    Math.log10(Math.max(1, transactions)) * 5
+  );
+
+  return (
+    liquidityScore +
+    volumeScore +
+    activityScore +
+    quoteBonus
+  );
+}
+
+function selectBestPair(pairs) {
+  const validPairs = pairs.filter(pair =>
+    pair.chainId === "solana" &&
+    number(pair.liquidity?.usd) > 0 &&
+    number(pair.priceUsd) > 0 &&
+    pair.baseToken?.address
+  );
+
+  if (!validPairs.length) return null;
+
+  validPairs.sort(
+    (a, b) => getPairQuality(b) - getPairQuality(a)
+  );
+
+  return validPairs[0];
+}
+
+// =======================================================
+// 7. MARKET METRICS
+// =======================================================
+
+function getPeriodMetrics(pair, period) {
+  const volume = number(
+    pair.volume?.[period]
+  );
+
+  const buys = number(
+    pair.txns?.[period]?.buys
+  );
+
+  const sells = number(
+    pair.txns?.[period]?.sells
+  );
+
+  const transactions = buys + sells;
+
+  return {
+    volume,
+    buys,
+    sells,
+    transactions,
+
+    buyRatio: transactions > 0
+      ? buys / transactions
+      : 0
+  };
+}
+
+function getPriceChanges(pair) {
+  const changes = pair.priceChange || {};
+
+  return {
+    fiveMinutes: number(changes.m5),
+    oneHour: number(changes.h1),
+    sixHours: number(changes.h6),
+    twentyFourHours: number(changes.h24)
+  };
+}
+
+function getLiquidityMetrics(pair) {
+  const liquidity = number(pair.liquidity?.usd);
+
+  const volume24h = number(pair.volume?.h24);
+
+  return {
+    usd: liquidity,
+
+    volumeLiquidityRatio: liquidity > 0
+      ? volume24h / liquidity
+      : 0
+  };
+}
+
+// =======================================================
+// 8. OPPORTUNITY SCORING
+// =======================================================
+
+function calculateScore(token) {
+  let score = 0;
+
+  // Liquidity: 20 points.
+  if (token.liquidity >= 100_000) score += 20;
+  else if (token.liquidity >= 50_000) score += 18;
+  else if (token.liquidity >= 25_000) score += 15;
+  else if (token.liquidity >= 15_000) score += 12;
+  else if (token.liquidity >= 8_000) score += 8;
+
+  // Volume: 15 points.
+  if (token.volume24h >= 500_000) score += 15;
+  else if (token.volume24h >= 250_000) score += 13;
+  else if (token.volume24h >= 100_000) score += 11;
+  else if (token.volume24h >= 50_000) score += 9;
+  else if (token.volume24h >= 15_000) score += 6;
+
+  // Transaction activity: 15 points.
+  if (token.transactions24h >= 5_000) score += 15;
+  else if (token.transactions24h >= 2_000) score += 13;
+  else if (token.transactions24h >= 1_000) score += 11;
+  else if (token.transactions24h >= 300) score += 9;
+  else if (token.transactions24h >= 30) score += 6;
+
+  // Buy pressure: 15 points.
+  if (
+    token.buyRatio24h >= 0.55 &&
+    token.buyRatio24h <= 0.75
+  ) {
+    score += 15;
+  } else if (
+    token.buyRatio24h >= 0.45 &&
+    token.buyRatio24h <= 0.85
+  ) {
+    score += 10;
+  } else if (token.buyRatio24h >= 0.35) {
+    score += 5;
+  }
+
+  // Volume/liquidity relationship: 10 points.
+  if (
+    token.volumeLiquidityRatio >= 0.5 &&
+    token.volumeLiquidityRatio <= 5
+  ) {
+    score += 10;
+  } else if (token.volumeLiquidityRatio > 0) {
+    score += 5;
+  }
+
+  // Short-term momentum: 15 points.
+  if (
+    token.priceChanges.fiveMinutes > 0 &&
+    token.priceChanges.fiveMinutes < 8
+  ) {
+    score += 5;
+  }
+
+  if (
+    token.priceChanges.oneHour > 0 &&
+    token.priceChanges.oneHour < 20
+  ) {
+    score += 5;
+  }
+
+  if (
+    token.activity.oneHour.buyRatio > 0.55 &&
+    token.activity.oneHour.transactions >= 5
+  ) {
+    score += 5;
+  }
+
+  // Pair quality: 10 points.
+  score += Math.round(
+    clamp(token.pairQuality / 10, 0, 10)
+  );
+
+  return clamp(Math.round(score), 0, 100);
+}
+
+// =======================================================
+// 9. CANDIDATE VALIDATION
+// =======================================================
+
+function getRejectionReasons(token) {
+  const reasons = [];
+
+  if (!token.address) {
+    reasons.push("MISSING_TOKEN_ADDRESS");
+  }
+
+  if (!token.pairAddress) {
+    reasons.push("MISSING_PAIR_ADDRESS");
+  }
+
+  if (token.price <= 0) {
+    reasons.push("INVALID_PRICE");
+  }
+
+  if (token.liquidity < SETTINGS.minLiquidity) {
+    reasons.push("LOW_LIQUIDITY");
+  }
+
+  if (token.volume24h < SETTINGS.minVolume24h) {
+    reasons.push("LOW_24H_VOLUME");
+  }
+
+  if (
+    token.transactions24h <
+    SETTINGS.minTransactions24h
+  ) {
+    reasons.push("LOW_TRANSACTION_ACTIVITY");
+  }
+
+  if (token.buyRatio24h < 0.30) {
+    reasons.push("HEAVY_SELL_PRESSURE");
+  }
+
+  if (token.buyRatio24h > 0.90) {
+    reasons.push("EXTREME_BUY_IMBALANCE");
+  }
+
+  if (token.priceChanges.fiveMinutes < -15) {
+    reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
+  }
+
+  if (token.liquidity <= 0) {
+    reasons.push("NO_REPORTED_LIQUIDITY");
+  }
+
+  return reasons;
+}
+
+// =======================================================
+// 10. BUILD TOKEN OBJECT
+// =======================================================
+
+function buildToken(pair, discoverySources) {
+  const activity = {
+    fiveMinutes: getPeriodMetrics(pair, "m5"),
+    oneHour: getPeriodMetrics(pair, "h1"),
+    sixHours: getPeriodMetrics(pair, "h6"),
+    twentyFourHours: getPeriodMetrics(pair, "h24")
+  };
+
+  const liquidityData = getLiquidityMetrics(pair);
+
+  const ageHours = getTokenAgeHours(
+    pair.pairCreatedAt
+  );
+
+  const token = {
+    name: pair.baseToken?.name || "Unknown",
+    symbol: pair.baseToken?.symbol || "UNKNOWN",
+
+    address: pair.baseToken?.address || "",
+    pairAddress: pair.pairAddress || null,
+
+    dexId: pair.dexId || "unknown",
+
+    quoteToken: {
+      address: pair.quoteToken?.address || null,
+      symbol: pair.quoteToken?.symbol || null
+    },
+
+    price: number(pair.priceUsd),
+
+    liquidity: liquidityData.usd,
+
+    volume24h: activity.twentyFourHours.volume,
+
+    transactions24h:
+      activity.twentyFourHours.transactions,
+
+    buys: activity.twentyFourHours.buys,
+
+    sells: activity.twentyFourHours.sells,
+
+    buyRatio:
+      activity.twentyFourHours.buyRatio,
+
+    buyRatio24h:
+      activity.twentyFourHours.buyRatio,
+
+    volumeLiquidityRatio:
+      liquidityData.volumeLiquidityRatio,
+
+    activity,
+
+    priceChanges: getPriceChanges(pair),
+
+    // Compatibility with earlier bot.js.
+    priceChange24h:
+      number(pair.priceChange?.h24),
+
+    pairCreatedAt:
+      pair.pairCreatedAt || null,
+
+    ageHours,
+
+    category: classifyToken(ageHours),
+
+    fdv: number(pair.fdv),
+
+    marketCap: number(pair.marketCap),
+
+    pairQuality: getPairQuality(pair),
+
+    discoverySources,
+
+    url: pair.url || null,
+
+    scannerVersion: "PREDATOR_X_2.0"
+  };
+
+  token.score = calculateScore(token);
+
+  token.rejectionReasons =
+    getRejectionReasons(token);
+
+  token.eligible =
+    token.rejectionReasons.length === 0 &&
+    token.score >= SETTINGS.minimumScore;
+
+  return token;
+}
+
+// =======================================================
+// 11. MAIN SCANNER
+// =======================================================
+
+async function scanTokens() {
+  console.log("\n========================================");
+  console.log("          PREDATOR X 2.0");
+  console.log("       SOLANA MARKET SCANNER");
+  console.log("========================================");
+
+  const discovered = await discoverTokens();
+
+  if (!discovered.length) {
+    console.log("No tokens discovered.");
+    return [];
+  }
+
+  const sourceLookup = new Map(
+    discovered.map(token => [
+      token.address,
+      token.discoverySources
+    ])
+  );
+
+  const pairs = await fetchAllMarketPairs(discovered);
+
+  console.log(`Received ${pairs.length} market pairs.`);
+
+  // Group all returned pairs by token address.
+  const pairsByToken = new Map();
+
+  for (const pair of pairs) {
+    if (pair.chainId !== "solana") continue;
+
+    const address = pair.baseToken?.address;
+
+    if (!address) continue;
+
+    const existing = pairsByToken.get(address) || [];
+
+    existing.push(pair);
+
+    pairsByToken.set(address, existing);
+  }
+
+  const candidates = [];
+
+  for (const item of discovered) {
+    const tokenPairs =
+      pairsByToken.get(item.address) || [];
+
+    const bestPair = selectBestPair(tokenPairs);
+
+    if (!bestPair) {
+      candidates.push({
+        address: item.address,
+        symbol: "UNKNOWN",
+        eligible: false,
+        score: 0,
+        rejectionReasons: ["NO_VALID_SOLANA_PAIR"],
+        discoverySources: item.discoverySources
+      });
+
+      continue;
+    }
+
+    const token = buildToken(
+      bestPair,
+      sourceLookup.get(item.address) || []
+    );
+
+    candidates.push(token);
+  }
+
+  candidates.sort((a, b) => {
+    if (a.eligible !== b.eligible) {
+      return a.eligible ? -1 : 1;
+    }
+
+    return b.score - a.score;
+  });
+
+  const eligible = candidates.filter(
+    token => token.eligible
+  );
+
+  console.log("\nTOP MARKET CANDIDATES:");
+
+  for (const token of candidates.slice(0, 15)) {
+    console.log(
+      `${token.symbol} | ` +
+      `${token.category || "UNKNOWN"} | ` +
+      `Score: ${token.score}/100 | ` +
+      `Liquidity: $${Math.round(token.liquidity || 0)} | ` +
+      `24h volume: $${Math.round(token.volume24h || 0)} | ` +
+      `5m change: ${token.priceChanges?.fiveMinutes ?? "N/A"}% | ` +
+      `1h buy ratio: ${
+        token.activity
+          ? (token.activity.oneHour.buyRatio * 100).toFixed(1) + "%"
+          : "N/A"
+      } | ` +
+      `Eligible: ${token.eligible}`
+    );
+
+    if (!token.eligible) {
+      console.log(
+        "  Rejected:",
+        (token.rejectionReasons || []).join(", ")
+      );
+    }
+  }
+
+  console.log("\n========================================");
+  console.log("DISCOVERED:", discovered.length);
+  console.log("PAIRS RECEIVED:", pairs.length);
+  console.log("CANDIDATES:", candidates.length);
+  console.log("ELIGIBLE:", eligible.length);
+  console.log("REJECTED:", candidates.length - eligible.length);
+  console.log("========================================\n");
+
+  // Return all candidates, including rejected ones,
+  // so the intelligence engine can study both groups.
+  return candidates;
+}
+
+// =======================================================
+// 12. EXPORTS
+// =======================================================
 
 module.exports = {
   scanTokens,
+  discoverTokens,
+  fetchAllMarketPairs,
+  calculateScore,
+  getRejectionReasons,
   SETTINGS
 };
-
