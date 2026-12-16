@@ -1,0 +1,119 @@
+"use strict";
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+const logScale = (value, floor, ceiling) =>
+  clamp(Math.log10(Math.max(1, n(value)) / floor) / Math.log10(ceiling / floor), 0, 1);
+
+function scoreCandidate(token) {
+  const activity = token.activity || {};
+  const oneHour = activity.oneHour || {};
+  const sixHours = activity.sixHours || {};
+  const liquidity = Math.max(0, n(token.liquidity));
+  const volume = Math.max(0, n(token.volume24h));
+  const transactions = Math.max(0, n(token.transactions24h));
+  const dailyBuy = n(token.buyRatio24h);
+  const hourlyBuy = n(oneHour.buyRatio);
+  const sixHourBuy = n(sixHours.buyRatio);
+  const m5 = n(token.priceChanges?.fiveMinutes);
+  const h1 = n(token.priceChanges?.oneHour);
+  const h6 = n(token.priceChanges?.sixHours);
+  const turnover = n(token.volumeLiquidityRatio) || (liquidity > 0 ? volume / liquidity : 0);
+
+  const liquidityScore = logScale(liquidity, 10_000, 1_000_000) * 16;
+  const volumeScore = logScale(volume, 1_000_000, 100_000_000) * 10;
+  const activityScore = logScale(transactions, 50, 10_000) * 10;
+  const dailyPressureScore = clamp(10 - Math.abs(dailyBuy - 0.62) * 35, 0, 10);
+  const hourlyPressureScore = clamp(8 - Math.abs(hourlyBuy - 0.60) * 30, 0, 8);
+  const sixHourPressureScore = clamp(8 - Math.abs(sixHourBuy - 0.57) * 28, 0, 8);
+  const shortMomentumScore = clamp(5 + m5 * 0.35, 0, 8);
+  const hourlyMomentumScore = clamp(5 + h1 * 0.12, 0, 8);
+  const trendAlignmentScore = (m5 >= 0 && h1 >= 0 ? 4 : 0) +
+    (h1 >= 0 && h6 >= 0 ? 4 : 0);
+  const turnoverScore = turnover >= 0.5 && turnover <= 8 ? 8 :
+    turnover >= 0.25 && turnover <= 12 ? 5 :
+    turnover > 12 && turnover <= 20 ? 2 : 0;
+  const pairQualityScore = clamp(n(token.pairQuality) / 100, 0, 1) * 8;
+
+  const downsidePenalty = (m5 < -5 ? 7 : 0) + (h1 < -12 ? 7 : 0) +
+    (h6 < -20 ? 4 : 0);
+  const chasePenalty = (m5 > 12 ? 5 : 0) + (h1 > 40 ? 6 : 0) +
+    (h6 > 100 ? 3 : 0);
+  const sellPressurePenalty = (n(oneHour.transactions) >= 20 && hourlyBuy < 0.45 ? 5 : 0) +
+    (n(sixHours.transactions) >= 50 && sixHourBuy < 0.45 ? 5 : 0) +
+    (dailyBuy < 0.45 ? 5 : 0);
+  const turnoverPenalty = turnover > 20 ? 8 : turnover > 12 ? 4 : 0;
+  const trendConflictPenalty = m5 > 5 && h1 < -5 ? 7 :
+    m5 < -5 && h1 > 15 ? 3 : 0;
+
+  const components = {
+    liquidity: liquidityScore,
+    volume: volumeScore,
+    activity: activityScore,
+    dailyBuyPressure: dailyPressureScore,
+    oneHourBuyPressure: hourlyPressureScore,
+    sixHourBuyPressure: sixHourPressureScore,
+    fiveMinuteMomentum: shortMomentumScore,
+    oneHourMomentum: hourlyMomentumScore,
+    trendAlignment: trendAlignmentScore,
+    turnoverQuality: turnoverScore,
+    pairQuality: pairQualityScore,
+    downsidePenalty,
+    chasePenalty,
+    sellPressurePenalty,
+    turnoverPenalty,
+    trendConflictPenalty
+  };
+  const positive = liquidityScore + volumeScore + activityScore + dailyPressureScore +
+    hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
+    hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore;
+  const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
+    turnoverPenalty + trendConflictPenalty;
+  return { ...components, total: Math.round(clamp(positive - penalties, 0, 100)) };
+}
+
+function scorePairForSelection(pair, preferredQuoteTokens = []) {
+  const liquidity = n(pair?.liquidity?.usd);
+  const volume = n(pair?.volume?.h24);
+  const tx = pair?.txns || {};
+  const h24 = tx.h24 || {};
+  const h1 = tx.h1 || {};
+  const h6 = tx.h6 || {};
+  const buys = n(h24.buys);
+  const sells = n(h24.sells);
+  const count = buys + sells;
+  const buyRatio = count ? buys / count : 0;
+  const h1Count = n(h1.buys) + n(h1.sells);
+  const h1Ratio = h1Count ? n(h1.buys) / h1Count : 0;
+  const h6Count = n(h6.buys) + n(h6.sells);
+  const h6Ratio = h6Count ? n(h6.buys) / h6Count : 0;
+  const turnover = liquidity > 0 ? volume / liquidity : 0;
+  const quoteBonus = preferredQuoteTokens.includes(pair?.quoteToken?.address) ? 4 : 0;
+  const depth = logScale(liquidity, 10_000, 1_000_000) * 35;
+  const turnoverScore = logScale(volume, 100_000, 50_000_000) * 20;
+  const activity = logScale(count, 25, 5_000) * 15;
+  const pressure = clamp(15 - Math.abs(buyRatio - 0.60) * 45, 0, 15);
+  const intraday = clamp(5 - Math.abs(h1Ratio - 0.58) * 20, 0, 5) +
+    clamp(5 - Math.abs(h6Ratio - 0.55) * 20, 0, 5);
+  const penalty = (turnover > 25 ? 18 : turnover > 15 ? 10 : 0) +
+    (count >= 30 && buyRatio < 0.42 ? 12 : 0);
+  return depth + turnoverScore + activity + pressure + intraday + quoteBonus - penalty;
+}
+
+function rankCandidates(candidates, limit = 50) {
+  if (!Array.isArray(candidates) || !Number.isInteger(limit) || limit < 1) {
+    throw new Error("CANDIDATE_RANKING_INPUT_INVALID");
+  }
+  return candidates.filter(token => token && token.eligible === true && token.address)
+    .map(token => {
+      const breakdown = scoreCandidate(token);
+      return { ...token, selectionBreakdown: breakdown, score: breakdown.total };
+    })
+    .sort((a, b) => b.score - a.score ||
+      n(b.liquidity) - n(a.liquidity) ||
+      n(b.volume24h) - n(a.volume24h) ||
+      String(a.address).localeCompare(String(b.address)))
+    .slice(0, limit);
+}
+
+module.exports = { scoreCandidate, scorePairForSelection, rankCandidates };
