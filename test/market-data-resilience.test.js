@@ -127,7 +127,7 @@ test("GeckoTerminal market fallback is bounded to 30 fresh or unknown-age liquid
   const old = {
     ...pair(bs58.encode(Buffer.alloc(32, 120))),
     pairAddress: bs58.encode(Buffer.alloc(32, 121)),
-    pairCreatedAt: Date.now() - 48 * 60 * 60 * 1000
+    pairCreatedAt: Date.now() - 36 * 60 * 60 * 1000
   };
   const lowLiquidity = {
     ...pair(bs58.encode(Buffer.alloc(32, 122))),
