@@ -1,11 +1,11 @@
 "use strict";
 
 /*
- * Predator X — Jupiter Swap API V2 executor.
+ * Predator X — Jupiter Swap API V2 Meta-Aggregator executor.
  *
- * This module is deliberately NOT wired into the scanner or scheduled workflow.
- * Quotes are read-only. Real signing/submission requires an explicit runtime
- * confirmation string and must only be enabled after separate safety review.
+ * The scheduled bot uses /order + /execute for wallet-signed swaps. Signing
+ * requires the exact live confirmation and a wallet matching EXPECTED_WALLET.
+ * Jupiter handles managed landing and any JupiterZ market-maker signature.
  */
 
 const { VersionedTransaction } = require("@solana/web3.js");
