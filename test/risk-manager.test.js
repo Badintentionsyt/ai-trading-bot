@@ -262,3 +262,26 @@ test("confirmed fill converts a matching pending reservation into an open positi
     /PENDING_ENTRY_POSITION_MISMATCH/
   );
 });
+
+
+test("submitted pending entries are idempotent and cannot be released as no-order", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "submitted-mint", costUsd: 20, intentId: "submitted-intent"
+  });
+  const first = await manager.markPendingEntrySubmitted("submitted-intent", "jupiter-order-1");
+  assert.equal(first.idempotent, false);
+  const repeated = await manager.markPendingEntrySubmitted("submitted-intent", "jupiter-order-1");
+  assert.equal(repeated.idempotent, true);
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("submitted-intent", "different-order"),
+    /PENDING_ORDER_ID_CONFLICT/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "submitted-intent", reconciliationStatus: "CONFIRMED_NO_ORDER"
+    }),
+    /TERMINAL_ORDER_RECONCILIATION/
+  );
+  assert.equal((await manager.getPendingEntries())[0].orderId, "jupiter-order-1");
+});
