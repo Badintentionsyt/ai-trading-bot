@@ -338,3 +338,19 @@ test("refuses a validly encoded transaction whose fee payer differs from the req
   /JUPITER_TRANSACTION_FEE_PAYER_MISMATCH/);
   assert.equal(called, false);
 });
+
+
+test("accepts only canonical 64-byte base58 Solana transaction signatures", () => {
+  const bs58 = require("bs58");
+  const signature = bs58.encode(Buffer.alloc(64, 7));
+  assert.equal(validateSignature(signature), signature);
+  for (const invalid of ["", "not-a-signature", bs58.encode(Buffer.alloc(63, 7))]) {
+    assert.throws(() => validateSignature(invalid), /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+  }
+});
+
+test("rejects missing, zero or malformed actual swap amounts", () => {
+  assert.throws(() => validateAmount(undefined), /positive integer/);
+  assert.throws(() => validateAmount("0"), /positive integer/);
+  assert.throws(() => validateAmount("12.5"), /positive integer/);
+});
