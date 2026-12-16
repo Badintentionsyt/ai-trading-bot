@@ -144,6 +144,9 @@ class PredatorBrain {
   constructor(filePath = path.join(process.cwd(), "data", "learning-state.json")) {
     this.filePath = filePath;
     this.state = defaultState();
+    // Serialize learning batches so rollback from a failed save cannot erase
+    // mutations made by another batch that was running concurrently.
+    this.learningQueue = Promise.resolve();
   }
 
   validate(state) {
@@ -283,7 +286,15 @@ class PredatorBrain {
     });
   }
 
-  async learnFromClosedTrades(trades) {
+  learnFromClosedTrades(trades) {
+    const operation = this.learningQueue.then(() => this._learnFromClosedTrades(trades));
+    // Keep the queue usable after a rejected batch while returning the original
+    // rejection to its caller.
+    this.learningQueue = operation.catch(() => {});
+    return operation;
+  }
+
+  async _learnFromClosedTrades(trades) {
     if (!Array.isArray(trades)) return { learned: 0, examples: this.state.examples };
     // Treat a learning batch as one persisted transaction. A failed disk
     // write must not leave the in-memory model ahead of durable state.
