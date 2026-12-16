@@ -16,6 +16,7 @@ const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
 const { buildConversionFunnel } = require("./trade-intelligence");
+const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
 const CONFIG = Object.freeze({
@@ -334,6 +335,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   if ((nonNegativeInteger(state?.staleMarkCount) ?? 0) > 0) {
     blockers.push("STALE_POSITION_MARKS");
   }
+  if (Array.isArray(scan.emergencyShield?.blockers)) blockers.push(...scan.emergencyShield.blockers);
   if (pendingReconciliation?.entryGateBlocked === true ||
       (nonNegativeInteger(state?.pendingEntriesRequiringReconciliation) ?? 0) > 0 ||
       (nonNegativeInteger(pendingReconciliation?.unresolved) ?? 0) > 0) {
@@ -407,6 +409,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       discoveryCoverage: scan.discoveryCoverage || null,
       discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
       scannerHealth: isRecord(scan.scannerHealth) ? scan.scannerHealth : null,
+      emergencyShield: isRecord(scan.emergencyShield) ? scan.emergencyShield : null,
       candidateMemory: isRecord(scan.memoryDiagnostics) ? scan.memoryDiagnostics : null,
       marketAcceleration: (() => {
         const values = approvedCandidates.map(token => token?.marketAcceleration).filter(isRecord);
@@ -709,6 +712,14 @@ async function startBot({
   console.log("================================\n");
 
   const scan = validateScanResult(await runScanner({ scanner, riskManager }));
+  const emergencyShield = evaluateEmergencyShield({
+    scannerHealth: scan.scannerHealth,
+    marketDataCoverage: scan.marketDataCoverage,
+    riskState: state,
+    pendingReconciliation
+  });
+  scan.emergencyShield = emergencyShield;
+  console.log("PREDATOR EMERGENCY SHIELD:", JSON.stringify(emergencyShield));
   const preflightNow = Date.now();
   // A partial market-data scan cannot prove that the top-ranked shortlist is
   // complete. Keep position exits running, but fail closed on new entries.
@@ -720,6 +731,15 @@ async function startBot({
         skipped: scan.approved.length,
         results: [],
         warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : !emergencyShield.allowNewEntries
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
+        blockers: emergencyShield.blockers
       }
     : marketDataIncomplete
     ? {
@@ -739,7 +759,16 @@ async function startBot({
       });
   if (!isRecord(preflight)) throw new Error("BOT_PREFLIGHT_RESULT_INVALID");
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  const liveExecution = pendingReconciliation.entryGateBlocked
+  const liveExecution = !emergencyShield.allowNewEntries
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
+        blockers: emergencyShield.blockers
+      }
+    : pendingReconciliation.entryGateBlocked
     ? {
         mode: "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION",
         submitted: 0,
