@@ -105,7 +105,9 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     if (!token || token.eligible !== true || !token.address) {
       rejected.push({
         symbol: token?.symbol || "UNKNOWN",
-        reason: (token?.rejectionReasons || ["SCANNER_REJECTED"]).join(", "),
+        reason: Array.isArray(token?.rejectionReasons) && token.rejectionReasons.length > 0
+          ? token.rejectionReasons.join(", ")
+          : "SCANNER_REJECTED",
         volumeTier: token?.volumeTier || "UNKNOWN",
         volume24h: Number(token?.volume24h) || 0,
         liquidity: Number(token?.liquidity) || 0,

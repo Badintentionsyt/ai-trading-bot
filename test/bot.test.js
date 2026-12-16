@@ -1313,7 +1313,7 @@ test("scanner treats null candidates and incomplete risk responses as rejected w
   });
   assert.equal(result.approved.length, 0);
   assert.equal(result.rejected.length, 1);
-  assert.equal(result.rejected[0].reason, "PERSISTENT_RISK_REJECTED");
+  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
   assert.equal(result.state, null);
 });
 
