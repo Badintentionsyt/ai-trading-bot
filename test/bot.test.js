@@ -1349,9 +1349,13 @@ test("scanner preserves fail-closed behavior when optional risk telemetry APIs a
   assert.equal(result.state, null);
   assert.equal(result.approved.length, 0);
   assert.equal(result.rejected.length, 2);
-  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
-  assert.equal(result.rejected[0].volume24h, 0);
-  assert.equal(result.rejected[0].liquidity, 0);
-  assert.equal(result.rejected[0].transactions24h, 0);
-  assert.equal(result.rejected[1].reason, "PERSISTENT_RISK_REJECTED");
+  const ineligible = result.rejected.find(token => token.address === "ineligible-no-address-metrics");
+  const riskRejected = result.rejected.find(token => token.address === "eligible-risk-unavailable");
+  assert.ok(ineligible);
+  assert.equal(ineligible.reason, "SCANNER_REJECTED");
+  assert.equal(ineligible.volume24h, 0);
+  assert.equal(ineligible.liquidity, 0);
+  assert.equal(ineligible.transactions24h, 0);
+  assert.ok(riskRejected);
+  assert.equal(riskRejected.reason, "PERSISTENT_RISK_REJECTED");
 });
