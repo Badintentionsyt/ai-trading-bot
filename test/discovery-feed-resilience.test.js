@@ -229,3 +229,103 @@ test("fetchJSON does not retry permanent client errors", async () => {
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+
+test("Jupiter discovery reports disabled and missing-key states without network calls", async () => {
+  const { fetchJupiterDiscoveryFeeds, JUPITER_DISCOVERY_ENDPOINTS } = require("../scanner");
+  const oldEnabled = SETTINGS.useJupiterTokenDiscovery;
+  const oldKey = process.env.JUPITER_API_KEY;
+  const oldFetch = global.fetch;
+  let calls = 0;
+  try {
+    global.fetch = async () => { calls++; throw new Error("unexpected provider request"); };
+    SETTINGS.useJupiterTokenDiscovery = false;
+    const disabled = await fetchJupiterDiscoveryFeeds();
+    assert.equal(disabled.length, JUPITER_DISCOVERY_ENDPOINTS.length);
+    assert.ok(disabled.every(feed => feed.diagnostic.status === "DISABLED"));
+
+    SETTINGS.useJupiterTokenDiscovery = true;
+    delete process.env.JUPITER_API_KEY;
+    const skipped = await fetchJupiterDiscoveryFeeds();
+    assert.equal(skipped.length, JUPITER_DISCOVERY_ENDPOINTS.length);
+    assert.ok(skipped.every(feed => feed.diagnostic.status === "SKIPPED_NO_API_KEY"));
+    assert.equal(calls, 0);
+  } finally {
+    SETTINGS.useJupiterTokenDiscovery = oldEnabled;
+    if (oldKey === undefined) delete process.env.JUPITER_API_KEY;
+    else process.env.JUPITER_API_KEY = oldKey;
+    global.fetch = oldFetch;
+  }
+});
+
+test("fetchJSON honors HTTP-date Retry-After values while bounding the delay", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  const oldNow = Date.now;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    SETTINGS.retryDelayMs = 0;
+    Date.now = () => Date.parse("2026-01-01T00:00:00.000Z");
+    global.fetch = async () => {
+      calls++;
+      if (calls === 1) {
+        return {
+          ok: false, status: 429,
+          headers: { get: name => name === "retry-after" ? "Thu, 01 Jan 2026 00:00:02 GMT" : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    };
+    assert.deepEqual(await fetchJSON("https://example.invalid/date-retry"), { recovered: true });
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+    Date.now = oldNow;
+  }
+});
+
+test("fetchJSON propagates exhausted retryable failures and rejects malformed retry-after hints safely", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    SETTINGS.retryDelayMs = 0;
+    global.fetch = async () => {
+      calls++;
+      return {
+        ok: false, status: 503,
+        headers: { get: name => name === "retry-after" ? "not-a-date-or-number" : null }
+      };
+    };
+    await assert.rejects(fetchJSON("https://example.invalid/exhausted"), /HTTP 503/);
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+  }
+});
+
+test("fetchDiscoveryFeed retains a bounded failure diagnostic for non-Error throws", async () => {
+  const { fetchDiscoveryFeed } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  try {
+    SETTINGS.retryAttempts = 1;
+    global.fetch = async () => { throw "provider threw a string"; };
+    const feed = await fetchDiscoveryFeed("THROWN_VALUE_FEED", true, "https://example.invalid/string-error");
+    assert.equal(feed.diagnostic.status, "FAILED");
+    assert.match(feed.diagnostic.error, /provider threw a string/);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
