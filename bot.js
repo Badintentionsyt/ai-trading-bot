@@ -602,7 +602,7 @@ async function startBot({
   });
   console.log("LIVE SWAP V2 EXECUTION:", JSON.stringify(liveExecution, null, 2));
   state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
-  const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
+  const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
   await writeRunReport(report, reportPath);
   console.log("RUN REPORT SAVED:", reportPath);
   return { ...scan, positionMonitoring, preflight, liveExecution, report };
