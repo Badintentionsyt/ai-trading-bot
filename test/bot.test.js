@@ -96,7 +96,7 @@ test("scanner only approves eligible tokens that pass persistent risk checks", a
 
 
 
-test("early-entry handoff fails closed when qualification metadata is missing", async () => {
+test("early-entry classification does not block scanner and portfolio-approved candidates", async () => {
   const riskManager = fakeRiskManager();
   const result = await runScanner({
     riskManager,
@@ -104,17 +104,22 @@ test("early-entry handoff fails closed when qualification metadata is missing", 
       { address: "mint-no-metadata", symbol: "UNKNOWN", eligible: true, score: 99 },
       { address: "mint-qualified", symbol: "QUALIFIED", eligible: true, score: 90,
         earlyEntry: { eligible: true, reasons: [] } },
-      { address: "mint-rejected", symbol: "REJECTED", eligible: true, score: 80,
+      { address: "mint-standard", symbol: "STANDARD", eligible: true, score: 80,
         earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_24H_OR_UNKNOWN"] } }
     ]
   });
 
-  assert.deepEqual(result.entryCandidates.map(token => token.address), ["mint-qualified"]);
-  assert.deepEqual(result.entryGateRejected.map(item => item.reason), [
+  assert.deepEqual(result.entryCandidates.map(token => token.address), [
+    "mint-no-metadata", "mint-qualified", "mint-standard"
+  ]);
+  assert.deepEqual(result.earlyEntryQualifiedCandidates.map(token => token.address), [
+    "mint-qualified"
+  ]);
+  assert.deepEqual(result.earlyEntryNotQualified.map(item => item.reason), [
     "EARLY_ENTRY_METADATA_MISSING",
     "EARLY_ENTRY_NOT_QUALIFIED"
   ]);
-  assert.deepEqual(result.entryGateRejected[0].earlyEntryRejectionReasons, []);
+  assert.deepEqual(result.entryGateRejected, []);
 });
 
 test("startup safely uses initialized state when optional risk-manager APIs are absent", async t => {
@@ -1141,6 +1146,7 @@ test("run report builds a stage-by-stage candidate funnel without inventing miss
     riskRejected: 17,
     earlyEntryQualified: null,
     earlyEntryRejected: null,
+    earlyEntryNotQualified: null,
     earlyEntryMetadataMissing: null,
     marketRegimeBlocked: 0,
     quotePreflightChecked: 3,
@@ -2736,11 +2742,11 @@ test("early-entry qualification rejects stale, thin, weakly bought, or extended 
 
 
 
-test("only early-entry-qualified risk approvals reach quote preflight and live execution", async () => {
+test("all scanner and risk-approved candidates reach quote preflight regardless of early-entry classification", async () => {
   const riskManager = fakeRiskManager();
   const tokens = [
     { address: "mint-established", symbol: "EST", eligible: true, score: 95,
-      earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_12H_OR_UNKNOWN"] } },
+      earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_24H_OR_UNKNOWN"] } },
     { address: "mint-early", symbol: "EARLY", eligible: true, score: 80,
       earlyEntry: { eligible: true, reasons: [] } }
   ];
@@ -2754,8 +2760,11 @@ test("only early-entry-qualified risk approvals reach quote preflight and live e
     scanner: async () => tokens,
     candidatePreflight: async input => {
       preflightMints = input.candidates.map(item => item.address);
-      return { mode: "QUOTE_ONLY_PREFLIGHT", checked: 1, skipped: 0,
-        results: [{ mint: "mint-early", mode: "QUOTE_ONLY", execution: "NOT_EXECUTED" }] };
+      return { mode: "QUOTE_ONLY_PREFLIGHT", checked: 2, skipped: 0,
+        results: [
+          { mint: "mint-established", mode: "QUOTE_ONLY", execution: "NOT_EXECUTED" },
+          { mint: "mint-early", mode: "QUOTE_ONLY", execution: "NOT_EXECUTED" }
+        ] };
     },
     liveCandidateExecutor: async input => {
       executionMints = input.candidates.map(item => item.address);
@@ -2763,8 +2772,10 @@ test("only early-entry-qualified risk approvals reach quote preflight and live e
     }
   });
   assert.deepEqual(result.approved.map(item => item.address), ["mint-established", "mint-early"]);
-  assert.deepEqual(result.entryCandidates.map(item => item.address), ["mint-early"]);
-  assert.deepEqual(result.entryGateRejected.map(item => item.mint), ["mint-established"]);
-  assert.deepEqual(preflightMints, ["mint-early"]);
-  assert.deepEqual(executionMints, ["mint-early"]);
+  assert.deepEqual(result.entryCandidates.map(item => item.address), ["mint-established", "mint-early"]);
+  assert.deepEqual(result.earlyEntryQualifiedCandidates.map(item => item.address), ["mint-early"]);
+  assert.deepEqual(result.earlyEntryNotQualified.map(item => item.mint), ["mint-established"]);
+  assert.deepEqual(result.entryGateRejected, []);
+  assert.deepEqual(preflightMints, ["mint-established", "mint-early"]);
+  assert.deepEqual(executionMints, ["mint-established", "mint-early"]);
 });
