@@ -1,0 +1,177 @@
+"use strict";
+
+const { randomUUID } = require("node:crypto");
+const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
+
+const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
+
+function amountString(value, name) {
+  const result = String(value || "");
+  if (!/^\\d+$/.test(result) || BigInt(result) <= 0n) {
+    throw new Error(name + "_INVALID");
+  }
+  return result;
+}
+
+async function executeLiveSwapCandidates({
+  candidates,
+  preflight,
+  riskManager,
+  mintSafetyChecker,
+  walletAddress,
+  executor,
+  env = process.env,
+  keypairFactory,
+  now = Date.now(),
+  intentIdFactory = randomUUID,
+  maxOrdersPerRun = 5
+}) {
+  if (env.PREDATOR_X_LIVE_TRADING_ENABLED !== "true") {
+    return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [], noTransactionsSubmitted: true };
+  }
+  const { LIVE_CONFIRMATION, createKeypairFromEnvironment } = require("./jupiter-executor");
+  if (env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
+    throw new Error("LIVE_AUTOMATION_CONFIRMATION_REQUIRED");
+  }
+  if (!Array.isArray(candidates) || !preflight || !Array.isArray(preflight.results)) {
+    throw new Error("LIVE_CANDIDATE_PREFLIGHT_REQUIRED");
+  }
+  if (!riskManager || typeof riskManager.reservePendingEntry !== "function" ||
+      typeof riskManager.recordOpen !== "function" ||
+      typeof riskManager.markPendingEntryUnknown !== "function" ||
+      typeof riskManager.releasePendingEntry !== "function") {
+    throw new Error("PERSISTENT_RISK_LEDGER_REQUIRED");
+  }
+  if (!mintSafetyChecker || typeof mintSafetyChecker.checkMint !== "function") {
+    throw new Error("TOKEN_SAFETY_CHECKER_REQUIRED");
+  }
+  if (!executor || typeof executor.getOrder !== "function" ||
+      typeof executor.executeOrder !== "function") {
+    throw new Error("JUPITER_SWAP_V2_EXECUTOR_REQUIRED");
+  }
+  if (typeof walletAddress !== "string" || !walletAddress.trim()) {
+    throw new Error("EXPECTED_WALLET_REQUIRED");
+  }
+  if (!Number.isInteger(maxOrdersPerRun) || maxOrdersPerRun < 1 || maxOrdersPerRun > 5) {
+    throw new Error("MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5");
+  }
+
+  const candidateByMint = new Map(candidates.map(token => [token.address, token]));
+  const eligible = preflight.results.filter(result =>
+    result && result.mode === "QUOTE_ONLY" && candidateByMint.has(result.mint) &&
+    Number.isFinite(result.roundTripLossPercent) && result.roundTripLossPercent <= 5
+  ).slice(0, maxOrdersPerRun);
+  if (!eligible.length) {
+    return {
+      mode: "JUPITER_SWAP_V2_AUTOMATION",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "NO_APPROVED_SWAP_V2_CANDIDATES"
+    };
+  }
+
+  const keypair = keypairFactory ? keypairFactory() : createKeypairFromEnvironment(env);
+  if (keypair.publicKey.toBase58() !== walletAddress) throw new Error("SWAP_SIGNER_WALLET_MISMATCH");
+
+  const results = [];
+  for (const checked of eligible) {
+    const token = candidateByMint.get(checked.mint);
+    const intentId = "predator-x-swap-" + intentIdFactory();
+    let reserved = false;
+    let executionAttempted = false;
+    try {
+      const reservation = await riskManager.reservePendingEntry({
+        mint: token.address,
+        symbol: token.symbol || "UNKNOWN",
+        costUsd: MAX_TRADE_USD,
+        intentId
+      });
+      reserved = true;
+      if (reservation.status !== "RESERVED" || reservation.idempotent) {
+        results.push({ mint: token.address, status: "EXISTING_RESERVATION_HOLD" });
+        continue;
+      }
+
+      const safety = await mintSafetyChecker.checkMint(token.address);
+      if (!safety || safety.safeForPreflight !== true ||
+          !Number.isInteger(safety.decimals) || safety.decimals < 0 || safety.decimals > 18) {
+        throw new Error("TOKEN_SAFETY_RECHECK_FAILED");
+      }
+
+      const order = await executor.getOrder({
+        inputMint: USDC_MINT,
+        outputMint: token.address,
+        amount: USDC_RAW,
+        taker: walletAddress
+      });
+      if (order.request.taker !== walletAddress ||
+          order.request.inputMint !== USDC_MINT ||
+          order.request.outputMint !== token.address ||
+          order.request.amount !== USDC_RAW ||
+          String(order.response.inAmount) !== USDC_RAW ||
+          !order.response.transaction) {
+        throw new Error("SWAP_V2_BUY_ORDER_MISMATCH");
+      }
+
+      executionAttempted = true;
+      const executed = await executor.executeOrder(order, {
+        keypair,
+        confirmation: env.PREDATOR_X_LIVE_CONFIRMATION
+      });
+      const tokenAmount = amountString(executed.totalOutputAmount || executed.outputAmountResult, "SWAP_V2_BUY_OUTPUT");
+      const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
+      const entryPrice = MAX_TRADE_USD / tokenUnits;
+      if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
+        throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
+      }
+
+      await riskManager.recordOpen({
+        mint: token.address,
+        symbol: token.symbol || "UNKNOWN",
+        costUsd: MAX_TRADE_USD,
+        tokenAmount,
+        entryPrice,
+        orderId: executed.signature,
+        intentId
+      });
+      reserved = false;
+      results.push({
+        mint: token.address,
+        symbol: token.symbol || "UNKNOWN",
+        status: "SWAP_V2_BUY_CONFIRMED",
+        signature: executed.signature,
+        tokenAmount,
+        costUsd: MAX_TRADE_USD,
+        solscanUrl: executed.solscanUrl
+      });
+    } catch (error) {
+      if (reserved) {
+        if (executionAttempted) {
+          try { await riskManager.markPendingEntryUnknown(intentId); } catch {}
+        } else {
+          try {
+            await riskManager.releasePendingEntry({
+              intentId,
+              reconciliationStatus: "CONFIRMED_NO_ORDER"
+            });
+          } catch {}
+        }
+      }
+      results.push({
+        mint: token.address,
+        status: executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
+        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300)
+      });
+    }
+  }
+
+  return Object.freeze({
+    mode: "JUPITER_SWAP_V2_AUTOMATION",
+    submitted: results.filter(result => result.status === "SWAP_V2_BUY_CONFIRMED").length,
+    results: Object.freeze(results),
+    warning: "Buys use Jupiter Swap V2 /order + /execute. Exits are monitored separately by the bot; a scheduled runner is not a guaranteed stop-loss."
+  });
+}
+
+module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString };
