@@ -47,6 +47,7 @@ const SETTINGS = {
 
   maxTokensToCheck: 250,
   batchSize: 30,
+  maxTrendingMetasToFetch: 5,
 
   requestTimeoutMs: 15_000,
   retryAttempts: 3,
@@ -211,6 +212,45 @@ async function fetchDiscoveryFeed(name, enabled, url) {
   }
 }
 
+function extractSolanaMetaTokens(metaResponse, slug) {
+  if (!metaResponse || !Array.isArray(metaResponse.pairs)) return [];
+  const source = "TRENDING_META:" + String(slug || "UNKNOWN").slice(0, 80);
+  const seen = new Set();
+  const tokens = [];
+  for (const pair of metaResponse.pairs) {
+    const address = pair?.baseToken?.address;
+    if (pair?.chainId !== "solana" || typeof address !== "string" || !address || seen.has(address)) continue;
+    seen.add(address);
+    tokens.push({ address, source });
+  }
+  return tokens;
+}
+
+async function fetchTrendingMetaFeed() {
+  try {
+    const metas = await fetchJSON(`${API_BASE}/metas/trending/v1`);
+    if (!Array.isArray(metas)) return [];
+    const selected = metas
+      .filter(meta => meta && typeof meta.slug === "string" && meta.slug)
+      .slice(0, SETTINGS.maxTrendingMetasToFetch);
+    const results = await Promise.all(selected.map(async meta => {
+      try {
+        const detail = await fetchJSON(
+          `${API_BASE}/metas/meta/v1/${encodeURIComponent(meta.slug)}`
+        );
+        return extractSolanaMetaTokens(detail, meta.slug);
+      } catch (error) {
+        console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), error.message);
+        return [];
+      }
+    }));
+    return results.flat();
+  } catch (error) {
+    console.error("Trending meta discovery failed:", error.message);
+    return [];
+  }
+}
+
 function getManualWatchlist() {
   const raw = process.env.WATCHLIST_TOKENS || "";
 
@@ -277,7 +317,8 @@ async function discoverTokens() {
       "COMMUNITY_TAKEOVERS",
       SETTINGS.useCommunityTakeovers,
       `${API_BASE}/community-takeovers/latest/v1`
-    )
+    ),
+    fetchTrendingMetaFeed()
   ]);
 
   const watchlist = getManualWatchlist();
@@ -854,6 +895,7 @@ module.exports = {
   scanTokens,
   discoverTokens,
   selectBalancedAddresses,
+  extractSolanaMetaTokens,
   fetchAllMarketPairs,
   calculateScore,
   getRejectionReasons,
