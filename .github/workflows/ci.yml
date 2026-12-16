@@ -43,6 +43,7 @@ jobs:
             --test-coverage-include=trade-selection.js \
             --test-coverage-include=learning-brain.js \
             --test-coverage-include=entry-intelligence.js \
+            --test-coverage-include=market-regime.js \
             --test-coverage-include=jupiter-token-safety.js \
             --test-coverage-include=jupiter-executor.js \
             --test-coverage-include=risk-manager.js \
