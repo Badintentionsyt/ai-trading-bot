@@ -11,7 +11,8 @@ const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
 const { JupiterTriggerReadOnlyClient } = require("./jupiter-trigger-client");
-const { reconcileSubmittedOtocoEntries, reconcileOpenOtocoExits } = require("./jupiter-otoco-lifecycle");
+const { reconcileSubmittedOtocoEntries } = require("./jupiter-otoco-lifecycle");
+const { reconcileOpenOtocoExits } = require("./jupiter-otoco-exits");
 const { executeLiveOtocoCandidates } = require("./live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-trigger-otoco-executor");
 
