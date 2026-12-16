@@ -268,12 +268,9 @@ async function fetchDiscoveryFeed(name, enabled, url) {
 
   try {
     const result = await fetchJSON(url);
+    if (!Array.isArray(result)) return tagDiscoveryFeed([], name);
 
-    if (!Array.isArray(result)) {
-      return [];
-    }
-
-    return result
+    const tokens = result
       .filter(item =>
         item.chainId === "solana" &&
         typeof item.tokenAddress === "string" && item.tokenAddress.trim().length > 0
@@ -282,15 +279,13 @@ async function fetchDiscoveryFeed(name, enabled, url) {
         address: item.tokenAddress.trim(),
         source: name
       }));
-    tagDiscoveryFeed(tokens, name);
-
+    return tagDiscoveryFeed(tokens, name);
   } catch (error) {
     console.error(
       `Discovery feed ${name} failed:`,
       error.message
     );
-
-    return [];
+    return tagDiscoveryFeed([], name);
   }
 }
 
