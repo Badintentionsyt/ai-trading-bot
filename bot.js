@@ -22,7 +22,7 @@ const CONFIG = Object.freeze({
   takeProfitPercent: 30,
   maxDailyLossUSD: 50,
   minLiquidity: 10000,
-  minVolume24h: 25000,
+  minVolume24h: 10_000_000,
   minTransactions24h: 50,
   autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
   autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
