@@ -33,7 +33,8 @@ class RiskManager {
     if (!state || typeof state !== "object" || Array.isArray(state)) fail();
     if (state.version !== 1) fail();
     if (typeof state.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(state.day) ||
-        !Number.isFinite(Date.parse(state.day + "T00:00:00.000Z"))) fail();
+        !Number.isFinite(Date.parse(state.day + "T00:00:00.000Z")) ||
+        new Date(state.day + "T00:00:00.000Z").toISOString().slice(0, 10) !== state.day) fail();
     if (!Number.isFinite(state.dailyRealizedPnlUsd)) fail();
     if (!state.openPositions || typeof state.openPositions !== "object" || Array.isArray(state.openPositions)) fail();
     if (!Array.isArray(state.processedOrderIds) ||
@@ -55,7 +56,8 @@ class RiskManager {
     if (state.totalClosedTradeCount === undefined) state.totalClosedTradeCount = 0;
     if (!Number.isInteger(state.totalClosedTradeCount) || state.totalClosedTradeCount < 0) fail();
     if (state.closedTrades === undefined) state.closedTrades = [];
-    if (!Array.isArray(state.closedTrades) || state.closedTrades.some(trade =>
+    if (!Array.isArray(state.closedTrades) || state.closedTrades.length > 1000 ||
+        state.totalClosedTradeCount < state.closedTrades.length || state.closedTrades.some(trade =>
       !trade || typeof trade !== "object" || typeof trade.mint !== "string" ||
       typeof trade.symbol !== "string" || !Number.isFinite(trade.costUsd) ||
       !Number.isFinite(trade.proceedsUsd) || !Number.isFinite(trade.realizedPnlUsd) ||
@@ -68,6 +70,8 @@ class RiskManager {
     )) fail();
     const pendingIds = new Set();
     const pendingMints = new Set();
+    const reservedOrderIds = new Set();
+    const openEntryOrderIds = new Set();
     for (const entry of state.pendingEntries) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
           typeof entry.intentId !== "string" || !entry.intentId ||
@@ -75,11 +79,15 @@ class RiskManager {
           !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 || entry.costUsd > CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
           typeof entry.createdAt !== "string" || !Number.isFinite(Date.parse(entry.createdAt)) ||
-          (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId)) ||
+          (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId.trim())) ||
+          (entry.orderId !== undefined &&
+            (typeof entry.orderId !== "string" || !entry.orderId.trim() ||
+             reservedOrderIds.has(entry.orderId) || state.processedOrderIds.includes(entry.orderId))) ||
           pendingIds.has(entry.intentId) || pendingMints.has(entry.mint) ||
           state.openPositions[entry.mint]) fail();
       pendingIds.add(entry.intentId);
       pendingMints.add(entry.mint);
+      if (entry.orderId) reservedOrderIds.add(entry.orderId);
     }
 
     for (const [mint, p] of Object.entries(state.openPositions)) {
@@ -89,8 +97,10 @@ class RiskManager {
       if (!Number.isFinite(p.entryPrice) || p.entryPrice <= 0) fail();
       if (!Number.isFinite(p.unrealizedPnlUsd)) fail();
       if (typeof p.openedAt !== "string" || !Number.isFinite(Date.parse(p.openedAt))) fail();
-      if (typeof p.entryOrderId !== "string" || !p.entryOrderId) fail();
-      if (!state.processedOrderIds.includes(p.entryOrderId)) fail();
+      if (typeof p.entryOrderId !== "string" || !p.entryOrderId ||
+          !state.processedOrderIds.includes(p.entryOrderId) ||
+          openEntryOrderIds.has(p.entryOrderId) || reservedOrderIds.has(p.entryOrderId)) fail();
+      openEntryOrderIds.add(p.entryOrderId);
       if (p.exitPending !== undefined &&
           (!p.exitPending || typeof p.exitPending !== "object" ||
            typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
