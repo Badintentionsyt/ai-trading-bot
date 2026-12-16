@@ -217,10 +217,15 @@ class RiskManager {
       const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
       if (index < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
       const pending = this.state.pendingEntries[index];
-      if (["SUBMITTED", "SUBMISSION_UNKNOWN"].includes(pending.status) &&
+      if (pending.status === "SUBMITTED" &&
           (reconciliationStatus !== "CONFIRMED_TERMINAL_REFUND" ||
            !orderId || pending.orderId !== orderId)) {
         throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
+      }
+      if (pending.status === "SUBMISSION_UNKNOWN" &&
+          !((reconciliationStatus === "CONFIRMED_NO_ORDER" && !pending.orderId) ||
+            (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" && orderId && pending.orderId === orderId))) {
+        throw new Error("UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND");
       }
       const [removed] = this.state.pendingEntries.splice(index, 1);
       await this.save();
