@@ -122,10 +122,10 @@ test("batch-audits candidates once and blocks all quotes if the batch audit fail
     mintSafetyChecker: checker,
     candidates: [
       { address: TOKEN, symbol: "TEST", eligible: true },
-      { address: "So11111111111111111111111111111111111111112", symbol: "SOL", eligible: true }
+      { address: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", symbol: "USDT", eligible: true }
     ]
   });
-  assert.deepEqual(audited, [TOKEN, "So11111111111111111111111111111111111111112"]);
+  assert.deepEqual(audited, [TOKEN, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"]);
   assert.equal(mintChecks, 2);
   assert.equal(deps.calls.length, 4);
 
