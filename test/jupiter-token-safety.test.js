@@ -127,13 +127,14 @@ test("fails closed when Jupiter does not return a mint or its audit fields", asy
 
 test("rejects enabled authorities, suspicious flags, and unsupported token programs", async () => {
   const checker = new JupiterTokenSafetyChecker({
+    mintSafetyChecker: { checkMint: async () => { throw new Error("MINT_AUTHORITY_NOT_REVOKED"); } },
     fetchImpl: async () => response([
       token(MINT_A, { audit: { mintAuthorityDisabled: false, freezeAuthorityDisabled: true, topHoldersPercentage: 20 } }),
       token(MINT_B, { tokenProgram: "unknown-token-program" })
     ])
   });
   await checker.checkMints([MINT_A, MINT_B]);
-  await assert.rejects(checker.checkMint(MINT_A), /MINT_AUTHORITY_NOT_CONFIRMED_DISABLED/);
+  await assert.rejects(checker.checkMint(MINT_A), /MINT_AUTHORITY_NOT_REVOKED/);
   await assert.rejects(checker.checkMint(MINT_B), /UNSUPPORTED_TOKEN_PROGRAM/);
 
   const suspicious = new JupiterTokenSafetyChecker({
@@ -855,4 +856,70 @@ test("reports the Token-2022 concentration warning at its distinct Jupiter thres
   assert.equal(result.safeForPreflight, true);
   assert.equal(result.concentrationWarning, "Jupiter reports elevated holder concentration.");
   assert.equal(result.rugCheckScore, null);
+});
+
+test("accepts documented RugCheck summaries without mint identity and uses on-chain authority fallback", async () => {
+  let onChainCalls = 0;
+  const checker = new JupiterTokenSafetyChecker({
+    mintSafetyChecker: {
+      checkMint: async mint => {
+        onChainCalls++;
+        assert.equal(mint, MINT_A);
+        return {
+          safeForPreflight: true,
+          tokenProgram: SPL_TOKEN_PROGRAM_ID,
+          decimals: 6,
+          mintAuthority: null,
+          freezeAuthority: null
+        };
+      }
+    },
+    fetchImpl: async url => {
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_A, { audit: { topHoldersPercentage: 24 } })]);
+      }
+      if (url.endsWith("/report/summary")) {
+        return response({ lpLockedPct: 85, risks: [], score_normalised: 10 });
+      }
+      return response(splRugCheckReport(MINT_A));
+    },
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await checker.checkMints([MINT_A]);
+  const result = await checker.checkMint(MINT_A);
+  assert.equal(result.safeForPreflight, true);
+  assert.equal(result.mintAuthorityVerification, "SOLANA_ONCHAIN_RPC");
+  assert.equal(result.mintAuthorityDisabled, true);
+  assert.equal(result.freezeAuthorityDisabled, true);
+  assert.equal(onChainCalls, 1);
+});
+
+test("on-chain authority fallback rejects active authorities and mismatched summary identities", async () => {
+  const activeAuthority = new JupiterTokenSafetyChecker({
+    mintSafetyChecker: { checkMint: async () => { throw new Error("MINT_AUTHORITY_NOT_REVOKED"); } },
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A, { audit: { topHoldersPercentage: 20 } })])
+      : response(splRugCheckReport(MINT_A)),
+    rugCheckMinIntervalMs: 0
+  });
+  await activeAuthority.checkMints([MINT_A]);
+  await assert.rejects(activeAuthority.checkMint(MINT_A), /MINT_AUTHORITY_NOT_REVOKED/);
+
+  const mismatchedSummary = new JupiterTokenSafetyChecker({
+    mintSafetyChecker: {
+      checkMint: async () => ({
+        safeForPreflight: true, tokenProgram: SPL_TOKEN_PROGRAM_ID, decimals: 6,
+        mintAuthority: null, freezeAuthority: null
+      })
+    },
+    fetchImpl: async url => {
+      if (url.includes("/tokens/v2/search?")) return response([token(MINT_A, { audit: { topHoldersPercentage: 20 } })]);
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(MINT_B));
+      return response(splRugCheckReport(MINT_A));
+    },
+    rugCheckMinIntervalMs: 0
+  });
+  await mismatchedSummary.checkMints([MINT_A]);
+  await assert.rejects(mismatchedSummary.checkMint(MINT_A), /RUGCHECK_SUMMARY_MINT_MISMATCH/);
 });
