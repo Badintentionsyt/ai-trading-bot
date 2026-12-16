@@ -418,3 +418,25 @@ test("Jupiter order requests abort after the configured network timeout", async 
     fetchImpl: async () => ({})
   }), /JUPITER_HTTP_TIMEOUT_INVALID/);
 });
+
+
+test("Jupiter HTTP timeout remains active while the response body is being parsed", async () => {
+  const executor = new JupiterExecutor({
+    timeoutMs: 5,
+    fetchImpl: async (url, options) => ({
+      ok: true,
+      json: async () => new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("body aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      })
+    })
+  });
+  await assert.rejects(executor.getOrder({
+    inputMint: SOL,
+    outputMint: USDC,
+    amount: "20000000"
+  }), error => error.name === "AbortError");
+});
