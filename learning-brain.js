@@ -110,7 +110,16 @@ function migrateState(state) {
   if (state.version !== 1 && state.version !== 2) {
     throw new Error("PREDATOR_BRAIN_VERSION_UNSUPPORTED");
   }
-  const oldWeights = state.weights && typeof state.weights === "object" ? state.weights : {};
+  if (!Number.isInteger(state.examples) || state.examples < 0 ||
+      !state.weights || typeof state.weights !== "object" ||
+      !LEGACY_FEATURE_KEYS.every(key => Number.isFinite(state.weights[key]) &&
+        Math.abs(state.weights[key]) <= 1) ||
+      !Array.isArray(state.processedOrderIds) ||
+      state.processedOrderIds.some(id => typeof id !== "string" || !id) ||
+      new Set(state.processedOrderIds).size !== state.processedOrderIds.length) {
+    throw new Error("PREDATOR_BRAIN_STATE_INVALID");
+  }
+  const oldWeights = state.weights;
   const weights = Object.fromEntries(FEATURE_KEYS.map(key => [
     key,
     LEGACY_FEATURE_KEYS.includes(key) && Number.isFinite(oldWeights[key]) ? clamp(oldWeights[key], -MAX_WEIGHT, MAX_WEIGHT) : 0
