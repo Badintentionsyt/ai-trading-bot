@@ -150,12 +150,17 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
-function tagDiscoveryFeed(items, source) {
+function tagDiscoveryFeed(items, source, status = "OK", error = null) {
   const feed = Array.isArray(items) ? items : [];
   Object.defineProperty(feed, "source", {
-    value: source,
-    enumerable: false,
-    configurable: true
+    value: source, enumerable: false, configurable: true
+  });
+  Object.defineProperty(feed, "diagnostic", {
+    value: Object.freeze({
+      source, status, count: feed.length,
+      error: error === null ? null : String(error).slice(0, 180)
+    }),
+    enumerable: false, configurable: true
   });
   return feed;
 }
@@ -264,11 +269,11 @@ async function fetchJSON(url, extraHeaders = {}) {
 // =======================================================
 
 async function fetchDiscoveryFeed(name, enabled, url) {
-  if (!enabled) return tagDiscoveryFeed([], name);
+  if (!enabled) return tagDiscoveryFeed([], name, "DISABLED");
 
   try {
     const result = await fetchJSON(url);
-    if (!Array.isArray(result)) return tagDiscoveryFeed([], name);
+    if (!Array.isArray(result)) return tagDiscoveryFeed([], name, "INVALID_RESPONSE", "DISCOVERY_FEED_RESPONSE_NOT_ARRAY");
 
     const tokens = result
       .filter(item =>
@@ -279,13 +284,13 @@ async function fetchDiscoveryFeed(name, enabled, url) {
         address: item.tokenAddress.trim(),
         source: name
       }));
-    return tagDiscoveryFeed(tokens, name);
+    return tagDiscoveryFeed(tokens, name, "OK");
   } catch (error) {
     console.error(
       `Discovery feed ${name} failed:`,
       error.message
     );
-    return tagDiscoveryFeed([], name);
+    return tagDiscoveryFeed([], name, "FAILED", error.message);
   }
 }
 
@@ -349,12 +354,12 @@ function extractJupiterDiscoveryTokens(payload, source) {
 
 async function fetchJupiterDiscoveryFeeds() {
   if (!SETTINGS.useJupiterTokenDiscovery) {
-    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source));
+    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source, "DISABLED"));
   }
   const apiKey = process.env.JUPITER_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim()) {
     console.log("Jupiter Token API discovery skipped: JUPITER_API_KEY is not configured.");
-    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source));
+    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source, "SKIPPED_NO_API_KEY"));
   }
 
   const feeds = [];
@@ -368,10 +373,12 @@ async function fetchJupiterDiscoveryFeeds() {
         JUPITER_TOKENS_API_BASE + endpoint.path,
         { "x-api-key": apiKey.trim() }
       );
-      feeds.push(tagDiscoveryFeed(extractJupiterDiscoveryTokens(payload, endpoint.source), endpoint.source));
+      const items = extractJupiterDiscoveryTokens(payload, endpoint.source);
+      feeds.push(tagDiscoveryFeed(items, endpoint.source, Array.isArray(payload) ? "OK" : "INVALID_RESPONSE",
+        Array.isArray(payload) ? null : "JUPITER_DISCOVERY_RESPONSE_NOT_ARRAY"));
     } catch (error) {
       console.error("Jupiter discovery feed failed:", endpoint.source, error.message);
-      feeds.push(tagDiscoveryFeed([], endpoint.source));
+      feeds.push(tagDiscoveryFeed([], endpoint.source, "FAILED", error.message));
     }
   }
   return feeds;
@@ -383,10 +390,13 @@ async function fetchSearchDiscoveryFeeds() {
       const payload = await fetchJSON(
         `${API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`
       );
-      return tagDiscoveryFeed(extractSolanaSearchTokens(payload, query), "PAIR_SEARCH:" + query);
+      const items = extractSolanaSearchTokens(payload, query);
+      return tagDiscoveryFeed(items, "PAIR_SEARCH:" + query,
+        Array.isArray(payload?.pairs) ? "OK" : "INVALID_RESPONSE",
+        Array.isArray(payload?.pairs) ? null : "PAIR_SEARCH_RESPONSE_INVALID");
     } catch (error) {
       console.error("Pair search discovery failed:", query, error.message);
-      return tagDiscoveryFeed([], "PAIR_SEARCH:" + query);
+      return tagDiscoveryFeed([], "PAIR_SEARCH:" + query, "FAILED", error.message);
     }
   });
   return results;
@@ -395,10 +405,11 @@ async function fetchSearchDiscoveryFeeds() {
 async function fetchTrendingMetaFeed() {
   try {
     const metas = await fetchJSON(`${API_BASE}/metas/trending/v1`);
-    if (!Array.isArray(metas)) return tagDiscoveryFeed([], "TRENDING_META");
+    if (!Array.isArray(metas)) return tagDiscoveryFeed([], "TRENDING_META", "INVALID_RESPONSE", "TRENDING_META_RESPONSE_NOT_ARRAY");
     const selected = metas
       .filter(meta => meta && typeof meta.slug === "string" && meta.slug)
       .slice(0, SETTINGS.maxTrendingMetasToFetch);
+    let failedDetails = 0;
     const results = await mapWithConcurrency(selected, 3, async meta => {
       try {
         const detail = await fetchJSON(
@@ -406,14 +417,17 @@ async function fetchTrendingMetaFeed() {
         );
         return extractSolanaMetaTokens(detail, meta.slug);
       } catch (error) {
+        failedDetails++;
         console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), error.message);
         return [];
       }
     });
-    return tagDiscoveryFeed(results.flat(), "TRENDING_META");
+    return tagDiscoveryFeed(results.flat(), "TRENDING_META",
+      failedDetails ? "PARTIAL" : "OK",
+      failedDetails ? failedDetails + " meta detail request(s) failed" : null);
   } catch (error) {
     console.error("Trending meta discovery failed:", error.message);
-    return [];
+    return tagDiscoveryFeed([], "TRENDING_META", "FAILED", error.message);
   }
 }
 
@@ -549,6 +563,9 @@ async function discoverTokens() {
 
   const watchlist = getManualWatchlist();
   const queues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
+  const discoveryDiagnostics = queues.map(queue => queue.diagnostic || {
+    source: queue.source || "UNKNOWN", status: "UNKNOWN", count: queue.length, error: null
+  });
   const all = queues.flat();
 
   const sourceMap = new Map();
@@ -579,8 +596,10 @@ async function discoverTokens() {
     discoverySources: sourceMap.get(address) || []
   }));
   Object.defineProperty(discovered, "discoveryCoverage", {
-    value: coverage,
-    enumerable: false
+    value: coverage, enumerable: false
+  });
+  Object.defineProperty(discovered, "discoveryDiagnostics", {
+    value: Object.freeze(discoveryDiagnostics), enumerable: false
   });
   return discovered;
 }
@@ -1006,10 +1025,8 @@ function emptyScanResult(discoveryCoverage = null) {
     value: discoveryCoverage,
     enumerable: false
   });
-  Object.defineProperty(empty, "nearMisses", {
-    value: [],
-    enumerable: false
-  });
+  Object.defineProperty(empty, "nearMisses", { value: [], enumerable: false });
+  Object.defineProperty(empty, "discoveryDiagnostics", { value: [], enumerable: false });
   Object.defineProperty(empty, "marketDataCoverage", {
     value: { requestedTokens: 0, batchSize: SETTINGS.batchSize, totalBatches: 0,
       completedBatches: 0, failedBatchCount: 0, failedBatches: [], receivedPairs: 0, complete: true },
@@ -1160,8 +1177,10 @@ async function scanTokens() {
   // so the intelligence engine can study both groups. Preserve discovery
   // diagnostics so the persisted run report shows where coverage came from.
   Object.defineProperty(candidates, "discoveryCoverage", {
-    value: discovered.discoveryCoverage || null,
-    enumerable: false
+    value: discovered.discoveryCoverage || null, enumerable: false
+  });
+  Object.defineProperty(candidates, "discoveryDiagnostics", {
+    value: discovered.discoveryDiagnostics || [], enumerable: false
   });
   Object.defineProperty(candidates, "marketDataCoverage", {
     value: pairs.marketDataCoverage || null,
