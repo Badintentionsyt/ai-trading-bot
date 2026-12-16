@@ -158,3 +158,50 @@ test("selection ranking recalculates quality but never admits an ineligible toke
   assert.deepEqual(ranked.map(token => token.address), ["valid"]);
   assert.ok(ranked[0].selectionBreakdown.total >= 0);
 });
+
+
+test("candidate scores stay finite and bounded across extreme market values", () => {
+  const extremes = [
+    candidate({
+      liquidity: Number.MAX_VALUE,
+      volume24h: Number.MAX_VALUE,
+      transactions24h: Number.MAX_VALUE,
+      buyRatio24h: 1,
+      volumeLiquidityRatio: Number.MAX_VALUE,
+      pairQuality: Number.MAX_VALUE,
+      priceChanges: { fiveMinutes: Number.MAX_VALUE, oneHour: Number.MAX_VALUE, sixHours: Number.MAX_VALUE },
+      activity: {
+        oneHour: { buyRatio: 1, transactions: Number.MAX_VALUE },
+        sixHours: { buyRatio: 1, transactions: Number.MAX_VALUE }
+      }
+    }),
+    candidate({
+      liquidity: 0, volume24h: 0, transactions24h: 0,
+      buyRatio24h: 0, volumeLiquidityRatio: 0, pairQuality: 0,
+      priceChanges: { fiveMinutes: -Number.MAX_VALUE, oneHour: -Number.MAX_VALUE, sixHours: -Number.MAX_VALUE },
+      activity: {
+        oneHour: { buyRatio: 0, transactions: 0 },
+        sixHours: { buyRatio: 0, transactions: 0 }
+      }
+    })
+  ];
+  for (const token of extremes) {
+    const score = calculateScore(token);
+    assert.ok(Number.isFinite(score));
+    assert.ok(score >= 0 && score <= 100);
+  }
+});
+
+test("candidate ranking is deterministic on exact score and liquidity ties", () => {
+  const a = candidate({ address: "mint-b" });
+  const b = candidate({ address: "mint-a" });
+  const first = rankEligibleCandidates([a, b], 2).map(token => token.address);
+  const second = rankEligibleCandidates([b, a], 2).map(token => token.address);
+  assert.deepEqual(first, ["mint-a", "mint-b"]);
+  assert.deepEqual(second, ["mint-a", "mint-b"]);
+});
+
+test("candidate ranking rejects malformed collection and limit inputs", () => {
+  assert.throws(() => rankEligibleCandidates(null), /CANDIDATE_RANKING_INPUT_INVALID/);
+  assert.throws(() => rankEligibleCandidates([candidate()], 0), /CANDIDATE_RANKING_INPUT_INVALID/);
+});
