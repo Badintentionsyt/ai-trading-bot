@@ -96,11 +96,18 @@ class ReadOnlyBalanceChecker {
     // Query both explicitly; web3.js otherwise defaults to the original program,
     // which can incorrectly report zero for a Token-2022 holding.
     const accountResponses = await Promise.all(TOKEN_PROGRAM_IDS.map(programId =>
-      this.connection.getParsedTokenAccountsByOwner(owner, { mint }, programId, "confirmed")
+      this.connection.getParsedTokenAccountsByOwner(owner, { programId }, "confirmed")
     ));
     const accounts = { value: accountResponses.flatMap(response => {
       if (!response || !Array.isArray(response.value)) throw new Error("TOKEN_BALANCE_RESPONSE_INVALID");
-      return response.value;
+      return response.value.filter(account => {
+        const info = account?.account?.data?.parsed?.info;
+        if (!info || typeof info.mint !== "string" || typeof info.owner !== "string") {
+          throw new Error("TOKEN_ACCOUNT_IDENTITY_INVALID");
+        }
+        if (info.owner !== owner.toBase58()) throw new Error("TOKEN_ACCOUNT_OWNER_MISMATCH");
+        return info.mint === mint.toBase58();
+      });
     }) };
     const balance = sumMintTokenAccounts(accounts);
     return { owner: owner.toBase58(), mint: mint.toBase58(), ...balance, readOnly: true };
