@@ -154,6 +154,40 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("\nREJECTIONS:");
   console.log(JSON.stringify(rejected, null, 2));
 
+  const eligibleScores = rankedTokens
+    .filter(token => token?.eligible === true)
+    .map(token => Number(token.score))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const medianScore = eligibleScores.length
+    ? eligibleScores[Math.floor(eligibleScores.length / 2)] : null;
+  const selectionDiagnostics = {
+    candidatesRanked: rankedTokens.length,
+    eligibleBeforePortfolioRisk: eligibleScores.length,
+    rejectedByScanner: rankedTokens.length - eligibleScores.length,
+    scoreRange: eligibleScores.length ? {
+      min: eligibleScores[0],
+      median: medianScore,
+      max: eligibleScores[eligibleScores.length - 1]
+    } : null,
+    topCandidates: rankedTokens.slice(0, 10).map(token => ({
+      mint: token.address || null,
+      symbol: token.symbol || "UNKNOWN",
+      eligible: token.eligible === true,
+      volumeTier: token.volumeTier || "UNKNOWN",
+      score: Number.isFinite(token.score) ? token.score : null,
+      brainScore: Number.isFinite(token.brainScore) ? token.brainScore : null,
+      brainBonus: Number.isFinite(token.brainBonus) ? token.brainBonus : 0,
+      liquidityUsd: Number.isFinite(token.liquidity) ? token.liquidity : null,
+      volume24hUsd: Number.isFinite(token.volume24h) ? token.volume24h : null,
+      transactions24h: Number.isFinite(token.transactions24h) ? token.transactions24h : null,
+      selectionBreakdown: token.selectionBreakdown || null,
+      learningPrediction: Number.isFinite(token.learningPrediction) ? token.learningPrediction : null,
+      learningConfidence: Number.isFinite(token.learningConfidence) ? token.learningConfidence : null,
+      rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : []
+    }))
+  };
+
   return {
     approved,
     rejected,
@@ -162,6 +196,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length,
       exploratory: approved.filter(token => token.volumeTier === "EXPLORATORY").length
     },
+    selectionDiagnostics,
     state,
     intelligence: brain.snapshot(),
     discoveryCoverage: tokens?.discoveryCoverage || null,
@@ -189,8 +224,10 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scanned: scan.approved.length + scan.rejected.length,
       approvedByTier: scan.tierCounts || {
         premium: scan.approved.filter(token => token.volumeTier === "PREMIUM").length,
-        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length
+        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length,
+        exploratory: scan.approved.filter(token => token.volumeTier === "EXPLORATORY").length
       },
+      selectionDiagnostics: scan.selectionDiagnostics || null,
       qualifiedTierRules: {
         minVolume24h: SCANNER_SETTINGS.minQualifiedVolume24h,
         maxVolume24hExclusive: SCANNER_SETTINGS.minVolume24h,
