@@ -5,7 +5,21 @@
 const { PublicKey, Connection } = require("@solana/web3.js");
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const DEFAULT_RPC = "https://public-solana-mainnet.rpcnode.dev";
+// Never silently fall back to a restricted public RPC for token-account reads.
+const DEFAULT_RPC = null;
+
+function resolveRpcUrl({ rpcUrl = process.env.SOLANA_RPC_URL, heliusApiKey = process.env.HELIUS_API_KEY } = {}) {
+  const configuredUrl = typeof rpcUrl === "string" ? rpcUrl.trim() : "";
+  if (configuredUrl) {
+    let parsed;
+    try { parsed = new URL(configuredUrl); } catch { throw new Error("SOLANA_RPC_URL_INVALID"); }
+    if (parsed.protocol !== "https:") throw new Error("SOLANA_RPC_URL_MUST_USE_HTTPS");
+    return configuredUrl;
+  }
+  const key = typeof heliusApiKey === "string" ? heliusApiKey.trim() : "";
+  if (key) return "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(key);
+  throw new Error("SOLANA_RPC_URL_REQUIRED: configure GitHub Actions secret SOLANA_RPC_URL or HELIUS_API_KEY");
+}
 
 function publicKey(value, code) {
   try { return new PublicKey(value); }
@@ -49,8 +63,8 @@ function sumMintTokenAccounts(response) {
 }
 
 class ReadOnlyBalanceChecker {
-  constructor({ rpcUrl = process.env.SOLANA_RPC_URL || DEFAULT_RPC, connection, usdcMint = USDC_MINT } = {}) {
-    this.connection = connection || new Connection(rpcUrl, "confirmed");
+  constructor({ rpcUrl, heliusApiKey = process.env.HELIUS_API_KEY, connection, usdcMint = USDC_MINT } = {}) {
+    this.connection = connection || new Connection(resolveRpcUrl({ rpcUrl, heliusApiKey }), "confirmed");
     this.usdcMint = publicKey(usdcMint, "USDC_MINT_INVALID");
   }
 
@@ -116,5 +130,5 @@ class ReadOnlyBalanceChecker {
 }
 
 module.exports = {
-  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, sumTokenAccounts, sumMintTokenAccounts
+  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts
 };
