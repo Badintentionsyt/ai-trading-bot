@@ -895,9 +895,11 @@ function getPeriodMetrics(pair, period) {
   const valid = ![
     rawVolume, rawBuys, rawSells
   ].some(hasInvalidProviderMetric);
-  const volume = number(rawVolume);
-  const buys = number(rawBuys);
-  const sells = number(rawSells);
+  // Invalid provider values must not leak through JavaScript coercion
+  // (for example, Number(true) === 1). Keep the metrics fail-closed.
+  const volume = hasInvalidProviderMetric(rawVolume) ? 0 : number(rawVolume);
+  const buys = hasInvalidProviderMetric(rawBuys) ? 0 : number(rawBuys);
+  const sells = hasInvalidProviderMetric(rawSells) ? 0 : number(rawSells);
   const transactions = buys + sells;
   const totalsValid = Number.isSafeInteger(transactions) && transactions >= 0;
 
