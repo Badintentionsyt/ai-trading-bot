@@ -98,6 +98,7 @@ test("execution quote rejects excessive or malformed price impact", () => {
     }
   });
   assert.equal(malformed.reason, "EXECUTION_PRICE_IMPACT_INVALID");
+  assert.equal(malformed.rawPriceImpact, "unknown");
 });
 
 test("execution quote check compares output per input and permits fee-adjusted order size", () => {
