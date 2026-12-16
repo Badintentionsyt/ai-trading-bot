@@ -34,7 +34,8 @@ class SwapV2PositionMonitor {
     steadyBandPercent = 2,
     trailingStopActivationPercent = 12,
     trailingStopDrawdownPercent = 8,
-    forceExitAll = false
+    forceExitAll = false,
+    tokenBalanceProvider
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
@@ -78,6 +79,10 @@ class SwapV2PositionMonitor {
     this.trailingStopActivationPercent = trailingStopActivationPercent;
     this.trailingStopDrawdownPercent = trailingStopDrawdownPercent;
     this.confirmation = confirmation;
+    if (tokenBalanceProvider !== undefined && typeof tokenBalanceProvider !== "function") {
+      throw new Error("TOKEN_BALANCE_PROVIDER_INVALID");
+    }
+    this.tokenBalanceProvider = tokenBalanceProvider || null;
   }
 
   async checkPosition(position, nowMs = Date.now()) {
@@ -92,6 +97,26 @@ class SwapV2PositionMonitor {
     }
 
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
+    if (this.tokenBalanceProvider) {
+      const balance = await this.tokenBalanceProvider({
+        walletAddress: this.walletAddress,
+        mint: position.mint
+      });
+      const walletTokenAmount = String(balance?.raw ?? "");
+      if (!/^\d+$/.test(walletTokenAmount)) {
+        throw new Error("POSITION_WALLET_TOKEN_BALANCE_INVALID");
+      }
+      const balanceDiagnostics = {
+        recordedTokenAmount: tokenAmount,
+        walletTokenAmount,
+        tokenDecimals: Number.isInteger(balance?.decimals) ? balance.decimals : null
+      };
+      if (BigInt(walletTokenAmount) < BigInt(tokenAmount)) {
+        const error = new Error("POSITION_TOKEN_BALANCE_MISMATCH");
+        error.balanceDiagnostics = balanceDiagnostics;
+        throw error;
+      }
+    }
     const quote = await this.executor.getOrder({
       inputMint: position.mint,
       outputMint: USDC_MINT,
@@ -268,7 +293,8 @@ class SwapV2PositionMonitor {
           symbol: position.symbol,
           signal: "MARK_UNAVAILABLE",
           execution: "NOT_EXECUTED",
-          error: String(error.message || "POSITION_MONITOR_FAILED").slice(0, 240)
+          error: String(error.message || "POSITION_MONITOR_FAILED").slice(0, 240),
+          ...(error.balanceDiagnostics ? { balanceDiagnostics: error.balanceDiagnostics } : {})
         });
       }
     }
