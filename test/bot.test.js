@@ -2106,3 +2106,85 @@ test("runScanner supports risk managers without optional snapshot or learning-le
   assert.equal(result.state, null);
   assert.equal(result.selectionDiagnostics.scoreRange, null);
 });
+
+
+test("run report safely defaults malformed top-level inputs and preserves a blocked readiness state", () => {
+  const report = buildRunReport({
+    scan: null,
+    preflight: { results: [null, { mode: "UNKNOWN" }] },
+    positionMonitoring: null,
+    liveExecution: { results: [null, { status: 4 }] },
+    state: null,
+    pendingReconciliation: { unresolved: 1 }
+  });
+  assert.equal(report.scan.scanned, 0);
+  assert.equal(report.preflight.results[0].mode, "UNKNOWN");
+  assert.equal(report.positions.warning, "POSITION_MONITOR_NOT_RUN");
+  assert.equal(report.safety.transactionsSubmitted, false);
+  assert.deepEqual(report.readiness.blockers, ["MARKET_DATA_INCOMPLETE", "PENDING_ORDER_RECONCILIATION"]);
+});
+
+test("run report classifies all discovery status families and rejects malformed diagnostics", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [], rejected: [],
+      discoveryDiagnostics: [
+        { status: "FAILED" }, { status: "INVALID_RESPONSE" },
+        { status: "PARTIAL" }, { status: "SKIPPED_NO_API_KEY" },
+        { status: "DISABLED" }, null, { status: 9 }
+      ],
+      marketDataCoverage: { complete: true, failedBatchCount: -1 },
+      selectionDiagnostics: { invalidMarketMetricCandidates: Number.MAX_SAFE_INTEGER + 1 }
+    },
+    preflight: { results: [] }, state: { oldestPendingEntryAgeSeconds: -1 }
+  });
+  assert.equal(report.dataQuality.discoverySourcesReported, 7);
+  assert.equal(report.dataQuality.failedDiscoverySources, 1);
+  assert.equal(report.dataQuality.invalidDiscoverySources, 1);
+  assert.equal(report.dataQuality.partialDiscoverySources, 1);
+  assert.equal(report.dataQuality.skippedDiscoverySources, 2);
+  assert.equal(report.dataQuality.marketDataFailedBatches, null);
+  assert.equal(report.dataQuality.invalidMarketMetricCandidates, null);
+  assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, null);
+});
+
+test("run report falls back to observed tier counts and bounds near-miss diagnostics", () => {
+  const nearMisses = Array.from({ length: 25 }, (_, index) => ({ symbol: "N" + index }));
+  const report = buildRunReport({
+    scan: {
+      approved: [
+        { volumeTier: "PREMIUM" }, { volumeTier: "PREMIUM" },
+        { volumeTier: "QUALIFIED" }, { volumeTier: "EXPLORATORY" }
+      ],
+      rejected: [{ reason: "LOW_LIQUIDITY, LOW_VOLUME" }, {}, null],
+      tierCounts: { premium: -1, qualified: "2", exploratory: 0 },
+      nearMisses,
+      marketDataCoverage: { complete: true }
+    },
+    preflight: { results: [] }, state: {}
+  });
+  assert.deepEqual(report.scan.approvedByTier, { premium: 2, qualified: 1, exploratory: 0 });
+  assert.deepEqual(report.scan.rejectionReasonCounts, [
+    ["UNKNOWN_REJECTION", 2], ["LOW_LIQUIDITY", 1], ["LOW_VOLUME", 1]
+  ]);
+  assert.equal(report.scan.nearMisses.length, 20);
+});
+
+test("run report excludes absent, blank and non-finite PnL while retaining numeric strings", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: { results: [] },
+    state: {
+      recentClosedTrades: [
+        { realizedPnlUsd: "2.5" }, { realizedPnlUsd: "-1" },
+        { realizedPnlUsd: null }, { realizedPnlUsd: "" },
+        { realizedPnlUsd: "not-number" }, { realizedPnlUsd: Infinity }
+      ]
+    }
+  });
+  assert.equal(report.performance.recentClosedTradeSampleSize, 6);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 4);
+  assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 1.5);
+});

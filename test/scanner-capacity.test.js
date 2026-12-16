@@ -1779,3 +1779,47 @@ test("scanTokens reports discovered tokens with no usable pair without inventing
   assert.deepEqual(result[0].rejectionReasons, ["NO_VALID_SOLANA_PAIR"]);
   assert.equal(result.marketDataCoverage, null);
 });
+
+
+test("disabled discovery feeds return an explicit diagnostic without making a request", async () => {
+  let requests = 0;
+  await withFetch(async () => { requests++; throw new Error("NETWORK_MUST_NOT_BE_CALLED"); }, async () => {
+    const feed = await fetchDiscoveryFeed("DISABLED_FEED", false, "https://unit.test/disabled");
+    assert.deepEqual(feed, []);
+    assert.equal(feed.diagnostic.status, "DISABLED");
+    assert.equal(feed.diagnostic.rawCount, 0);
+  });
+  assert.equal(requests, 0);
+});
+
+test("discovery feed rejects non-array provider payloads with a stable diagnostic", async () => {
+  await withFetch(async () => ({
+    ok: true, status: 200, json: async () => ({ tokens: [{ chainId: "solana", tokenAddress: validMint }] })
+  }), async () => {
+    const feed = await fetchDiscoveryFeed("MALFORMED_FEED", true, "https://unit.test/malformed");
+    assert.deepEqual(feed, []);
+    assert.equal(feed.diagnostic.status, "INVALID_RESPONSE");
+    assert.equal(feed.diagnostic.error, "DISCOVERY_FEED_RESPONSE_NOT_ARRAY");
+  });
+});
+
+test("trending meta extraction filters wrong chains, malformed addresses and duplicate mints", () => {
+  assert.deepEqual(extractSolanaMetaTokens(null, "meta"), []);
+  const extracted = extractSolanaMetaTokens({ pairs: [
+    { chainId: "ethereum", baseToken: { address: validMint } },
+    { chainId: "solana", baseToken: { address: " " } },
+    { chainId: "solana", baseToken: { address: " " + validMint + " " } },
+    { chainId: "solana", baseToken: { address: validMint } },
+    null
+  ] }, "trend");
+  assert.deepEqual(extracted, [{ address: validMint, source: "TRENDING_META:trend" }]);
+});
+
+test("best-pair selection safely handles malformed collections and falls back only to a valid low-liquidity pair", () => {
+  assert.equal(selectBestPair(null), null);
+  assert.equal(selectBestPair([null, {}, { chainId: "ethereum" }]), null);
+  const lowLiquidity = makePair(validMint, { liquidity: { usd: SETTINGS.minLiquidity - 1 } });
+  assert.equal(selectBestPair([lowLiquidity]), lowLiquidity);
+  const deepPair = makePair(secondMint, { liquidity: { usd: SETTINGS.minLiquidity + 1 } });
+  assert.equal(selectBestPair([lowLiquidity, deepPair]), deepPair);
+});
