@@ -256,3 +256,97 @@ test("position monitor fails closed on malformed quote bindings and invalid posi
   });
   await assert.rejects(f.monitor.checkPosition(f.position), /POSITION_MARK_QUOTE_MISMATCH/);
 });
+
+
+test("does not submit a sell when the sell quote has a missing or malformed request ID", async () => {
+  for (const requestId of [undefined, "", 7]) {
+    const f = setup();
+    f.monitor.executor.getOrder = async request => ({
+      request,
+      response: {
+        inputMint: request.inputMint,
+        outputMint: request.outputMint,
+        inAmount: request.amount,
+        outAmount: "17000000",
+        transaction: request.taker ? "unsigned-placeholder" : null,
+        ...(requestId === undefined ? {} : { requestId })
+      }
+    });
+    await assert.rejects(f.monitor.checkPosition(f.position), /SWAP_V2_SELL_ORDER_MISMATCH/);
+    assert.equal(f.state.pending.length, 0);
+    assert.equal(f.state.closed.length, 0);
+  }
+});
+
+test("does not execute a sell when persisting the exit-pending reservation fails", async () => {
+  const f = setup();
+  let executeCalls = 0;
+  f.monitor.executor.executeOrder = async () => {
+    executeCalls += 1;
+    throw new Error("must not execute");
+  };
+  f.monitor.riskManager.markExitPending = async () => {
+    throw new Error("reservation persistence failed");
+  };
+  await assert.rejects(f.monitor.checkPosition(f.position), /reservation persistence failed/);
+  assert.equal(executeCalls, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("keeps an ambiguous exit locked when ledger close persistence fails after a confirmed fill", async () => {
+  const f = setup();
+  f.monitor.riskManager.recordClose = async () => {
+    throw new Error("close ledger write failed");
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.requestId, "sell-request-1");
+  assert.match(result.reason, /close ledger write failed/);
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("continues monitoring other positions when one position mark is stale or unavailable", async () => {
+  const f = setup();
+  const second = {
+    ...f.position,
+    mint: "So11111111111111111111111111111111111111112",
+    symbol: "SECOND"
+  };
+  f.monitor.riskManager.getPositions = async () => [f.position, second];
+  let count = 0;
+  f.monitor.executor.getOrder = async request => {
+    count += 1;
+    if (count === 1) throw new Error("stale mark quote");
+    return {
+      request,
+      response: {
+        inputMint: request.inputMint,
+        outputMint: request.outputMint,
+        inAmount: request.amount,
+        outAmount: "27000000",
+        transaction: null,
+        requestId: "second-mark"
+      }
+    };
+  };
+  const report = await f.monitor.monitorAll();
+  assert.equal(report.checked, 2);
+  assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
+  assert.equal(report.results[1].signal, "TAKE_PROFIT");
+  assert.equal(report.results[1].execution, "NOT_EXECUTED");
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("does not clear an exit lock when clearing a definitive failure itself fails", async () => {
+  const error = new Error("definitive failure");
+  error.code = "JUPITER_EXECUTION_FAILED";
+  error.definitive = true;
+  const f = setup({ executeError: error });
+  f.monitor.riskManager.clearExitPending = async () => {
+    throw new Error("exit lock clear persistence failed");
+  };
+  await assert.rejects(f.monitor.checkPosition(f.position), /exit lock clear persistence failed/);
+  assert.equal(f.state.closed.length, 0);
+});
