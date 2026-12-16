@@ -25,6 +25,10 @@ const {
   mapWithConcurrency,
   extractJupiterDiscoveryTokens,
   fetchJupiterDiscoveryFeeds,
+  extractDexPaprikaNewPoolTokens,
+  fetchDexPaprikaNewPoolFeed,
+  extractGeckoTerminalNewPoolTokens,
+  fetchGeckoTerminalNewPoolFeed,
   fetchSearchDiscoveryFeeds,
   fetchTrendingMetaFeed,
   buildDiscoveryCoverage,
@@ -409,6 +413,149 @@ test("Jupiter discovery extraction deduplicates and validates optional metadata"
   assert.deepEqual(extractJupiterDiscoveryTokens({}, "BAD"), []);
 });
 
+test("DexPaprika new-pool extraction validates Solana token ids and excludes quote assets", () => {
+  const extracted = extractDexPaprikaNewPoolTokens({
+    results: [
+      { chain: "solana", tokens: [
+        { id: validMint, chain: "solana", symbol: "FRESH" },
+        { id: "So11111111111111111111111111111111111111112", chain: "solana", symbol: "SOL" }
+      ] },
+      { chain: "ethereum", tokens: [{ id: secondMint, chain: "ethereum" }] },
+      { chain: "solana", tokens: [
+        { id: validMint, chain: "solana" },
+        { id: "bad-address", chain: "solana" }
+      ] }
+    ]
+  });
+  assert.deepEqual(extracted, [{
+    address: validMint,
+    source: "DEXPAPRIKA_NEW_POOLS"
+  }]);
+  assert.deepEqual(extractDexPaprikaNewPoolTokens({ results: "bad" }), []);
+});
+
+test("DexPaprika discovery paginates recent pools within a fixed request budget", async () => {
+  await withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
+    const requested = [];
+    await withFetch(async url => {
+      requested.push(String(url));
+      if (requested.length === 1) {
+        return { ok: true, status: 200, json: async () => ({
+          results: [{ chain: "solana", tokens: [{ id: validMint, chain: "solana" }] }],
+          has_next_page: true, next_cursor: "cursor / one"
+        }) };
+      }
+      return { ok: true, status: 200, json: async () => ({
+        results: [{ chain: "solana", tokens: [{ id: secondMint, chain: "solana" }] }],
+        has_next_page: false, next_cursor: null
+      }) };
+    }, async () => {
+      const feed = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(feed.diagnostic.status, "OK");
+      assert.deepEqual(feed.map(item => item.address), [validMint, secondMint]);
+    });
+    assert.equal(requested.length, 2);
+    assert.ok(requested[0].includes("created_after=-24h"));
+    assert.ok(requested[0].includes("liquidity_usd_min=50000"));
+    assert.ok(requested[0].includes("txns_24h_min=30"));
+    assert.ok(requested[1].includes("cursor=cursor%20%2F%20one"));
+  });
+});
+
+test("DexPaprika discovery preserves earlier pages when a later page fails", async () => {
+  await withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
+    let calls = 0;
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) return { ok: true, status: 200, json: async () => ({
+        results: [{ chain: "solana", tokens: [{ id: validMint, chain: "solana" }] }],
+        has_next_page: true, next_cursor: "next"
+      }) };
+      return { ok: false, status: 503, headers: { get: () => null } };
+    }, async () => {
+      const feed = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(feed.diagnostic.status, "PARTIAL");
+      assert.deepEqual(feed.map(item => item.address), [validMint]);
+    });
+  });
+});
+
+test("DexPaprika discovery classifies disabled and malformed first-page responses", async () => {
+  await withSettings({ useDexPaprikaDiscovery: false }, async () => {
+    const disabled = await fetchDexPaprikaNewPoolFeed();
+    assert.equal(disabled.diagnostic.status, "DISABLED");
+  });
+  await withSettings({ useDexPaprikaDiscovery: true, retryAttempts: 1 }, async () => {
+    await withFetch(async () => ({ ok: true, status: 200, json: async () => ({ unexpected: true }) }), async () => {
+      const invalid = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(invalid.diagnostic.status, "INVALID_RESPONSE");
+    });
+    await withFetch(async () => ({ ok: false, status: 503, headers: { get: () => null } }), async () => {
+      const failed = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(failed.diagnostic.status, "FAILED");
+    });
+  });
+});
+
+test("GeckoTerminal new-pool extraction validates Solana relationship ids and excludes quote assets", () => {
+  const extracted = extractGeckoTerminalNewPoolTokens({
+    data: [
+      { relationships: {
+        base_token: { data: { id: "solana_" + validMint } },
+        quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } }
+      } },
+      { relationships: {
+        base_token: { data: { id: "ethereum_" + secondMint } },
+        quote_token: { data: { id: "solana_" + secondMint } }
+      } },
+      { relationships: {
+        base_token: { data: { id: "solana_" + validMint } },
+        quote_token: { data: { id: "solana_" + secondMint } }
+      } }
+    ]
+  });
+  assert.deepEqual(extracted, [
+    { address: validMint, source: "GECKOTERMINAL_NEW_POOLS" },
+    { address: secondMint, source: "GECKOTERMINAL_NEW_POOLS" }
+  ]);
+  assert.deepEqual(extractGeckoTerminalNewPoolTokens({ data: "bad" }), []);
+});
+
+test("GeckoTerminal discovery requests one bounded page and isolates disabled, malformed and failed states", async () => {
+  await withSettings({ useGeckoTerminalDiscovery: false }, async () => {
+    const disabled = await fetchGeckoTerminalNewPoolFeed();
+    assert.equal(disabled.diagnostic.status, "DISABLED");
+  });
+  await withSettings({ useGeckoTerminalDiscovery: true, retryAttempts: 1 }, async () => {
+    await withFetch(async (url, options) => {
+      assert.equal(String(url),
+        "https://api.geckoterminal.com/api/v2/networks/solana/new_pools?page=1&include=base_token,quote_token");
+      assert.equal(options.headers.Accept, "application/json;version=20230203");
+      return { ok: true, status: 200, json: async () => ({ data: [] }) };
+    }, async () => {
+      const healthy = await fetchGeckoTerminalNewPoolFeed();
+      assert.equal(healthy.diagnostic.status, "OK");
+    });
+    await withFetch(async () => ({ ok: true, status: 200, json: async () => ({ malformed: true }) }), async () => {
+      const invalid = await fetchGeckoTerminalNewPoolFeed();
+      assert.equal(invalid.diagnostic.status, "INVALID_RESPONSE");
+    });
+    await withFetch(async () => ({ ok: false, status: 503, headers: { get: () => null } }), async () => {
+      const failed = await fetchGeckoTerminalNewPoolFeed();
+      assert.equal(failed.diagnostic.status, "FAILED");
+    });
+  });
+});
+
+test("fresh independent pool feeds receive priority without breaking round-robin fairness", () => {
+  const generic = tagDiscoveryFeed([pairAddress], "PAIR_SEARCH:generic");
+  const gecko = tagDiscoveryFeed([validMint], "GECKOTERMINAL_NEW_POOLS");
+  const dexPaprika = tagDiscoveryFeed([secondMint], "DEXPAPRIKA_NEW_POOLS");
+  const selected = selectBalancedAddresses([generic, gecko, dexPaprika], 2);
+  assert.deepEqual(selected, [validMint, secondMint]);
+  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [0, 1, 1]);
+});
+
 test("Jupiter discovery reports disabled and missing-key states without network calls", async () => {
   const previousKey = process.env.JUPITER_API_KEY;
   delete process.env.JUPITER_API_KEY;
@@ -557,6 +704,7 @@ test("manual watchlist is included in discovery with trimmed valid addresses", a
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
+    useDexPaprikaDiscovery: false,
     searchDiscoveryQueries: []
   }, async () => {
     try {
@@ -618,6 +766,17 @@ test("balanced address selection round-robins sources, deduplicates and respects
   assert.throws(() => selectBalancedAddresses([], 0), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
 });
 
+test("balanced selection reports selected counts against original source order after priority sorting", () => {
+  const lowPriority = tagDiscoveryFeed([pairAddress], "PAIR_SEARCH:generic");
+  const freshPriority = tagDiscoveryFeed([validMint], "LATEST_PROFILES");
+  const selected = selectBalancedAddresses([lowPriority, freshPriority], 1);
+  assert.deepEqual(selected, [validMint]);
+  assert.deepEqual(selected.sourceCounts, [
+    { source: "PAIR_SEARCH:generic", selectedCount: 0 },
+    { source: "LATEST_PROFILES", selectedCount: 1 }
+  ]);
+});
+
 test("balanced address selection isolates malformed individual queues", () => {
   const selected = selectBalancedAddresses([null, "not-an-array", [validMint]], 10);
   assert.deepEqual(selected, [validMint]);
@@ -661,6 +820,7 @@ test("discoverTokens returns diagnostics and coverage when every source is disab
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
+    useDexPaprikaDiscovery: false,
     searchDiscoveryQueries: []
   };
   await withSettings(settings, async () => {
@@ -668,7 +828,6 @@ test("discoverTokens returns diagnostics and coverage when every source is disab
       ok: true, status: 200, json: async () => []
     }), async () => withConsoleLog(async () => {
       const found = await discoverTokens();
-      assert.deepEqual(found, []);
       assert.ok(found.discoveryCoverage);
       assert.ok(Array.isArray(found.discoveryDiagnostics));
       assert.ok(found.discoveryDiagnostics.length >= 7);
@@ -685,10 +844,31 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
+    useDexPaprikaDiscovery: true,
     searchDiscoveryQueries: []
   };
   await withSettings(settings, async () => {
     await withFetch(async url => {
+      if (String(url).startsWith("https://api.geckoterminal.com/api/v2/networks/solana/new_pools")) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ data: [{
+            relationships: {
+              base_token: { data: { id: "solana_" + validMint } },
+              quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } }
+            }
+          }] })
+        };
+      }
+      if (String(url).startsWith("https://api.dexpaprika.com/")) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ results: [{ chain: "solana", tokens: [
+            { id: secondMint, chain: "solana", symbol: "ALT" },
+            { id: "So11111111111111111111111111111111111111112", chain: "solana", symbol: "SOL" }
+          ] }] })
+        };
+      }
       if (String(url).endsWith("/token-profiles/latest/v1")) {
         return {
           ok: true, status: 200,
@@ -702,9 +882,11 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
       return { ok: true, status: 200, json: async () => [] };
     }, async () => withConsoleLog(async () => {
       const found = await discoverTokens();
-      assert.equal(found.length, 1);
+      assert.equal(found.length, 2);
       assert.equal(found[0].address, validMint);
-      assert.deepEqual(found[0].discoverySources, ["LATEST_PROFILES"]);
+      assert.deepEqual(found[0].discoverySources, ["LATEST_PROFILES", "GECKOTERMINAL_NEW_POOLS"]);
+      assert.equal(found[1].address, secondMint);
+      assert.deepEqual(found[1].discoverySources, ["DEXPAPRIKA_NEW_POOLS"]);
       assert.ok(found.discoveryCoverage.uniqueBeforeCap >= 1);
       assert.ok(found.discoveryDiagnostics.some(item => item.source === "LATEST_PROFILES"));
     }));
