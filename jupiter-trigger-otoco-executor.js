@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const { VersionedTransaction } = require("@solana/web3.js");
 const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
+const { validateOtocoDepositCraftResponse } = require("./jupiter-trigger-deposit");
 
 const LIVE_CONFIRMATION = "I_APPROVE_THIS_EXACT_PREDATOR_X_OTOCO_ORDER";
 const ALLOWED_DEPOSIT_PROGRAMS = new Set([
@@ -66,27 +67,15 @@ function validatePlan(plan, walletAddress) {
 }
 
 function validateDepositTransaction(deposit, vault, walletAddress, plan) {
-  if (!deposit || typeof deposit !== "object" ||
-      typeof deposit.requestId !== "string" || !deposit.requestId ||
-      typeof deposit.transaction !== "string" || !deposit.transaction) {
-    throw new Error("OTOCO_DEPOSIT_DRAFT_INVALID");
-  }
-  if (deposit.receiverAddress !== vault.vaultPubkey ||
-      deposit.mint !== plan.deposit.inputMint ||
-      String(deposit.amount) !== plan.deposit.amount ||
-      deposit.tokenDecimals !== 6 ||
-      typeof deposit.inputTokenAccount !== "string" ||
-      typeof deposit.outputTokenAccount !== "string") {
-    throw new Error("OTOCO_DEPOSIT_DETAILS_MISMATCH");
-  }
+  const validated = validateOtocoDepositCraftResponse(deposit, {
+    walletAddress,
+    vaultAddress: vault.vaultPubkey,
+    inputMint: plan.deposit.inputMint,
+    amountRaw: plan.deposit.amount
+  });
 
-  const transaction = VersionedTransaction.deserialize(
-    Buffer.from(deposit.transaction, "base64")
-  );
+  const transaction = validated.transaction;
   const message = transaction.message;
-  const payer = message.staticAccountKeys?.[0]?.toBase58?.();
-  if (payer !== walletAddress) throw new Error("OTOCO_DEPOSIT_FEE_PAYER_MISMATCH");
-
   const compiled = message.compiledInstructions || [];
   if (!compiled.length) throw new Error("OTOCO_DEPOSIT_HAS_NO_INSTRUCTIONS");
   for (const instruction of compiled) {
