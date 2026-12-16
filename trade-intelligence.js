@@ -84,30 +84,45 @@ function buildConversionFunnel({ scan = {}, preflight = {}, liveExecution = {} }
   const preflightResults = Array.isArray(preflight.results) ? preflight.results : [];
   const liveResults = Array.isArray(liveExecution.results) ? liveExecution.results : [];
   const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED").length;
-  const count = (value, fallback = null) =>
-    Number.isSafeInteger(value) && value >= 0 ? value : fallback;
-  const discovered = count(coverage.requestedTokens, null);
-  const evaluated = count(selection.candidatesRanked, null);
-  const eligible = count(selection.eligibleBeforePortfolioRisk, null);
+  const discovered = Number.isSafeInteger(coverage.requestedTokens) && coverage.requestedTokens >= 0 ? coverage.requestedTokens : null;
+  const evaluated = Number.isSafeInteger(selection.candidatesRanked) && selection.candidatesRanked >= 0 ? selection.candidatesRanked : null;
+  const eligible = Number.isSafeInteger(selection.eligibleBeforePortfolioRisk) && selection.eligibleBeforePortfolioRisk >= 0 ? selection.eligibleBeforePortfolioRisk : null;
   const preflightPassed = preflightResults.filter(item => item?.mode === "QUOTE_ONLY").length;
-  const stages = [
-    { stage: "market_data_requested", count: discovered },
-    { stage: "candidates_evaluated", count: evaluated },
-    { stage: "scanner_eligible", count: eligible },
-    { stage: "portfolio_approved", count: approved },
-    { stage: "quote_preflight_passed", count: preflightPassed },
-    { stage: "live_buy_confirmed", count: confirmed }
-  ];
+  const preflightRejected = preflightResults.filter(item => item?.mode === "REJECTED").length;
+  const executionAttempted = liveResults.filter(item => item?.executionAttempted === true ||
+    ["SWAP_V2_BUY_CONFIRMED","BUY_SUBMISSION_UNKNOWN_HOLD","BUY_CONFIRMED_FAILED","BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED"].includes(item?.status)).length;
+  const executionBlocked = liveResults.filter(item => ["BUY_NOT_SUBMITTED","EXISTING_RESERVATION_HOLD"].includes(item?.status)).length;
+  const executionFailed = liveResults.filter(item => /FAILED|UNKNOWN_HOLD/.test(String(item?.status || ""))).length;
+  const stage = (name, value) => ({ stage: name, count: value });
   return {
-    stages,
+    stages: [
+      stage("market_data_requested", discovered), stage("candidates_evaluated", evaluated),
+      stage("scanner_eligible", eligible), stage("portfolio_approved", approved),
+      stage("quote_preflight_passed", preflightPassed), stage("quote_preflight_rejected", preflightRejected),
+      stage("live_execution_attempted", executionAttempted),
+      stage("live_execution_blocked_before_submission", executionBlocked),
+      stage("live_execution_failed_or_ambiguous", executionFailed), stage("live_buy_confirmed", confirmed)
+    ],
+    counts: { discovered, evaluated, eligible, portfolioApproved: approved, preflightPassed,
+      preflightRejected, executionAttempted, executionBlocked, executionFailedOrAmbiguous: executionFailed, confirmed },
     conversionRates: {
       evaluatedFromMarketData: ratio(evaluated, discovered),
       eligibleFromEvaluated: ratio(eligible, evaluated),
       approvedFromEligible: ratio(approved, eligible),
       preflightPassedFromApproved: ratio(preflightPassed, approved),
+      executionAttemptedFromPreflightPassed: ratio(executionAttempted, preflightPassed),
+      confirmedFromExecutionAttempted: ratio(confirmed, executionAttempted),
       confirmedFromPreflightPassed: ratio(confirmed, preflightPassed)
     },
-    note: "Counts are stage-specific; null means the upstream source did not report a trustworthy denominator. A quote approval is not a confirmed fill."
+    diagnostic: {
+      noCandidates: discovered === 0 || evaluated === 0,
+      noScannerEligibleCandidates: evaluated !== null && eligible === 0,
+      noPortfolioApprovals: eligible !== null && approved === 0,
+      noPreflightPasses: approved > 0 && preflightPassed === 0,
+      noExecutionAttempts: preflightPassed > 0 && executionAttempted === 0,
+      noConfirmedFills: executionAttempted > 0 && confirmed === 0
+    },
+    note: "Stage counts are observational and do not change eligibility, risk limits, or execution decisions. Null means the upstream source did not report a trustworthy denominator; a quote approval is not a confirmed fill."
   };
 }
 
@@ -136,9 +151,101 @@ function evaluateTrailingExit({
   };
 }
 
+
+function analyzeMarketDataCoverage(coverage = {}) {
+  if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) {
+    return { status: "UNKNOWN", complete: false, integrity: "UNVERIFIED", ratios: {}, anomalies: ["COVERAGE_RECORD_MISSING"] };
+  }
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const requested = count(coverage.requestedTokens), received = count(coverage.receivedPairs);
+  const matched = count(coverage.matchedTokens), unresolved = count(coverage.unresolvedTokens);
+  const noPair = count(coverage.noPairTokens);
+  const fallbackRequested = count(coverage.fallbackRequested ?? coverage.fallbackCheckedTokens);
+  const fallbackResolved = count(coverage.fallbackResolved ?? coverage.fallbackResolvedTokens);
+  const fallbackPending = count(coverage.fallbackPendingCount), fallbackFailed = count(coverage.fallbackFailedCount);
+  const failedBatches = count(coverage.failedBatchCount), recoveredBatches = count(coverage.recoveredBatchCount);
+  const anomalies = [];
+  if (requested !== null && received !== null && received > requested * 20) anomalies.push("PAIR_COUNT_OUTLIER");
+  if (requested !== null && matched !== null && matched > requested) anomalies.push("MATCHED_EXCEEDS_REQUESTED");
+  if (requested !== null && matched !== null && unresolved !== null && noPair !== null &&
+      matched + unresolved + noPair !== requested) anomalies.push("REQUESTED_MINT_ACCOUNTING_MISMATCH");
+  if (fallbackRequested !== null && fallbackResolved !== null && fallbackResolved > fallbackRequested) anomalies.push("FALLBACK_RESOLVED_EXCEEDS_REQUESTED");
+  const ratio = (n, d) => n !== null && d !== null && d > 0 ? Number((n / d).toFixed(4)) : null;
+  const complete = coverage.complete === true && anomalies.length === 0 &&
+    (unresolved === null || unresolved === 0) && (fallbackPending === null || fallbackPending === 0) &&
+    (fallbackFailed === null || fallbackFailed === 0);
+  const status = !complete ? "INCOMPLETE" : (failedBatches > 0 || (recoveredBatches || 0) > 0 ? "COMPLETE_WITH_RECOVERY" : "COMPLETE");
+  return {
+    status, complete, integrity: anomalies.length ? "ANOMALOUS" : "CONSISTENT",
+    requestedTokens: requested, receivedPairs: received, matchedTokens: matched, noPairTokens: noPair, unresolvedTokens: unresolved,
+    failedBatches, recoveredBatches, fallbackRequested, fallbackResolved, fallbackPending, fallbackFailed,
+    malformedPairCount: count(coverage.malformedPairCount),
+    ratios: { pairRowsPerRequestedToken: ratio(received, requested),
+      matchedFromRequested: ratio(matched, requested), fallbackResolution: ratio(fallbackResolved, fallbackRequested) },
+    anomalies
+  };
+}
+
+function analyzeLiveExecutionHealth(liveExecution = {}) {
+  const execution = liveExecution && typeof liveExecution === "object" && !Array.isArray(liveExecution)
+    ? liveExecution : {};
+  const results = Array.isArray(execution.results) ? execution.results.filter(item =>
+    item && typeof item === "object" && !Array.isArray(item)) : [];
+  const statuses = results.map(item => typeof item.status === "string" ? item.status.trim() : "")
+    .filter(Boolean);
+  const confirmed = statuses.filter(status => status === "SWAP_V2_BUY_CONFIRMED" || status === "SWAP_V2_SELL_CONFIRMED").length;
+  const failed = statuses.filter(status => /FAILED/.test(status)).length;
+  const ambiguous = statuses.filter(status => /UNKNOWN|AMBIGUOUS/.test(status)).length;
+  const pending = statuses.filter(status => /PENDING|SUBMITTED/.test(status)).length;
+  const slippage = results.map(item => item.executionSlippagePercent)
+    .filter(value => Number.isFinite(value) && value >= 0);
+  const latency = results.map(item => item.latencyMs ?? item.executionDurationMs ?? item.confirmationLatencyMs)
+    .filter(value => Number.isFinite(value) && value >= 0);
+  const providerStats = type => {
+    const samples = results.map(item => item[type + "Telemetry"]).filter(item => item && typeof item === "object" && !Array.isArray(item));
+    const durations = samples.map(item => item.durationMs).filter(value => Number.isFinite(value) && value >= 0);
+    const statuses = samples.map(item => item.httpStatus).filter(value => Number.isInteger(value) && value >= 100 && value <= 599);
+    return { samples: samples.length,
+      averageLatencyMs: durations.length ? Number((durations.reduce((sum, value) => sum + value, 0) / durations.length).toFixed(2)) : null,
+      failedHttpResponses: statuses.filter(status => status >= 400).length,
+      httpStatusCounts: statuses.reduce((counts, status) => { const key = String(status); counts[key] = (counts[key] || 0) + 1; return counts; }, {}) };
+  };
+  const average = values => values.length
+    ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4)) : null;
+  const submitted = Number.isSafeInteger(execution.submitted) && execution.submitted >= 0
+    ? execution.submitted : null;
+  const submissionEvidence = (submitted || 0) > 0 || confirmed + failed + ambiguous + pending > 0;
+  const state = ambiguous > 0 ? "DEGRADED_AMBIGUOUS_OUTCOMES"
+    : failed > 0 ? "DEGRADED_FAILURES"
+    : pending > 0 ? "AWAITING_CONFIRMATION"
+    : confirmed > 0 ? "HEALTHY_CONFIRMED_ACTIVITY"
+    : submissionEvidence ? "SUBMISSION_REPORTED_WITHOUT_RESULT"
+    : "NO_EXECUTION_ACTIVITY";
+  return {
+    state,
+    resultCount: results.length,
+    submitted,
+    confirmed,
+    failed,
+    ambiguous,
+    pending,
+    submissionEvidence,
+    measuredSlippageSamples: slippage.length,
+    averageSlippagePercent: average(slippage),
+    worstSlippagePercent: slippage.length ? Number(Math.max(...slippage).toFixed(4)) : null,
+    measuredLatencySamples: latency.length,
+    averageLatencyMs: average(latency),
+    worstLatencyMs: latency.length ? Math.max(...latency) : null,
+    providerTelemetry: { quote: providerStats("quote"), execute: providerStats("execution") },
+    retryPolicy: "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION"
+  };
+}
+
 module.exports = {
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
+  analyzeMarketDataCoverage,
+  analyzeLiveExecutionHealth,
   evaluateTrailingExit
 };

@@ -21,6 +21,20 @@ function stableRejectionSignature(token) {
     .join("|");
 }
 
+function fallbackPriority(token) {
+  const metadata = token?.jupiterMetadata && typeof token.jupiterMetadata === "object"
+    ? token.jupiterMetadata : {};
+  const verified = metadata.isVerified === true ? 1_000 : 0;
+  const organicScore = Number.isFinite(metadata.organicScore)
+    ? Math.max(0, Math.min(100, metadata.organicScore)) * 4 : 0;
+  const holderCount = Number.isSafeInteger(metadata.holderCount) && metadata.holderCount >= 0
+    ? Math.min(100_000, metadata.holderCount) / 100 : 0;
+  const sourceCount = Array.isArray(token?.discoverySources)
+    ? Math.min(20, new Set(token.discoverySources.filter(value => typeof value === "string")).size) * 25
+    : 0;
+  return verified + organicScore + holderCount + sourceCount;
+}
+
 function marketSnapshot(token, now) {
   return {
     at: now,
@@ -101,9 +115,15 @@ class MarketMemory {
       if (!unresolved.length || limit === 0) return [];
       const count = Math.min(limit, unresolved.length);
       const start = this.state.fallbackCursor % unresolved.length;
+      // Rank by explicit metadata, then rotate through that ranked order.
+      // This prioritizes stronger candidates without starving lower-ranked
+      // unresolved mints across repeated bounded recovery passes.
+      const ranked = unresolved
+        .map((token, index) => ({ token, index, priority: fallbackPriority(token) }))
+        .sort((a, b) => b.priority - a.priority || a.index - b.index);
       const selected = Array.from({ length: count }, (_, offset) =>
-        unresolved[(start + offset) % unresolved.length]);
-      this.state.fallbackCursor = (start + count) % unresolved.length;
+        ranked[(start + offset) % ranked.length].token);
+      this.state.fallbackCursor = (start + count) % ranked.length;
       await this.save();
       return selected;
     });
@@ -187,6 +207,7 @@ class MarketMemory {
 module.exports = {
   MarketMemory,
   validateState,
+  fallbackPriority,
   marketSnapshot,
   growthPercent,
   MAX_TOKENS,

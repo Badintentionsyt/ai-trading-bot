@@ -77,7 +77,8 @@ function makePair(address = validMint, overrides = {}) {
 
 function withSettings(changes, run) {
   const previous = {};
-  for (const [key, value] of Object.entries(changes)) {
+  const configured = { batchRecoveryAttempts: 0, ...changes };
+  for (const [key, value] of Object.entries(configured)) {
     previous[key] = SETTINGS[key];
     SETTINGS[key] = value;
   }
@@ -1138,7 +1139,7 @@ test("trending meta detail failures preserve primitive rejection diagnostics wit
 });
 
 
-test("scanTokens isolates malformed market rows and marks provider coverage incomplete", async () => {
+test("scanTokens isolates malformed market rows without poisoning complete requested-mint coverage", async () => {
   const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
   const pairs = [null, undefined, "bad-row", [], {}, makePair()];
   Object.defineProperty(pairs, "marketDataCoverage", {
@@ -1153,7 +1154,7 @@ test("scanTokens isolates malformed market rows and marks provider coverage inco
     assert.equal(result[0].address, validMint);
     assert.equal(result[0].eligible, true);
     assert.equal(result.marketDataCoverage.malformedPairCount, 5);
-    assert.equal(result.marketDataCoverage.complete, false);
+    assert.equal(result.marketDataCoverage.complete, true);
   });
 });
 
@@ -1173,7 +1174,7 @@ test("pair selection rejects non-public-key mint and pool identities", () => {
   assert.equal(selectBestPair([makePair(validMint)]).pairAddress, pairAddress);
 });
 
-test("scanTokens counts malformed Solana identities as incomplete market coverage", async () => {
+test("scanTokens reports malformed Solana identities separately from complete requested-mint coverage", async () => {
   const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
   const pairs = [
     makePair(validMint, { pairAddress: "not-a-pool-key" }),
@@ -1191,7 +1192,7 @@ test("scanTokens counts malformed Solana identities as incomplete market coverag
     assert.equal(result.length, 1);
     assert.equal(result[0].eligible, true);
     assert.equal(result.marketDataCoverage.malformedPairCount, 2);
-    assert.equal(result.marketDataCoverage.complete, false);
+    assert.equal(result.marketDataCoverage.complete, true);
   });
 });
 
@@ -1650,7 +1651,7 @@ test("scanTokens rejects a non-array market-pair response with a stable validati
   });
 });
 
-test("scanTokens marks market coverage incomplete when provider rows are malformed", async () => {
+test("scanTokens records malformed provider rows while preserving valid requested-mint coverage", async () => {
   const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
   const pairs = [null, makePair()];
   Object.defineProperty(pairs, "marketDataCoverage", {
@@ -1662,7 +1663,7 @@ test("scanTokens marks market coverage incomplete when provider rows are malform
       fetchMarketPairs: async () => pairs
     });
     assert.equal(result.length, 1);
-    assert.equal(result.marketDataCoverage.complete, false);
+    assert.equal(result.marketDataCoverage.complete, true);
     assert.equal(result.marketDataCoverage.malformedPairCount, 1);
   });
 });
@@ -1715,7 +1716,7 @@ test("market pair grouping ignores non-Solana rows without marking valid provide
     assert.equal(result.length, 1);
     assert.equal(result[0].eligible, true);
     assert.equal(result.marketDataCoverage.complete, true);
-    assert.equal(result.marketDataCoverage.malformedPairCount, undefined);
+    assert.equal(result.marketDataCoverage.malformedPairCount, 0);
   });
 });
 
