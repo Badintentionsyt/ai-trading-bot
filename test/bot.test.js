@@ -1328,6 +1328,7 @@ test("scanner preserves fail-closed behavior when optional risk telemetry APIs a
     scanner: async () => [
       {
         address: "ineligible-no-address-metrics",
+        symbol: "INELIGIBLE_NO_METRICS",
         eligible: false,
         activity: {},
         rejectionReasons: [],
@@ -1338,6 +1339,7 @@ test("scanner preserves fail-closed behavior when optional risk telemetry APIs a
       },
       {
         address: "eligible-risk-unavailable",
+        symbol: "ELIGIBLE_RISK_UNAVAILABLE",
         eligible: true,
         activity: {},
         score: 0,
@@ -1349,8 +1351,8 @@ test("scanner preserves fail-closed behavior when optional risk telemetry APIs a
   assert.equal(result.state, null);
   assert.equal(result.approved.length, 0);
   assert.equal(result.rejected.length, 2);
-  const ineligible = result.rejected.find(token => token.address === "ineligible-no-address-metrics");
-  const riskRejected = result.rejected.find(token => token.address === "eligible-risk-unavailable");
+  const ineligible = result.rejected.find(token => token.symbol === "INELIGIBLE_NO_METRICS");
+  const riskRejected = result.rejected.find(token => token.symbol === "ELIGIBLE_RISK_UNAVAILABLE");
   assert.ok(ineligible);
   assert.equal(ineligible.reason, "SCANNER_REJECTED");
   assert.equal(ineligible.volume24h, 0);
