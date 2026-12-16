@@ -659,7 +659,7 @@ test("risk ledger rejects duplicate orders, invalid fills and mismatched exit st
   await assert.rejects(manager.recordOpen({
     mint: "zero-token-position", costUsd: 20, tokenAmount: "0",
     entryPrice: 0.2, orderId: "zero-token-entry"
-  }), /INVALID_POSITION_AMOUNT_OR_PRICE/);
+  }), /INVALID_TOKEN_AMOUNT/);
   await assert.rejects(manager.recordOpen({
     mint: "zero-price-position", costUsd: 20, tokenAmount: "100",
     entryPrice: 0, orderId: "zero-price-entry"
