@@ -1403,6 +1403,32 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
 // 11. MAIN SCANNER
 // =======================================================
 
+function getWatchlistTier(token) {
+  if (!token || !token.address || !token.pairAddress || number(token.price) <= 0) return null;
+  const reasons = Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [];
+  const hardBlockers = [
+    "INVALID_MARKET_ACTIVITY_DATA", "INVALID_LIQUIDITY_DATA", "MISSING_TOKEN_ADDRESS",
+    "MISSING_PAIR_ADDRESS", "FUTURE_PAIR_CREATED_AT", "INVALID_PAIR_CREATED_AT",
+    "UNKNOWN_PAIR_AGE", "INVALID_PRICE", "LOW_LIQUIDITY", "NO_REPORTED_LIQUIDITY",
+    "HEAVY_SELL_PRESSURE", "CONFIRMED_1H_SELL_PRESSURE", "CONFIRMED_6H_SELL_PRESSURE",
+    "EXTREME_BUY_IMBALANCE", "SEVERE_SHORT_TERM_PRICE_DROP"
+  ];
+  if (reasons.some(reason => hardBlockers.includes(reason) ||
+      String(reason).startsWith("MISSING_PRICE_CHANGE_DATA_"))) return null;
+
+  const volume = number(token.volume24h);
+  const liquidity = number(token.liquidity);
+  const transactions = number(token.transactions24h);
+  const buyRatio = number(token.buyRatio24h);
+  if (volume >= SETTINGS.minExploratoryVolume24h * 0.75 &&
+      liquidity >= SETTINGS.minExploratoryLiquidity * 0.75 &&
+      transactions >= SETTINGS.minExploratoryTransactions24h * 0.75 &&
+      buyRatio >= 0.45) return "WATCH_A";
+  if (volume >= 500_000 && liquidity >= SETTINGS.minLiquidity * 2 &&
+      transactions >= 25 && buyRatio >= 0.40) return "WATCH_B";
+  return null;
+}
+
 function buildNearMissReport(candidates, limit = 20) {
   if (!Array.isArray(candidates) || !Number.isInteger(limit) || limit < 1) {
     throw new Error("NEAR_MISS_CANDIDATES_OR_LIMIT_INVALID");
@@ -1415,6 +1441,9 @@ function buildNearMissReport(candidates, limit = 20) {
       symbol: token.symbol || "UNKNOWN",
       address: token.address,
       volumeTier: token.volumeTier || getVolumeTier(token.volume24h),
+      watchlistTier: getWatchlistTier(token),
+      executionEligible: false,
+      watchlistOnly: getWatchlistTier(token) !== null,
       liquidityUsd: number(token.liquidity),
       volume24hUsd: number(token.volume24h),
       transactions24h: number(token.transactions24h),
@@ -1428,6 +1457,7 @@ function buildNearMissReport(candidates, limit = 20) {
       transactionsVsMinimum: Number((number(token.transactions24h) / SETTINGS.minTransactions24h).toFixed(4))
     }))
     .sort((a, b) =>
+      (b.watchlistTier ? 1 : 0) - (a.watchlistTier ? 1 : 0) ||
       a.rejectionCount - b.rejectionCount ||
       b.score - a.score ||
       b.volume24hUsd - a.volume24hUsd
@@ -1718,6 +1748,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   console.log("CANDIDATES:", candidates.length);
   console.log("ELIGIBLE:", eligible.length);
   console.log("REJECTED:", candidates.length - eligible.length);
+  console.log("WATCHLIST:", nearMisses.filter(token => token.watchlistOnly).length);
+  console.log("WATCHLIST A:", nearMisses.filter(token => token.watchlistTier === "WATCH_A").length);
+  console.log("WATCHLIST B:", nearMisses.filter(token => token.watchlistTier === "WATCH_B").length);
   console.log("========================================\n");
 
   // Return all candidates, including rejected ones,
@@ -1744,6 +1777,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     discoveryFeedFailures: feedDiagnostics.filter(item => item?.ok === false || item?.success === false ||
       item?.status === "FAILED" || typeof item?.error === "string").length,
     eligibleCandidates: eligible.length, rejectedCandidates: candidates.length-eligible.length,
+    watchlistCandidates: nearMisses.filter(token => token.watchlistOnly).length,
+    watchlistTierA: nearMisses.filter(token => token.watchlistTier === "WATCH_A").length,
+    watchlistTierB: nearMisses.filter(token => token.watchlistTier === "WATCH_B").length,
     malformedPairCount: malformedMarketPairCount,
     providerCrossCheckStatus: providerCrossCheck.status,
     providerCrossCheckRequested: providerCrossCheck.requested || 0,
@@ -1806,6 +1842,7 @@ module.exports = {
   getTokenAgeDetails,
   classifyToken,
   buildNearMissReport,
+  getWatchlistTier,
   selectBestPair,
   SETTINGS,
   MarketMemory,
