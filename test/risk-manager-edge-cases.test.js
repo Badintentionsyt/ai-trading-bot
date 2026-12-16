@@ -352,3 +352,83 @@ test("persisted risk validator accepts complete optional audit and reconciliatio
   assert.equal(manager.validateState(state), state);
   assert.equal(state.pendingEntries.length, 3);
 });
+
+
+test("pending-order lifecycle rejects conflicting transitions and preserves idempotent retries", async t => {
+  const manager = await fixture(t);
+
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "bad-intent", costUsd: 20, intentId: " "
+  }), /PENDING_INTENT_ID_REQUIRED/);
+
+  const reserved = await manager.reservePendingEntry({
+    mint: "lifecycle-reserved", costUsd: 20, intentId: "lifecycle-intent"
+  });
+  assert.equal(reserved.idempotent, false);
+  assert.equal((await manager.reservePendingEntry({
+    mint: "lifecycle-reserved", costUsd: 20, intentId: "lifecycle-intent"
+  })).idempotent, true);
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "different-mint", costUsd: 20, intentId: "lifecycle-intent"
+  }), /PENDING_INTENT_ID_CONFLICT/);
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "lifecycle-reserved", costUsd: 19, intentId: "lifecycle-intent"
+  }), /PENDING_INTENT_ID_CONFLICT/);
+
+  await assert.rejects(manager.markPendingEntryUnknown("missing-intent"), /PENDING_ENTRY_NOT_FOUND/);
+  await assert.rejects(manager.attachPendingEntryOrderId("missing-intent", "signature"), /PENDING_ENTRY_NOT_FOUND/);
+  await assert.rejects(manager.markPendingEntrySubmitted("missing-intent", "signature"), /PENDING_ENTRY_NOT_FOUND/);
+  await assert.rejects(manager.markPendingEntryUnknown("lifecycle-intent", "   "), /PENDING/);
+
+  await assert.rejects(manager.attachPendingEntryOrderId("lifecycle-intent", " "), /ORDER_ID_REQUIRED/);
+  await assert.rejects(manager.attachPendingEntryOrderId("lifecycle-intent", "signature"), /PENDING_ENTRY_NOT_AMBIGUOUS/);
+  await assert.rejects(manager.markPendingEntrySubmitted("lifecycle-intent", ""), /ORDER_ID_REQUIRED/);
+
+  await manager.markPendingEntryUnknown("lifecycle-intent", "signature-a");
+  await assert.rejects(manager.markPendingEntryUnknown("lifecycle-intent"), /PENDING_ENTRY_ALREADY_SUBMITTED|PENDING/);
+  await assert.rejects(manager.attachPendingEntryOrderId("lifecycle-intent", "signature-b"), /PENDING_ORDER_ID_CONFLICT/);
+  const attached = await manager.attachPendingEntryOrderId("lifecycle-intent", "signature-a");
+  assert.equal(attached.status, "SUBMITTED");
+  assert.equal((await manager.markPendingEntrySubmitted("lifecycle-intent", "signature-a")).idempotent, true);
+  await assert.rejects(manager.markPendingEntrySubmitted("lifecycle-intent", "signature-b"), /PENDING_ORDER_ID_CONFLICT/);
+
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "lifecycle-intent", reconciliationStatus: "UNVERIFIED", orderId: "signature-a"
+  }), /PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED/);
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "missing-intent", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  }), /PENDING_ENTRY_NOT_FOUND/);
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "lifecycle-intent", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  }), /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/);
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "lifecycle-intent", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "wrong-signature"
+  }), /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/);
+
+  const released = await manager.releasePendingEntry({
+    intentId: "lifecycle-intent", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "signature-a"
+  });
+  assert.equal(released.released, true);
+  assert.equal((await manager.getPendingEntries()).length, 0);
+
+  await manager.reservePendingEntry({
+    mint: "unknown-no-signature", costUsd: 20, intentId: "unknown-no-signature"
+  });
+  await manager.markPendingEntryUnknown("unknown-no-signature");
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "unattached-signature"
+  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN/);
+  assert.equal((await manager.releasePendingEntry({
+    intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  })).released, true);
+
+  await manager.reservePendingEntry({
+    mint: "reserved-no-order", costUsd: 20, intentId: "reserved-no-order"
+  });
+  assert.equal((await manager.releasePendingEntry({
+    intentId: "reserved-no-order", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  })).released, true);
+});
