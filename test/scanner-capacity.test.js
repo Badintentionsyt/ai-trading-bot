@@ -365,10 +365,13 @@ test("empty scanner runs retain discovery coverage and empty near-miss diagnosti
     target: 1000, rawEntries: 0, uniqueBeforeCap: 0,
     selectedUnique: 0, shortfall: 1000, capReached: false, sources: []
   };
-  const empty = emptyScanResult(coverage);
+  const diagnostics = [{ source: "JUPITER_TOP", status: "FAILED", count: 0, error: "HTTP 503" }];
+  const empty = emptyScanResult(coverage, diagnostics);
   assert.deepEqual(empty, []);
   assert.equal(empty.discoveryCoverage, coverage);
+  assert.deepEqual(empty.discoveryDiagnostics, diagnostics);
   assert.deepEqual(empty.nearMisses, []);
+  assert.equal(empty.marketDataCoverage.requestedTokens, 0);
 });
 
 
