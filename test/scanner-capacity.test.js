@@ -506,3 +506,23 @@ test("discovery coverage names feeds even when a provider returns no tokens", ()
   assert.equal(coverage.sources[0].source, "JUPITER_TOPTRADED_1H");
   assert.equal(coverage.sources[0].rawEntries, 0);
 });
+
+
+test("missing Jupiter API key is reported as skipped feeds without making network calls", async () => {
+  const { fetchJupiterDiscoveryFeeds, JUPITER_DISCOVERY_ENDPOINTS } = require("../scanner");
+  const originalKey = process.env.JUPITER_API_KEY;
+  const originalFetch = global.fetch;
+  let calls = 0;
+  try {
+    delete process.env.JUPITER_API_KEY;
+    global.fetch = async () => { calls++; throw new Error("Must not fetch without an API key"); };
+    const feeds = await fetchJupiterDiscoveryFeeds();
+    assert.equal(feeds.length, JUPITER_DISCOVERY_ENDPOINTS.length);
+    assert.equal(calls, 0);
+    assert.ok(feeds.every(feed => feed.length === 0 && typeof feed.source === "string"));
+  } finally {
+    global.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.JUPITER_API_KEY;
+    else process.env.JUPITER_API_KEY = originalKey;
+  }
+});
