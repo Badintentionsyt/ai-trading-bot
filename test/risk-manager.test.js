@@ -281,7 +281,7 @@ test("submitted pending entries are idempotent and cannot be released as no-orde
     manager.releasePendingEntry({
       intentId: "submitted-intent", reconciliationStatus: "CONFIRMED_NO_ORDER"
     }),
-    /TERMINAL_ORDER_RECONCILIATION/
+    /TERMINAL_REFUND_RECONCILIATION/
   );
   assert.equal((await manager.getPendingEntries())[0].orderId, "jupiter-order-1");
 });
