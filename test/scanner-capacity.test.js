@@ -2012,6 +2012,34 @@ test("trending meta extraction filters wrong chains, malformed addresses and dup
   assert.deepEqual(extracted, [{ address: validMint, source: "TRENDING_META:trend" }]);
 });
 
+test("best-pair selection prefers a fresh sufficiently liquid pool over an older deeper pool", () => {
+  const established = makePair(validMint, {
+    liquidity: { usd: 900_000 },
+    pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+  });
+  const fresh = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 10)),
+    liquidity: { usd: 60_000 },
+    pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+  });
+
+  assert.equal(selectBestPair([established, fresh]), fresh);
+});
+
+test("best-pair selection does not prefer a fresh pool below early-entry liquidity minimum", () => {
+  const established = makePair(validMint, {
+    liquidity: { usd: 100_000 },
+    pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+  });
+  const shallowFresh = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 11)),
+    liquidity: { usd: 49_999 },
+    pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+  });
+
+  assert.equal(selectBestPair([shallowFresh, established]), established);
+});
+
 test("best-pair selection safely handles malformed collections and falls back only to a valid low-liquidity pair", () => {
   assert.equal(selectBestPair(null), null);
   assert.equal(selectBestPair([null, {}, { chainId: "ethereum" }]), null);
