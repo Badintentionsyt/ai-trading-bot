@@ -1028,10 +1028,10 @@ test("risk snapshot exposes pending-order lifecycle and stale reconciliation bac
   await manager.reservePendingEntry({
     mint: "pending-unknown", costUsd: 20, intentId: "pending-unknown-intent"
   });
-  await manager.markPendingEntryUnknown("pending-unknown-intent", "unknown-order");
   await manager.reservePendingEntry({
     mint: "pending-submitted", costUsd: 20, intentId: "pending-submitted-intent"
   });
+  await manager.markPendingEntryUnknown("pending-unknown-intent", "unknown-order");
   await manager.markPendingEntrySubmitted("pending-submitted-intent", "submitted-order");
 
   const reserved = manager.state.pendingEntries.find(entry => entry.intentId === "pending-reserved-intent");

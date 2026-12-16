@@ -409,12 +409,12 @@ class RiskManager {
     });
     if (stalePosition) return { ok: false, reason: "STALE_POSITION_MARKS" };
     const pending = (this.state.pendingEntries || []).filter(entry => entry.intentId !== ignorePendingIntentId);
-    if (pending.some(entry =>
-      entry.status === "SUBMISSION_UNKNOWN" || entry.status === "SUBMITTED"
-    )) return { ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED" };
     if (pending.some(entry => entry.mint === mint)) {
       return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
     }
+    if (pending.some(entry =>
+      entry.status === "SUBMISSION_UNKNOWN" || entry.status === "SUBMITTED"
+    )) return { ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED" };
     if (this.markToMarketLossUsd() >= CONFIG.maxDailyLossUsd) {
       return { ok: false, reason: "DAILY_LOSS_LIMIT" };
     }
