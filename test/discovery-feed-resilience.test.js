@@ -323,7 +323,7 @@ test("fetchDiscoveryFeed retains a bounded failure diagnostic for non-Error thro
     global.fetch = async () => { throw "provider threw a string"; };
     const feed = await fetchDiscoveryFeed("THROWN_VALUE_FEED", true, "https://example.invalid/string-error");
     assert.equal(feed.diagnostic.status, "FAILED");
-    assert.match(feed.diagnostic.error, /provider threw a string/);
+    assert.equal(feed.diagnostic.error, "provider threw a string");
   } finally {
     global.fetch = oldFetch;
     SETTINGS.retryAttempts = oldAttempts;
