@@ -84,14 +84,13 @@ test("refuses live execution unless the explicit confirmation is present", async
   assert.equal(called, false);
 });
 
-test("rejects mismatched input amount and malformed Jupiter order responses", async () => {
+test("rejects Jupiter order responses missing requestId", async () => {
   const executor = new JupiterExecutor({
     fetchImpl: async () => ({
       ok: true,
       json: async () => ({
         transaction: "placeholder",
-        requestId: "request-123",
-        inAmount: "1",
+        inAmount: "20000000",
         outAmount: "2"
       })
     })
@@ -104,6 +103,6 @@ test("rejects mismatched input amount and malformed Jupiter order responses", as
       amount: "20000000",
       taker: WALLET
     }),
-    /does not match/
+    /missing requestId/
   );
 });
