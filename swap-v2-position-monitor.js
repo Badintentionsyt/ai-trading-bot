@@ -192,7 +192,8 @@ class SwapV2PositionMonitor {
       await this.riskManager.recordClose({
         mint: position.mint,
         proceedsUsd,
-        orderId: sold.signature
+        orderId: sold.signature,
+        exitRequestId: sellOrder.response.requestId
       });
       return {
         mint: position.mint,
