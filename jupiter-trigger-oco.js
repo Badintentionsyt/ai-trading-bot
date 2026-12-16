@@ -120,7 +120,10 @@ function buildOcoPlan({
   return Object.freeze({
     mode: "OCO_PLAN_ONLY",
     liveExecution: false,
-    custody: "JUPITER_PRIVY_VAULT",\n    api: "JUPITER_TRIGGER_V2",\n    depositEndpoint: "/trigger/v2/deposit/craft",\n    createOrderEndpoint: "/trigger/v2/orders/price",
+    custody: "JUPITER_PRIVY_VAULT",
+    api: "JUPITER_TRIGGER_V2",
+    depositEndpoint: "/trigger/v2/deposit/craft",
+    createOrderEndpoint: "/trigger/v2/orders/price",
     tokenMint: mint,
     tokenAmount: amount,
     estimatedPositionValueUsd: value,
