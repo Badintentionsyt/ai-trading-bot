@@ -37,38 +37,38 @@ const CONFIG = Object.freeze({
   forceExitAllPositions: process.env.PREDATOR_X_FORCE_EXIT_ALL === "true"
 });
 
-function validateConfig() {
-  if (CONFIG.bankrollUSD <= 0 || CONFIG.tradeSizeUSD <= 0) {
+function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, riskConfig = RISK_CONFIG, env = process.env } = {}) {
+  if (config.bankrollUSD <= 0 || config.tradeSizeUSD <= 0) {
     throw new Error("Invalid bankroll or trade size.");
   }
-  if (CONFIG.tradeSizeUSD > CONFIG.bankrollUSD) {
+  if (config.tradeSizeUSD > config.bankrollUSD) {
     throw new Error("Trade size exceeds bankroll.");
   }
-  if (CONFIG.stopLossPercent <= 0 || CONFIG.takeProfitPercent <= 0) {
+  if (config.stopLossPercent <= 0 || config.takeProfitPercent <= 0) {
     throw new Error("Invalid exit thresholds.");
   }
   if (
-    CONFIG.minLiquidity !== SCANNER_SETTINGS.minLiquidity ||
-    CONFIG.minVolume24h !== SCANNER_SETTINGS.minVolume24h ||
-    CONFIG.minQualifiedVolume24h !== SCANNER_SETTINGS.minQualifiedVolume24h ||
-    CONFIG.minQualifiedLiquidity !== SCANNER_SETTINGS.minQualifiedLiquidity ||
-    CONFIG.minQualifiedTransactions24h !== SCANNER_SETTINGS.minQualifiedTransactions24h ||
-    CONFIG.minExploratoryVolume24h !== SCANNER_SETTINGS.minExploratoryVolume24h ||
-    CONFIG.minExploratoryLiquidity !== SCANNER_SETTINGS.minExploratoryLiquidity ||
-    CONFIG.minExploratoryTransactions24h !== SCANNER_SETTINGS.minExploratoryTransactions24h ||
-    CONFIG.minTransactions24h !== SCANNER_SETTINGS.minTransactions24h
+    config.minLiquidity !== scannerSettings.minLiquidity ||
+    config.minVolume24h !== scannerSettings.minVolume24h ||
+    config.minQualifiedVolume24h !== scannerSettings.minQualifiedVolume24h ||
+    config.minQualifiedLiquidity !== scannerSettings.minQualifiedLiquidity ||
+    config.minQualifiedTransactions24h !== scannerSettings.minQualifiedTransactions24h ||
+    config.minExploratoryVolume24h !== scannerSettings.minExploratoryVolume24h ||
+    config.minExploratoryLiquidity !== scannerSettings.minExploratoryLiquidity ||
+    config.minExploratoryTransactions24h !== scannerSettings.minExploratoryTransactions24h ||
+    config.minTransactions24h !== scannerSettings.minTransactions24h
   ) {
     throw new Error("Bot and scanner eligibility thresholds do not match.");
   }
   if (
-    CONFIG.tradeSizeUSD !== RISK_CONFIG.tradeSizeUsd ||
-    CONFIG.maxOpenPositions !== RISK_CONFIG.maxOpenPositions ||
-    CONFIG.maxDailyLossUSD !== RISK_CONFIG.maxDailyLossUsd
+    config.tradeSizeUSD !== riskConfig.tradeSizeUsd ||
+    config.maxOpenPositions !== riskConfig.maxOpenPositions ||
+    config.maxDailyLossUSD !== riskConfig.maxDailyLossUsd
   ) {
     throw new Error("Bot and persistent risk-manager limits do not match.");
   }
-  if ((CONFIG.liveTradingEnabled || CONFIG.autoBuy || CONFIG.autoSell) &&
-      process.env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
+  if ((config.liveTradingEnabled || config.autoBuy || config.autoSell) &&
+      env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
     throw new Error("LIVE_AUTOMATION_CONFIRMATION_REQUIRED");
   }
   return true;
