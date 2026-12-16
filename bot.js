@@ -428,6 +428,22 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       mode: preflight?.mode || "NOT_RUN",
       checked: nonNegativeInteger(preflight?.checked) ?? results.length,
       skipped: nonNegativeInteger(preflight?.skipped) ?? 0,
+      quoteQuality: (() => {
+        const losses = results.map(result => result?.roundTripLossPercent)
+          .filter(value => Number.isFinite(value) && value >= 0);
+        const average = values => values.length
+          ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4))
+          : null;
+        return {
+          resultCount: results.length,
+          roundTripLossSamples: losses.length,
+          averageRoundTripLossPercent: average(losses),
+          worstRoundTripLossPercent: losses.length ? Number(Math.max(...losses).toFixed(4)) : null,
+          quoteRejections: results.filter(result => result?.mode === "REJECTED").length,
+          roundTripRejected: results.filter(result =>
+            /ROUND_TRIP_QUOTE_COST|QUOTE/i.test(String(result?.reason || ""))).length
+        };
+      })(),
       results: results.map(result => ({
         mint: reportText(result?.mint, null, 64),
         symbol: reportText(result?.symbol, "UNKNOWN", 48),
