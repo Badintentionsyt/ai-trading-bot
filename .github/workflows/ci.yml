@@ -32,6 +32,20 @@ jobs:
       - name: Run complete automated test suite
         run: npm test
 
+      - name: Measure critical-path test coverage
+        run: |
+          node --experimental-test-coverage --test \
+            --test-coverage-include=bot.js \
+            --test-coverage-include=scanner.js \
+            --test-coverage-include=trade-selection.js \
+            --test-coverage-include=learning-brain.js \
+            --test-coverage-include=entry-intelligence.js \
+            --test-coverage-include=jupiter-token-safety.js \
+            --test-coverage-include=jupiter-executor.js \
+            --test-coverage-include=risk-manager.js \
+            --test-coverage-include=swap-v2-live-trading.js \
+            --test-coverage-include=swap-v2-position-monitor.js
+
       - name: Check JavaScript syntax
         run: |
           while IFS= read -r file; do
