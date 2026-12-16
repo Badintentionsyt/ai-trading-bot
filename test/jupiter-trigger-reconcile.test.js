@@ -184,13 +184,15 @@ test("child reconciliation refuses to claim active protection when parent is not
 test("child reconciliation does not treat missing timestamps or vault ids as proof", () => {
   const result = reconcileOtocoChildren({
     parentOrder: {
-      id: "parent-no-time", userPubkey: wallet, orderType: "otoco",
-      orderState: "filled", inputMint: "USDC_MINT", outputMint: mint
+      id: "parent-no-time", userPubkey: wallet, privyWalletPubkey: "vault-1",
+      orderType: "otoco", orderState: "filled",
+      inputMint: "USDC_MINT", outputMint: mint
     },
     walletAddress: wallet,
     history: { orders: [{
-      id: "unlinked", userPubkey: wallet, orderType: "oco",
-      orderState: "open", inputMint: mint, outputMint: "USDC_MINT"
+      id: "unlinked", userPubkey: wallet, privyWalletPubkey: "vault-1",
+      orderType: "oco", orderState: "open",
+      inputMint: mint, outputMint: "USDC_MINT"
     }] }
   });
   assert.equal(result.candidateCount, 1);
@@ -207,4 +209,23 @@ test("child reconciliation rejects a parent from a different wallet", () => {
     walletAddress: wallet,
     history: { orders: [] }
   }), /OTOCO_PARENT_IDENTITY_INVALID/);
+});
+
+
+test("child reconciliation refuses candidates when the parent vault identity is missing", () => {
+  const result = reconcileOtocoChildren({
+    parentOrder: {
+      id: "parent-no-vault", userPubkey: wallet, orderType: "otoco",
+      orderState: "filled", inputMint: "USDC_MINT", outputMint: mint
+    },
+    walletAddress: wallet,
+    history: { orders: [{
+      id: "candidate", userPubkey: wallet, privyWalletPubkey: "vault-1",
+      orderType: "oco", orderState: "open",
+      inputMint: mint, outputMint: "USDC_MINT"
+    }] }
+  });
+  assert.equal(result.candidateCount, 0);
+  assert.equal(result.childProtectionStatus, "PARENT_VAULT_IDENTITY_UNAVAILABLE");
+  assert.equal(result.relationVerified, false);
 });
