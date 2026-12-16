@@ -45,7 +45,7 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
     },
     async executeOrder(order) {
       if (executeError) throw executeError;
-      return { status: "Success", signature: "sell-signature", totalOutputAmount: "16800000" };
+      return { status: "Success", signature: "sell-signature", totalInputAmount: "1000000", totalOutputAmount: "16800000" };
     }
   };
   const monitor = new SwapV2PositionMonitor({
@@ -159,4 +159,20 @@ test("force-exit-all sells a position regardless of its current PnL signal", asy
   assert.equal(result.signal, "MANUAL_EXIT_ALL");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
+});
+
+
+test("does not close the full position when a confirmed sell consumes only part of its tokens", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "partial-sell-signature",
+    totalInputAmount: "500000",
+    totalOutputAmount: "8400000"
+  });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.match(result.reason, /PARTIAL_INPUT_REQUIRES_RECONCILIATION/);
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.pending.length, 1);
 });
