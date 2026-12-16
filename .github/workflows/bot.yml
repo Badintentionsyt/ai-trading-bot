@@ -57,8 +57,10 @@ jobs:
           mkdir -p data
           touch data/.gitkeep
 
-      - name: Run risk manager tests
-        run: npm test
+      - name: Run automated tests and syntax checks
+        run: |
+          npm test
+          node --check trigger-otoco-child-check.js
 
       - name: Verify Predator X bot wallet (no transaction)
         env:
