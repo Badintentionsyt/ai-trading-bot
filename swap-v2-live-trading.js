@@ -2,6 +2,7 @@
 
 const { randomUUID } = require("node:crypto");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
+const { evaluateExecutionQuote } = require("./entry-intelligence");
 
 const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
 
@@ -130,6 +131,7 @@ async function executeLiveSwapCandidates({
     let reserved = false;
     let executionAttempted = false;
     let executionSignature = null;
+    let executionQuote = null;
     try {
       const reservation = await riskManager.reservePendingEntry({
         mint: token.address,
@@ -153,6 +155,8 @@ async function executeLiveSwapCandidates({
         walletAddress,
         tokenMint: token.address
       });
+      executionQuote = evaluateExecutionQuote({ preflight: checked, order });
+      if (!executionQuote.safe) throw new Error(executionQuote.reason);
 
       executionAttempted = true;
       const executed = await executor.executeOrder(order, {
@@ -190,6 +194,7 @@ async function executeLiveSwapCandidates({
         signature: executed.signature,
         tokenAmount,
         costUsd: actualCostUsd,
+        executionQuote,
         solscanUrl: executed.solscanUrl
       });
     } catch (error) {
