@@ -24,6 +24,8 @@ const {
 const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
+const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 250;
+
 const CONFIG = Object.freeze({
   name: "Predator X",
   network: "solana",
@@ -287,7 +289,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       }))
       .sort((a, b) => Number(b.earlyEntryEligible) - Number(a.earlyEntryEligible) ||
         b.earlyEntryScore - a.earlyEntryScore || b.scannerScore - a.scannerScore)
-      .slice(0, 50),
+      .slice(0, EARLY_ENTRY_DIAGNOSTICS_LIMIT),
     topCandidates: rankedTokens.slice(0, 10).map(token => ({
       mint: token.address || null,
       symbol: token.symbol || "UNKNOWN",
@@ -503,7 +505,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       })(),
       marketDataCoverage: scan.marketDataCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
-      earlyEntryDiagnostics: Array.isArray(scan.earlyEntryDiagnostics) ? scan.earlyEntryDiagnostics.slice(0, 50) : [],
+      earlyEntryDiagnostics: Array.isArray(scan.earlyEntryDiagnostics)
+        ? scan.earlyEntryDiagnostics.slice(0, EARLY_ENTRY_DIAGNOSTICS_LIMIT) : [],
       rejectionReasonCounts: Object.entries(
         rejectedCandidates.reduce((counts, item) => {
           const reasons = String(item?.reason || "UNKNOWN_REJECTION")
