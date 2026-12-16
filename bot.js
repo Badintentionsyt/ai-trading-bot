@@ -478,7 +478,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       liveBuyConfirmed: liveConfirmed,
       liveBuyFailed: liveFailed,
       liveBuyAmbiguous: liveAmbiguous,
-      positionChecks: Number.isInteger(positionMonitoring?.checked)
+      positionChecks: Number.isInteger(positionMonitoring?.checked) && positionMonitoring.checked >= 0
         ? positionMonitoring.checked : null
     },
     readiness: {
