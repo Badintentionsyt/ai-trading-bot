@@ -107,7 +107,7 @@ test("market coverage intelligence fails closed on unresolved and pending mints"
 });
 
 test("market coverage intelligence detects inconsistent mint accounting", () => {
-  const result = analyzeMarketDataCoverage({ requestedTokens: 10, matchedTokens: 9, noPairTokens: 1,
+  const result = analyzeMarketDataCoverage({ requestedTokens: 10, matchedTokens: 9, noPairTokens: 0,
     unresolvedTokens: 0, receivedPairs: 10, complete: true });
   assert.equal(result.complete, false);
   assert.ok(result.anomalies.includes("REQUESTED_MINT_ACCOUNTING_MISMATCH"));
