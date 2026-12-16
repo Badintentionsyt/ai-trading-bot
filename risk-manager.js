@@ -162,7 +162,7 @@ class RiskManager {
     return this.withLock(async () => (this.state.pendingEntries || []).map(entry => ({ ...entry })));
   }
 
-  async reservePendingEntry({ mint, costUsd, intentId }) {
+  async reservePendingEntry({ mint, symbol, costUsd, intentId }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
       if (typeof intentId !== "string" || !intentId.trim()) throw new Error("PENDING_INTENT_ID_REQUIRED");
@@ -173,7 +173,7 @@ class RiskManager {
       }
       const check = this.checkCanOpen({ mint, costUsd });
       if (!check.ok) throw new Error(check.reason);
-      const entry = { intentId, mint, costUsd, status: "RESERVED", createdAt: new Date().toISOString() };
+      const entry = { intentId, mint, symbol: symbol || "UNKNOWN", costUsd, status: "RESERVED", createdAt: new Date().toISOString() };
       this.state.pendingEntries.push(entry);
       await this.save();
       return { ...entry, idempotent: false };
