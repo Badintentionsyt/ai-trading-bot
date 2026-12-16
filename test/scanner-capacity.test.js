@@ -1577,6 +1577,69 @@ test("scanTokens reports stage timings and scanner health coverage", async () =>
   });
 });
 
+test("scanTokens fails closed when the persistent memory store is unavailable", async () => {
+  await withConsoleLog(async () => {
+    await assert.rejects(scanTokens({
+      discover: async () => [{ address: validMint, discoverySources: ["PROFILE"] }],
+      fetchMarketPairs: async () => [makePair()],
+      marketMemory: null
+    }), /MARKET_MEMORY_STORE_REQUIRED/);
+  });
+});
+
+test("scanTokens blocks a shallow pool after a fresh severe liquidity withdrawal", async () => {
+  const marketMemory = {
+    async observe(candidates) {
+      candidates[0].marketAcceleration = {
+        sampleAgeSeconds: 90, liquidityGrowthPercent: -35,
+        volumeGrowthPercent: 0, transactionGrowthPercent: 0
+      };
+      return { observed: 1, compared: 1 };
+    }
+  };
+  await withConsoleLog(async () => {
+    const result = await scanTokens({
+      discover: async () => [{ address: validMint, discoverySources: ["PROFILE"] }],
+      fetchMarketPairs: async () => {
+        const pairs = [makePair(validMint, { liquidity: { usd: 20000 } })];
+        Object.defineProperty(pairs, "marketDataCoverage", { value: { complete: true } });
+        return pairs;
+      },
+      marketMemory
+    });
+    assert.equal(result[0].eligible, false);
+    assert.ok(result[0].rejectionReasons.includes("RAPID_LIQUIDITY_WITHDRAWAL"));
+    assert.equal(result[0].liquidityDurability.status, "RAPID_WITHDRAWAL");
+  });
+});
+
+test("scanTokens reports discovery feed failures and enforces the candidate shortlist cap", async () => {
+  await withSettings({ maxCandidatesToReturn: 1 }, async () => {
+    const discovered = [
+      { address: validMint, discoverySources: ["PROFILE"] },
+      { address: secondMint, discoverySources: ["BOOST"] }
+    ];
+    Object.defineProperty(discovered, "discoveryDiagnostics", {
+      value: [{ status: "FAILED" }, { status: "OK" }]
+    });
+    const marketMemory = { async observe() { return { observed: 2, compared: 0 }; } };
+    await withConsoleLog(async () => {
+      const result = await scanTokens({
+        discover: async () => discovered,
+        fetchMarketPairs: async () => {
+          const pairs = [makePair(validMint), makePair(secondMint)];
+          Object.defineProperty(pairs, "marketDataCoverage", { value: { complete: true } });
+          return pairs;
+        },
+        marketMemory
+      });
+      assert.equal(result.scannerHealth.discoveryFeedFailures, 1);
+      assert.equal(result.filter(token => token.eligible).length, 1);
+      assert.ok(result.some(token => token.rejectionReasons.includes("VOLUME_RANK_LIMIT")));
+    });
+  });
+});
+
 test("scanTokens rejects a non-array market-pair response with a stable validation error", async () => {
   const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
   await withConsoleLog(async () => {
