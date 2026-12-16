@@ -91,3 +91,17 @@ Every newly confirmed position stores the model's prediction and confidence as t
 - Automated tests include real local VersionedTransaction signing fixtures, mismatched fee-payer rejection, fresh audit behavior, missing market-window handling, retry semantics, and end-to-end entry-prediction validation.
 
 These controls improve engineering safeguards; they do not establish token safety, guaranteed execution, or profitability. Patch 16 remains a draft until all subsystem reviews and adversarial/integration checks are complete.
+
+
+## Patch 16 hardening
+
+- Treats missing or malformed 5-minute, 1-hour, 6-hour, or 24-hour price-change windows as unknown and ineligible; missing market data is never silently converted into neutral momentum.
+- Retries transient discovery HTTP failures (rate limits and server errors) with bounded backoff and Retry-After handling; permanent client errors are not retried.
+- Forces a fresh Jupiter/RugCheck token audit immediately before a live order instead of relying on a prior cached screening result.
+- Requires complete holder identities, rejects duplicate reported holder accounts, and calculates top-ten concentration from the ten largest reported accounts even when provider ordering is inconsistent.
+- Validates the Jupiter order envelope, requested mints and input amount, signer/fee-payer identity, transaction encoding and serialized size before signing.
+- Validates the canonical 64-byte base58 transaction signature and positive actual input/output amounts before recording a confirmed execution.
+- Persists the learning prediction and confidence frozen at entry, then measures those predictions against the confirmed closed-trade result. Extreme P&L ratios are bounded before they can distort the learning model.
+- Keeps pending-entry state monotonic and restart-safe, including partial actual spend and explicit handling of ambiguous submissions.
+
+These controls improve software integrity; they do not establish that the bot is profitable, that provider reports are complete, or that live execution will always succeed.
