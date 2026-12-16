@@ -24,7 +24,7 @@ Solana token discovery and trading-system development project.
 - Daily loss shutdown: $50 (blocks new entries; does not guarantee a $50 maximum loss)
 - Stop-loss signal: 15%
 - Take-profit signal: 30%
-- Maximum quote-only preflight candidates per scan: 5
+- Maximum quote-only preflight successes per scan: 5; maximum attempts: 15
 - Live execution: **disabled**
 
 ## Important execution status
