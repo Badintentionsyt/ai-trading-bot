@@ -348,9 +348,9 @@ class JupiterTokenSafetyChecker {
     }
   }
 
-  async checkMint(mint) {
+  async checkMint(mint, { refresh = false } = {}) {
     const address = this.validateMint(mint);
-    if (!this.cache.has(address)) await this.checkMints([address]);
+    if (refresh === true || !this.cache.has(address)) await this.checkMints([address]);
     const result = this.cache.get(address);
     if (!result || result.safeForPreflight !== true) {
       throw new Error(result?.rejectionReason || "TOKEN_AUDIT_UNAVAILABLE");
