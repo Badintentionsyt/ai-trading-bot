@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:16:55.934Z",
+  "timestamp": "2026-12-16T03:20:26.443Z",
   "mode": "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -11,15 +11,27 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 44,
-    "rejected": 206,
+    "approved": 45,
+    "rejected": 205,
     "scanned": 250
   },
   "preflight": {
     "mode": "OTOCO_QUOTE_ONLY_PREFLIGHT",
     "checked": 7,
-    "skipped": 37,
+    "skipped": 38,
     "results": [
+      {
+        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+        "symbol": "DMR",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "15834595947",
+        "estimatedUsdcBack": 19.734718,
+        "roundTripLossPercent": 1.33,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
       {
         "mint": "61ZExsqwkQdbSBDjkPYya4UFHGvCtDCTAzz34iYuf4A4",
         "symbol": "ZOGE",
@@ -37,8 +49,8 @@
         "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "146962886456873",
-        "estimatedUsdcBack": 19.543522,
+        "estimatedTokenOut": "147022166951078",
+        "estimatedUsdcBack": 19.544698,
         "roundTripLossPercent": 2.28,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
@@ -49,9 +61,9 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "238111650",
-        "estimatedUsdcBack": 19.935852,
-        "roundTripLossPercent": 0.32,
+        "estimatedTokenOut": "237303027",
+        "estimatedUsdcBack": 19.955619,
+        "roundTripLossPercent": 0.22,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -61,9 +73,9 @@
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1496159725",
-        "estimatedUsdcBack": 19.911019,
-        "roundTripLossPercent": 0.44,
+        "estimatedTokenOut": "1505517778",
+        "estimatedUsdcBack": 19.967515,
+        "roundTripLossPercent": 0.16,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -81,25 +93,13 @@
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
-        "symbol": "PENGUIN",
+        "mint": "43YakhC3TcSuTgSXnxFgw8uKL8VkuLuFa4M6Bninpump",
+        "symbol": "LC",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "29891100060",
-        "estimatedUsdcBack": 19.577734,
-        "roundTripLossPercent": 2.11,
-        "otocoPlanStatus": "PLAN_ONLY_READY",
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-        "symbol": "Bonk",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "1096970276450",
-        "estimatedUsdcBack": 19.951131,
-        "roundTripLossPercent": 0.24,
+        "estimatedTokenOut": "35977478828",
+        "estimatedUsdcBack": 19.842715,
+        "roundTripLossPercent": 0.79,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -116,6 +116,11 @@
     "submitted": 0,
     "results": [
       {
+        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+        "status": "PREPARE_FAILED_NO_ORDER",
+        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"uses\":[\"3:11111111111111111111111111111111:account@2:data=03000000425aa407\",\"5:11111111111111111111111111111111:account@2:data=03000000425aa407\"]},{\"signerIndex\":2,\"signer\":\"trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg\",\"uses\":[\"7:TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA:account@4:data=0c002d3101000000\"]}]"
+      },
+      {
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "status": "PREPARE_FAILED_NO_ORDER",
         "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"uses\":[\"3:11111111111111111111111111111111:account@2:data=03000000425aa407\",\"5:11111111111111111111111111111111:account@2:data=03000000425aa407\"]},{\"signerIndex\":2,\"signer\":\"trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg\",\"uses\":[\"7:TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA:account@4:data=0c002d3101000000\"]}]"
@@ -131,12 +136,7 @@
         "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"uses\":[\"3:11111111111111111111111111111111:account@2:data=03000000425aa407\",\"5:11111111111111111111111111111111:account@2:data=03000000425aa407\"]},{\"signerIndex\":2,\"signer\":\"trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg\",\"uses\":[\"7:TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA:account@4:data=0c002d3101000000\"]}]"
       },
       {
-        "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
-        "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"uses\":[\"3:11111111111111111111111111111111:account@2:data=03000000425aa407\",\"5:11111111111111111111111111111111:account@2:data=03000000425aa407\"]},{\"signerIndex\":2,\"signer\":\"trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg\",\"uses\":[\"7:TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA:account@4:data=0c002d3101000000\"]}]"
-      },
-      {
-        "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "mint": "43YakhC3TcSuTgSXnxFgw8uKL8VkuLuFa4M6Bninpump",
         "status": "PREPARE_FAILED_NO_ORDER",
         "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"uses\":[\"3:11111111111111111111111111111111:account@2:data=03000000425aa407\",\"5:11111111111111111111111111111111:account@2:data=03000000425aa407\"]},{\"signerIndex\":2,\"signer\":\"trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg\",\"uses\":[\"7:TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA:account@4:data=0c002d3101000000\"]}]"
       }
