@@ -387,7 +387,9 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
   await assert.rejects(manager.markPendingEntrySubmitted("lifecycle-intent", ""), /ORDER_ID_REQUIRED/);
 
   await manager.markPendingEntryUnknown("lifecycle-intent", "signature-a");
-  await assert.rejects(manager.markPendingEntryUnknown("lifecycle-intent"), /PENDING_ENTRY_ALREADY_SUBMITTED|PENDING/);
+  const repeatedUnknown = await manager.markPendingEntryUnknown("lifecycle-intent");
+  assert.equal(repeatedUnknown.status, "SUBMISSION_UNKNOWN");
+  assert.equal(repeatedUnknown.orderId, "signature-a");
   await assert.rejects(manager.attachPendingEntryOrderId("lifecycle-intent", "signature-b"), /PENDING_ORDER_ID_CONFLICT/);
   const attached = await manager.attachPendingEntryOrderId("lifecycle-intent", "signature-a");
   assert.equal(attached.status, "SUBMITTED");
