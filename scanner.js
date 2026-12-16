@@ -125,6 +125,12 @@ function number(value, fallback = 0) {
     : fallback;
 }
 
+function optionalNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -643,13 +649,14 @@ function getPeriodMetrics(pair, period) {
 }
 
 function getPriceChanges(pair) {
-  const changes = pair.priceChange || {};
+  const changes = pair?.priceChange || {};
 
+  // Missing market windows are unknown, not a neutral zero-movement signal.
   return {
-    fiveMinutes: number(changes.m5),
-    oneHour: number(changes.h1),
-    sixHours: number(changes.h6),
-    twentyFourHours: number(changes.h24)
+    fiveMinutes: optionalNumber(changes.m5),
+    oneHour: optionalNumber(changes.h1),
+    sixHours: optionalNumber(changes.h6),
+    twentyFourHours: optionalNumber(changes.h24)
   };
 }
 
@@ -700,6 +707,15 @@ function getRejectionReasons(token) {
   const volumeTier = getVolumeTier(token.volume24h);
   const oneHour = token.activity?.oneHour || {};
   const sixHours = token.activity?.sixHours || {};
+  const changes = token.priceChanges || {};
+  for (const [field, label] of [
+    ["fiveMinutes", "5M"], ["oneHour", "1H"],
+    ["sixHours", "6H"], ["twentyFourHours", "24H"]
+  ]) {
+    if (optionalNumber(changes[field]) === null) {
+      reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
+    }
+  }
 
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
@@ -1065,6 +1081,7 @@ module.exports = {
   rankEligibleCandidates,
   getRejectionReasons,
   getVolumeTier,
+  getPriceChanges,
   buildNearMissReport,
   selectBestPair,
   SETTINGS
