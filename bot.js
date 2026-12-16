@@ -310,10 +310,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const marketRegimeBlocked = rejectedCandidates.filter(item => item?.reason === "MARKET_REGIME_RISK_OFF").length;
   const riskRejected = scannerEligible === null
     ? null : Math.max(0, scannerEligible - riskApproved - marketRegimeBlocked);
-  const preflightChecked = Number.isInteger(preflight?.checked) && preflight.checked >= 0
-    ? preflight.checked : results.length;
-  const preflightSkipped = Number.isInteger(preflight?.skipped) && preflight.skipped >= 0
-    ? preflight.skipped : 0;
+  const preflightChecked = nonNegativeInteger(preflight?.checked) ?? results.length;
+  const preflightSkipped = nonNegativeInteger(preflight?.skipped) ?? 0;
   const preflightPassed = results.filter(result => result?.mode === "QUOTE_ONLY").length;
   const preflightRejected = results.filter(result => result?.mode === "REJECTED").length;
   const liveConfirmed = liveStatuses.filter(value => value === "SWAP_V2_BUY_CONFIRMED").length;

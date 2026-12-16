@@ -2047,3 +2047,62 @@ test("run report writer atomically persists concurrent reports with private file
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("run report rejects unsafe preflight counters and falls back to measured result count", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: {
+      checked: Number.MAX_SAFE_INTEGER + 1,
+      skipped: 2.5,
+      results: [{ mode: "QUOTE_ONLY" }]
+    }
+  });
+  assert.equal(report.preflight.checked, 1);
+  assert.equal(report.preflight.skipped, 0);
+  assert.equal(report.pipelineFunnel.quotePreflightChecked, 1);
+  assert.equal(report.pipelineFunnel.quotePreflightSkipped, 0);
+});
+
+test("run report derives tier counts when provider tier telemetry is not a plain object", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [
+        { volumeTier: "PREMIUM" },
+        { volumeTier: "QUALIFIED" },
+        { volumeTier: "PREMIUM" }
+      ],
+      rejected: [],
+      tierCounts: ["malformed"],
+      marketDataCoverage: { complete: true }
+    }
+  });
+  assert.deepEqual(report.scan.approvedByTier, {
+    premium: 2, qualified: 1, exploratory: 0
+  });
+});
+
+test("run report treats malformed closed-trade collections as an empty sample", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    state: { recentClosedTrades: { realizedPnlUsd: 50 } }
+  });
+  assert.equal(report.performance.recentClosedTradeSampleSize, 0);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 0);
+  assert.equal(report.performance.recentClosedTradeWinRate, null);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 0);
+});
+
+test("runScanner supports risk managers without optional snapshot or learning-ledger APIs", async () => {
+  const riskManager = {
+    async canOpen() { return { ok: true }; }
+  };
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => []
+  });
+  assert.deepEqual(result.approved, []);
+  assert.deepEqual(result.rejected, []);
+  assert.equal(result.state, null);
+  assert.equal(result.selectionDiagnostics.scoreRange, null);
+});

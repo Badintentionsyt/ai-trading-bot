@@ -775,6 +775,12 @@ async function fetchTokenBatch(addresses) {
 
 async function fetchAllMarketPairs(tokens) {
   if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
+  if (tokens.some(token => !token || typeof token !== "object" || Array.isArray(token))) {
+    throw new Error("MARKET_DATA_TOKEN_ENTRY_INVALID");
+  }
+  if (tokens.some(token => !isValidSolanaAddress(token.address))) {
+    throw new Error("MARKET_DATA_TOKEN_ADDRESS_INVALID");
+  }
   if (!Number.isInteger(SETTINGS.batchSize) || SETTINGS.batchSize < 1) {
     throw new Error("MARKET_DATA_BATCH_SIZE_INVALID");
   }

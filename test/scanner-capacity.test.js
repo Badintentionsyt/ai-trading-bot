@@ -1719,3 +1719,63 @@ test("buildToken rejects unsafe, fractional and negative Jupiter holder metadata
   assert.equal(valid.jupiterHolderCount, 0);
   assert.equal(valid.jupiterVerified, false);
 });
+
+
+test("fetchAllMarketPairs rejects malformed token entries and mint identities before network access", async () => {
+  let requests = 0;
+  await withFetch(async () => {
+    requests++;
+    throw new Error("NETWORK_MUST_NOT_BE_CALLED");
+  }, async () => {
+    await assert.rejects(fetchAllMarketPairs([null]), /MARKET_DATA_TOKEN_ENTRY_INVALID/);
+    await assert.rejects(fetchAllMarketPairs([[]]), /MARKET_DATA_TOKEN_ENTRY_INVALID/);
+    await assert.rejects(fetchAllMarketPairs([{ address: "not-a-solana-mint" }]), /MARKET_DATA_TOKEN_ADDRESS_INVALID/);
+  });
+  assert.equal(requests, 0);
+});
+
+test("scanTokens merges partial duplicate Jupiter metadata field by field", async () => {
+  const discovered = [
+    { address: validMint, discoverySources: ["FIRST"], jupiterMetadata: {
+      organicScore: 85, isVerified: null, holderCount: 100
+    }},
+    { address: validMint, discoverySources: ["SECOND"], jupiterMetadata: {
+      organicScore: null, isVerified: false, holderCount: null
+    }}
+  ];
+  const result = await withConsoleLog(() => scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => {
+      const pairs = [makePair(validMint)];
+      Object.defineProperty(pairs, "marketDataCoverage", {
+        value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+      });
+      return pairs;
+    }
+  }));
+  assert.equal(result.length, 1);
+  assert.equal(result[0].jupiterOrganicScore, 85);
+  assert.equal(result[0].jupiterVerified, false);
+  assert.equal(result[0].jupiterHolderCount, 100);
+  assert.deepEqual(result[0].discoverySources, ["FIRST", "SECOND"]);
+});
+
+test("scanTokens preserves a null market coverage result when the provider omits diagnostics", async () => {
+  const result = await withConsoleLog(() => scanTokens({
+    discover: async () => [{ address: validMint, discoverySources: ["PROFILE"] }],
+    fetchMarketPairs: async () => [makePair(validMint)]
+  }));
+  assert.equal(result.length, 1);
+  assert.equal(result.marketDataCoverage, null);
+});
+
+test("scanTokens reports discovered tokens with no usable pair without inventing market data", async () => {
+  const result = await withConsoleLog(() => scanTokens({
+    discover: async () => [{ address: validMint, discoverySources: ["PROFILE"] }],
+    fetchMarketPairs: async () => []
+  }));
+  assert.equal(result.length, 1);
+  assert.equal(result[0].eligible, false);
+  assert.deepEqual(result[0].rejectionReasons, ["NO_VALID_SOLANA_PAIR"]);
+  assert.equal(result.marketDataCoverage, null);
+});
