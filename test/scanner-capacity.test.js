@@ -432,16 +432,57 @@ test("DexPaprika new-pool extraction validates Solana token ids and excludes quo
   assert.deepEqual(extractDexPaprikaNewPoolTokens({ results: "bad" }), []);
 });
 
-test("DexPaprika discovery can be disabled and isolates malformed or failed responses", async () => {
+test("DexPaprika discovery paginates recent pools within a fixed request budget", async () => {
+  await withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
+    const requested = [];
+    await withFetch(async url => {
+      requested.push(String(url));
+      if (requested.length === 1) {
+        return { ok: true, status: 200, json: async () => ({
+          results: [{ chain: "solana", tokens: [{ id: validMint, chain: "solana" }] }],
+          has_next_page: true, next_cursor: "cursor / one"
+        }) };
+      }
+      return { ok: true, status: 200, json: async () => ({
+        results: [{ chain: "solana", tokens: [{ id: secondMint, chain: "solana" }] }],
+        has_next_page: false, next_cursor: null
+      }) };
+    }, async () => {
+      const feed = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(feed.diagnostic.status, "OK");
+      assert.deepEqual(feed.map(item => item.address), [validMint, secondMint]);
+    });
+    assert.equal(requested.length, 2);
+    assert.ok(requested[0].includes("created_after=-24h"));
+    assert.ok(requested[1].includes("cursor=cursor%20%2F%20one"));
+  });
+});
+
+test("DexPaprika discovery preserves earlier pages when a later page fails", async () => {
+  await withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
+    let calls = 0;
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) return { ok: true, status: 200, json: async () => ({
+        results: [{ chain: "solana", tokens: [{ id: validMint, chain: "solana" }] }],
+        has_next_page: true, next_cursor: "next"
+      }) };
+      return { ok: false, status: 503, headers: { get: () => null } };
+    }, async () => {
+      const feed = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(feed.diagnostic.status, "PARTIAL");
+      assert.deepEqual(feed.map(item => item.address), [validMint]);
+    });
+  });
+});
+
+test("DexPaprika discovery classifies disabled and malformed first-page responses", async () => {
   await withSettings({ useDexPaprikaDiscovery: false }, async () => {
     const disabled = await fetchDexPaprikaNewPoolFeed();
     assert.equal(disabled.diagnostic.status, "DISABLED");
   });
   await withSettings({ useDexPaprikaDiscovery: true, retryAttempts: 1 }, async () => {
-    await withFetch(async url => {
-      assert.ok(String(url).startsWith("https://api.dexpaprika.com/networks/solana/pools/search?"));
-      return { ok: true, status: 200, json: async () => ({ unexpected: true }) };
-    }, async () => {
+    await withFetch(async () => ({ ok: true, status: 200, json: async () => ({ unexpected: true }) }), async () => {
       const invalid = await fetchDexPaprikaNewPoolFeed();
       assert.equal(invalid.diagnostic.status, "INVALID_RESPONSE");
     });
