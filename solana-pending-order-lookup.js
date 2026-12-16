@@ -15,7 +15,7 @@ function sumOwnedMintBalances(balances, mint, owner) {
 function createSolanaPendingOrderLookup({ rpcUrl = process.env.SOLANA_RPC_URL, connection, commitment = "finalized" } = {}) {
   if (!rpcUrl && !connection) return null;
   if (!connection) {
-    if (typeof rpcUrl !== "string" || !/^https?:\\/\\//i.test(rpcUrl)) throw new Error("SOLANA_RECONCILIATION_RPC_URL_INVALID");
+    if (typeof rpcUrl !== "string" || !/^https?:\/\//i.test(rpcUrl)) throw new Error("SOLANA_RECONCILIATION_RPC_URL_INVALID");
     connection = new Connection(rpcUrl, commitment);
   }
   if (typeof connection.getSignatureStatuses !== "function" || typeof connection.getTransaction !== "function") throw new Error("SOLANA_RECONCILIATION_CONNECTION_INVALID");
