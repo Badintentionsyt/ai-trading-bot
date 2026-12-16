@@ -220,13 +220,14 @@ async function fetchJSON(url) {
         error.message
       );
 
-      if (attempt < SETTINGS.retryAttempts && error.retryable !== false) {
-        await wait(
-          Number.isFinite(error.retryAfterMs)
-            ? error.retryAfterMs
-            : SETTINGS.retryDelayMs * attempt
-        );
+      if (error.retryable === false || attempt >= SETTINGS.retryAttempts) {
+        throw error;
       }
+      await wait(
+        Number.isFinite(error.retryAfterMs)
+          ? error.retryAfterMs
+          : SETTINGS.retryDelayMs * attempt
+      );
 
     } finally {
       clearTimeout(timeout);
