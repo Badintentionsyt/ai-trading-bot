@@ -324,3 +324,34 @@ test("run report surfaces discovery and market-data quality failures explicitly"
     marketDataFailedBatches: 1
   });
 });
+
+
+test("incomplete market-data coverage blocks new-entry preflight and execution", async () => {
+  const riskManager = fakeRiskManager();
+  const tokens = [];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: {
+      requestedTokens: 100, totalBatches: 4, completedBatches: 3,
+      failedBatchCount: 1, receivedPairs: 75, complete: false
+    }
+  });
+  let preflightCalled = false;
+  let executionInput = null;
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    candidatePreflight: async () => {
+      preflightCalled = true;
+      throw new Error("preflight must not run");
+    },
+    liveCandidateExecutor: async input => {
+      executionInput = input;
+      return { mode: "BLOCKED", submitted: 0, results: [], noTransactionsSubmitted: true };
+    }
+  });
+  assert.equal(preflightCalled, false);
+  assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
+  assert.equal(result.preflight.warning, "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES");
+  assert.equal(executionInput.preflight.results.length, 0);
+  assert.equal(result.liveExecution.submitted, 0);
+});
