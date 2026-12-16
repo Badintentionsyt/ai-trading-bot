@@ -1104,7 +1104,6 @@ test("scanTokens advances the top 100 eligible candidates and marks only later c
 });
 
 test("scanTokens marks eligible candidates beyond the rank cap as rejected", async () => {
-test("scanTokens marks eligible candidates beyond the rank cap as rejected", async () => {
   const thirdMint = bs58.encode(Buffer.alloc(32, 10));
   const discovered = [
     { address: validMint, discoverySources: [] },
