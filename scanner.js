@@ -190,12 +190,24 @@ async function fetchJSON(url) {
         }
       });
 
-      if (response.status === 429) {
-        throw new Error("Rate limited by API (429)");
-      }
-
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        const error = new Error(response.status === 429
+          ? "Rate limited by API (429)"
+          : "HTTP " + response.status);
+        error.retryable = response.status === 429 || response.status >= 500;
+        const retryAfter = response.headers?.get?.("retry-after");
+        if (retryAfter !== null && retryAfter !== undefined) {
+          const seconds = Number(retryAfter);
+          if (Number.isFinite(seconds) && seconds >= 0) {
+            error.retryAfterMs = Math.min(30_000, seconds * 1000);
+          } else {
+            const dateDelay = Date.parse(retryAfter) - Date.now();
+            if (Number.isFinite(dateDelay) && dateDelay > 0) {
+              error.retryAfterMs = Math.min(30_000, dateDelay);
+            }
+          }
+        }
+        throw error;
       }
 
       return await response.json();
@@ -208,9 +220,11 @@ async function fetchJSON(url) {
         error.message
       );
 
-      if (attempt < SETTINGS.retryAttempts) {
+      if (attempt < SETTINGS.retryAttempts && error.retryable !== false) {
         await wait(
-          SETTINGS.retryDelayMs * attempt
+          Number.isFinite(error.retryAfterMs)
+            ? error.retryAfterMs
+            : SETTINGS.retryDelayMs * attempt
         );
       }
 
@@ -1071,6 +1085,7 @@ async function scanTokens() {
 module.exports = {
   scanTokens,
   discoverTokens,
+  fetchJSON,
   selectBalancedAddresses,
   buildDiscoveryCoverage,
   extractSolanaMetaTokens,
