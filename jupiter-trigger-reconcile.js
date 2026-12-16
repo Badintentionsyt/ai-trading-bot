@@ -109,10 +109,13 @@ function reconcileOtocoHistory({ history, walletAddress, tokenMint }) {
       exitFillStatus,
       outputAmount: order.outputAmount == null ? null : String(order.outputAmount),
       updatedAt: order.updatedAt == null ? null : order.updatedAt,
-      exitProtection: takeProfitFillObserved || stopLossFillObserved
-        ? "EXIT_TRIGGERED"
-        : "UNVERIFIED",
-      note: "Jupiter's documented history events can identify successful take-profit and stop-loss fills, but parent history alone does not prove both child OCO legs are currently active. Never mark the position protected from a parent fill alone."
+      positionState: takeProfitFillObserved || stopLossFillObserved
+        ? "EXIT_FILL_OBSERVED"
+        : entryFillEventObserved && parentStatus === "PARENT_FILLED"
+          ? "ENTRY_FILLED_EXIT_STATUS_UNVERIFIED"
+          : "ENTRY_NOT_CONFIRMED",
+      exitProtection: "NOT_VERIFIED_FROM_PARENT_HISTORY",
+      note: "A successful child fill event is evidence of an exit fill, not evidence that the position remains protected. Parent history alone cannot prove both child OCO legs are currently active."
     });
   });
   return Object.freeze({
