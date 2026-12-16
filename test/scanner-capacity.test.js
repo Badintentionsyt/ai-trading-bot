@@ -42,10 +42,10 @@ test("distributes discovery slots across feeds and deduplicates token addresses"
 test("balanced discovery stops at the requested cap", () => {
   const { selectBalancedAddresses } = require("../scanner");
   const selected = selectBalancedAddresses([
-    Array.from({ length: 400 }, (_, i) => "a-" + i),
-    Array.from({ length: 200 }, (_, i) => "b-" + i)
+    Array.from({ length: 800 }, (_, i) => "a-" + i),
+    Array.from({ length: 400 }, (_, i) => "b-" + i)
   ], 1_000);
-  assert.equal(selected.length, 500);
+  assert.equal(selected.length, 1_000);
 });
 
 
