@@ -81,8 +81,9 @@ function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
     });
   }
 
-  // The documented history schema exposes the vault pubkey. Without it,
-  // candidate matching could accidentally cross custody accounts.
+  // Match on the actual output amount as well as wallet, vault, mint direction,
+  // and chronology. This sharply reduces false positives, but Jupiter history
+  // still exposes no explicit parent-to-child identifier.
   if (typeof parentOrder.privyWalletPubkey !== "string" ||
       !parentOrder.privyWalletPubkey.trim()) {
     return Object.freeze({
@@ -95,15 +96,33 @@ function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
       relationVerified: false
     });
   }
-
+  const parentOutputAmount = String(parentOrder.outputAmount || "");
+  if (!/^\\d+$/.test(parentOutputAmount) || BigInt(parentOutputAmount) <= 0n) {
+    return Object.freeze({
+      mode: "READ_ONLY_CHILD_RECONCILIATION",
+      parentOrderId: typeof parentOrder.id === "string" ? parentOrder.id : null,
+      parentFilled: true,
+      candidateCount: 0,
+      candidates: Object.freeze([]),
+      childProtectionStatus: "PARENT_OUTPUT_AMOUNT_UNAVAILABLE",
+      relationVerified: false
+    });
+  }
+  const fillEvents = Array.isArray(parentOrder.events)
+    ? parentOrder.events.filter(event => event && event.type === "fill" && event.state === "success")
+    : [];
+  const fillTimestamp = fillEvents.reduce((latest, event) =>
+    Number.isFinite(event.timestamp) ? Math.max(latest, event.timestamp) : latest, 0);
+  const earliestChildTimestamp = fillTimestamp || parentOrder.updatedAt;
   const candidates = history.orders.filter(order => {
     if (!order || order.userPubkey !== wallet || order.orderType !== "oco") return false;
     if (order.inputMint !== parentOrder.outputMint ||
         order.outputMint !== parentOrder.inputMint) return false;
     if (typeof order.privyWalletPubkey !== "string" ||
         order.privyWalletPubkey !== parentOrder.privyWalletPubkey) return false;
-    if (Number.isFinite(parentOrder.updatedAt) && Number.isFinite(order.createdAt) &&
-        order.createdAt < parentOrder.updatedAt) return false;
+    if (String(order.initialInputAmount || "") !== parentOutputAmount) return false;
+    if (Number.isFinite(earliestChildTimestamp) && Number.isFinite(order.createdAt) &&
+        order.createdAt < earliestChildTimestamp) return false;
     return true;
   }).map(order => Object.freeze({
     id: typeof order.id === "string" ? order.id : null,
@@ -111,6 +130,8 @@ function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
     rawState: typeof order.rawState === "string" ? order.rawState : "unknown",
     createdAt: Number.isFinite(order.createdAt) ? order.createdAt : null,
     updatedAt: Number.isFinite(order.updatedAt) ? order.updatedAt : null,
+    matchedInputAmount: String(order.initialInputAmount),
+    parentOutputAmount,
     relationship: "UNLINKED_CANDIDATE_NOT_PROVEN_CHILD"
   }));
 
