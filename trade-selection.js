@@ -1,6 +1,7 @@
 "use strict";
 
 const { evaluateFalseBreakout, evaluateEntryTiming } = require("./trade-intelligence");
+const { evaluateMarketRadar } = require("./predator-gadgets");
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -66,6 +67,7 @@ function scoreCandidate(token) {
   const activityQualityPenalty = clamp(n(token.activityQuality?.penalty), 0, 10);
   const falseBreakout = evaluateFalseBreakout(token);
   const entryTiming = evaluateEntryTiming(token);
+  const marketRadar = evaluateMarketRadar(token);
   const liquidityDurabilityPenalty = acceleration.liquidityGrowthPercent === null ||
     acceleration.liquidityGrowthPercent === undefined ? 0 :
     acceleration.liquidityGrowthPercent <= -15 ? 5 : 0;
@@ -99,7 +101,10 @@ function scoreCandidate(token) {
     falseBreakoutFlags: falseBreakout.flags,
     entryTimingPenalty: entryTiming.penalty,
     entryTimingStatus: entryTiming.status,
-    largestObservedMovePercent: entryTiming.largestObservedMovePercent
+    largestObservedMovePercent: entryTiming.largestObservedMovePercent,
+    marketRadarStatus: marketRadar.status,
+    marketRadarSignals: marketRadar.signals,
+    marketRadarAdjustment: marketRadar.rankAdjustment
   };
   const positive = liquidityScore + volumeScore + activityScore + dailyPressureScore +
     hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
