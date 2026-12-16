@@ -87,10 +87,10 @@ test("queries confirmed mint account data through the configured RPC", async () 
         ? { value: { owner: TOKEN_PROGRAM_ID, data: mintData() } }
         : method === "getTokenSupply"
           ? { value: { amount: "1000000000", decimals: 6 } }
-          : { value: [
-              { address: "largest-account-1", amount: "300000000" },
-              { address: "largest-account-2", amount: "200000000" }
-            ] };
+          : { value: Array.from({ length: 12 }, (_, index) => ({
+              address: "largest-account-" + (index + 1),
+              amount: index < 10 ? "70000000" : "50000000"
+            })) };
       return {
         ok: true,
         async json() { return { result }; }
@@ -103,7 +103,8 @@ test("queries confirmed mint account data through the configured RPC", async () 
   assert.equal(requests.every(request => request.url === "https://rpc.example.test"), true);
   assert.deepEqual(new Set(requests.map(request => request.body.method)), new Set(["getAccountInfo", "getTokenSupply", "getTokenLargestAccounts"]));
   assert.equal(requests.every(request => request.body.params[1].commitment === "confirmed"), true);
-  assert.equal(result.topTenAccountConcentrationPct, 50);
+  assert.equal(result.topTokenAccounts.length, 12);
+  assert.equal(result.topTenAccountConcentrationPct, 70);
   assert.equal(result.concentrationWarning !== null, true);
 });
 
