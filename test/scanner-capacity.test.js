@@ -228,3 +228,35 @@ test("near-miss report lists the closest rejected pair-backed tokens with gate p
   assert.equal(report[0].liquidityVsMinimum, 0.9);
   assert.deepEqual(report[0].rejectionReasons, ["LOW_LIQUIDITY", "LOW_24H_VOLUME"]);
 });
+
+
+test("classifies $1M-$2M volume as exploratory while preserving higher tiers", () => {
+  const { getVolumeTier } = require("../scanner");
+  assert.equal(getVolumeTier(999_999), "REJECTED");
+  assert.equal(getVolumeTier(1_000_000), "EXPLORATORY");
+  assert.equal(getVolumeTier(1_999_999), "EXPLORATORY");
+  assert.equal(getVolumeTier(2_000_000), "QUALIFIED");
+  assert.equal(getVolumeTier(10_000_000), "PREMIUM");
+});
+
+test("exploratory tier enforces requested depth, activity, buy pressure and six-hour confirmation", () => {
+  const { getRejectionReasons, SETTINGS } = require("../scanner");
+  const token = {
+    address: "exploratory-mint", pairAddress: "exploratory-pair",
+    price: 0.01, volume24h: 1_500_000, liquidity: 75_000,
+    transactions24h: 200, buyRatio24h: 0.52,
+    activity: {
+      oneHour: { transactions: 25, buyRatio: 0.52 },
+      sixHours: { transactions: SETTINGS.minQualifiedSixHourTransactions, buyRatio: SETTINGS.minQualifiedSixHourBuyRatio }
+    },
+    priceChanges: { fiveMinutes: 0 }
+  };
+  assert.deepEqual(getRejectionReasons(token), []);
+  assert.ok(getRejectionReasons({ ...token, liquidity: 74_999 }).includes("EXPLORATORY_TIER_LIQUIDITY_BELOW_75000"));
+  assert.ok(getRejectionReasons({ ...token, transactions24h: 199 }).includes("EXPLORATORY_TIER_TRANSACTIONS_BELOW_200"));
+  assert.ok(getRejectionReasons({ ...token, buyRatio24h: 0.51 }).includes("EXPLORATORY_TIER_WEAK_24H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, oneHour: { transactions: 24, buyRatio: 0.6 } } }).includes("EXPLORATORY_TIER_LOW_1H_ACTIVITY"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, oneHour: { transactions: 25, buyRatio: 0.51 } } }).includes("EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, sixHours: { transactions: 99, buyRatio: 0.6 } } }).includes("EXPLORATORY_TIER_LOW_6H_ACTIVITY"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, sixHours: { transactions: 100, buyRatio: 0.49 } } }).includes("EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE"));
+});
