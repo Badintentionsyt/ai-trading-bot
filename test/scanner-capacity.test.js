@@ -1070,3 +1070,47 @@ test("discovery feed diagnostics count malformed addresses without losing source
   assert.equal(filtered.diagnostic.count, 2);
   assert.equal(filtered.diagnostic.invalidAddressCount, 1);
 });
+
+
+test("pair-age validation distinguishes unknown, invalid, future, fresh and established timestamps", () => {
+  const { getTokenAgeDetails } = require("../scanner");
+  const now = 1_800_000_000_000;
+
+  assert.deepEqual(getTokenAgeDetails(null, now), {
+    status: "UNKNOWN", ageHours: null, timestamp: null
+  });
+  assert.equal(getTokenAgeDetails("not-a-date", now).status, "INVALID");
+  assert.equal(getTokenAgeDetails(0, now).status, "INVALID");
+
+  const seconds = Math.floor((now - 2 * 60 * 60 * 1000) / 1000);
+  const fromSeconds = getTokenAgeDetails(seconds, now);
+  assert.equal(fromSeconds.status, "NEW_LAUNCH");
+  assert.ok(Math.abs(fromSeconds.ageHours - 2) < 0.001);
+
+  assert.equal(getTokenAgeDetails(now + 5 * 60 * 1000, now).status, "FUTURE");
+  assert.equal(getTokenAgeDetails(now + 30_000, now).status, "NEW_LAUNCH");
+  assert.equal(getTokenAgeDetails(now - 72 * 60 * 60 * 1000, now).status, "ESTABLISHED");
+});
+
+test("scanner rejects invalid and materially future-dated pair creation timestamps", () => {
+  const { buildToken, SETTINGS } = require("../scanner");
+  const now = Date.now();
+  const base = makePremiumPair(9001, {
+    pairCreatedAt: now + 5 * 60 * 1000
+  });
+  const future = buildToken(base, ["TEST_FEED"]);
+  assert.equal(future.pairAgeStatus, "FUTURE");
+  assert.equal(future.eligible, false);
+  assert.ok(future.rejectionReasons.includes("FUTURE_PAIR_CREATED_AT"));
+
+  const invalid = buildToken({ ...base, pairCreatedAt: "invalid-date" }, ["TEST_FEED"]);
+  assert.equal(invalid.pairAgeStatus, "INVALID");
+  assert.equal(invalid.eligible, false);
+  assert.ok(invalid.rejectionReasons.includes("INVALID_PAIR_CREATED_AT"));
+
+  const unknown = buildToken({ ...base, pairCreatedAt: null }, ["TEST_FEED"]);
+  assert.equal(unknown.pairAgeStatus, "UNKNOWN");
+  assert.ok(!unknown.rejectionReasons.includes("INVALID_PAIR_CREATED_AT"));
+  assert.ok(!unknown.rejectionReasons.includes("FUTURE_PAIR_CREATED_AT"));
+  assert.ok(Number.isFinite(SETTINGS.newTokenHours));
+});
