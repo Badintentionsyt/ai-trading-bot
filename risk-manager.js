@@ -194,7 +194,7 @@ class RiskManager {
     const now = Date.now();
     const markAges = positions.map(position => {
       const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
-      return Number.isFinite(markTimestamp)
+      return Number.isFinite(markTimestamp) && markTimestamp <= now + 60_000
         ? Math.max(0, (now - markTimestamp) / 1000)
         : null;
     });
