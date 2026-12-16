@@ -27,6 +27,8 @@ function fakeExecutor({ failReverse = false } = {}) {
       return {
         request,
         response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
           inAmount: request.amount,
           outAmount: request.inputMint === SOL_MINT ? "987654321" : "123456789",
           requestId: "test-" + calls.length,
@@ -166,6 +168,8 @@ test("rejects quotes with more than five percent estimated round-trip loss", asy
       return {
         request,
         response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
           inAmount: request.amount,
           outAmount: request.inputMint === SOL_MINT ? "987654321" : "94000000",
           requestId: "round-trip-test",
