@@ -439,3 +439,152 @@ test("startup monitors existing positions before a read-only scan when a wallet 
   assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
   assert.equal((await fs.stat(path.join(dir, "latest-run-report.json"))).isFile(), true);
 });
+
+
+test("scanner handles optional ledger APIs and malformed or rejected candidates without approving them", async () => {
+  const riskManager = {
+    async canOpen({ mint }) {
+      if (mint === "risk-null") return null;
+      return { ok: false, reason: "" };
+    }
+  };
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      null,
+      { symbol: "NO_ADDRESS", eligible: true, volume24h: "bad", liquidity: null },
+      { address: "NOT_ELIGIBLE", symbol: "", eligible: false, rejectionReasons: [] },
+      { address: "RISK_NULL", eligible: true, volumeTier: "", score: "bad" },
+      { address: "RISK_FALSE", eligible: true, volumeTier: "QUALIFIED", transactions24h: 0 }
+    ]
+  });
+  assert.equal(result.approved.length, 0);
+  assert.equal(result.rejected.length, 5);
+  assert.equal(result.rejected[0].symbol, "UNKNOWN");
+  assert.equal(result.rejected[1].reason, "SCANNER_REJECTED");
+  assert.equal(result.rejected[2].reason, "");
+  assert.equal(result.rejected[3].reason, "PERSISTENT_RISK_REJECTED");
+  assert.equal(result.rejected[4].reason, "PERSISTENT_RISK_REJECTED");
+  assert.equal(result.state, null);
+});
+
+test("run report exercises safe defaults for absent optional diagnostics and malformed optional arrays", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [
+        { volumeTier: "PREMIUM" },
+        { volumeTier: "QUALIFIED" },
+        { volumeTier: "EXPLORATORY" }
+      ],
+      rejected: [
+        {},
+        { reason: "" },
+        { reason: "LOW_LIQUIDITY, , LOW_VOLUME" }
+      ],
+      discoveryDiagnostics: "not-an-array",
+      nearMisses: "not-an-array",
+      marketDataCoverage: null
+    },
+    preflight: { results: "not-an-array", checked: 1.5, skipped: -1 },
+    positionMonitoring: null,
+    liveExecution: null,
+    state: null
+  });
+  assert.deepEqual(report.scan.approvedByTier, { premium: 1, qualified: 1, exploratory: 1 });
+  assert.deepEqual(report.scan.nearMisses, []);
+  assert.deepEqual(report.scan.discoveryDiagnostics, []);
+  assert.deepEqual(report.scan.rejectionReasonCounts, [
+    ["UNKNOWN_REJECTION", 1],
+    ["LOW_LIQUIDITY", 1],
+    ["LOW_VOLUME", 1]
+  ]);
+  assert.equal(report.preflight.mode, "NOT_RUN");
+  assert.equal(report.preflight.checked, 0);
+  assert.equal(report.preflight.skipped, 0);
+  assert.deepEqual(report.preflight.results, []);
+  assert.deepEqual(report.positions, { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" });
+  assert.equal(report.liveOrders.mode, "LIVE_EXECUTION_DISABLED");
+  assert.equal(report.dataQuality.marketDataComplete, null);
+  assert.equal(report.performance.recentClosedTradeWinRate, null);
+  assert.equal(report.performance.trackedRealizedPnlUsd, null);
+  assert.equal(report.risk, null);
+  assert.equal(report.safety.transactionsSubmitted, false);
+});
+
+test("run report sanitizes partial preflight records and classifies all safety outcomes", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ volumeTier: "OTHER" }],
+      rejected: [{ reason: "A, B" }],
+      tierCounts: { premium: 2, qualified: 3, exploratory: 4 },
+      discoveryDiagnostics: [
+        { status: "DISABLED" },
+        { status: "SKIPPED_RATE_LIMIT" },
+        { status: "SUCCESS" }
+      ],
+      marketDataCoverage: { complete: true, failedBatchCount: "unknown" },
+      nearMisses: Array.from({ length: 25 }, (_, i) => ({ i }))
+    },
+    preflight: {
+      mode: "", checked: 0, skipped: 0,
+      results: [{
+        mint: "", symbol: "", mode: "", reason: "",
+        estimatedTokenOut: "", estimatedUsdcBack: "19",
+        roundTripLossPercent: NaN, entryTiming: null, rugRisk: null, execution: ""
+      }]
+    },
+    liveExecution: {
+      results: [
+        { status: "SWAP_V2_BUY_CONFIRMED" },
+        { status: "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" },
+        { status: "SELL_CONFIRMED_FAILED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" },
+        { status: 123 }
+      ]
+    },
+    positionMonitoring: {
+      results: [
+        { execution: "SWAP_V2_SELL_CONFIRMED" },
+        { execution: "SELL_OUTCOME_UNKNOWN_HOLD" }
+      ]
+    },
+    state: {
+      totalClosedTradeCount: 2,
+      recentClosedTrades: [{ realizedPnlUsd: "bad" }, { realizedPnlUsd: 3 }],
+      trackedRealizedPnlUsd: "bad",
+      openCostUsd: "bad",
+      unrealizedPnlUsd: 1,
+      dailyRealizedPlusUnrealizedPnlUsd: "bad",
+      staleMarkCount: 1.5,
+      oldestMarkAgeSeconds: "bad",
+      worstOpenPositionDrawdownPercent: "bad"
+    }
+  });
+  assert.equal(report.scan.approvedByTier.premium, 2);
+  assert.equal(report.scan.nearMisses.length, 20);
+  assert.equal(report.preflight.mode, "NOT_RUN");
+  assert.equal(report.preflight.results[0].symbol, "UNKNOWN");
+  assert.equal(report.preflight.results[0].estimatedUsdcBack, null);
+  assert.equal(report.preflight.results[0].roundTripLossPercent, null);
+  assert.equal(report.dataQuality.skippedDiscoverySources, 2);
+  assert.equal(report.dataQuality.marketDataFailedBatches, null);
+  assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
+  assert.equal(report.performance.trackedRealizedPnlUsd, null);
+  assert.equal(report.performance.staleMarkCount, null);
+  assert.equal(report.safety.successfulTransactions, 2);
+  assert.equal(report.safety.failedTransactions, 2);
+  assert.equal(report.safety.ambiguousTransactions, 2);
+});
+
+test("writeRunReport creates parent directories and atomically writes a private report", async t => {
+  const { writeRunReport } = require("../bot");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-report-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const target = path.join(dir, "nested", "reports", "run.json");
+  const returned = await writeRunReport({ safe: true }, target);
+  assert.equal(returned, target);
+  assert.deepEqual(JSON.parse(await fs.readFile(target, "utf8")), { safe: true });
+  const stat = await fs.stat(target);
+  assert.equal(stat.isFile(), true);
+  await assert.rejects(fs.stat(target + ".tmp"), { code: "ENOENT" });
+});
