@@ -106,7 +106,11 @@ class RiskManager {
           (!p.exitPending || typeof p.exitPending !== "object" ||
            typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
            typeof p.exitPending.createdAt !== "string" ||
-           !Number.isFinite(Date.parse(p.exitPending.createdAt)))) fail();
+           !Number.isFinite(Date.parse(p.exitPending.createdAt)) ||
+           (p.exitPending.lastValidBlockHeight !== undefined &&
+             (!Number.isSafeInteger(p.exitPending.lastValidBlockHeight) || p.exitPending.lastValidBlockHeight < 0)) ||
+           (p.exitPending.estimatedOutputUsd !== undefined &&
+             (!Number.isFinite(p.exitPending.estimatedOutputUsd) || p.exitPending.estimatedOutputUsd <= 0)))) fail();
       if ((p.timeExitReferenceValueUsd !== undefined &&
            (!Number.isFinite(p.timeExitReferenceValueUsd) || p.timeExitReferenceValueUsd <= 0)) ||
           (p.timeExitReferenceAt !== undefined &&
@@ -492,6 +496,14 @@ class RiskManager {
       }
       return this.persistMutation(() => {
         p.unrealizedPnlUsd = currentValueUsd - p.costUsd;
+        // These are executable quote marks, not realized proceeds. Preserve
+        // the best confirmed quote so trailing protection never relies on a
+        // candle/spot-price estimate.
+        p.lastExecutableSellValueUsd = currentValueUsd;
+        p.lastExecutableSellQuoteAt = new Date().toISOString();
+        p.highestExecutableSellValueUsd = Math.max(
+          Number(p.highestExecutableSellValueUsd || p.costUsd), currentValueUsd
+        );
         p.highWaterValueUsd = Math.max(Number(p.highWaterValueUsd || p.costUsd), currentValueUsd);
         const drawdownPercent = p.highWaterValueUsd > 0
           ? Math.max(0, (p.highWaterValueUsd - currentValueUsd) / p.highWaterValueUsd * 100)
@@ -507,7 +519,7 @@ class RiskManager {
     });
   }
 
-  async markExitPending(mint, requestId) {
+  async markExitPending(mint, requestId, metadata = {}) {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
       if (!position) throw new Error("POSITION_NOT_FOUND");
@@ -516,8 +528,20 @@ class RiskManager {
         return { ...position.exitPending, idempotent: true };
       }
       if (typeof requestId !== "string" || !requestId.trim()) throw new Error("EXIT_REQUEST_ID_REQUIRED");
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+          (metadata.lastValidBlockHeight !== undefined &&
+            (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0)) ||
+          (metadata.estimatedOutputUsd !== undefined &&
+            (!Number.isFinite(metadata.estimatedOutputUsd) || metadata.estimatedOutputUsd <= 0))) {
+        throw new Error("EXIT_PENDING_METADATA_INVALID");
+      }
       return this.persistMutation(() => {
-        position.exitPending = { requestId, createdAt: new Date().toISOString() };
+        position.exitPending = {
+          requestId,
+          createdAt: new Date().toISOString(),
+          ...(metadata.lastValidBlockHeight !== undefined ? { lastValidBlockHeight: metadata.lastValidBlockHeight } : {}),
+          ...(metadata.estimatedOutputUsd !== undefined ? { estimatedOutputUsd: metadata.estimatedOutputUsd } : {})
+        };
         return { ...position.exitPending, idempotent: false };
       });
     });

@@ -122,11 +122,46 @@ test("clears an exit lock only when Jupiter explicitly confirms the sell failed"
   assert.equal(f.state.closed.length, 0);
 });
 
-test("automatically sells a position when the Swap V2 quote reaches the take-profit threshold", async () => {
-  const f = setup({ quoteValue: "27000000" });
+test("automatically sells and emits a take-profit alert at the executable 30 percent threshold", async () => {
+  const f = setup({ quoteValue: "26000000" });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "TAKE_PROFIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.takeProfitAlert.type, "TAKE_PROFIT_THRESHOLD_REACHED");
+  assert.equal(result.takeProfitAlert.thresholdPercent, 30);
+  assert.equal(result.takeProfitAlert.executableValueUsd, 26);
+});
+
+test("retries an ambiguous exit only after finalized expiry and unchanged wallet balance are proven", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async ({ position, exitPending }) => {
+    assert.equal(position.mint, MINT);
+    assert.equal(exitPending.requestId, "old-request");
+    return { status: "CONFIRMED_EXPIRED_NO_FILL", finalizedBlockHeight: 110 };
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(f.state.cleared.length, 1);
+  assert.equal(f.state.cleared[0].requestId, "old-request");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+test("keeps ambiguous exits locked when chain expiry cannot be proven", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date().toISOString(),
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "STILL_VALID_OR_UNFINALIZED" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.retryBlocked, true);
+  assert.equal(f.calls.length, 0);
 });
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
