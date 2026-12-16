@@ -2,7 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { executeLiveSwapCandidates, USDC_RAW } = require("../swap-v2-live-trading");
+const { executeLiveSwapCandidates, USDC_RAW, getBudgetSafeBuyOrder } = require("../swap-v2-live-trading");
+const { USDC_MINT } = require("../trading-constants");
 const { LIVE_CONFIRMATION } = require("../jupiter-executor");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
@@ -89,4 +90,34 @@ test("does not sign or reserve funds when live trading is disabled", async () =>
   assert.equal(result.mode, "LIVE_EXECUTION_DISABLED");
   assert.equal(f.calls.length, 0);
   assert.equal(f.state.reserved.length, 0);
+});
+
+test("reduces the requested USDC amount when Jupiter charges the input mint so total spend stays at $20", async () => {
+  const requests = [];
+  const executor = {
+    async getOrder(request) {
+      requests.push(request);
+      return {
+        request,
+        response: {
+          inputMint: USDC_MINT,
+          outputMint: MINT,
+          inAmount: request.amount,
+          outAmount: "1000000",
+          feeMint: USDC_MINT,
+          feeBps: 50,
+          transaction: "unsigned",
+          requestId: "fee-aware-" + requests.length
+        }
+      };
+    }
+  };
+  const order = await getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].amount, "20000000");
+  assert.equal(requests[1].amount, "19900497");
+  assert.equal(order.request.amount, "19900497");
+  const input = BigInt(order.request.amount);
+  const fee = (input * 50n + 9999n) / 10000n;
+  assert.ok(input + fee <= 20000000n);
 });
