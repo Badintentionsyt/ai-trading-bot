@@ -713,7 +713,8 @@ async function startBot({
   candidatePreflight = runCandidatePreflight,
   liveCandidateExecutor = executeLiveSwapCandidates,
   pendingOrderLookup = createSolanaPendingOrderLookup({ rpcUrl: process.env.SOLANA_RPC_URL }),
-  reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
+  reportPath = path.join(process.cwd(), "data", "latest-run-report.json"),
+  positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true"
 } = {}) {
   validateConfig();
   if (!isRecord(riskManager) || typeof riskManager.init !== "function") {
@@ -753,7 +754,46 @@ async function startBot({
     console.log("SWAP V2 POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
   }
 
-  if (CONFIG.forceExitAllPositions) {
+  if (typeof positionMonitorOnly !== "boolean") {
+    throw new Error("POSITION_MONITOR_ONLY_FLAG_INVALID");
+  }
+  if (positionMonitorOnly) {
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+    const scan = {
+      approved: [],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: 0,
+        eligibleBeforePortfolioRisk: 0,
+        rejectedByScanner: 0,
+        invalidMarketMetricCandidates: 0
+      },
+      marketDataCoverage: { complete: true },
+      marketRegime: { status: "NOT_RUN_POSITION_MONITOR_ONLY", entryAllowed: true }
+    };
+    const preflight = {
+      mode: "SKIPPED_POSITION_MONITOR_ONLY",
+      checked: 0,
+      skipped: 0,
+      results: [],
+      noOrdersCreated: true
+    };
+    const liveExecution = {
+      mode: "POSITION_MONITOR_ONLY_NO_BUYS",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "POSITION_MONITOR_ONLY_MODE"
+    };
+    const report = buildRunReport({
+      scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation
+    });
+    await writeRunReport(report, reportPath);
+    console.log("POSITION-MONITOR-ONLY REPORT SAVED:", reportPath);
+    return { ...scan, positionMonitoring, preflight, liveExecution, report };
+  }
+
+  if ( (CONFIG.forceExitAllPositions)) {
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
     const scan = { approved: [], rejected: [] };
     const preflight = { mode: "EXIT_ALL_ONLY", checked: 0, skipped: 0, results: [] };
