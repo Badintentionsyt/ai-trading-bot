@@ -1113,3 +1113,66 @@ test("pair selection resolves equal quality and liquidity using turnover", () =>
   // Equal score/depth/volume forces the comparator's stable zero path.
   assert.ok([low, high].includes(selectBestPair([low, high])));
 });
+
+
+test("discoverTokens merges duplicate Jupiter metadata without erasing valid earlier or later values", async () => {
+  const previousKey = process.env.JUPITER_API_KEY;
+  const previousSetTimeout = global.setTimeout;
+  const previousClearTimeout = global.clearTimeout;
+  process.env.JUPITER_API_KEY = "test-jupiter-key";
+  // Discovery pacing is intentionally bypassed in this deterministic unit test.
+  global.setTimeout = callback => {
+    queueMicrotask(callback);
+    return 0;
+  };
+  global.clearTimeout = () => {};
+  try {
+    await withSettings({
+      useLatestProfiles: false,
+      useLatestBoosts: false,
+      useTopBoosts: false,
+      useCommunityTakeovers: false,
+      useRecentProfileUpdates: false,
+      useLatestAds: false,
+      useJupiterTokenDiscovery: true,
+      searchDiscoveryQueries: [],
+      retryAttempts: 1
+    }, async () => withFetch(async url => {
+      const value = String(url);
+      if (value.endsWith("/tokens/v2/recent")) {
+        return {
+          ok: true, status: 200,
+          json: async () => [
+            { id: validMint, organicScore: 88, isVerified: true, holderCount: 1200 },
+            { id: secondMint, organicScore: null, isVerified: null, holderCount: null }
+          ]
+        };
+      }
+      if (value.endsWith("/tokens/v2/toptraded/5m")) {
+        return {
+          ok: true, status: 200,
+          json: async () => [
+            { id: validMint, organicScore: null, isVerified: null, holderCount: null },
+            { id: secondMint, organicScore: 70, isVerified: false, holderCount: 0 }
+          ]
+        };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    }, async () => withConsoleLog(async () => {
+      const found = await discoverTokens();
+      const first = found.find(item => item.address === validMint);
+      const second = found.find(item => item.address === secondMint);
+      assert.deepEqual(first.jupiterMetadata, {
+        organicScore: 88, isVerified: true, holderCount: 1200
+      });
+      assert.deepEqual(second.jupiterMetadata, {
+        organicScore: 70, isVerified: false, holderCount: 0
+      });
+    })));
+  } finally {
+    global.setTimeout = previousSetTimeout;
+    global.clearTimeout = previousClearTimeout;
+    if (previousKey === undefined) delete process.env.JUPITER_API_KEY;
+    else process.env.JUPITER_API_KEY = previousKey;
+  }
+});
