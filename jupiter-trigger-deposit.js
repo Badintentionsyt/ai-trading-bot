@@ -62,35 +62,38 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
       throw new Error("DEPOSIT_TRANSACTION_SIGNER_LAYOUT_UNSUPPORTED");
     }
     const removable = [];
+    const extraSignerUsage = [];
     for (let index = 1; index < required; index += 1) {
-      const referenced = message.compiledInstructions.some(instruction =>
-        instruction.programIdIndex === index ||
-        (instruction.accountKeyIndexes || []).includes(index)
-      );
-      if (referenced) {
-        const uses = message.compiledInstructions.flatMap((instruction, instructionIndex) => {
-          const programId = message.staticAccountKeys[instruction.programIdIndex]?.toBase58?.() || "unknown";
-          const positions = (instruction.accountKeyIndexes || [])
-            .map((accountIndex, accountPosition) => accountIndex === index ? accountPosition : -1)
-            .filter(position => position >= 0);
-          return positions.map(position => {
-            const accountKeys = (instruction.accountKeyIndexes || []).map(accountIndex =>
-              message.staticAccountKeys[accountIndex]?.toBase58?.() || "unknown"
-            );
-            return {
-              instructionIndex,
-              programId,
-              accountPosition: position,
-              accountKeys,
-              dataHex: Buffer.from(instruction.data || []).toString("hex")
-            };
-          });
+      const uses = message.compiledInstructions.flatMap((instruction, instructionIndex) => {
+        const programId = message.staticAccountKeys[instruction.programIdIndex]?.toBase58?.() || "unknown";
+        const positions = (instruction.accountKeyIndexes || [])
+          .map((accountIndex, accountPosition) => accountIndex === index ? accountPosition : -1)
+          .filter(position => position >= 0);
+        return positions.map(position => ({
+          instructionIndex,
+          programId,
+          accountPosition: position,
+          accountKeys: (instruction.accountKeyIndexes || []).map(accountIndex =>
+            message.staticAccountKeys[accountIndex]?.toBase58?.() || "unknown"
+          ),
+          dataHex: Buffer.from(instruction.data || []).toString("hex")
+        }));
+      });
+      if (uses.length || message.compiledInstructions.some(instruction => instruction.programIdIndex === index)) {
+        extraSignerUsage.push({
+          signerIndex: index,
+          signer: message.staticAccountKeys[index].toBase58(),
+          programIdUses: message.compiledInstructions
+            .map((instruction, instructionIndex) => instruction.programIdIndex === index ? instructionIndex : -1)
+            .filter(value => value >= 0),
+          instructionUses: uses
         });
-        throw new Error("DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=" + index +
-          ":key=" + message.staticAccountKeys[index].toBase58() +
-          ":uses=" + JSON.stringify(uses));
+      } else {
+        removable.push(index);
       }
-      removable.push(index);
+    }
+    if (extraSignerUsage.length) {
+      throw new Error("DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:" + JSON.stringify(extraSignerUsage));
     }
     if (message.staticAccountKeys.length < required ||
         message.header.numReadonlySignedAccounts >= required) {
