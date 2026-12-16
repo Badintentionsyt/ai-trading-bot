@@ -9,6 +9,9 @@ const MAX_TOKENS = 5000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_COMPARISON_AGE_MS = 30 * 60 * 1000;
 const MIN_COMPARISON_AGE_MS = 30 * 1000;
+const PRICE_HISTORY_WINDOW_MS = 13 * 60 * 60 * 1000;
+const TWELVE_HOUR_TARGET_MS = 12 * 60 * 60 * 1000;
+const TWELVE_HOUR_TOLERANCE_MS = 30 * 60 * 1000;
 
 function finite(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
@@ -38,6 +41,7 @@ function fallbackPriority(token) {
 function marketSnapshot(token, now) {
   return {
     at: now,
+    priceUsd: typeof token.price === "number" && Number.isFinite(token.price) && token.price > 0 ? token.price : null,
     liquidity: finite(token.liquidity),
     volume1h: finite(token.activity?.oneHour?.volume),
     transactions1h: finite(token.activity?.oneHour?.transactions),
@@ -63,6 +67,10 @@ function validateState(state) {
   for (const [mint, item] of Object.entries(state.tokens)) {
     if (!mint || !item || typeof item !== "object" ||
         !Number.isFinite(item.at) || item.at <= 0 ||
+        (item.priceUsd !== undefined && item.priceUsd !== null && (!Number.isFinite(item.priceUsd) || item.priceUsd <= 0)) ||
+        (item.priceHistory !== undefined && (!Array.isArray(item.priceHistory) || item.priceHistory.length > 200 ||
+          item.priceHistory.some(point => !point || !Number.isFinite(point.at) || point.at <= 0 ||
+            !Number.isFinite(point.priceUsd) || point.priceUsd <= 0))) ||
         ["liquidity", "volume1h", "transactions1h"].some(key =>
           item[key] !== null && (!Number.isFinite(item[key]) || item[key] < 0)) ||
         (item.price5m !== null && !Number.isFinite(item.price5m)) ||
@@ -150,6 +158,24 @@ class MarketMemory {
         if (!token || typeof token.address !== "string" || !token.address) continue;
         const current = marketSnapshot(token, now);
         const previous = this.state.tokens[token.address];
+        const priorHistory = Array.isArray(previous?.priceHistory) ? previous.priceHistory : [];
+        const priceHistory = [...priorHistory];
+        if (current.priceUsd !== null) {
+          const last = priceHistory[priceHistory.length - 1];
+          if (!last || last.at !== now) priceHistory.push({ at: now, priceUsd: current.priceUsd });
+        }
+        const historyCutoff = now - PRICE_HISTORY_WINDOW_MS;
+        current.priceHistory = priceHistory.filter(point => point.at >= historyCutoff).slice(-200);
+        const targetAt = now - TWELVE_HOUR_TARGET_MS;
+        const historicalPrice = current.priceHistory
+          .filter(point => Math.abs(point.at - targetAt) <= TWELVE_HOUR_TOLERANCE_MS)
+          .sort((a, b) => Math.abs(a.at - targetAt) - Math.abs(b.at - targetAt))[0] || null;
+        const twelveHourChangePercent = current.priceUsd !== null && historicalPrice
+          ? growthPercent(current.priceUsd, historicalPrice.priceUsd) : null;
+        token.priceChanges = {
+          ...(token.priceChanges && typeof token.priceChanges === "object" ? token.priceChanges : {}),
+          twelveHours: twelveHourChangePercent
+        };
         const ageMs = previous ? now - previous.at : null;
         const comparable = previous && ageMs >= MIN_COMPARISON_AGE_MS &&
           ageMs <= MAX_COMPARISON_AGE_MS;
@@ -213,5 +239,8 @@ module.exports = {
   MAX_TOKENS,
   MAX_AGE_MS,
   MAX_COMPARISON_AGE_MS,
-  MIN_COMPARISON_AGE_MS
+  MIN_COMPARISON_AGE_MS,
+  PRICE_HISTORY_WINDOW_MS,
+  TWELVE_HOUR_TARGET_MS,
+  TWELVE_HOUR_TOLERANCE_MS
 };

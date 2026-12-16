@@ -865,10 +865,10 @@ test("market metric helpers handle complete, missing and malformed fields", () =
     volume: 0, buys: 0, sells: 0, transactions: 0, buyRatio: 0, valid: true
   });
   assert.deepEqual(getPriceChanges(makePair()), {
-    fiveMinutes: 1.5, oneHour: 4, sixHours: 8, twentyFourHours: 18
+    fiveMinutes: 1.5, oneHour: 4, sixHours: 8, twelveHours: null, twentyFourHours: 18
   });
   assert.deepEqual(getPriceChanges({ priceChange: { m5: "bad", h1: null } }), {
-    fiveMinutes: null, oneHour: null, sixHours: null, twentyFourHours: null
+    fiveMinutes: null, oneHour: null, sixHours: null, twelveHours: null, twentyFourHours: null
   });
   assert.deepEqual(getLiquidityMetrics(makePair()), {
     usd: 250_000, volumeLiquidityRatio: 48

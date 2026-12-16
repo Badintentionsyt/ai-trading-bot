@@ -356,6 +356,51 @@ test("run report persists a bounded near-miss diagnostic without changing approv
 });
 
 
+test("run report exposes bounded early-entry evidence and exact rejection reasons", () => {
+  const earlyEntryDiagnostics = [{
+    symbol: "YOUNG",
+    mint: "mint-young",
+    pairAddress: "pair-young",
+    pairAgeStatus: "NEW_LAUNCH",
+    ageHours: 2.5,
+    liquidityUsd: 120000,
+    volume24hUsd: 45000,
+    volume5mUsd: 14000,
+    transactions5m: 38,
+    buyRatio5m: 0.66,
+    volume1hUsd: 82000,
+    transactions1h: 170,
+    buyRatio1h: 0.61,
+    buyRatio24h: 0.59,
+    fiveMinuteChangePercent: 2.1,
+    oneHourChangePercent: 8.4,
+    sixHourChangePercent: 18,
+    earlyEntryEligible: false,
+    earlyEntryScore: 0,
+    scannerScore: 78,
+    eligible: false,
+    rejectionReasons: ["LOW_24H_VOLUME", "EARLY_ENTRY_1H_VOLUME_BELOW_100000"],
+    earlyEntryRejectionReasons: ["EARLY_ENTRY_1H_VOLUME_BELOW_100000"]
+  }];
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      selectionDiagnostics: { earlyEntryCandidates: earlyEntryDiagnostics },
+      earlyEntryDiagnostics
+    },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {}
+  });
+  assert.equal(report.scan.earlyEntryDiagnostics.length, 1);
+  assert.equal(report.scan.earlyEntryDiagnostics[0].volume5mUsd, 14000);
+  assert.equal(report.scan.earlyEntryDiagnostics[0].transactions5m, 38);
+  assert.equal(report.scan.earlyEntryDiagnostics[0].earlyEntryRejectionReasons[0],
+    "EARLY_ENTRY_1H_VOLUME_BELOW_100000");
+  assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates[0].symbol, "YOUNG");
+});
+
 test("zero-token scans preserve discovery coverage through the run report", async () => {
   const { emptyScanResult } = require("../scanner");
   const { buildRunReport } = require("../bot");

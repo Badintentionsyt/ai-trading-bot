@@ -82,3 +82,16 @@ test("invalid persisted memory fails closed instead of resetting history", async
   await fs.writeFile(file, JSON.stringify({ version: 99, tokens: {} }));
   await assert.rejects(memory.observe([candidate()], { now: 1_800_000_000_000 }), /MARKET_MEMORY_STATE_INVALID/);
 });
+
+
+test("twelve-hour price movement uses a real stored price observation and stays unavailable before history exists", async t => {
+  const { memory } = await tempMemory(t);
+  const now = 1_800_000_000_000;
+  const first = candidate({ price: 2, priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 3, twentyFourHours: 4 } });
+  await memory.observe([first], { now });
+  assert.equal(first.priceChanges.twelveHours, null);
+
+  const second = candidate({ price: 3, priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 3, twentyFourHours: 4 } });
+  await memory.observe([second], { now: now + 12 * 60 * 60 * 1000 });
+  assert.equal(second.priceChanges.twelveHours, 50);
+});

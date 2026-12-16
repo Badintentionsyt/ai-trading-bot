@@ -1156,6 +1156,7 @@ function getPriceChanges(pair) {
     fiveMinutes: optionalNumber(changes.m5),
     oneHour: optionalNumber(changes.h1),
     sixHours: optionalNumber(changes.h6),
+    twelveHours: null,
     twentyFourHours: optionalNumber(changes.h24)
   };
 }
@@ -1500,6 +1501,7 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
     enumerable: false
   });
   Object.defineProperty(empty, "nearMisses", { value: [], enumerable: false });
+  Object.defineProperty(empty, "earlyEntryDiagnostics", { value: [], enumerable: false });
   Object.defineProperty(empty, "discoveryDiagnostics", { value: Array.isArray(discoveryDiagnostics) ? discoveryDiagnostics : [], enumerable: false });
   Object.defineProperty(empty, "marketDataCoverage", {
     value: { requestedTokens: 0, batchSize: SETTINGS.batchSize, totalBatches: 0,
@@ -1741,6 +1743,42 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   const nearMisses = buildNearMissReport(candidates, 20);
   Object.defineProperty(candidates, "nearMisses", {
     value: nearMisses,
+    enumerable: false
+  });
+  const earlyEntryDiagnostics = candidates
+    .filter(token => token && token.address && token.earlyEntry && typeof token.earlyEntry === "object")
+    .map(token => ({
+      symbol: token.symbol || "UNKNOWN",
+      address: token.address,
+      pairAddress: token.pairAddress || null,
+      pairAgeStatus: token.pairAgeStatus || "UNKNOWN",
+      ageHours: Number.isFinite(token.earlyEntry.ageHours) ? token.earlyEntry.ageHours : null,
+      liquidityUsd: Number.isFinite(token.liquidity) ? token.liquidity : null,
+      volume24hUsd: Number.isFinite(token.volume24h) ? token.volume24h : null,
+      volume5mUsd: Number.isFinite(token.earlyEntry.evidence?.volume5mUsd) ? token.earlyEntry.evidence.volume5mUsd : null,
+      transactions5m: Number.isFinite(token.earlyEntry.evidence?.transactions5m) ? token.earlyEntry.evidence.transactions5m : null,
+      buyRatio5m: Number.isFinite(token.earlyEntry.evidence?.buyRatio5m) ? token.earlyEntry.evidence.buyRatio5m : null,
+      volume1hUsd: Number.isFinite(token.earlyEntry.evidence?.volume1hUsd) ? token.earlyEntry.evidence.volume1hUsd : null,
+      transactions1h: Number.isFinite(token.earlyEntry.evidence?.transactions1h) ? token.earlyEntry.evidence.transactions1h : null,
+      buyRatio1h: Number.isFinite(token.earlyEntry.evidence?.buyRatio1h) ? token.earlyEntry.evidence.buyRatio1h : null,
+      buyRatio24h: Number.isFinite(token.earlyEntry.evidence?.buyRatio24h) ? token.earlyEntry.evidence.buyRatio24h : null,
+      fiveMinuteChangePercent: Number.isFinite(token.earlyEntry.evidence?.fiveMinuteChangePercent) ? token.earlyEntry.evidence.fiveMinuteChangePercent : null,
+      oneHourChangePercent: Number.isFinite(token.earlyEntry.evidence?.oneHourChangePercent) ? token.earlyEntry.evidence.oneHourChangePercent : null,
+      sixHourChangePercent: Number.isFinite(token.earlyEntry.evidence?.sixHourChangePercent) ? token.earlyEntry.evidence.sixHourChangePercent : null,
+      twelveHourChangePercent: Number.isFinite(token.priceChanges?.twelveHours) ? token.priceChanges.twelveHours : null,
+      twentyFourHourChangePercent: Number.isFinite(token.priceChanges?.twentyFourHours) ? token.priceChanges.twentyFourHours : null,
+      earlyEntryEligible: token.earlyEntry.eligible === true,
+      earlyEntryScore: Number.isFinite(token.earlyEntry.score) ? token.earlyEntry.score : 0,
+      scannerScore: Number.isFinite(token.score) ? token.score : 0,
+      eligible: token.eligible === true,
+      rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [],
+      earlyEntryRejectionReasons: Array.isArray(token.earlyEntry.reasons) ? token.earlyEntry.reasons : []
+    }))
+    .sort((a, b) => Number(b.earlyEntryEligible) - Number(a.earlyEntryEligible) ||
+      b.earlyEntryScore - a.earlyEntryScore || b.scannerScore - a.scannerScore)
+    .slice(0, 50);
+  Object.defineProperty(candidates, "earlyEntryDiagnostics", {
+    value: earlyEntryDiagnostics,
     enumerable: false
   });
 
