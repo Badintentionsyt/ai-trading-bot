@@ -2040,6 +2040,21 @@ test("best-pair selection does not prefer a fresh pool below early-entry liquidi
   assert.equal(selectBestPair([shallowFresh, established]), established);
 });
 
+test("fresh-pool preference follows the configured qualified-tier liquidity threshold", async () => {
+  await withSettings({ minQualifiedLiquidity: 60_000 }, async () => {
+    const established = makePair(validMint, {
+      liquidity: { usd: 250_000 },
+      pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+    });
+    const freshBelowConfiguredMinimum = makePair(validMint, {
+      pairAddress: bs58.encode(Buffer.alloc(32, 12)),
+      liquidity: { usd: 55_000 },
+      pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+    });
+    assert.equal(selectBestPair([freshBelowConfiguredMinimum, established]), established);
+  });
+});
+
 test("best-pair selection safely handles malformed collections and falls back only to a valid low-liquidity pair", () => {
   assert.equal(selectBestPair(null), null);
   assert.equal(selectBestPair([null, {}, { chainId: "ethereum" }]), null);
