@@ -357,3 +357,16 @@ test("discovery honors a bounded Retry-After delay on rate limits", async () => 
     SETTINGS.retryDelayMs = oldDelay;
   }
 });
+
+
+test("empty scanner runs retain discovery coverage and empty near-miss diagnostics", () => {
+  const { emptyScanResult } = require("../scanner");
+  const coverage = {
+    target: 1000, rawEntries: 0, uniqueBeforeCap: 0,
+    selectedUnique: 0, shortfall: 1000, capReached: false, sources: []
+  };
+  const empty = emptyScanResult(coverage);
+  assert.deepEqual(empty, []);
+  assert.equal(empty.discoveryCoverage, coverage);
+  assert.deepEqual(empty.nearMisses, []);
+});
