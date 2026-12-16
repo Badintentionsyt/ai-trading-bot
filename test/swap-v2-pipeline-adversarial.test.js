@@ -157,3 +157,19 @@ test("integrated preflight-to-live pipeline records only the confirmed bounded f
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.unknown.length, 0);
 });
+
+
+test("integrated pipeline keeps the reservation locked when execution acknowledgement is lost", async () => {
+  const f = pipeline();
+  f.executor.executeOrder = async () => { throw new Error("CONNECTION_RESET_AFTER_SUBMISSION"); };
+  const preflight = await runPreflight(f);
+  const result = await executeLiveSwapCandidates(liveInput(f, preflight));
+
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /CONNECTION_RESET_AFTER_SUBMISSION/);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
