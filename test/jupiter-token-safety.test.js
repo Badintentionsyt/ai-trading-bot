@@ -567,6 +567,6 @@ test("checkMint refreshes only on explicit request and reports a missing cached 
   await assert.rejects(checker.checkMint(MINT_A), /AUDIT_BLOCKED/);
   assert.equal(calls, 0);
   checker.cache.set(MINT_A, null);
-  await assert.rejects(checker.checkMint(MINT_A), /TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API/);
+  await assert.rejects(checker.checkMint(MINT_A), /TOKEN_AUDIT_UNAVAILABLE/);
   assert.equal(calls, 1);
 });
