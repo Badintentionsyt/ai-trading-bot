@@ -519,3 +519,43 @@ test("stale open-position marks block new exposure until a fresh mark is recorde
   const allowed = await manager.canOpen({ mint: "new-position", costUsd: 20 });
   assert.equal(allowed.ok, true);
 });
+
+
+test("invalid mark metadata cannot partially mutate the in-memory risk ledger", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "atomic-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "atomic-mark-buy"
+  });
+  await assert.rejects(
+    manager.updateMark("atomic-mark-position", 5, {
+      valueUsd: -1,
+      at: new Date().toISOString()
+    }),
+    /TIME_EXIT_REFERENCE_INVALID/
+  );
+  const position = manager.state.openPositions["atomic-mark-position"];
+  assert.equal(position.unrealizedPnlUsd, 0);
+  assert.equal(position.highWaterValueUsd, 20);
+  assert.equal(position.lastMarkedAt, undefined);
+});
+
+test("future-dated position timestamps are treated as stale for new-entry decisions", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "future-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "future-mark-buy"
+  });
+  manager.state.openPositions["future-mark-position"].lastMarkedAt =
+    new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  await manager.save();
+  const result = await manager.canOpen({ mint: "new-mint", costUsd: 20 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "STALE_POSITION_MARKS");
+});
