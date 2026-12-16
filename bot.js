@@ -448,7 +448,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       return {
         trackedRealizedPnlUsd: Number.isFinite(state?.trackedRealizedPnlUsd) ? state.trackedRealizedPnlUsd : null,
         trackedPnlBaselineAt: state?.trackedRealizedPnlBaselineAt || null,
-        totalClosedTradeCount: Number.isInteger(state?.totalClosedTradeCount) ? state.totalClosedTradeCount : 0,
+        totalClosedTradeCount: Number.isInteger(state?.totalClosedTradeCount) && state.totalClosedTradeCount >= 0
+          ? state.totalClosedTradeCount : 0,
         recentClosedTradeSampleSize: closed.length,
         recentClosedTradeValidSampleSize: validClosed.length,
         recentClosedTradeInvalidSampleCount: closed.length - validClosed.length,
