@@ -23,6 +23,21 @@ test("entry timing blocks vertical short-term pumps and weak confirmed buying pr
   assert.equal(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 8 } }).safe, true);
 });
 
+test("entry timing blocks sharp drawdowns and bullish five-minute reversals against hourly trend", () => {
+  assert.deepEqual(
+    evaluateEntryTiming({ priceChanges: { fiveMinutes: -9, oneHour: 2 } }).reasons,
+    ["ENTRY_DRAWDOWN_5M"]
+  );
+  assert.deepEqual(
+    evaluateEntryTiming({ priceChanges: { fiveMinutes: -2, oneHour: -21 } }).reasons,
+    ["ENTRY_DRAWDOWN_1H"]
+  );
+  assert.deepEqual(
+    evaluateEntryTiming({ priceChanges: { fiveMinutes: 7, oneHour: -6 } }).reasons,
+    ["SHORT_TERM_REVERSAL_AGAINST_HOURLY_TREND"]
+  );
+});
+
 test("holder concentration at 70 percent blocks preflight while 50 percent warns", () => {
   assert.equal(evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 70 }).safe, false);
   const warning = evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 55 });
