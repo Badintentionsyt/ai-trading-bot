@@ -140,3 +140,40 @@ test("batch-audits candidates once and blocks all quotes if the batch audit fail
   assert.equal(failed.results[0].mode, "REJECTED");
   assert.match(failed.results[0].reason, /TOKEN_AUDIT_UNAVAILABLE/);
 });
+
+
+test("continues past unsafe candidates until it finds the requested number of quoteable entries", async () => {
+  const deps = dependencies();
+  const unsafe = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+  const checker = {
+    async checkMints() {},
+    async checkMint(mint) {
+      if (mint === TOKEN) throw new Error("TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook");
+      return { safeForPreflight: true, decimals: 6 };
+    }
+  };
+  const result = await runCandidatePreflight({
+    ...deps,
+    mintSafetyChecker: checker,
+    maxCandidates: 1,
+    maxAttempts: 2,
+    candidates: [
+      { address: TOKEN, symbol: "RISKY", eligible: true },
+      { address: unsafe, symbol: "SAFE", eligible: true }
+    ]
+  });
+  assert.equal(result.checked, 2);
+  assert.equal(result.results[0].mode, "REJECTED");
+  assert.equal(result.results[1].mode, "QUOTE_ONLY");
+  assert.equal(result.skipped, 0);
+});
+
+test("rejects preflight attempt caps outside the safe range", async () => {
+  const deps = dependencies();
+  await assert.rejects(runCandidatePreflight({
+    ...deps,
+    maxCandidates: 2,
+    maxAttempts: 1,
+    candidates: [{ address: TOKEN, eligible: true }]
+  }), /MAX_PREFLIGHT_ATTEMPTS/);
+});
