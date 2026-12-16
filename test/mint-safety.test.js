@@ -140,3 +140,30 @@ test("rejects invalid mint addresses before making an RPC request", async () => 
   await assert.rejects(checker.checkMint("not-a-solana-mint"), /INVALID_MINT_ADDRESS/);
   assert.equal(called, false);
 });
+
+
+test("serializes and paces concurrent public RPC calls", async () => {
+  let clock = 0;
+  const requestTimes = [];
+  const checker = new MintSafetyChecker({
+    rpcUrl: "https://rpc.example.test",
+    minIntervalMs: 100,
+    now: () => clock,
+    waitImpl: async ms => { clock += ms; },
+    fetchImpl: async (_url, options) => {
+      requestTimes.push(clock);
+      const method = JSON.parse(options.body).method;
+      return {
+        ok: true,
+        async json() { return { result: { value: method } }; }
+      };
+    }
+  });
+
+  await Promise.all([
+    checker.rpc("getAccountInfo", []),
+    checker.rpc("getTokenSupply", []),
+    checker.rpc("getTokenLargestAccounts", [])
+  ]);
+  assert.deepEqual(requestTimes, [0, 100, 200]);
+});
