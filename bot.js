@@ -81,7 +81,10 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   const brain = new PredatorBrain();
   await brain.init();
   const ledger = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : null;
-  const learning = await brain.learnFromClosedTrades(ledger?.recentClosedTrades || []);
+  const learningTrades = typeof riskManager.getClosedTradesForLearning === "function"
+    ? await riskManager.getClosedTradesForLearning()
+    : (ledger?.recentClosedTrades || []);
+  const learning = await brain.learnFromClosedTrades(learningTrades);
   const rankedTokens = brain.rankCandidates(tokens);
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
