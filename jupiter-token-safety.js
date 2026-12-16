@@ -3,20 +3,48 @@
 const { PublicKey } = require("@solana/web3.js");
 
 const BASE_URL = "https://api.jup.ag/tokens/v2";
+const RUGCHECK_BASE_URL = "https://api.rugcheck.xyz/v1/tokens";
 const SPL_TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+const SAFE_TOKEN_2022_EXTENSIONS = new Set([
+  "metadatapointer",
+  "tokenmetadata",
+  "grouppointer",
+  "tokengroup",
+  "groupmemberpointer",
+  "tokengroupmember"
+]);
+
+function normalizeExtensionName(name) {
+  return String(name).replace(/[^a-z0-9]/gi, "").toLowerCase();
+}
 
 class JupiterTokenSafetyChecker {
   constructor({
     apiKey = process.env.JUPITER_API_KEY,
     fetchImpl = global.fetch,
     baseUrl = BASE_URL,
-    timeoutMs = 10000
+    rugCheckBaseUrl = RUGCHECK_BASE_URL,
+    timeoutMs = 10000,
+    rugCheckMinIntervalMs = 450,
+    waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
+    now = () => Date.now()
   } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("TOKEN_API_FETCH_UNAVAILABLE");
+    if (!Number.isFinite(rugCheckMinIntervalMs) || rugCheckMinIntervalMs < 0 ||
+        typeof waitImpl !== "function" || typeof now !== "function") {
+      throw new Error("TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID");
+    }
     this.apiKey = apiKey || "";
     this.fetchImpl = fetchImpl;
     this.baseUrl = String(baseUrl).replace(/\/+$/, "");
+    this.rugCheckBaseUrl = String(rugCheckBaseUrl).replace(/\/+$/, "");
     this.timeoutMs = timeoutMs;
+    this.rugCheckMinIntervalMs = rugCheckMinIntervalMs;
+    this.waitImpl = waitImpl;
+    this.now = now;
+    this.lastRugCheckAt = null;
+    this.rugCheckQueue = Promise.resolve();
     this.cache = new Map();
   }
 
@@ -49,17 +77,29 @@ class JupiterTokenSafetyChecker {
       const payload = await response.json();
       if (!Array.isArray(payload)) throw new Error("JUPITER_TOKEN_API_RESPONSE_INVALID");
 
-      const found = new Map();
+      const tokens = new Map();
       for (const token of payload) {
-        if (!token || typeof token.id !== "string") continue;
-        if (!addresses.includes(token.id)) continue;
-        found.set(token.id, this.validateAudit(token));
+        if (!token || typeof token.id !== "string" || !addresses.includes(token.id)) continue;
+        tokens.set(token.id, token);
       }
+
       for (const address of addresses) {
-        this.cache.set(address, found.get(address) || {
-          safeForPreflight: false,
-          rejectionReason: "TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API"
-        });
+        const token = tokens.get(address);
+        let result;
+        if (!token) {
+          result = { safeForPreflight: false, rejectionReason: "TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API" };
+        } else if (token.tokenProgram === SPL_TOKEN_PROGRAM_ID) {
+          result = this.validateSplAudit(token);
+        } else if (token.tokenProgram === TOKEN_2022_PROGRAM_ID) {
+          result = await this.validateToken2022Audit(token);
+        } else {
+          result = {
+            safeForPreflight: false,
+            rejectionReason: "UNSUPPORTED_TOKEN_PROGRAM",
+            tokenProgram: typeof token.tokenProgram === "string" ? token.tokenProgram : null
+          };
+        }
+        this.cache.set(address, result);
       }
       return Object.fromEntries(addresses.map(address => [address, this.cache.get(address)]));
     } finally {
@@ -67,50 +107,137 @@ class JupiterTokenSafetyChecker {
     }
   }
 
-  validateAudit(token) {
-    if (token.tokenProgram !== SPL_TOKEN_PROGRAM_ID) {
-      return {
-        safeForPreflight: false,
-        rejectionReason: "UNSUPPORTED_TOKEN_PROGRAM",
-        tokenProgram: typeof token.tokenProgram === "string" ? token.tokenProgram : null
-      };
-    }
+  validateJupiterAudit(token) {
     if (!Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 18) {
-      return { safeForPreflight: false, rejectionReason: "TOKEN_DECIMALS_INVALID" };
+      throw new Error("TOKEN_DECIMALS_INVALID");
     }
     const audit = token.audit;
-    if (!audit || typeof audit !== "object") {
-      return { safeForPreflight: false, rejectionReason: "TOKEN_AUDIT_DATA_MISSING" };
-    }
-    if (audit.isSus === true) {
-      return { safeForPreflight: false, rejectionReason: "JUPITER_FLAGGED_SUSPICIOUS" };
-    }
+    if (!audit || typeof audit !== "object") throw new Error("TOKEN_AUDIT_DATA_MISSING");
+    if (audit.isSus === true) throw new Error("JUPITER_FLAGGED_SUSPICIOUS");
     if (audit.mintAuthorityDisabled !== true) {
-      return { safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_NOT_CONFIRMED_DISABLED" };
+      throw new Error("MINT_AUTHORITY_NOT_CONFIRMED_DISABLED");
     }
     if (audit.freezeAuthorityDisabled !== true) {
-      return { safeForPreflight: false, rejectionReason: "FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED" };
+      throw new Error("FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED");
     }
     if (!Number.isFinite(audit.topHoldersPercentage) ||
         audit.topHoldersPercentage < 0 || audit.topHoldersPercentage > 100) {
-      return { safeForPreflight: false, rejectionReason: "TOP_HOLDER_AUDIT_INVALID" };
+      throw new Error("TOP_HOLDER_AUDIT_INVALID");
     }
+    return audit;
+  }
 
-    return Object.freeze({
-      safeForPreflight: true,
-      tokenProgram: token.tokenProgram,
-      decimals: token.decimals,
-      mintAuthorityDisabled: true,
-      freezeAuthorityDisabled: true,
-      topHoldersPercentage: audit.topHoldersPercentage,
-      concentrationWarning: audit.topHoldersPercentage >= 50
-        ? "Jupiter reports top holders own at least half the supply."
-        : null,
-      isVerified: token.isVerified === true,
-      organicScore: Number.isFinite(token.organicScore) ? token.organicScore : null,
-      holderCount: Number.isFinite(token.holderCount) ? token.holderCount : null,
-      warning: "Jupiter Token API audit is a screening signal, not proof a token is safe, sellable, or free of malicious market behavior."
+  validateSplAudit(token) {
+    try {
+      const audit = this.validateJupiterAudit(token);
+      return Object.freeze({
+        safeForPreflight: true,
+        tokenProgram: token.tokenProgram,
+        decimals: token.decimals,
+        mintAuthorityDisabled: true,
+        freezeAuthorityDisabled: true,
+        topHoldersPercentage: audit.topHoldersPercentage,
+        concentrationWarning: audit.topHoldersPercentage >= 50
+          ? "Jupiter reports top holders own at least half the supply."
+          : null,
+        isVerified: token.isVerified === true,
+        organicScore: Number.isFinite(token.organicScore) ? token.organicScore : null,
+        holderCount: Number.isFinite(token.holderCount) ? token.holderCount : null,
+        warning: "Jupiter Token API audit is a screening signal, not proof a token is safe, sellable, or free of malicious market behavior."
+      });
+    } catch (error) {
+      return { safeForPreflight: false, rejectionReason: error.message };
+    }
+  }
+
+  async fetchRugCheckReport(mint) {
+    const operation = this.rugCheckQueue.then(async () => {
+      if (this.lastRugCheckAt !== null) {
+        const remaining = this.rugCheckMinIntervalMs - (this.now() - this.lastRugCheckAt);
+        if (remaining > 0) await this.waitImpl(remaining);
+      }
+      this.lastRugCheckAt = this.now();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+      try {
+        const response = await this.fetchImpl(
+          this.rugCheckBaseUrl + "/" + encodeURIComponent(mint) + "/report",
+          { method: "GET", headers: { accept: "application/json" }, signal: controller.signal }
+        );
+        if (!response.ok) throw new Error("RUGCHECK_HTTP_" + response.status);
+        const report = await response.json();
+        if (!report || typeof report !== "object" || Array.isArray(report)) {
+          throw new Error("RUGCHECK_REPORT_INVALID");
+        }
+        return report;
+      } finally {
+        clearTimeout(timeout);
+      }
     });
+    this.rugCheckQueue = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  async validateToken2022Audit(token) {
+    try {
+      const audit = this.validateJupiterAudit(token);
+      const report = await this.fetchRugCheckReport(token.id);
+      if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
+      if (![TOKEN_2022_PROGRAM_ID, "Token-2022"].includes(report.tokenProgram)) {
+        throw new Error("RUGCHECK_TOKEN_PROGRAM_MISMATCH");
+      }
+      if (!report.token || report.token.isInitialized !== true ||
+          report.token.mintAuthority != null || report.token.freezeAuthority != null ||
+          report.token.decimals !== token.decimals) {
+        throw new Error("RUGCHECK_TOKEN_AUTHORITY_OR_MINT_STATE_UNSAFE");
+      }
+      if (!Array.isArray(report.risks)) throw new Error("RUGCHECK_RISK_DATA_MISSING");
+      const dangerousRisks = report.risks.filter(risk =>
+        risk && String(risk.level).toLowerCase() === "danger"
+      );
+      if (dangerousRisks.length) throw new Error("RUGCHECK_DANGER_RISK_FLAGGED");
+
+      const extensions = report.token_extensions;
+      if (extensions != null && (typeof extensions !== "object" || Array.isArray(extensions))) {
+        throw new Error("RUGCHECK_TOKEN_EXTENSIONS_INVALID");
+      }
+      const extensionNames = extensions ? Object.keys(extensions) : [];
+      const unsupported = extensionNames.filter(name =>
+        !SAFE_TOKEN_2022_EXTENSIONS.has(normalizeExtensionName(name))
+      );
+      if (unsupported.length) {
+        throw new Error("TOKEN_2022_UNSUPPORTED_EXTENSION_" +
+          unsupported.map(normalizeExtensionName).join("_").slice(0, 100));
+      }
+
+      if (!Array.isArray(report.topHolders) || !report.topHolders.length) {
+        throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING");
+      }
+      const topTen = report.topHolders.slice(0, 10);
+      if (topTen.some(holder => !Number.isFinite(holder?.pct) || holder.pct < 0 || holder.pct > 100)) {
+        throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID");
+      }
+      const topTenPercentage = topTen.reduce((sum, holder) => sum + holder.pct, 0);
+      return Object.freeze({
+        safeForPreflight: true,
+        tokenProgram: token.tokenProgram,
+        decimals: token.decimals,
+        mintAuthorityDisabled: true,
+        freezeAuthorityDisabled: true,
+        topHoldersPercentage: audit.topHoldersPercentage,
+        rugCheckTopTenPercentage: Number(topTenPercentage.toFixed(4)),
+        rugCheckScore: Number.isFinite(report.score_normalised) ? report.score_normalised : null,
+        token2022Extensions: extensionNames,
+        concentrationWarning: Math.max(audit.topHoldersPercentage, topTenPercentage) >= 50
+          ? "Token API or RugCheck reports top holders own at least half the supply."
+          : null,
+        isVerified: token.isVerified === true,
+        organicScore: Number.isFinite(token.organicScore) ? token.organicScore : null,
+        warning: "Token-2022 was screened using Jupiter and RugCheck reports. Unknown extensions and danger-level RugCheck risks are rejected; a clean report is not a guarantee against scams or future changes."
+      });
+    } catch (error) {
+      return { safeForPreflight: false, rejectionReason: String(error.message || "TOKEN_2022_AUDIT_FAILED").slice(0, 160) };
+    }
   }
 
   async checkMint(mint) {
@@ -124,4 +251,11 @@ class JupiterTokenSafetyChecker {
   }
 }
 
-module.exports = { JupiterTokenSafetyChecker, BASE_URL, SPL_TOKEN_PROGRAM_ID };
+module.exports = {
+  JupiterTokenSafetyChecker,
+  BASE_URL,
+  RUGCHECK_BASE_URL,
+  SPL_TOKEN_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
+  SAFE_TOKEN_2022_EXTENSIONS
+};
