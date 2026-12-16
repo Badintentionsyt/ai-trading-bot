@@ -80,6 +80,7 @@ async function executeLiveSwapCandidates({
     const intentId = "predator-x-swap-" + intentIdFactory();
     let reserved = false;
     let executionAttempted = false;
+    let executionSignature = null;
     try {
       const reservation = await riskManager.reservePendingEntry({
         mint: token.address,
@@ -119,6 +120,7 @@ async function executeLiveSwapCandidates({
         keypair,
         confirmation: env.PREDATOR_X_LIVE_CONFIRMATION
       });
+      executionSignature = executed.signature || null;
       const tokenAmount = amountString(executed.totalOutputAmount || executed.outputAmountResult, "SWAP_V2_BUY_OUTPUT");
       const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
       const entryPrice = MAX_TRADE_USD / tokenUnits;
@@ -148,7 +150,7 @@ async function executeLiveSwapCandidates({
     } catch (error) {
       if (reserved) {
         if (executionAttempted) {
-          try { await riskManager.markPendingEntryUnknown(intentId); } catch {}
+          try { await riskManager.markPendingEntryUnknown(intentId, executionSignature); } catch {}
         } else {
           try {
             await riskManager.releasePendingEntry({
