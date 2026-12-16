@@ -2,14 +2,14 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { ReadOnlyBalanceChecker, USDC_MINT, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts } = require("../read-only-balance-checker");
+const { ReadOnlyBalanceChecker, USDC_MINT, TOKEN_PROGRAM_IDS, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts } = require("../read-only-balance-checker");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const VAULT = "11111111111111111111111111111111";
 
-function tokenAccounts(amounts) {
+function tokenAccounts(amounts, owner = WALLET, mint = USDC_MINT) {
   return { value: amounts.map(amount => ({
-    account: { data: { parsed: { info: { tokenAmount: { amount: String(amount), decimals: 6 } } } } }
+    account: { data: { parsed: { info: { mint, owner, tokenAmount: { amount: String(amount), decimals: 6 } } } } }
   })) };
 }
 
@@ -45,11 +45,14 @@ test("defers missing RPC configuration to the read call without crashing bot sta
 });
 
 test("reads arbitrary mint balances through read-only RPC", async () => {
+  const calls = [];
   const connection = {
-    async getParsedTokenAccountsByOwner(owner, filter) {
+    async getParsedTokenAccountsByOwner(owner, filter, commitment) {
       assert.equal(owner.toBase58(), WALLET);
-      assert.equal(filter.mint.toBase58(), USDC_MINT);
-      return tokenAccounts(["25000000"]);
+      assert.ok(TOKEN_PROGRAM_IDS.some(id => id.equals(filter.programId)));
+      assert.equal(commitment, "confirmed");
+      calls.push(filter.programId.toBase58());
+      return filter.programId.equals(TOKEN_PROGRAM_IDS[0]) ? tokenAccounts([]) : tokenAccounts(["25000000"]);
     }
   };
   const checker = new ReadOnlyBalanceChecker({ connection });
@@ -57,6 +60,7 @@ test("reads arbitrary mint balances through read-only RPC", async () => {
   assert.equal(balance.raw, "25000000");
   assert.equal(balance.decimals, 6);
   assert.equal(balance.readOnly, true);
+  assert.deepEqual(calls.sort(), TOKEN_PROGRAM_IDS.map(id => id.toBase58()).sort());
 });
 
 test("reads wallet and vault SOL and USDC without any write method", async () => {
