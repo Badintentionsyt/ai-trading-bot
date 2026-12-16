@@ -81,3 +81,30 @@ test("startup initializes persistent risk state before scanning", async () => {
   assert.equal(result.approved.length, 0);
   assert.equal(result.state.openPositions, 1);
 });
+
+
+test("startup sends risk-approved scanner candidates through the quote preflight", async () => {
+  const riskManager = fakeRiskManager();
+  let preflightInput = null;
+  const result = await startBot({
+    riskManager,
+    scanner: async () => [
+      { address: "mint-ready", symbol: "READY", eligible: true, score: 91 }
+    ],
+    candidatePreflight: async input => {
+      preflightInput = input;
+      return {
+        mode: "QUOTE_ONLY_PREFLIGHT",
+        checked: 1,
+        results: [{ mint: "mint-ready", execution: "NOT_EXECUTED" }]
+      };
+    }
+  });
+
+  assert.deepEqual(preflightInput.candidates.map(token => token.address), ["mint-ready"]);
+  assert.equal(preflightInput.riskManager, riskManager);
+  assert.ok(preflightInput.executor);
+  assert.ok(preflightInput.mintSafetyChecker);
+  assert.equal(result.preflight.mode, "QUOTE_ONLY_PREFLIGHT");
+  assert.equal(result.preflight.results[0].execution, "NOT_EXECUTED");
+});
