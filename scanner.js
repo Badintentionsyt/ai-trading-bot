@@ -81,9 +81,8 @@ const SETTINGS = {
   minQualifiedSixHourBuyRatio: 0.50,
   minTransactions24h: 50,
 
-  // Broad discovery pool; only the highest-volume qualified candidates advance.
+  // Broad discovery pool; every discovered token is evaluated up to this scan cap.
   maxTokensToCheck: 2_000,
-  maxCandidatesToReturn: 50,
   batchSize: 30,
   // Bounded per-token fallback recovers pools omitted by the 30-mint batch endpoint.
   // The 80-request cap stays below DexScreener's 300 RPM tier alongside batch calls.
@@ -1213,7 +1212,7 @@ function calculateScore(token) {
   return getSelectionBreakdown(token).total;
 }
 
-function rankEligibleCandidates(candidates, limit = SETTINGS.maxCandidatesToReturn) {
+function rankEligibleCandidates(candidates, limit = Array.isArray(candidates) ? Math.max(1, candidates.length) : 0) {
   return rankCandidates(candidates, limit);
 }
 
@@ -1736,24 +1735,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
 
   // Advance the strongest risk-adjusted candidates, not simply the largest
   // raw-volume pairs. Eligibility gates remain unchanged.
-  const rankedEligible = rankEligibleCandidates(
-    candidates,
-    SETTINGS.maxCandidatesToReturn
-  );
-
-  const selectedAddresses = new Set(
-    rankedEligible.map(token => token.address)
-  );
-
-  for (const token of candidates) {
-    if (token.eligible && !selectedAddresses.has(token.address)) {
-      token.eligible = false;
-      token.rejectionReasons = [
-        ...(token.rejectionReasons || []),
-        "VOLUME_RANK_LIMIT"
-      ];
-    }
-  }
+  const rankedEligible = rankEligibleCandidates(candidates);
 
   candidates.sort((a, b) => {
     if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
