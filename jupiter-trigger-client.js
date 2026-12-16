@@ -60,8 +60,8 @@ class JupiterTriggerReadOnlyClient {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const code = payload.error || payload.message || ("HTTP_" + response.status);
-      throw new Error("JUPITER_TRIGGER_" + String(code).replace(/[^A-Z0-9_]/gi, "_"));
+      const detail = payload.error || payload.message || "REQUEST_FAILED";
+      throw new Error("JUPITER_TRIGGER_HTTP_" + response.status + "_" + String(detail).replace(/[^A-Z0-9_]/gi, "_"));
     }
     return payload;
   }
