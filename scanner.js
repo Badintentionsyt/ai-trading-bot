@@ -910,6 +910,37 @@ function buildToken(pair, discoverySources) {
 // 11. MAIN SCANNER
 // =======================================================
 
+function buildNearMissReport(candidates, limit = 20) {
+  if (!Array.isArray(candidates) || !Number.isInteger(limit) || limit < 1) {
+    throw new Error("NEAR_MISS_CANDIDATES_OR_LIMIT_INVALID");
+  }
+
+  return candidates
+    .filter(token => token && token.eligible !== true &&
+      token.address && token.pairAddress && number(token.price) > 0)
+    .map(token => ({
+      symbol: token.symbol || "UNKNOWN",
+      address: token.address,
+      liquidityUsd: number(token.liquidity),
+      volume24hUsd: number(token.volume24h),
+      transactions24h: number(token.transactions24h),
+      buyRatio24h: number(token.buyRatio24h),
+      fiveMinuteChangePercent: number(token.priceChanges?.fiveMinutes),
+      score: number(token.score),
+      rejectionCount: Array.isArray(token.rejectionReasons) ? token.rejectionReasons.length : 0,
+      rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [],
+      volumeVsMinimum: Number((number(token.volume24h) / SETTINGS.minVolume24h).toFixed(4)),
+      liquidityVsMinimum: Number((number(token.liquidity) / SETTINGS.minLiquidity).toFixed(4)),
+      transactionsVsMinimum: Number((number(token.transactions24h) / SETTINGS.minTransactions24h).toFixed(4))
+    }))
+    .sort((a, b) =>
+      a.rejectionCount - b.rejectionCount ||
+      b.score - a.score ||
+      b.volume24hUsd - a.volume24hUsd
+    )
+    .slice(0, limit);
+}
+
 async function scanTokens() {
   console.log("\n========================================");
   console.log("          PREDATOR X 2.0");
@@ -1008,6 +1039,11 @@ async function scanTokens() {
   });
 
   const eligible = candidates.filter(token => token.eligible);
+  const nearMisses = buildNearMissReport(candidates, 20);
+  Object.defineProperty(candidates, "nearMisses", {
+    value: nearMisses,
+    enumerable: false
+  });
 
   console.log("\nTOP MARKET CANDIDATES:");
 
@@ -1067,6 +1103,7 @@ module.exports = {
   fetchAllMarketPairs,
   calculateScore,
   getRejectionReasons,
+  buildNearMissReport,
   selectBestPair,
   SETTINGS
 };
