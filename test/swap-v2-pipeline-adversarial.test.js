@@ -2,10 +2,14 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 const { runCandidatePreflight } = require("../candidate-preflight");
 const { executeLiveSwapCandidates } = require("../swap-v2-live-trading");
 const { USDC_MINT } = require("../trading-constants");
 const { LIVE_CONFIRMATION } = require("../jupiter-executor");
+const { RiskManager } = require("../risk-manager");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
@@ -185,4 +189,60 @@ test("integrated pipeline keeps the reservation locked when execution acknowledg
   assert.equal(f.state.unknown.length, 1);
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.opened.length, 0);
+});
+
+
+test("real risk ledger durably holds an ambiguous buy before executor submission", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-live-restart-unknown-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const riskManager = new RiskManager(file);
+  await riskManager.init();
+  const f = pipeline();
+  f.riskManager = riskManager;
+  f.executor.executeOrder = async () => {
+    throw new Error("connection lost after submission may have occurred");
+  };
+  const preflight = await runPreflight(f);
+  const result = await executeLiveSwapCandidates(liveInput(f, preflight));
+
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(riskManager.state.pendingEntries.length, 1);
+  assert.equal(riskManager.state.pendingEntries[0].status, "SUBMISSION_UNKNOWN");
+  assert.equal(riskManager.state.pendingEntries[0].orderId, undefined);
+
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  assert.equal(restarted.state.pendingEntries.length, 1);
+  assert.equal(restarted.state.pendingEntries[0].status, "SUBMISSION_UNKNOWN");
+  assert.equal(restarted.checkCanOpen({ mint: MINT, costUsd: 20 }).reason, "ENTRY_ALREADY_PENDING");
+});
+
+test("real risk ledger atomically converts a pre-submit unknown reservation into a confirmed position", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-live-restart-confirmed-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const riskManager = new RiskManager(file);
+  await riskManager.init();
+  const f = pipeline();
+  f.riskManager = riskManager;
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "durable-confirmed-entry-signature",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "19000000",
+    solscanUrl: "https://solscan.io/tx/durable-confirmed-entry-signature"
+  });
+  const preflight = await runPreflight(f);
+  const result = await executeLiveSwapCandidates(liveInput(f, preflight));
+
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(riskManager.state.pendingEntries.length, 0);
+  assert.equal(riskManager.state.openPositions[MINT].entryOrderId, "durable-confirmed-entry-signature");
+
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  assert.equal(restarted.state.pendingEntries.length, 0);
+  assert.equal(restarted.state.openPositions[MINT].entryOrderId, "durable-confirmed-entry-signature");
 });
