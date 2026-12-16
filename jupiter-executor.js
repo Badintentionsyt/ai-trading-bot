@@ -189,7 +189,8 @@ class JupiterExecutor {
       throw new Error("JUPITER_TRANSACTION_SIZE_OR_ENCODING_INVALID");
     }
     const transaction = VersionedTransaction.deserialize(transactionBytes);
-    const feePayer = transaction.message?.staticAccountKeys?.[0]?.toBase58?.();
+    const feePayerKey = transaction.message?.staticAccountKeys?.[0] || transaction.message?.accountKeys?.[0];
+    const feePayer = feePayerKey?.toBase58?.();
     if (feePayer !== taker) {
       throw new Error("JUPITER_TRANSACTION_FEE_PAYER_MISMATCH");
     }
