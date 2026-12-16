@@ -169,7 +169,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
       ),
       depositsMade: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
-        ["OTOCO_ORDER_SUBMITTED", "SUBMISSION_UNKNOWN_RESERVED_NO_RETRY", "SUBMISSION_STATE_UNKNOWN_HOLD"].includes(item.status)
+        ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
       ),
       liveTradingEnabled: CONFIG.liveTradingEnabled
     }
@@ -239,9 +239,6 @@ async function startBot({
     now: preflightNow
   });
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  const liveConnection = CONFIG.liveTradingEnabled
-    ? new Connection(process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", "confirmed")
-    : undefined;
   const liveExecution = await liveCandidateExecutor({
     candidates: scan.approved,
     preflight,
@@ -252,7 +249,7 @@ async function startBot({
     env: process.env,
     now: preflightNow
   });
-  console.log("LIVE OTOCO EXECUTION:", JSON.stringify(liveExecution, null, 2));
+  console.log("LIVE SWAP V2 EXECUTION:", JSON.stringify(liveExecution, null, 2));
   state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
   await writeRunReport(report, reportPath);
