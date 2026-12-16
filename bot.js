@@ -801,7 +801,28 @@ async function startBot({
       forceExitAll: CONFIG.forceExitAllPositions,
       confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION,
       tokenBalanceProvider: ({ walletAddress: ownerAddress, mint }) =>
-        readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint)
+        readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint),
+      pendingExitReconciler: async ({ position, exitPending }) => {
+        const connection = readOnlyBalanceChecker.connection;
+        if (!connection || !Number.isSafeInteger(exitPending?.lastValidBlockHeight)) {
+          return { status: "UNRESOLVED" };
+        }
+        const finalizedBlockHeight = await connection.getBlockHeight("finalized");
+        if (!Number.isSafeInteger(finalizedBlockHeight) ||
+            finalizedBlockHeight <= exitPending.lastValidBlockHeight) {
+          return { status: "STILL_VALID_OR_UNFINALIZED", finalizedBlockHeight };
+        }
+        const balance = await readOnlyBalanceChecker.getTokenBalance(walletAddress, position.mint);
+        if (String(balance.raw) !== String(position.tokenAmount)) {
+          return { status: "WALLET_BALANCE_CHANGED", finalizedBlockHeight };
+        }
+        return {
+          status: "CONFIRMED_EXPIRED_NO_FILL",
+          finalizedBlockHeight,
+          walletTokenAmount: balance.raw,
+          readOnly: true
+        };
+      }
     });
     positionMonitoring = await monitor.monitorAll();
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
