@@ -31,6 +31,9 @@ class JupiterTokenSafetyChecker {
     now = () => Date.now()
   } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("TOKEN_API_FETCH_UNAVAILABLE");
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+      throw new Error("TOKEN_AUDIT_HTTP_TIMEOUT_INVALID");
+    }
     if (!Number.isFinite(rugCheckMinIntervalMs) || rugCheckMinIntervalMs < 0 ||
         typeof waitImpl !== "function" || typeof now !== "function") {
       throw new Error("TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID");
