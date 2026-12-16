@@ -83,8 +83,8 @@
       "costUsd": 19.980019,
       "tokenAmount": "29271042732",
       "entryPrice": 0.0006825865133310481,
-      "unrealizedPnlUsd": 0.9969740000000016,
-      "highWaterValueUsd": 20.976993,
+      "unrealizedPnlUsd": 11.815561000000002,
+      "highWaterValueUsd": 31.79558,
       "maxDrawdownPercent": 0,
       "openedAt": "2026-12-16T20:21:47.338Z",
       "entryOrderId": "3zm8ppvk7iGC1JzaQ6WS9UpCYa3aqiDR4W5qCQHUheUtUWucJnSo7jGNJNs3mUMTDfwdUPMij4KvunN9pkLtoXwK",
@@ -110,9 +110,13 @@
       },
       "learningPrediction": -0.0156,
       "learningConfidence": 0,
-      "lastMarkedAt": "2026-12-16T20:30:44.995Z",
+      "lastMarkedAt": "2026-12-16T20:46:47.750Z",
       "timeExitReferenceValueUsd": 20.976993,
-      "timeExitReferenceAt": "2026-12-16T20:30:43.895Z"
+      "timeExitReferenceAt": "2026-12-16T20:30:43.895Z",
+      "exitPending": {
+        "requestId": "01a2809b-9101-7317-af81-d64cdb26508e",
+        "createdAt": "2026-12-16T20:46:48.694Z"
+      }
     }
   },
   "processedOrderIds": [
