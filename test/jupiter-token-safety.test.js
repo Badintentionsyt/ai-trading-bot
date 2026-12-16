@@ -708,3 +708,19 @@ test("RugCheck risk validation independently rejects malformed and dangerous sum
     { risks: [{ level: "low" }] }
   ));
 });
+
+test("rejects holder reports whose combined percentages exceed total token supply", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { address: "holder-a", pct: 55 },
+      { address: "holder-b", pct: 45.01 }
+    ]
+  }), /RUGCHECK_TOP_HOLDER_PERCENTAGES_EXCEED_TOTAL_SUPPLY/);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { address: "holder-a", pct: 60 },
+      { address: "holder-b", pct: 60 }
+    ]
+  }), /RUGCHECK_TOP_HOLDER_PERCENTAGES_EXCEED_TOTAL_SUPPLY/);
+});

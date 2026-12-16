@@ -198,6 +198,13 @@ class JupiterTokenSafetyChecker {
         !(typeof holder.address === "string" && holder.address.trim()))) {
       throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID_OR_IDENTITY_MISSING");
     }
+    // The reported account percentages are shares of one mint's total supply.
+    // A combined value above 100% is internally contradictory and must not
+    // be used to approve a token, even if each individual record looks valid.
+    const reportedHolderPercentage = holders.reduce((sum, holder) => sum + holder.pct, 0);
+    if (!Number.isFinite(reportedHolderPercentage) || reportedHolderPercentage > 100.0001) {
+      throw new Error("RUGCHECK_TOP_HOLDER_PERCENTAGES_EXCEED_TOTAL_SUPPLY");
+    }
     const accountAddresses = holders
       .map(holder => typeof holder.address === "string" && holder.address.trim() ? holder.address.trim() : null)
       .filter(Boolean);
