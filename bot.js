@@ -183,6 +183,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         estimatedTokenOut: result.estimatedTokenOut || null,
         estimatedUsdcBack: Number.isFinite(result.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
         roundTripLossPercent: Number.isFinite(result.roundTripLossPercent) ? result.roundTripLossPercent : null,
+        entryTiming: result.entryTiming || null,
+        rugRisk: result.rugRisk || null,
         execution: result.execution || "NOT_EXECUTED"
       }))
     },

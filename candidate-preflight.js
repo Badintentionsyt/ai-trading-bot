@@ -2,6 +2,7 @@
 
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
+const { evaluateEntryTiming, evaluateRugRisk } = require("./entry-intelligence");
 
 const DEFAULT_MAX_CANDIDATES = 5;
 const DEFAULT_MAX_ATTEMPTS = 15;
@@ -69,7 +70,11 @@ async function quoteSwapCandidate({
   env = process.env,
   now = Date.now()
 }) {
+  const timing = evaluateEntryTiming(token);
+  if (!timing.safe) throw new Error(timing.reasons.join(","));
   const mintSafety = await mintSafetyChecker.checkMint(token.address);
+  const rugRisk = evaluateRugRisk(mintSafety);
+  if (!rugRisk.safe) throw new Error(rugRisk.reason);
   const risk = await riskManager.canOpen({
     mint: token.address,
     costUsd: MAX_TRADE_USD
@@ -119,6 +124,8 @@ async function quoteSwapCandidate({
     liveExecution: false,
     tradeSizeUsd: MAX_TRADE_USD,
     estimatedTokenOut: tokenOut,
+    entryTiming: timing,
+    rugRisk,
     estimatedUsdcBack: Number(BigInt(usdcOut)) / 1_000_000,
     roundTripLossPercent: Number(roundTripLossPercent.toFixed(2)),
     mintSafety: "PASSED_PREFLIGHT_ONLY",

@@ -46,7 +46,7 @@ function setup({ executeError } = {}) {
 function input(f) {
   return {
     candidates: [{ address: MINT, symbol: "TEST", eligible: true }],
-    preflight: { results: [{ mint: MINT, mode: "QUOTE_ONLY", roundTripLossPercent: 1.2 }] },
+    preflight: { results: [{ mint: MINT, mode: "QUOTE_ONLY", roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20 }] },
     riskManager: f.riskManager,
     mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, decimals: 6 }; } },
     walletAddress: WALLET,
@@ -120,4 +120,21 @@ test("reduces the requested USDC amount when Jupiter charges the input mint so t
   const input = BigInt(order.request.amount);
   const fee = (input * 50n + 9999n) / 10000n;
   assert.ok(input + fee <= 20000000n);
+});
+
+test("does not sign a live buy when the executable quote is over 2 percent worse", async () => {
+  const f = setup();
+  const originalGetOrder = f.executor.getOrder.bind(f.executor);
+  f.executor.getOrder = async request => {
+    const order = await originalGetOrder(request);
+    order.response.outAmount = "195000000";
+    return order;
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /DETERIORATED_MORE_THAN_2_PERCENT/);
+  assert.equal(f.calls.some(call => call.method === "execute"), false);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.opened.length, 0);
 });
