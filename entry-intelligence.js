@@ -57,8 +57,8 @@ function evaluateExecutionQuote({ preflight, order }) {
   const actualOut = String(order?.response?.outAmount || "");
   const actualIn = String(order?.request?.amount || "");
   const baselineUsd = Number(preflight?.tradeSizeUsd);
-  if (!/^\\d+$/.test(baselineOut) || !/^\\d+$/.test(actualOut) ||
-      !/^\\d+$/.test(actualIn) || !(baselineUsd > 0)) {
+  if (!/^\d+$/.test(baselineOut) || !/^\d+$/.test(actualOut) ||
+      !/^\d+$/.test(actualIn) || !(baselineUsd > 0)) {
     return { safe: false, reason: "EXECUTION_QUOTE_COMPARISON_DATA_MISSING" };
   }
   const baselineIn = BigInt(Math.round(baselineUsd * 1_000_000));
