@@ -1082,3 +1082,44 @@ test("unresolved submissions globally block new entries until authoritative reco
   });
   assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), { ok: true });
 });
+
+
+test("records owner-confirmed manual sales without inventing proceeds, P&L, or learning labels", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "manual-sale-mint",
+    symbol: "DMR",
+    costUsd: 19.980018,
+    tokenAmount: "16438258491",
+    entryPrice: 0.0012166738958965795,
+    orderId: "manual-sale-entry"
+  });
+  const before = manager.snapshot();
+  const closure = await manager.recordExternalClose({
+    mint: "manual-sale-mint",
+    saleTransactionSignature: "manual-sale-signature"
+  });
+  assert.equal(closure.idempotent, false);
+  assert.equal(closure.closureType, "MANUAL_SALE_PROCEEDS_UNVERIFIED");
+  assert.equal(closure.proceedsUsd, null);
+  assert.equal(closure.realizedPnlUsd, null);
+  assert.equal(manager.snapshot().openPositions, 0);
+  assert.equal(manager.snapshot().exposureUsd, 0);
+  assert.equal(manager.snapshot().dailyRealizedPnlUsd, before.dailyRealizedPnlUsd);
+  assert.equal(manager.snapshot().trackedRealizedPnlUsd, before.trackedRealizedPnlUsd);
+  assert.equal(manager.snapshot().totalClosedTradeCount, 0);
+  assert.equal((await manager.getClosedTradesForLearning()).length, 0);
+  assert.equal(manager.snapshot().externalClosureCount, 1);
+
+  const repeated = await manager.recordExternalClose({
+    mint: "manual-sale-mint",
+    saleTransactionSignature: "manual-sale-signature"
+  });
+  assert.equal(repeated.idempotent, true);
+
+  const restarted = new RiskManager(manager.filePath);
+  await restarted.init();
+  assert.equal(restarted.snapshot().openPositions, 0);
+  assert.equal(restarted.snapshot().externalClosureCount, 1);
+  assert.equal((await restarted.getClosedTradesForLearning()).length, 0);
+});
