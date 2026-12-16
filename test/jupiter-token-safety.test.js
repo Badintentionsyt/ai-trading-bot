@@ -413,3 +413,16 @@ test("rejects malformed RugCheck risk entries instead of treating them as clean"
     risks: []
   }, { risks: [null] }), /RUGCHECK_RISK_RECORD_INVALID/);
 });
+
+
+test("token safety checker rejects invalid HTTP timeout settings", () => {
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    timeoutMs: 0, fetchImpl: async () => response([])
+  }), /TOKEN_AUDIT_HTTP_TIMEOUT_INVALID/);
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    timeoutMs: 120001, fetchImpl: async () => response([])
+  }), /TOKEN_AUDIT_HTTP_TIMEOUT_INVALID/);
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    timeoutMs: 5000, rugCheckMinIntervalMs: -1, fetchImpl: async () => response([])
+  }), /TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID/);
+});
