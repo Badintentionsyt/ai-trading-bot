@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:27:19.512Z",
+  "timestamp": "2026-12-16T03:28:11.465Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -11,23 +11,23 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 43,
-    "rejected": 207,
+    "approved": 44,
+    "rejected": 206,
     "scanned": 250
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
     "checked": 5,
-    "skipped": 38,
+    "skipped": 39,
     "results": [
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1499572905",
-        "estimatedUsdcBack": 19.943772,
-        "roundTripLossPercent": 0.28,
+        "estimatedTokenOut": "1505949998",
+        "estimatedUsdcBack": 19.929409,
+        "roundTripLossPercent": 0.35,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -35,29 +35,9 @@
         "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "144588011628043",
-        "estimatedUsdcBack": 19.539372,
-        "roundTripLossPercent": 2.3,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
-        "symbol": "DMR",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "15384069901",
-        "estimatedUsdcBack": 19.619121,
-        "roundTripLossPercent": 1.9,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
-        "symbol": "USELESS",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "237059371",
-        "estimatedUsdcBack": 19.957006,
-        "roundTripLossPercent": 0.21,
+        "estimatedTokenOut": "144640121814196",
+        "estimatedUsdcBack": 19.544901,
+        "roundTripLossPercent": 2.28,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -65,9 +45,29 @@
         "symbol": "Punch",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "17196040884",
-        "estimatedUsdcBack": 19.837259,
-        "roundTripLossPercent": 0.81,
+        "estimatedTokenOut": "17199970946",
+        "estimatedUsdcBack": 19.835611,
+        "roundTripLossPercent": 0.82,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+        "symbol": "DMR",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "15404132563",
+        "estimatedUsdcBack": 19.751011,
+        "roundTripLossPercent": 1.24,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+        "symbol": "USELESS",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "237172590",
+        "estimatedUsdcBack": 19.91724,
+        "roundTripLossPercent": 0.41,
         "execution": "NOT_EXECUTED"
       }
     ]
@@ -92,17 +92,17 @@
         "reason": "Jupiter order rejected: Insufficient funds"
       },
       {
+        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+        "status": "BUY_NOT_SUBMITTED",
+        "reason": "Jupiter order rejected: Insufficient funds"
+      },
+      {
         "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
         "status": "BUY_NOT_SUBMITTED",
         "reason": "Jupiter order rejected: Insufficient funds"
       },
       {
         "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
-        "status": "BUY_NOT_SUBMITTED",
-        "reason": "Jupiter order rejected: Insufficient funds"
-      },
-      {
-        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
         "status": "BUY_NOT_SUBMITTED",
         "reason": "Jupiter order rejected: Insufficient funds"
       }
