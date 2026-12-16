@@ -110,7 +110,10 @@ async function getWalletCashSnapshot(connection, owner) {
 }
 
 async function traceCashMovements(connection, owner, limit = 250) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("HISTORY_LIMIT_INVALID");
+  if (!Number.isInteger(limit) || limit < 0 || limit > 1000) throw new Error("HISTORY_LIMIT_INVALID");
+  if (limit === 0) {
+    return { signaturesInspected: 0, historyLimit: 0, historyMayBeIncomplete: false, movements: [], snapshotOnly: true };
+  }
   const signatures = await connection.getSignaturesForAddress(owner, { limit }, "confirmed");
   const movements = [];
   for (let offset = 0; offset < signatures.length; offset += 8) {
