@@ -110,3 +110,43 @@ test("rejects Jupiter order responses missing requestId", async () => {
     /missing requestId/
   );
 });
+
+test("rejects Jupiter quote if returned mints differ from the request", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        transaction: "unsigned-transaction-placeholder",
+        requestId: "request-mismatch",
+        inputMint: USDC,
+        outputMint: SOL,
+        inAmount: "20000000",
+        outAmount: "123456"
+      })
+    })
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "20000000", taker: WALLET }),
+    /mint fields do not match/
+  );
+});
+
+test("rejects Jupiter quote if returned input amount differs from the request", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        transaction: "unsigned-transaction-placeholder",
+        requestId: "request-amount-mismatch",
+        inputMint: SOL,
+        outputMint: USDC,
+        inAmount: "19999999",
+        outAmount: "123456"
+      })
+    })
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "20000000", taker: WALLET }),
+    /input amount does not match/
+  );
+});
