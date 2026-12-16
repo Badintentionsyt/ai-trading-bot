@@ -66,6 +66,16 @@ async function executeLiveOtocoCandidates({
     };
   }
 
+  if (!triggerClient && !env.BS58_PRIVATE_KEY) {
+    return {
+      mode: "LIVE_EXECUTION_BLOCKED_MISSING_SIGNING_SECRET",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "BS58_PRIVATE_KEY_NOT_PASSED_TO_LIVE_WORKFLOW_STEP"
+    };
+  }
+
   const client = triggerClient || new JupiterTriggerReadOnlyClient({ expectedWallet: walletAddress, minRequestIntervalMs: 1100 });
   if (client.walletAddress !== walletAddress) throw new Error("TRIGGER_CLIENT_WALLET_MISMATCH");
   await client.authenticate();
