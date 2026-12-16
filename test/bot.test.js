@@ -300,7 +300,9 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
     partialDiscoverySources: 0,
     skippedDiscoverySources: 0,
     marketDataComplete: false,
-    marketDataFailedBatches: 2
+    marketDataFailedBatches: 2,
+    candidateUniverseRegime: "UNKNOWN",
+    regimeEntryGateApplied: false
   });
 });
 
@@ -335,7 +337,9 @@ test("run report surfaces discovery and market-data quality failures explicitly"
     partialDiscoverySources: 1,
     skippedDiscoverySources: 1,
     marketDataComplete: false,
-    marketDataFailedBatches: 1
+    marketDataFailedBatches: 1,
+    candidateUniverseRegime: "UNKNOWN",
+    regimeEntryGateApplied: false
   });
 });
 
