@@ -46,6 +46,25 @@ test("holder concentration at 70 percent blocks preflight while 50 percent warns
   assert.equal(evaluateRugRisk({ safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED" }).safe, false);
 });
 
+test("rug-risk output preserves LP, creator, owner and insider screening metrics", () => {
+  const result = evaluateRugRisk({
+    safeForPreflight: true,
+    topHoldersPercentage: 22,
+    rugCheckTopTenPercentage: 28,
+    largestOwnerPercentage: 12,
+    creatorPercentage: 8,
+    insiderPercentage: 14,
+    lpLockedPct: 91,
+    concentrationWarning: "ELEVATED_CREATOR_OWNER_OR_INSIDER_CONCENTRATION"
+  });
+  assert.equal(result.safe, true);
+  assert.equal(result.lpLockedPct, 91);
+  assert.equal(result.largestOwnerPercentage, 12);
+  assert.equal(result.creatorPercentage, 8);
+  assert.equal(result.insiderPercentage, 14);
+  assert.equal(result.warning, "ELEVATED_CREATOR_OWNER_OR_INSIDER_CONCENTRATION");
+});
+
 test("execution quote rejects excessive or malformed price impact", () => {
   const preflight = { estimatedTokenOut: "200000000", tradeSizeUsd: 20 };
   const high = evaluateExecutionQuote({
