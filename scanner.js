@@ -130,21 +130,28 @@ const wait = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
 
 function getErrorMessage(error, fallback = "UNKNOWN_PROVIDER_ERROR") {
-  if (error && typeof error === "object" && typeof error.message === "string" && error.message) return error.message;
-  if (typeof error === "string" && error) return error;
-  return error === null || error === undefined ? fallback : String(error);
+  try {
+    const message = error && typeof error === "object" && typeof error.message === "string"
+      ? error.message
+      : typeof error === "string" ? error
+        : error === null || error === undefined ? fallback : String(error);
+    return String(message || fallback).slice(0, 180);
+  } catch {
+    return String(fallback || "UNKNOWN_PROVIDER_ERROR").slice(0, 180);
+  }
 }
 
 function number(value, fallback = 0) {
+  if (typeof value !== "number" && typeof value !== "string") return fallback;
+  if (typeof value === "string" && value.trim() === "") return fallback;
   const parsed = Number(value);
-
-  return Number.isFinite(parsed)
-    ? parsed
-    : fallback;
+  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function optionalNumber(value) {
   if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && value.trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -156,7 +163,8 @@ function unique(values) {
 function isValidSolanaAddress(address) {
   if (typeof address !== "string" || !address || address.trim() !== address) return false;
   try {
-    return bs58.decode(address).length === 32;
+    const decoded = bs58.decode(address);
+    return decoded.length === 32 && bs58.encode(decoded) === address;
   } catch {
     return false;
   }
@@ -373,7 +381,7 @@ function extractSolanaMetaTokens(metaResponse, slug) {
   for (const pair of metaResponse.pairs) {
     const rawAddress = pair?.baseToken?.address;
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
-    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
+    if (pair?.chainId !== "solana" || !isValidSolanaAddress(address) || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -388,7 +396,7 @@ function extractSolanaSearchTokens(searchResponse, query) {
   for (const pair of searchResponse.pairs) {
     const rawAddress = pair?.baseToken?.address;
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
-    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
+    if (pair?.chainId !== "solana" || !isValidSolanaAddress(address) || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -397,7 +405,7 @@ function extractSolanaSearchTokens(searchResponse, query) {
 
 async function mapWithConcurrency(items, limit, mapper) {
   if (!Array.isArray(items)) throw new Error("CONCURRENCY_ITEMS_INVALID");
-  if (!Number.isInteger(limit) || limit < 1) throw new Error("CONCURRENCY_LIMIT_INVALID");
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("CONCURRENCY_LIMIT_INVALID");
   if (typeof mapper !== "function") throw new Error("CONCURRENCY_MAPPER_INVALID");
   const results = new Array(items.length);
   let cursor = 0;
@@ -419,7 +427,7 @@ function extractJupiterDiscoveryTokens(payload, source) {
   const tokens = [];
   for (const item of payload) {
     const address = typeof item?.id === "string" ? item.id.trim() : "";
-    if (!address || seen.has(address)) continue;
+    if (!isValidSolanaAddress(address) || seen.has(address)) continue;
     seen.add(address);
     tokens.push({
       address,
@@ -787,9 +795,10 @@ async function fetchAllMarketPairs(tokens) {
   if (!Number.isInteger(SETTINGS.batchSize) || SETTINGS.batchSize < 1) {
     throw new Error("MARKET_DATA_BATCH_SIZE_INVALID");
   }
+  const uniqueTokens = [...new Map(tokens.map(token => [token.address, token])).values()];
   const batches = [];
-  for (let i = 0; i < tokens.length; i += SETTINGS.batchSize) {
-    batches.push(tokens.slice(i, i + SETTINGS.batchSize));
+  for (let i = 0; i < uniqueTokens.length; i += SETTINGS.batchSize) {
+    batches.push(uniqueTokens.slice(i, i + SETTINGS.batchSize));
   }
 
   const allPairs = [];
@@ -804,7 +813,7 @@ async function fetchAllMarketPairs(tokens) {
       allPairs.push(...pairs);
       completedBatches++;
     } catch (error) {
-      const message = String(error?.message || "MARKET_DATA_BATCH_FAILED").slice(0, 180);
+      const message = getErrorMessage(error, "MARKET_DATA_BATCH_FAILED");
       console.error(`Batch ${i + 1} failed:`, message);
       failedBatches.push({
         batch: i + 1,
@@ -817,7 +826,7 @@ async function fetchAllMarketPairs(tokens) {
 
   Object.defineProperty(allPairs, "marketDataCoverage", {
     value: Object.freeze({
-      requestedTokens: tokens.length,
+      requestedTokens: uniqueTokens.length,
       batchSize: SETTINGS.batchSize,
       totalBatches: batches.length,
       completedBatches,
@@ -926,16 +935,18 @@ function getPriceChanges(pair) {
 }
 
 function getLiquidityMetrics(pair) {
-  const liquidity = number(pair.liquidity?.usd);
-
-  const volume24h = number(pair.volume?.h24);
+  const rawLiquidity = pair?.liquidity?.usd;
+  const rawVolume24h = pair?.volume?.h24;
+  const valid = rawLiquidity !== null && rawLiquidity !== undefined && rawLiquidity !== "" &&
+    rawVolume24h !== null && rawVolume24h !== undefined && rawVolume24h !== "" &&
+    !hasInvalidProviderMetric(rawLiquidity) && !hasInvalidProviderMetric(rawVolume24h);
+  const liquidity = valid ? number(rawLiquidity) : 0;
+  const volume24h = valid ? number(rawVolume24h) : 0;
 
   return {
     usd: liquidity,
-
-    volumeLiquidityRatio: liquidity > 0
-      ? volume24h / liquidity
-      : 0
+    valid,
+    volumeLiquidityRatio: liquidity > 0 ? volume24h / liquidity : 0
   };
 }
 
@@ -983,6 +994,7 @@ function getRejectionReasons(token) {
   }
 
   if (token.marketMetricsValid === false) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
+  if (token.liquidityMetricsValid === false) reasons.push("INVALID_LIQUIDITY_DATA");
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
   if (token.pairAgeStatus === "FUTURE") reasons.push("FUTURE_PAIR_CREATED_AT");
@@ -1069,7 +1081,6 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
   };
 
   const liquidityData = getLiquidityMetrics(pair);
-
   const pairAge = getTokenAgeDetails(pair.pairCreatedAt);
   const ageHours = pairAge.ageHours;
 
@@ -1112,7 +1123,9 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
       liquidityData.volumeLiquidityRatio,
 
     activity,
-    marketMetricsValid: Object.values(activity).every(metrics => metrics.valid === true),
+    liquidityMetricsValid: liquidityData.valid,
+    marketMetricsValid: Object.values(activity).every(metrics => metrics.valid === true) &&
+      liquidityData.valid,
 
     priceChanges: getPriceChanges(pair),
 

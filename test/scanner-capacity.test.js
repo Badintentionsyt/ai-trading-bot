@@ -1866,3 +1866,74 @@ test("buildToken normalizes source labels and rejects out-of-range Jupiter organ
   assert.equal(token.jupiterVerified, true);
   assert.equal(token.jupiterHolderCount, 0);
 });
+
+
+test("provider numeric helpers reject coercible booleans, objects and blank strings", () => {
+  const metrics = getPeriodMetrics({
+    volume: { h1: "   " },
+    txns: { h1: { buys: false, sells: 2 } }
+  }, "h1");
+  assert.equal(metrics.valid, false);
+  assert.equal(metrics.volume, 0);
+  assert.equal(metrics.buys, 0);
+  assert.equal(metrics.transactions, 2);
+});
+
+test("Solana address validation requires canonical 32-byte base58 identities", () => {
+  assert.equal(isValidSolanaAddress(validMint), true);
+  assert.equal(isValidSolanaAddress(" " + validMint), false);
+  assert.equal(isValidSolanaAddress("not-a-solana-mint"), false);
+  assert.equal(isValidSolanaAddress({ toString: () => validMint }), false);
+});
+
+test("meta, search and Jupiter discovery extraction discard malformed mint identities", () => {
+  assert.deepEqual(extractSolanaMetaTokens({ pairs: [
+    { chainId: "solana", baseToken: { address: "not-a-mint" } },
+    { chainId: "solana", baseToken: { address: validMint } }
+  ] }, "test"), [{ address: validMint, source: "TRENDING_META:test" }]);
+  assert.deepEqual(extractSolanaSearchTokens({ pairs: [
+    { chainId: "solana", baseToken: { address: "bad" } },
+    { chainId: "solana", baseToken: { address: validMint } }
+  ] }, "test"), [{ address: validMint, source: "PAIR_SEARCH:test" }]);
+  assert.equal(extractJupiterDiscoveryTokens([
+    { id: "bad", organicScore: 90 },
+    { id: validMint, organicScore: 90 }
+  ], "JUPITER").length, 1);
+});
+
+test("market liquidity metrics fail closed for malformed or missing provider values", () => {
+  const malformed = getLiquidityMetrics(makePair(validMint, {
+    liquidity: { usd: true }
+  }));
+  assert.equal(malformed.valid, false);
+  assert.equal(malformed.usd, 0);
+  const built = buildToken(makePair(validMint, {
+    liquidity: { usd: {} }
+  }), ["TEST"]);
+  assert.equal(built.marketMetricsValid, false);
+  assert.ok(built.rejectionReasons.includes("INVALID_LIQUIDITY_DATA"));
+});
+
+test("market batch requests deduplicate repeated token mints before provider calls", async () => {
+  await withSettings({ batchSize: 2 }, async () => {
+    let requested = "";
+    await withFetch(async url => {
+      requested = String(url);
+      return { ok: true, status: 200, json: async () => [] };
+    }, async () => {
+      const result = await fetchAllMarketPairs([
+        { address: validMint }, { address: validMint }, { address: secondMint }
+      ]);
+      assert.equal(result.marketDataCoverage.requestedTokens, 2);
+      assert.equal(result.marketDataCoverage.totalBatches, 1);
+      assert.match(requested, new RegExp(validMint));
+      assert.match(requested, new RegExp(secondMint));
+    });
+  });
+});
+
+test("mapWithConcurrency rejects unsafe integer limits", async () => {
+  await assert.rejects(mapWithConcurrency([1], Number.MAX_SAFE_INTEGER + 1, async value => value),
+    /CONCURRENCY_LIMIT_INVALID/);
+});
+

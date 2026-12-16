@@ -276,16 +276,38 @@ function nonNegativeInteger(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function reportText(value, fallback = null, maxLength = 180) {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.trim();
+  return normalized ? normalized.slice(0, maxLength) : fallback;
+}
+
+function reportScalar(value, maxLength = 180) {
+  if (typeof value === "string") return reportText(value, null, maxLength);
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
-  scan = scan && typeof scan === "object" ? scan : {};
+  scan = isRecord(scan) ? scan : {};
+  preflight = isRecord(preflight) ? preflight : {};
+  positionMonitoring = isRecord(positionMonitoring) ? positionMonitoring : null;
+  liveExecution = isRecord(liveExecution) ? liveExecution : null;
+  state = isRecord(state) ? state : null;
+  pendingReconciliation = isRecord(pendingReconciliation) ? pendingReconciliation : null;
+  timestamp = reportText(timestamp, new Date().toISOString(), 80);
   const approvedCandidates = Array.isArray(scan.approved) ? scan.approved : [];
   const rejectedCandidates = Array.isArray(scan.rejected) ? scan.rejected : [];
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
-  const selection = scan.selectionDiagnostics && typeof scan.selectionDiagnostics === "object" ? scan.selectionDiagnostics : {};
+  const selection = isRecord(scan.selectionDiagnostics) ? scan.selectionDiagnostics : {};
   const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
-  const liveStatuses = liveResults.map(item => item?.status).filter(value => typeof value === "string");
-  const reportedTierCounts = scan.tierCounts && typeof scan.tierCounts === "object" &&
-    !Array.isArray(scan.tierCounts) ? scan.tierCounts : {};
+  const liveStatuses = liveResults
+    .map(item => reportText(item?.status, null, 80))
+    .filter(Boolean);
+  const reportedTierCounts = isRecord(scan.tierCounts) ? scan.tierCounts : {};
   const tierCount = (key, tier) => nonNegativeInteger(reportedTierCounts[key]) ??
     approvedCandidates.filter(token => token?.volumeTier === tier).length;
   const marketDataComplete = scan.marketDataCoverage?.complete === true;
@@ -341,7 +363,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         qualified: tierCount("qualified", "QUALIFIED"),
         exploratory: tierCount("exploratory", "EXPLORATORY")
       },
-      selectionDiagnostics: scan.selectionDiagnostics || null,
+      selectionDiagnostics: isRecord(scan.selectionDiagnostics) ? scan.selectionDiagnostics : null,
       qualifiedTierRules: {
         minVolume24h: SCANNER_SETTINGS.minQualifiedVolume24h,
         maxVolume24hExclusive: SCANNER_SETTINGS.minVolume24h,
@@ -384,16 +406,16 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       checked: nonNegativeInteger(preflight?.checked) ?? results.length,
       skipped: nonNegativeInteger(preflight?.skipped) ?? 0,
       results: results.map(result => ({
-        mint: result?.mint || null,
-        symbol: result?.symbol || "UNKNOWN",
-        mode: result?.mode || "UNKNOWN",
-        reason: result?.reason || null,
-        estimatedTokenOut: result?.estimatedTokenOut || null,
+        mint: reportText(result?.mint, null, 64),
+        symbol: reportText(result?.symbol, "UNKNOWN", 48),
+        mode: reportText(result?.mode, "UNKNOWN", 80),
+        reason: reportText(result?.reason, null, 180),
+        estimatedTokenOut: reportScalar(result?.estimatedTokenOut, 120),
         estimatedUsdcBack: Number.isFinite(result?.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
         roundTripLossPercent: Number.isFinite(result?.roundTripLossPercent) ? result.roundTripLossPercent : null,
-        entryTiming: result?.entryTiming || null,
-        rugRisk: result?.rugRisk || null,
-        execution: result?.execution || "NOT_EXECUTED"
+        entryTiming: isRecord(result?.entryTiming) ? result.entryTiming : null,
+        rugRisk: isRecord(result?.rugRisk) ? result.rugRisk : null,
+        execution: reportText(result?.execution, "NOT_EXECUTED", 80)
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
@@ -416,7 +438,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
         regimeEntryGateApplied: scan.marketRegime?.gateApplied === true,
         invalidMarketMetricCandidates: nonNegativeInteger(scan.selectionDiagnostics?.invalidMarketMetricCandidates),
-        pendingEntriesByStatus: state?.pendingEntriesByStatus || null,
+        pendingEntriesByStatus: isRecord(state?.pendingEntriesByStatus) ? state.pendingEntriesByStatus : null,
         pendingEntriesRequiringReconciliation: nonNegativeInteger(state?.pendingEntriesRequiringReconciliation),
         stalePendingEntryCount: nonNegativeInteger(state?.stalePendingEntryCount),
         oldestPendingEntryAgeSeconds: Number.isFinite(state?.oldestPendingEntryAgeSeconds) && state.oldestPendingEntryAgeSeconds >= 0
@@ -517,12 +539,18 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
 }
 
 async function writeRunReport(report, reportPath = path.join(process.cwd(), "data", "latest-run-report.json")) {
+  if (!isRecord(report)) throw new Error("RUN_REPORT_INVALID");
+  if (typeof reportPath !== "string" || !reportPath.trim()) {
+    throw new Error("RUN_REPORT_PATH_INVALID");
+  }
+  const serializedReport = JSON.stringify(report, null, 2);
+  if (typeof serializedReport !== "string") throw new Error("RUN_REPORT_SERIALIZATION_INVALID");
   await fs.mkdir(path.dirname(reportPath), { recursive: true });
   // Concurrent bot invocations must never share a temporary report path.
   // Exclusive creation also prevents accidental reuse of an existing file.
   const temporaryPath = `${reportPath}.${randomUUID()}.tmp`;
   try {
-    await fs.writeFile(temporaryPath, JSON.stringify(report, null, 2), {
+    await fs.writeFile(temporaryPath, serializedReport, {
       flag: "wx",
       mode: 0o600
     });
@@ -545,6 +573,13 @@ async function startBot({
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
+  if (!isRecord(riskManager) || typeof riskManager.init !== "function") {
+    throw new Error("PERSISTENT_RISK_MANAGER_INVALID");
+  }
+  if (typeof scanner !== "function" || typeof candidatePreflight !== "function" ||
+      typeof liveCandidateExecutor !== "function") {
+    throw new Error("BOT_DEPENDENCY_INVALID");
+  }
   let state = await riskManager.init();
   const pendingReconciliation = typeof riskManager.getPendingEntries === "function"
     ? await reconcilePendingOrders({ riskManager, lookupOrder: pendingOrderLookup, walletAddress: process.env.EXPECTED_WALLET })
@@ -604,6 +639,9 @@ async function startBot({
   console.log("================================\n");
 
   const scan = await runScanner({ scanner, riskManager });
+  if (!isRecord(scan) || !Array.isArray(scan.approved) || !Array.isArray(scan.rejected)) {
+    throw new Error("BOT_SCAN_RESULT_INVALID");
+  }
   const preflightNow = Date.now();
   // A partial market-data scan cannot prove that the top-ranked shortlist is
   // complete. Keep position exits running, but fail closed on new entries.
@@ -632,6 +670,7 @@ async function startBot({
         walletAddress: process.env.EXPECTED_WALLET,
         now: preflightNow
       });
+  if (!isRecord(preflight)) throw new Error("BOT_PREFLIGHT_RESULT_INVALID");
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
   const liveExecution = pendingReconciliation.entryGateBlocked
     ? {
@@ -651,6 +690,7 @@ async function startBot({
     env: process.env,
     now: preflightNow
   });
+  if (!isRecord(liveExecution)) throw new Error("BOT_LIVE_EXECUTION_RESULT_INVALID");
   console.log("LIVE SWAP V2 EXECUTION:", JSON.stringify(liveExecution, null, 2));
   state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });

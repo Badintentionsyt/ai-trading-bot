@@ -2236,3 +2236,57 @@ test("run report keeps readiness clear when reconciliation gate and unresolved c
   assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
   assert.deepEqual(report.readiness.blockers, []);
 });
+
+
+test("run report normalizes malformed records and bounds untrusted scalar telemetry", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [null, { volumeTier: "PREMIUM" }],
+      rejected: [null, { reason: "  LOW_LIQUIDITY  " }],
+      tierCounts: [],
+      selectionDiagnostics: [],
+      marketDataCoverage: { complete: true },
+      discoveryDiagnostics: [null, { status: "FAILED" }]
+    },
+    preflight: {
+      mode: "  QUOTE_ONLY  ",
+      results: [null, {
+        mint: {}, symbol: "  TEST  ", mode: "  REJECTED  ",
+        reason: "  BAD_DATA  ", estimatedTokenOut: { amount: 10 },
+        entryTiming: [], rugRisk: {}, execution: "  NOT_EXECUTED  "
+      }]
+    },
+    positionMonitoring: [],
+    liveExecution: [],
+    state: { pendingEntriesByStatus: [] },
+    pendingReconciliation: [],
+    timestamp: "   "
+  });
+  assert.equal(report.timestamp.length > 0, true);
+  assert.equal(report.scan.approvedByTier.premium, 1);
+  assert.equal(report.preflight.results[0].mint, null);
+  assert.equal(report.preflight.results[0].symbol, "TEST");
+  assert.equal(report.preflight.results[0].estimatedTokenOut, null);
+  assert.equal(report.preflight.results[0].entryTiming, null);
+  assert.equal(report.preflight.results[0].rugRisk, null);
+  assert.equal(report.positions.warning, "POSITION_MONITOR_NOT_RUN");
+  assert.equal(report.liveOrders.mode, "LIVE_EXECUTION_DISABLED");
+  assert.equal(report.dataQuality.pendingEntriesByStatus, null);
+});
+
+test("run report trims execution status labels and uses safe fallback for invalid timestamps", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    liveExecution: { submitted: 1, results: [{ status: " SWAP_V2_BUY_CONFIRMED " }] },
+    timestamp: {}
+  });
+  assert.equal(report.timestamp.length > 0, true);
+  assert.equal(report.safety.successfulTransactions, 1);
+  assert.equal(report.safety.transactionsSubmitted, true);
+});
+
+test("writeRunReport rejects malformed report inputs and invalid paths before filesystem work", async () => {
+  await assert.rejects(writeRunReport([], path.join(os.tmpdir(), "bad-report.json")), /RUN_REPORT_INVALID/);
+  await assert.rejects(writeRunReport({ safe: true }, ""), /RUN_REPORT_PATH_INVALID/);
+});
+
