@@ -69,7 +69,7 @@ function validatePlan(plan, walletAddress) {
       plan.deposit.inputMint !== plan.order.inputMint ||
       plan.order.outputMint === USDC_MINT ||
       plan.deposit.amount !== plan.order.inputAmount ||
-      !/^\\d+$/.test(String(plan.deposit.amount)) ||
+      !/^\d+$/.test(String(plan.deposit.amount)) ||
       BigInt(plan.deposit.amount) < 10_000_000n ||
       BigInt(plan.deposit.amount) > BigInt(MAX_TRADE_USD) * 1_000_000n ||
       plan.order.triggerMint !== plan.order.outputMint ||
@@ -134,7 +134,7 @@ async function validateSourceUsdcAccount(connection, deposit, walletAddress, amo
       parsed?.type !== "account" || !info ||
       info.mint !== USDC_MINT || info.owner !== walletAddress ||
       String(info.tokenAmount?.amount || "") === "" ||
-      !/^\\d+$/.test(String(info.tokenAmount.amount)) ||
+      !/^\d+$/.test(String(info.tokenAmount.amount)) ||
       BigInt(String(info.tokenAmount.amount)) < BigInt(amountRaw)) {
     throw new Error("DEPOSIT_SOURCE_USDC_ACCOUNT_MISMATCH_OR_INSUFFICIENT");
   }
