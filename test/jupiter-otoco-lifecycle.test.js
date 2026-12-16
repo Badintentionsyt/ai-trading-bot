@@ -3,7 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { USDC_MINT } = require("../jupiter-trigger-otoco");
-const { reconcileSubmittedOtocoEntries, reconcileOpenOtocoExits } = require("../jupiter-otoco-lifecycle");
+const { reconcileSubmittedOtocoEntries } = require("../jupiter-otoco-lifecycle");
+const { reconcileOpenOtocoExits } = require("../jupiter-otoco-exits");
 
 const wallet = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const mint = "TokenMintExample111111111111111111111111111111";
