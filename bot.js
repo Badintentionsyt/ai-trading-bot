@@ -197,7 +197,9 @@ async function startBot({
   validateConfig();
   let state = await riskManager.init();
   const walletAddress = process.env.EXPECTED_WALLET;
-  if (!walletAddress) throw new Error("EXPECTED_WALLET_REQUIRED");
+  if (!walletAddress && (CONFIG.liveTradingEnabled || typeof riskManager.getPositions === "function")) {
+    throw new Error("EXPECTED_WALLET_REQUIRED");
+  }
   const pacedExecutor = createRateLimitedExecutor(executor);
   let positionMonitoring = null;
   if (typeof riskManager.getPositions === "function") {
