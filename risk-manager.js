@@ -465,11 +465,15 @@ class RiskManager {
     });
   }
 
-  async recordClose({ mint, proceedsUsd, orderId }) {
+  async recordClose({ mint, proceedsUsd, orderId, exitRequestId }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
       const p = this.state.openPositions[mint];
       if (!p) throw new Error("POSITION_NOT_FOUND");
+      if (!p.exitPending || typeof exitRequestId !== "string" ||
+          p.exitPending.requestId !== exitRequestId) {
+        throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
+      }
       if (!orderId || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       }
