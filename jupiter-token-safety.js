@@ -226,8 +226,8 @@ class JupiterTokenSafetyChecker {
     }
     const largestOwnerPercentage = ownerTotals.size
       ? Math.max(...ownerTotals.values()) : null;
-    const creator = typeof report.creator === "string" && report.creator
-      ? report.creator : null;
+    const creator = typeof report.creator === "string" && report.creator.trim()
+      ? report.creator.trim() : null;
     const creatorPercentage = creator
       ? (ownerTotals.get(creator) || 0) : null;
 
