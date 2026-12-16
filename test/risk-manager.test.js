@@ -433,3 +433,28 @@ test("persists entry features into the confirmed close ledger for learning", asy
   const trade = manager.snapshot().recentClosedTrades[0];
   assert.deepEqual(trade.learningFeatures, learningFeatures);
 });
+
+test("persists entry-time learning prediction and confidence through confirmed close", async t => {
+  const manager = await fixture(t);
+  const learningFeatures = {
+    liquidity: 0.4, volumeLiquidityRatio: 0.2, buyRatio24h: 0.5,
+    fiveMinuteMomentum: 0.1, oneHourMomentum: 0.2, oneHourBuyRatio: 0.3,
+    transactions24h: 0.6, pairQuality: 0.7
+  };
+  await manager.recordOpen({
+    mint: "prediction-ledger-mint", symbol: "PRED",
+    costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+    orderId: "prediction-buy", learningFeatures,
+    learningPrediction: 0.37, learningConfidence: 0.42
+  });
+  const [open] = await manager.getPositions();
+  assert.equal(open.learningPrediction, 0.37);
+  assert.equal(open.learningConfidence, 0.42);
+  await manager.recordClose({
+    mint: "prediction-ledger-mint", proceedsUsd: 22, orderId: "prediction-sell"
+  });
+  const [closed] = await manager.getClosedTradesForLearning();
+  assert.equal(closed.learningPrediction, 0.37);
+  assert.equal(closed.learningConfidence, 0.42);
+  assert.deepEqual(closed.learningFeatures, learningFeatures);
+});
