@@ -719,3 +719,98 @@ test("full scanner returns a diagnostic empty result when every discovery source
     SETTINGS.searchDiscoveryQueries = previous.queries;
   }
 });
+
+
+function makePremiumPair(index, overrides = {}) {
+  const address = "scanner-mint-" + index;
+  return {
+    chainId: "solana",
+    pairAddress: "scanner-pair-" + index,
+    dexId: "raydium",
+    baseToken: { address, name: "Scanner Test Token", symbol: "ST" + index },
+    quoteToken: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", symbol: "USDC" },
+    priceUsd: "1",
+    liquidity: { usd: 150000 },
+    volume: { h24: 12000000, h6: 3000000, h1: 500000, m5: 50000 },
+    txns: {
+      h24: { buys: 300, sells: 200 },
+      h6: { buys: 120, sells: 80 },
+      h1: { buys: 40, sells: 10 },
+      m5: { buys: 8, sells: 3 }
+    },
+    priceChange: { m5: 2, h1: 3, h6: 5, h24: 10 },
+    pairCreatedAt: Date.now() - 24 * 60 * 60 * 1000,
+    ...overrides
+  };
+}
+
+test("scanner pipeline builds eligible tokens and preserves discovery and market-data diagnostics", async () => {
+  const { scanTokens } = require("../scanner");
+  const discovered = [{ address: "scanner-mint-1", discoverySources: ["JUPITER_TOPTRADED_1H"] }];
+  const discoveryCoverage = { target: 1000, rawEntries: 1, selectedUnique: 1, shortfall: 999 };
+  const discoveryDiagnostics = [{ source: "JUPITER_TOPTRADED_1H", status: "OK", count: 1, error: null }];
+  Object.defineProperties(discovered, {
+    discoveryCoverage: { value: discoveryCoverage },
+    discoveryDiagnostics: { value: discoveryDiagnostics }
+  });
+  const pairs = [makePremiumPair(1)];
+  const marketDataCoverage = {
+    requestedTokens: 1, batchSize: 30, totalBatches: 1,
+    completedBatches: 1, failedBatchCount: 0, failedBatches: [],
+    receivedPairs: 1, complete: true
+  };
+  Object.defineProperty(pairs, "marketDataCoverage", { value: marketDataCoverage });
+  const result = await scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => pairs
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].eligible, true);
+  assert.equal(result[0].volumeTier, "PREMIUM");
+  assert.deepEqual(result.discoveryCoverage, discoveryCoverage);
+  assert.deepEqual(result.discoveryDiagnostics, discoveryDiagnostics);
+  assert.deepEqual(result.marketDataCoverage, marketDataCoverage);
+  assert.ok(Array.isArray(result.nearMisses));
+});
+
+test("scanner retains missing-pair rejection rather than dropping discovered tokens", async () => {
+  const { scanTokens } = require("../scanner");
+  const discovered = [{ address: "scanner-no-pair", discoverySources: ["JUPITER_RECENT"] }];
+  const pairs = [];
+  Object.defineProperty(pairs, "marketDataCoverage", {
+    value: { requestedTokens: 1, totalBatches: 1, completedBatches: 1, failedBatchCount: 0, receivedPairs: 0, complete: true }
+  });
+  const result = await scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => pairs
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].eligible, false);
+  assert.deepEqual(result[0].rejectionReasons, ["NO_VALID_SOLANA_PAIR"]);
+});
+
+test("scanner applies the top-candidate cap after eligibility without changing the eligibility rules", async () => {
+  const { scanTokens, SETTINGS } = require("../scanner");
+  const count = SETTINGS.maxCandidatesToReturn + 1;
+  const discovered = Array.from({ length: count }, (_, index) => ({
+    address: "scanner-cap-mint-" + index,
+    discoverySources: ["TEST_FEED"]
+  }));
+  const pairs = Array.from({ length: count }, (_, index) => makePremiumPair(index, {
+    baseToken: {
+      address: "scanner-cap-mint-" + index,
+      name: "Cap Test Token",
+      symbol: "CAP" + index
+    },
+    pairAddress: "scanner-cap-pair-" + index,
+    volume: { h24: 12000000 + index, h6: 3000000, h1: 500000, m5: 50000 }
+  }));
+  const result = await scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => pairs
+  });
+  assert.equal(result.filter(token => token.eligible).length, SETTINGS.maxCandidatesToReturn);
+  const capped = result.filter(token => token.rejectionReasons?.includes("VOLUME_RANK_LIMIT"));
+  assert.equal(capped.length, 1);
+  assert.equal(capped[0].eligible, false);
+});
