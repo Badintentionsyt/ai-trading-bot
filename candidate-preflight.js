@@ -3,6 +3,7 @@
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
 const { buildCandidateOtocoPlan } = require("./otoco-strategy");
+const { hashOtocoPlan } = require("./jupiter-trigger-otoco-executor");
 
 const DEFAULT_MAX_CANDIDATES = 5;
 const DEFAULT_MAX_ATTEMPTS = 15;
@@ -114,6 +115,12 @@ async function quoteOtocoCandidate({
     const plan = buildCandidateOtocoPlan({ token, walletAddress, env, now });
     otocoPlan = {
       status: "PLAN_ONLY_READY",
+      planHash: hashOtocoPlan(plan),
+      tokenMint: plan.tokenMint,
+      inputMint: plan.order.inputMint,
+      outputMint: plan.order.outputMint,
+      inputAmount: plan.order.inputAmount,
+      triggerCondition: plan.order.triggerCondition,
       triggerPriceUsd: plan.order.triggerPriceUsd,
       takeProfitPriceUsd: plan.order.tpPriceUsd,
       stopLossPriceUsd: plan.order.slPriceUsd,
