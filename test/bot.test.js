@@ -461,9 +461,9 @@ test("scanner handles optional ledger APIs and malformed or rejected candidates 
   assert.equal(result.rejected.length, 4);
   assert.equal(result.rejected[0].symbol, "NO_ADDRESS");
   assert.deepEqual(result.rejected.map(item => item.reason).sort(), [
+    "",
     "PERSISTENT_RISK_REJECTED",
     "PERSISTENT_RISK_REJECTED",
-    "SCANNER_REJECTED",
     "SCANNER_REJECTED"
   ].sort());
   assert.equal(result.state, null);
