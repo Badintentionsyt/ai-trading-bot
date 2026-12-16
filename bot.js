@@ -156,8 +156,6 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         estimatedTokenOut: result.estimatedTokenOut || null,
         estimatedUsdcBack: Number.isFinite(result.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
         roundTripLossPercent: Number.isFinite(result.roundTripLossPercent) ? result.roundTripLossPercent : null,
-        otocoPlanStatus: result.otocoPlan?.status || null,
-        otocoPlanReason: result.otocoPlan?.reason || null,
         execution: result.execution || "NOT_EXECUTED"
       }))
     },
@@ -168,7 +166,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       transactionsSubmitted: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
         ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
       ),
-      depositsMade: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
+      swapTransactionsSubmitted: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
         ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
       ),
       liveTradingEnabled: CONFIG.liveTradingEnabled
