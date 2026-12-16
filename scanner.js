@@ -424,7 +424,7 @@ function extractJupiterDiscoveryTokens(payload, source) {
       organicScore: Number.isFinite(item?.organicScore) &&
         item.organicScore >= 0 && item.organicScore <= 100 ? item.organicScore : null,
       isVerified: typeof item?.isVerified === "boolean" ? item.isVerified : null,
-      holderCount: Number.isFinite(item?.holderCount) && item.holderCount >= 0
+      holderCount: Number.isSafeInteger(item?.holderCount) && item.holderCount >= 0
         ? item.holderCount : null
     });
   }
@@ -535,11 +535,15 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
   let rawEntries = 0;
   const sources = queues.map((queue, index) => {
     const items = Array.isArray(queue) ? queue : [];
-    const rawCount = Number.isInteger(queue?.diagnostic?.rawCount) &&
+    const rawCount = Number.isSafeInteger(queue?.diagnostic?.rawCount) &&
       queue.diagnostic.rawCount >= items.length
       ? queue.diagnostic.rawCount : items.length;
-    const invalidAddressCount = Number.isInteger(queue?.diagnostic?.invalidAddressCount)
+    // Invalid rows are a subset of raw rows omitted from the filtered queue.
+    // Clamp provider diagnostics so inconsistent counters cannot inflate coverage.
+    const rejectedCapacity = Math.max(0, rawCount - items.length);
+    const reportedInvalidCount = Number.isSafeInteger(queue?.diagnostic?.invalidAddressCount)
       ? Math.max(0, queue.diagnostic.invalidAddressCount) : 0;
+    const invalidAddressCount = Math.min(rejectedCapacity, reportedInvalidCount);
     rawEntries += rawCount;
     const source = items.find(item => item && typeof item === "object" && item.source)?.source
       || items.source || queue?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1);
@@ -666,7 +670,7 @@ function normalizeJupiterMetadata(metadata) {
     organicScore: Number.isFinite(metadata.organicScore) && metadata.organicScore >= 0 && metadata.organicScore <= 100
       ? metadata.organicScore : null,
     isVerified: typeof metadata.isVerified === "boolean" ? metadata.isVerified : null,
-    holderCount: Number.isInteger(metadata.holderCount) && metadata.holderCount >= 0
+    holderCount: Number.isSafeInteger(metadata.holderCount) && metadata.holderCount >= 0
       ? metadata.holderCount : null
   };
 }

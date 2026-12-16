@@ -272,6 +272,10 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   };
 }
 
+function nonNegativeInteger(value) {
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
   scan = scan && typeof scan === "object" ? scan : {};
   const approvedCandidates = Array.isArray(scan.approved) ? scan.approved : [];
@@ -302,12 +306,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   if (Number.isInteger(state?.stalePendingEntryCount) && state.stalePendingEntryCount > 0) {
     blockers.push("STALE_PENDING_ENTRY");
   }
-  const rankedCandidates = Number.isInteger(selection.candidatesRanked)
-    ? selection.candidatesRanked : null;
-  const scannerEligible = Number.isInteger(selection.eligibleBeforePortfolioRisk)
-    ? selection.eligibleBeforePortfolioRisk : null;
-  const scannerRejected = Number.isInteger(selection.rejectedByScanner)
-    ? selection.rejectedByScanner : null;
+  const rankedCandidates = nonNegativeInteger(selection.candidatesRanked);
+  const scannerEligible = nonNegativeInteger(selection.eligibleBeforePortfolioRisk);
+  const scannerRejected = nonNegativeInteger(selection.rejectedByScanner);
   const riskApproved = approvedCandidates.length;
   const marketRegimeBlocked = rejectedCandidates.filter(item => item?.reason === "MARKET_REGIME_RISK_OFF").length;
   const riskRejected = scannerEligible === null
@@ -417,18 +418,14 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           item?.status === "DISABLED"
         ).length,
         marketDataComplete: market ? market.complete === true : null,
-        marketDataFailedBatches: Number.isInteger(market?.failedBatchCount)
-          ? market.failedBatchCount : null,
+        marketDataFailedBatches: nonNegativeInteger(market?.failedBatchCount),
         candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
         regimeEntryGateApplied: scan.marketRegime?.gateApplied === true,
-        invalidMarketMetricCandidates: Number.isInteger(scan.selectionDiagnostics?.invalidMarketMetricCandidates)
-          ? scan.selectionDiagnostics.invalidMarketMetricCandidates : null,
+        invalidMarketMetricCandidates: nonNegativeInteger(scan.selectionDiagnostics?.invalidMarketMetricCandidates),
         pendingEntriesByStatus: state?.pendingEntriesByStatus || null,
-        pendingEntriesRequiringReconciliation: Number.isInteger(state?.pendingEntriesRequiringReconciliation)
-          ? state.pendingEntriesRequiringReconciliation : null,
-        stalePendingEntryCount: Number.isInteger(state?.stalePendingEntryCount)
-          ? state.stalePendingEntryCount : null,
-        oldestPendingEntryAgeSeconds: Number.isFinite(state?.oldestPendingEntryAgeSeconds)
+        pendingEntriesRequiringReconciliation: nonNegativeInteger(state?.pendingEntriesRequiringReconciliation),
+        stalePendingEntryCount: nonNegativeInteger(state?.stalePendingEntryCount),
+        oldestPendingEntryAgeSeconds: Number.isFinite(state?.oldestPendingEntryAgeSeconds) && state.oldestPendingEntryAgeSeconds >= 0
           ? state.oldestPendingEntryAgeSeconds : null
       };
     })(),
@@ -459,8 +456,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         unrealizedPnlUsd: Number.isFinite(state?.unrealizedPnlUsd) ? state.unrealizedPnlUsd : null,
         dailyRealizedPlusUnrealizedPnlUsd: Number.isFinite(state?.dailyRealizedPlusUnrealizedPnlUsd)
           ? state.dailyRealizedPlusUnrealizedPnlUsd : null,
-        staleMarkCount: Number.isInteger(state?.staleMarkCount) ? state.staleMarkCount : null,
-        oldestMarkAgeSeconds: Number.isFinite(state?.oldestMarkAgeSeconds) ? state.oldestMarkAgeSeconds : null,
+        staleMarkCount: nonNegativeInteger(state?.staleMarkCount),
+        oldestMarkAgeSeconds: Number.isFinite(state?.oldestMarkAgeSeconds) && state.oldestMarkAgeSeconds >= 0
+          ? state.oldestMarkAgeSeconds : null,
         worstOpenPositionDrawdownPercent: Number.isFinite(state?.worstOpenPositionDrawdownPercent)
           ? state.worstOpenPositionDrawdownPercent : null
       };
@@ -479,8 +477,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       liveBuyConfirmed: liveConfirmed,
       liveBuyFailed: liveFailed,
       liveBuyAmbiguous: liveAmbiguous,
-      positionChecks: Number.isInteger(positionMonitoring?.checked) && positionMonitoring.checked >= 0
-        ? positionMonitoring.checked : null
+      positionChecks: nonNegativeInteger(positionMonitoring?.checked)
     },
     readiness: {
       status: blockers.length ? "BLOCKED" : "READY_FOR_PREFLIGHT",

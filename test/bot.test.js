@@ -1969,3 +1969,45 @@ test("run report handles zero PnL, invalid live statuses and non-array optional 
   assert.equal(report.performance.totalClosedTradeCount, 0);
   assert.equal(report.safety.transactionsSubmitted, false);
 });
+
+
+test("run report rejects negative funnel, coverage and ledger counters without fabricating values", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: -1,
+        eligibleBeforePortfolioRisk: -2,
+        rejectedByScanner: -3,
+        invalidMarketMetricCandidates: -4
+      },
+      marketDataCoverage: { complete: true, failedBatchCount: -5 }
+    },
+    positionMonitoring: { checked: -6, results: [] },
+    state: {
+      tradingHalted: false,
+      staleMarkCount: -7,
+      oldestMarkAgeSeconds: -8,
+      pendingEntriesRequiringReconciliation: -9,
+      stalePendingEntryCount: -10,
+      oldestPendingEntryAgeSeconds: -11
+    }
+  });
+
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.deepEqual(report.readiness.blockers, []);
+  assert.equal(report.readiness.staleMarkCount, null);
+  assert.equal(report.pipelineFunnel.rankedCandidates, null);
+  assert.equal(report.pipelineFunnel.scannerEligible, null);
+  assert.equal(report.pipelineFunnel.scannerRejected, null);
+  assert.equal(report.pipelineFunnel.riskRejected, null);
+  assert.equal(report.pipelineFunnel.positionChecks, null);
+  assert.equal(report.dataQuality.marketDataFailedBatches, null);
+  assert.equal(report.dataQuality.invalidMarketMetricCandidates, null);
+  assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, null);
+  assert.equal(report.dataQuality.stalePendingEntryCount, null);
+  assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, null);
+  assert.equal(report.performance.staleMarkCount, null);
+  assert.equal(report.performance.oldestMarkAgeSeconds, null);
+});

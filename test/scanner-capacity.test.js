@@ -1660,3 +1660,52 @@ test("scanTokens normalizes malformed discovery labels and validates Jupiter met
   assert.equal(result[0].jupiterVerified, false);
   assert.equal(result[0].jupiterHolderCount, 0);
 });
+
+
+test("discovery coverage clamps impossible invalid-row counts and rejects unsafe raw counters", () => {
+  const overreported = tagDiscoveryFeed([validMint, secondMint], "OVERREPORTED");
+  Object.defineProperty(overreported, "diagnostic", {
+    value: { source: "OVERREPORTED", rawCount: 3, invalidAddressCount: 99 },
+    configurable: true
+  });
+  const unsafeRawCount = tagDiscoveryFeed([pairAddress], "UNSAFE_RAW");
+  Object.defineProperty(unsafeRawCount, "diagnostic", {
+    value: { source: "UNSAFE_RAW", rawCount: Number.MAX_SAFE_INTEGER + 1, invalidAddressCount: 1 },
+    configurable: true
+  });
+
+  const coverage = buildDiscoveryCoverage([overreported, unsafeRawCount], 10);
+  assert.equal(coverage.rawEntries, 4);
+  assert.equal(coverage.validEntries, 3);
+  assert.equal(coverage.invalidAddressCount, 1);
+  assert.equal(coverage.sources[0].invalidAddressCount, 1);
+  assert.equal(coverage.sources[1].rawEntries, 1);
+  assert.equal(coverage.sources[1].invalidAddressCount, 0);
+});
+
+test("Jupiter holder counts must be safe nonnegative integers at extraction and normalization", async () => {
+  const extracted = extractJupiterDiscoveryTokens([
+    { id: validMint, organicScore: 100, isVerified: true, holderCount: 2.5 },
+    { id: secondMint, organicScore: 0, isVerified: false, holderCount: Number.MAX_SAFE_INTEGER + 1 }
+  ], "JUPITER");
+
+  assert.equal(extracted[0].holderCount, null);
+  assert.equal(extracted[1].holderCount, null);
+
+  const discovered = [
+    { address: validMint, jupiterMetadata: { organicScore: 100, isVerified: true, holderCount: 2.5 } },
+    { address: secondMint, jupiterMetadata: { organicScore: 0, isVerified: false, holderCount: Number.MAX_SAFE_INTEGER + 1 } }
+  ];
+  const result = await withConsoleLog(async () => scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => {
+      const pairs = [makePair(validMint), makePair(secondMint)];
+      Object.defineProperty(pairs, "marketDataCoverage", {
+        value: { requestedTokens: 2, complete: true, failedBatchCount: 0 }
+      });
+      return pairs;
+    }
+  }));
+  assert.equal(result.find(token => token.address === validMint).jupiterHolderCount, null);
+  assert.equal(result.find(token => token.address === secondMint).jupiterHolderCount, null);
+});
