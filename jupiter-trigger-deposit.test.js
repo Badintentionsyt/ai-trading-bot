@@ -21,7 +21,7 @@ const {
 
 const OUTPUT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-function fixture({ amount = "20000000", transferAmount = 20000000n } = {}) {
+function fixture({ amount = "20000000", transferAmount = 20000000n, authoritySigner = true, sourceWritable = true } = {}) {
   const wallet = Keypair.generate();
   const vault = Keypair.generate().publicKey;
   const inputTokenAccount = Keypair.generate().publicKey;
@@ -69,10 +69,10 @@ function fixture({ amount = "20000000", transferAmount = 20000000n } = {}) {
       new TransactionInstruction({
         programId: new PublicKey(SPL_TOKEN_PROGRAM_ID),
         keys: [
-          { pubkey: inputTokenAccount, isSigner: false, isWritable: true },
+          { pubkey: inputTokenAccount, isSigner: false, isWritable: sourceWritable },
           { pubkey: new PublicKey(USDC_MINT), isSigner: false, isWritable: false },
           { pubkey: vaultUsdcAccount, isSigner: false, isWritable: true },
-          { pubkey: wallet.publicKey, isSigner: true, isWritable: false }
+          { pubkey: wallet.publicKey, isSigner: authoritySigner, isWritable: false }
         ],
         data: transferData
       })
@@ -151,6 +151,18 @@ test("rejects an unexpected fee payer and a pre-signed transaction", () => {
 test("rejects a USDC transfer with the wrong amount", () => {
   const f = fixture({ transferAmount: 19000000n });
   assert.throws(() => validateOtocoDepositCraftResponse(f.response, validationOptions(f)), /DEPOSIT_USDC_TRANSFER_DETAILS_MISMATCH/);
+});
+
+test("rejects incorrect signer and writable privileges on the USDC transfer", () => {
+  const badAuthority = fixture({ authoritySigner: false });
+  assert.throws(() => validateOtocoDepositCraftResponse(
+    badAuthority.response, validationOptions(badAuthority)
+  ), /DEPOSIT_ACCOUNT_PRIVILEGES_INVALID_TRANSFER_AUTHORITY/);
+
+  const badSource = fixture({ sourceWritable: false });
+  assert.throws(() => validateOtocoDepositCraftResponse(
+    badSource.response, validationOptions(badSource)
+  ), /DEPOSIT_ACCOUNT_PRIVILEGES_INVALID_TRANSFER_SOURCE/);
 });
 
 test("rejects direct System Program transfers and unsupported instructions", () => {
