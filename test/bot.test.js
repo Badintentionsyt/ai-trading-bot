@@ -249,3 +249,37 @@ test("zero-token scans preserve discovery coverage through the run report", asyn
   });
   assert.deepEqual(report.scan.discoveryCoverage, coverage);
 });
+
+
+test("run report preserves discovery feed diagnostics and market-data batch coverage", async () => {
+  const { buildRunReport } = require("../bot");
+  const tokens = [];
+  const discoveryCoverage = { target: 1000, selectedUnique: 0, shortfall: 1000 };
+  const discoveryDiagnostics = [
+    { source: "JUPITER_TOPTRADED_1H", status: "SUCCESS", count: 100, error: null },
+    { source: "JUPITER_TOPTRADING_5M", status: "FAILED", count: 0, error: "HTTP 503" }
+  ];
+  const marketDataCoverage = {
+    requestedTokens: 1000, totalBatches: 34, completedBatches: 32,
+    failedBatchCount: 2, receivedPairs: 812, complete: false
+  };
+  Object.defineProperties(tokens, {
+    discoveryCoverage: { value: discoveryCoverage },
+    discoveryDiagnostics: { value: discoveryDiagnostics },
+    marketDataCoverage: { value: marketDataCoverage }
+  });
+  const result = await runScanner({
+    riskManager: fakeRiskManager(),
+    scanner: async () => tokens
+  });
+  assert.deepEqual(result.discoveryDiagnostics, discoveryDiagnostics);
+  assert.deepEqual(result.marketDataCoverage, marketDataCoverage);
+  const report = buildRunReport({
+    scan: result,
+    preflight: { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, skipped: 0, results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: { openPositions: 0 }
+  });
+  assert.deepEqual(report.scan.discoveryDiagnostics, discoveryDiagnostics);
+  assert.deepEqual(report.scan.marketDataCoverage, marketDataCoverage);
+});
