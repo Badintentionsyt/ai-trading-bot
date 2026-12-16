@@ -249,7 +249,7 @@ test("exploratory tier enforces requested depth, activity, buy pressure and six-
       oneHour: { transactions: 25, buyRatio: 0.52 },
       sixHours: { transactions: SETTINGS.minQualifiedSixHourTransactions, buyRatio: SETTINGS.minQualifiedSixHourBuyRatio }
     },
-    priceChanges: { fiveMinutes: 0 }
+    priceChanges: { fiveMinutes: 0, oneHour: 0, sixHours: 0, twentyFourHours: 0 }
   };
   assert.deepEqual(getRejectionReasons(token), []);
   assert.ok(getRejectionReasons({ ...token, liquidity: 74_999 }).includes("EXPLORATORY_TIER_LIQUIDITY_BELOW_75000"));
