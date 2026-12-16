@@ -15,6 +15,7 @@ const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
+const { buildConversionFunnel } = require("./trade-intelligence");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
 const CONFIG = Object.freeze({
@@ -432,6 +433,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         }, {})
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
+    conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution }),
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
       checked: nonNegativeInteger(preflight?.checked) ?? results.length,
