@@ -102,6 +102,15 @@ test("pair selection reports low-liquidity markets instead of mislabeling them a
   };
 
   assert.equal(selectBestPair([lowLiquidityPair]), lowLiquidityPair);
+  const { getRejectionReasons } = require("../scanner");
+  const rejected = getRejectionReasons({
+    address: "mint-low", pairAddress: "pair-low", price: 0.001,
+    liquidity: SETTINGS.minLiquidity - 1, volume24h: 20_000_000,
+    transactions24h: 150, buyRatio24h: 0.66,
+    priceChanges: { fiveMinutes: 0 }
+  });
+  assert.ok(rejected.includes("LOW_LIQUIDITY"));
+  assert.ok(!rejected.includes("MISSING_PAIR_ADDRESS"));
   assert.equal(selectBestPair([]), null);
 });
 
