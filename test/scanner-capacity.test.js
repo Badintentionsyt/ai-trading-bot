@@ -248,6 +248,7 @@ test("exploratory tier enforces requested depth, activity, buy pressure and six-
   const { getRejectionReasons, SETTINGS } = require("../scanner");
   const token = {
     address: "exploratory-mint", pairAddress: "exploratory-pair",
+    pairAgeStatus: "ESTABLISHED",
     price: 0.01, volume24h: 1_500_000, liquidity: 75_000,
     transactions24h: 200, buyRatio24h: 0.52,
     activity: {
