@@ -108,7 +108,7 @@ test("pair selection reports low-liquidity markets instead of mislabeling them a
     address: "mint-low", pairAddress: "pair-low", price: 0.001,
     liquidity: SETTINGS.minLiquidity - 1, volume24h: 20_000_000,
     transactions24h: 150, buyRatio24h: 0.66,
-    priceChanges: { fiveMinutes: 0 }
+    priceChanges: { fiveMinutes: 0, oneHour: 0, sixHours: 0, twentyFourHours: 0 }
   });
   assert.ok(rejected.includes("LOW_LIQUIDITY"));
   assert.ok(!rejected.includes("MISSING_PAIR_ADDRESS"));
@@ -208,7 +208,7 @@ test("near-miss report lists the closest rejected pair-backed tokens with gate p
       symbol: "CLOSE", address: "close", pairAddress: "pair-close", price: 1,
       eligible: false, score: 75, liquidity: SETTINGS.minLiquidity * 0.9,
       volume24h: SETTINGS.minVolume24h * 0.8, transactions24h: 100,
-      buyRatio24h: 0.6, priceChanges: { fiveMinutes: 1 },
+      buyRatio24h: 0.6, priceChanges: { fiveMinutes: 1, oneHour: 0, sixHours: 0, twentyFourHours: 0 },
       rejectionReasons: ["LOW_LIQUIDITY", "LOW_24H_VOLUME"]
     },
     {
@@ -259,4 +259,34 @@ test("exploratory tier enforces requested depth, activity, buy pressure and six-
   assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, oneHour: { transactions: 25, buyRatio: 0.51 } } }).includes("EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE"));
   assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, sixHours: { transactions: 99, buyRatio: 0.6 } } }).includes("EXPLORATORY_TIER_LOW_6H_ACTIVITY"));
   assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, sixHours: { transactions: 100, buyRatio: 0.49 } } }).includes("EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE"));
+});
+
+
+test("missing or malformed price-change windows are unknown and block scanner eligibility", () => {
+  const { getPriceChanges, getRejectionReasons } = require("../scanner");
+  const missing = getPriceChanges({ priceChange: { m5: 1, h1: 2, h6: 3 } });
+  assert.deepEqual(missing, {
+    fiveMinutes: 1, oneHour: 2, sixHours: 3, twentyFourHours: null
+  });
+  const candidate = {
+    address: "mint-complete", pairAddress: "pair-complete", price: 1,
+    liquidity: 100000, volume24h: 12000000, transactions24h: 500,
+    buyRatio24h: 0.6,
+    activity: {
+      oneHour: { transactions: 50, buyRatio: 0.6 },
+      sixHours: { transactions: 150, buyRatio: 0.6 }
+    },
+    priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 3, twentyFourHours: 4 }
+  };
+  assert.deepEqual(getRejectionReasons(candidate), []);
+  const incomplete = getRejectionReasons({
+    ...candidate,
+    priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: null, twentyFourHours: 4 }
+  });
+  assert.deepEqual(incomplete, ["MISSING_PRICE_CHANGE_DATA_6H"]);
+  const malformed = getRejectionReasons({
+    ...candidate,
+    priceChanges: { ...candidate.priceChanges, oneHour: "not-a-number" }
+  });
+  assert.ok(malformed.includes("MISSING_PRICE_CHANGE_DATA_1H"));
 });
