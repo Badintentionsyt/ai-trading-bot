@@ -2,6 +2,7 @@
 "use strict";
 
 const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./trade-selection");
+const bs58 = require("bs58");
 
 /*
 =========================================================
@@ -148,6 +149,15 @@ function clamp(value, min, max) {
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
+}
+
+function isValidSolanaAddress(address) {
+  if (typeof address !== "string" || !address || address.trim() !== address) return false;
+  try {
+    return bs58.decode(address).length === 32;
+  } catch {
+    return false;
+  }
 }
 
 function tagDiscoveryFeed(items, source, status = "OK", error = null) {
@@ -570,7 +580,14 @@ async function discoverTokens() {
   console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
-  const queues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
+  const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
+  // Reject malformed public keys before they consume discovery capacity or trigger market-data requests.
+  const queues = rawQueues.map(queue => tagDiscoveryFeed(
+    queue.filter(item => isValidSolanaAddress(item?.address)),
+    queue.source || "UNKNOWN",
+    queue.diagnostic?.status || "UNKNOWN",
+    queue.diagnostic?.error || null
+  ));
   const discoveryDiagnostics = queues.map(queue => queue.diagnostic || {
     source: queue.source || "UNKNOWN", status: "UNKNOWN", count: queue.length, error: null
   });
@@ -1236,6 +1253,7 @@ module.exports = {
   mapWithConcurrency,
   JUPITER_DISCOVERY_ENDPOINTS,
   selectBalancedAddresses,
+  isValidSolanaAddress,
   buildDiscoveryCoverage,
   extractSolanaMetaTokens,
   extractSolanaSearchTokens,
