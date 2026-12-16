@@ -433,7 +433,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         }, {})
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
-    conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution }),
+    conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
       checked: nonNegativeInteger(preflight?.checked) ?? results.length,
