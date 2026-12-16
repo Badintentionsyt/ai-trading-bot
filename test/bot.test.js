@@ -303,7 +303,11 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
     marketDataFailedBatches: 2,
     candidateUniverseRegime: "UNKNOWN",
     regimeEntryGateApplied: false,
-    invalidMarketMetricCandidates: 0
+    invalidMarketMetricCandidates: 0,
+    pendingEntriesByStatus: null,
+    pendingEntriesRequiringReconciliation: null,
+    stalePendingEntryCount: null,
+    oldestPendingEntryAgeSeconds: null
   });
 });
 
@@ -341,7 +345,11 @@ test("run report surfaces discovery and market-data quality failures explicitly"
     marketDataFailedBatches: 1,
     candidateUniverseRegime: "UNKNOWN",
     regimeEntryGateApplied: false,
-    invalidMarketMetricCandidates: null
+    invalidMarketMetricCandidates: null,
+    pendingEntriesByStatus: null,
+    pendingEntriesRequiringReconciliation: null,
+    stalePendingEntryCount: null,
+    oldestPendingEntryAgeSeconds: null
   });
 });
 
