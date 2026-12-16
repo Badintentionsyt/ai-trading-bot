@@ -880,7 +880,9 @@ test("empty market-data input returns complete zero-batch coverage without netwo
 test("full scanner builds and ranks a fully qualified Solana market pair", async () => {
   const { scanTokens, SETTINGS } = require("../scanner");
   const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
   const oldWatchlist = process.env.WATCHLIST_TOKENS;
+  const oldJupiterKey = process.env.JUPITER_API_KEY;
   const previous = {
     flags: [
       SETTINGS.useLatestProfiles, SETTINGS.useLatestBoosts, SETTINGS.useTopBoosts,
@@ -911,21 +913,24 @@ test("full scanner builds and ranks a fully qualified Solana market pair", async
     marketCap: 30000000
   };
   try {
-    SETTINGS.useLatestProfiles = true;
+    SETTINGS.useLatestProfiles = false;
     SETTINGS.useLatestBoosts = false;
     SETTINGS.useTopBoosts = false;
     SETTINGS.useCommunityTakeovers = false;
     SETTINGS.useRecentProfileUpdates = false;
     SETTINGS.useLatestAds = false;
-    SETTINGS.useJupiterTokenDiscovery = false;
+    SETTINGS.useJupiterTokenDiscovery = true;
     SETTINGS.searchDiscoveryQueries = [];
     process.env.WATCHLIST_TOKENS = "";
+    process.env.JUPITER_API_KEY = "test-jupiter-key";
+    global.setTimeout = (callback, ms, ...args) =>
+      oldSetTimeout(callback, ms === 1000 ? 0 : ms, ...args);
     global.fetch = async url => ({
       ok: true,
-      json: async () => url.includes("/token-profiles/latest/v1")
-        ? [{ chainId: "solana", tokenAddress: mint }]
-        : url.includes("/tokens/v1/solana/")
-          ? [pair]
+      json: async () => url.includes("/tokens/v1/solana/")
+        ? [pair]
+        : url.startsWith("https://api.jup.ag/tokens/v2/")
+          ? [{ id: mint, organicScore: 91, isVerified: true, holderCount: 1500 }]
           : []
     });
     const result = await scanTokens();
@@ -933,12 +938,18 @@ test("full scanner builds and ranks a fully qualified Solana market pair", async
     assert.equal(result[0].address, mint);
     assert.equal(result[0].eligible, true);
     assert.equal(result[0].volumeTier, "PREMIUM");
+    assert.equal(result[0].jupiterOrganicScore, 91);
+    assert.equal(result[0].jupiterVerified, true);
+    assert.equal(result[0].jupiterHolderCount, 1500);
     assert.ok(Number.isFinite(result[0].score));
     assert.ok(result[0].score >= 0 && result[0].score <= 100);
     assert.equal(result.marketDataCoverage.complete, true);
     assert.equal(result.discoveryDiagnostics.length, 21);
   } finally {
     global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    if (oldJupiterKey === undefined) delete process.env.JUPITER_API_KEY;
+    else process.env.JUPITER_API_KEY = oldJupiterKey;
     [
       SETTINGS.useLatestProfiles, SETTINGS.useLatestBoosts, SETTINGS.useTopBoosts,
       SETTINGS.useCommunityTakeovers, SETTINGS.useRecentProfileUpdates,
