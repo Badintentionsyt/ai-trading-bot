@@ -35,6 +35,9 @@ jobs:
       - name: Measure critical-path test coverage
         run: |
           node --experimental-test-coverage --test \
+            --test-coverage-lines=80 \
+            --test-coverage-branches=75 \
+            --test-coverage-functions=85 \
             --test-coverage-include=bot.js \
             --test-coverage-include=scanner.js \
             --test-coverage-include=trade-selection.js \
