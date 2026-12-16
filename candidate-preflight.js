@@ -97,12 +97,14 @@ async function quoteOtocoCandidate({
     amount: tokenOut
   });
 
-  const roundTripLossPercent =
-    (1 - Number(BigInt(usdcOut)) / Number(BigInt(USDC_AMOUNT_RAW))) * 100;
-  if (!Number.isFinite(roundTripLossPercent) ||
-      roundTripLossPercent > MAX_ROUND_TRIP_LOSS_PERCENT) {
+  const minimumUsdcBack =
+    (BigInt(USDC_AMOUNT_RAW) * BigInt(100 - MAX_ROUND_TRIP_LOSS_PERCENT)) / 100n;
+  if (BigInt(usdcOut) < minimumUsdcBack) {
     throw new Error("ROUND_TRIP_QUOTE_COST_EXCEEDS_5_PERCENT");
   }
+  const roundTripLossPercent =
+    (Number(BigInt(USDC_AMOUNT_RAW) - BigInt(usdcOut)) /
+      Number(BigInt(USDC_AMOUNT_RAW))) * 100;
 
   let otocoPlan = {
     status: "BLOCKED_CONFIGURATION",
