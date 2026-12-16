@@ -488,3 +488,85 @@ test("Token-2022 audit rejects mismatched program identifiers and malformed exte
     await assert.rejects(malformed.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_INVALID/);
   }
 });
+
+
+test("ignores malformed and unrelated Token API rows while preserving unsupported-program diagnostics", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([
+      null,
+      {},
+      { id: MINT_B, tokenProgram: SPL_TOKEN_PROGRAM_ID },
+      { id: MINT_A, tokenProgram: null }
+    ])
+  });
+  const result = await checker.checkMints([MINT_A]);
+  assert.equal(result[MINT_A].safeForPreflight, false);
+  assert.equal(result[MINT_A].rejectionReason, "UNSUPPORTED_TOKEN_PROGRAM");
+  assert.equal(result[MINT_A].tokenProgram, null);
+});
+
+test("RugCheck endpoint queue waits only for the remaining provider interval", async () => {
+  const waits = [];
+  let clock = 1000;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response({ ok: true }),
+    rugCheckMinIntervalMs: 450,
+    now: () => clock,
+    waitImpl: async ms => { waits.push(ms); clock += ms; }
+  });
+  await checker.fetchRugCheckReport(MINT_A);
+  clock += 100;
+  await checker.fetchRugCheckSummary(MINT_A);
+  assert.deepEqual(waits, [350]);
+  assert.equal(checker.lastRugCheckAt, 1450);
+});
+
+test("RugCheck risk validation rejects absent risk arrays and accepts benign case-insensitive levels", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.validateReportRisks({}, { risks: [] }), /RUGCHECK_RISK_DATA_MISSING/);
+  assert.throws(() => checker.validateReportRisks({ risks: [] }, {}), /RUGCHECK_RISK_DATA_MISSING/);
+  assert.doesNotThrow(() => checker.validateReportRisks(
+    { risks: [{ level: "  warn  " }] },
+    { risks: [{ level: "info" }] }
+  ));
+});
+
+test("SPL safety result keeps unavailable optional provider metrics explicitly null", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => {
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_A, { isVerified: undefined, organicScore: undefined, holderCount: undefined })]);
+      }
+      if (url.endsWith("/report/summary")) {
+        return response({ mint: MINT_A, lpLockedPct: 80, risks: [] });
+      }
+      return response({
+        mint: MINT_A,
+        risks: [],
+        topHolders: [{ address: "holder-one", pct: 10 }]
+      });
+    },
+    rugCheckMinIntervalMs: 0
+  });
+  await checker.checkMints([MINT_A]);
+  const result = await checker.checkMint(MINT_A);
+  assert.equal(result.safeForPreflight, true);
+  assert.equal(result.rugCheckScore, null);
+  assert.equal(result.organicScore, null);
+  assert.equal(result.holderCount, null);
+  assert.equal(result.isVerified, false);
+  assert.equal(result.concentrationWarning, null);
+});
+
+test("checkMint refreshes only on explicit request and reports a missing cached result defensively", async () => {
+  let calls = 0;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => { calls++; return response([]); }
+  });
+  checker.cache.set(MINT_A, { safeForPreflight: false, rejectionReason: "AUDIT_BLOCKED" });
+  await assert.rejects(checker.checkMint(MINT_A), /AUDIT_BLOCKED/);
+  assert.equal(calls, 0);
+  checker.cache.set(MINT_A, null);
+  await assert.rejects(checker.checkMint(MINT_A), /TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API/);
+  assert.equal(calls, 1);
+});
