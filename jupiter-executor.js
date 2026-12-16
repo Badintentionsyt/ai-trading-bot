@@ -109,7 +109,9 @@ class JupiterExecutor {
     const timedOut = new Promise((resolve, reject) => {
       timeout = setTimeout(() => {
         controller.abort();
-        reject(new Error("JUPITER_HTTP_TIMEOUT"));
+        const error = new Error("The operation was aborted (JUPITER_HTTP_TIMEOUT)");
+        error.name = "AbortError";
+        reject(error);
       }, this.timeoutMs);
     });
     const request = (async () => {

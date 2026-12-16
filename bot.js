@@ -48,9 +48,12 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
       !env || typeof env !== "object") {
     throw new Error("Invalid bot configuration shape.");
   }
+  if (!Number.isFinite(config.bankrollUSD) || config.bankrollUSD <= 0 ||
+      !Number.isFinite(config.tradeSizeUSD) || config.tradeSizeUSD <= 0) {
+    throw new Error("Invalid bankroll or trade size.");
+  }
   const positiveLimits = [
-    "bankrollUSD", "tradeSizeUSD", "stopLossPercent", "takeProfitPercent",
-    "maxOpenPositions", "maxDailyLossUSD"
+    "stopLossPercent", "takeProfitPercent", "maxOpenPositions", "maxDailyLossUSD"
   ];
   for (const key of positiveLimits) {
     if (!Number.isFinite(config[key]) || config[key] <= 0) {
