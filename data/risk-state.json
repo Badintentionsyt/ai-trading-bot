@@ -1,7 +1,7 @@
 {
   "version": 1,
   "day": "2026-12-16",
-  "dailyRealizedPnlUsd": -9.898006,
+  "dailyRealizedPnlUsd": -13.136483,
   "openPositions": {
     "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump": {
       "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
@@ -9,7 +9,7 @@
       "costUsd": 19.980019,
       "tokenAmount": "5108219",
       "entryPrice": 3.911347379585722,
-      "unrealizedPnlUsd": -0.04904900000000012,
+      "unrealizedPnlUsd": -0.07114699999999985,
       "highWaterValueUsd": 19.980019,
       "maxDrawdownPercent": 1.0224514801512439,
       "openedAt": "2026-12-16T19:08:12.692Z",
@@ -36,21 +36,61 @@
       },
       "learningPrediction": 0,
       "learningConfidence": 0,
-      "lastMarkedAt": "2026-12-16T19:51:41.256Z",
+      "lastMarkedAt": "2026-12-16T19:55:32.431Z",
       "timeExitReferenceValueUsd": 19.84014,
       "timeExitReferenceAt": "2026-12-16T19:16:21.477Z"
+    }
+  },
+  "processedOrderIds": [
+    "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
+    "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
+    "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3",
+    "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
+    "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
+    "3yeAXTcM1NVFDQ76yTHUrT51gchxeTvBAJUZwRtfY637g4yw5Hz6YG4dq6duncUpEuuM2zCnmf2wV1AdgciC7ka9",
+    "3JNpZZch9cLxyVYJisfLBNJTnNjUtyQgDTGsF418xQ9HRw5Y8164ntWJxZ8htWD7CbmAnJSHk6f4tXW3e2MqAngr",
+    "3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2",
+    "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
+    "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G",
+    "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
+    "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
+    "KcZV648QxPy8BijvKR737XYiKbBQ1cvdFvFEsZAfKzRw3PbRyRYBE2ca8E83p9rAvQmF6DiSpq2yn229dAa47Jo",
+    "4jtaxADKUkc1B5t4e2LTdgfoLAoJ6XFCScM2pyqAe6fbjUs82swE61FrGES3b61eoAv8SSN4yZeqDqonUcDMuMmW",
+    "4kdxZy1swvUnDNPyN9xvvDZAZJ6nebd62kErM1wU5HnRyrW3Dnn8LkKB2BrWhtSHoKEq2akJRbbCKknRoBtXEHoE"
+  ],
+  "pendingEntries": [],
+  "trackedRealizedPnlUsd": -13.136483,
+  "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
+  "totalClosedTradeCount": 2,
+  "closedTrades": [
+    {
+      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+      "symbol": "DMR",
+      "costUsd": 19.980018,
+      "proceedsUsd": 16.641789,
+      "realizedPnlUsd": -3.338229,
+      "entryOrderId": "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
+      "orderId": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
+      "openedAt": "2026-12-16T07:45:50.720Z",
+      "closedAt": "2026-12-16T08:50:56.000Z",
+      "externalClose": true,
+      "closeReason": "USER_CONFIRMED_EXTERNAL_SALE",
+      "saleTransactionSignature": "5qoXTR5kQEo7Z2mU4HrrKp2PiEWPxG484VMrucjur1zFa8US82558THEKsvHu8c51fZkr7pRphVXttS97EKwVQee",
+      "proceedsTransactionSignature": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
+      "tokenAmountSold": "16438258491",
+      "feesUsd": null,
+      "reconciliationNote": "User confirmed 16.641789 USDC as DMR sale proceeds; wallet history shows the full DMR position exited and subsequent USDC credit. Fees not separately attributed."
     },
-    "2eqFvLZTCUNxNPSKVdcpjFPuudvP44fHSQVJHyVgETCH": {
+    {
       "mint": "2eqFvLZTCUNxNPSKVdcpjFPuudvP44fHSQVJHyVgETCH",
       "symbol": "BROK",
       "costUsd": 19.980019,
-      "tokenAmount": "51593415957",
-      "entryPrice": 0.00038725908392365686,
-      "unrealizedPnlUsd": -1.209534999999999,
-      "highWaterValueUsd": 19.980019,
-      "maxDrawdownPercent": 12.041975535658892,
-      "openedAt": "2026-12-16T19:16:56.591Z",
+      "proceedsUsd": 16.741542,
+      "realizedPnlUsd": -3.2384769999999996,
       "entryOrderId": "4jtaxADKUkc1B5t4e2LTdgfoLAoJ6XFCScM2pyqAe6fbjUs82swE61FrGES3b61eoAv8SSN4yZeqDqonUcDMuMmW",
+      "orderId": "4kdxZy1swvUnDNPyN9xvvDZAZJ6nebd62kErM1wU5HnRyrW3Dnn8LkKB2BrWhtSHoKEq2akJRbbCKknRoBtXEHoE",
+      "openedAt": "2026-12-16T19:16:56.591Z",
+      "closedAt": "2026-12-16T19:55:35.158Z",
       "learningFeatures": {
         "liquidity": -0.19587341775792433,
         "volumeLiquidityRatio": 0.8536559003584705,
@@ -72,50 +112,7 @@
         "liquidityAcceleration": -0.03013
       },
       "learningPrediction": 0,
-      "learningConfidence": 0,
-      "lastMarkedAt": "2026-12-16T19:51:42.205Z",
-      "timeExitReferenceValueUsd": 19.091937,
-      "timeExitReferenceAt": "2026-12-16T19:21:10.086Z"
-    }
-  },
-  "processedOrderIds": [
-    "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
-    "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
-    "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3",
-    "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
-    "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
-    "3yeAXTcM1NVFDQ76yTHUrT51gchxeTvBAJUZwRtfY637g4yw5Hz6YG4dq6duncUpEuuM2zCnmf2wV1AdgciC7ka9",
-    "3JNpZZch9cLxyVYJisfLBNJTnNjUtyQgDTGsF418xQ9HRw5Y8164ntWJxZ8htWD7CbmAnJSHk6f4tXW3e2MqAngr",
-    "3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2",
-    "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
-    "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G",
-    "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
-    "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
-    "KcZV648QxPy8BijvKR737XYiKbBQ1cvdFvFEsZAfKzRw3PbRyRYBE2ca8E83p9rAvQmF6DiSpq2yn229dAa47Jo",
-    "4jtaxADKUkc1B5t4e2LTdgfoLAoJ6XFCScM2pyqAe6fbjUs82swE61FrGES3b61eoAv8SSN4yZeqDqonUcDMuMmW"
-  ],
-  "pendingEntries": [],
-  "trackedRealizedPnlUsd": -9.898006,
-  "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
-  "totalClosedTradeCount": 1,
-  "closedTrades": [
-    {
-      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
-      "symbol": "DMR",
-      "costUsd": 19.980018,
-      "proceedsUsd": 16.641789,
-      "realizedPnlUsd": -3.338229,
-      "entryOrderId": "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
-      "orderId": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
-      "openedAt": "2026-12-16T07:45:50.720Z",
-      "closedAt": "2026-12-16T08:50:56.000Z",
-      "externalClose": true,
-      "closeReason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "saleTransactionSignature": "5qoXTR5kQEo7Z2mU4HrrKp2PiEWPxG484VMrucjur1zFa8US82558THEKsvHu8c51fZkr7pRphVXttS97EKwVQee",
-      "proceedsTransactionSignature": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
-      "tokenAmountSold": "16438258491",
-      "feesUsd": null,
-      "reconciliationNote": "User confirmed 16.641789 USDC as DMR sale proceeds; wallet history shows the full DMR position exited and subsequent USDC credit. Fees not separately attributed."
+      "learningConfidence": 0
     }
   ]
 }

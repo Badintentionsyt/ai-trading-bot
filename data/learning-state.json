@@ -1,34 +1,43 @@
 {
   "version": 4,
-  "examples": 0,
+  "examples": 1,
   "legacyExamples": 0,
   "weights": {
-    "liquidity": 0,
-    "volumeLiquidityRatio": 0,
-    "buyRatio24h": 0,
-    "fiveMinuteMomentum": 0,
-    "oneHourMomentum": 0,
-    "oneHourBuyRatio": 0,
-    "transactions24h": 0,
-    "pairQuality": 0,
-    "sixHourMomentum": 0,
-    "sixHourBuyRatio": 0,
-    "oneHourTransactions": 0,
-    "sixHourTransactions": 0,
-    "trendAlignment": 0,
-    "downsideRisk": 0,
-    "buyPressureConsistency": 0,
-    "volumeAcceleration": 0,
-    "transactionAcceleration": 0,
-    "liquidityAcceleration": 0
+    "liquidity": 0.0034154890816623933,
+    "volumeLiquidityRatio": -0.014885390986409536,
+    "buyRatio24h": -0.0018053933763807015,
+    "fiveMinuteMomentum": 0.0013601036394786082,
+    "oneHourMomentum": 0.0053575877337154135,
+    "oneHourBuyRatio": -0.0030025296437715667,
+    "transactions24h": -0.01743722614716164,
+    "pairQuality": -0.00792226499334445,
+    "sixHourMomentum": -0.0006073967107927972,
+    "sixHourBuyRatio": -0.0018499316272796607,
+    "oneHourTransactions": -0.016335007513985693,
+    "sixHourTransactions": -0.01743722614716164,
+    "trendAlignment": 0.01743722614716164,
+    "downsideRisk": -0.0022392304577313403,
+    "buyPressureConsistency": -0.015087491863278868,
+    "volumeAcceleration": 0.004445969550741804,
+    "transactionAcceleration": 0.0038712385769313564,
+    "liquidityAcceleration": 0.0005253836238139803
   },
   "outcomeStats": {
     "wins": 0,
-    "losses": 0,
+    "losses": 1,
     "breakeven": 0,
-    "cumulativeReturnPct": 0
+    "cumulativeReturnPct": -16.20857818003076
   },
-  "processedOrderIds": [],
-  "recentOutcomes": [],
-  "lastTrainedAt": null
+  "processedOrderIds": [
+    "4kdxZy1swvUnDNPyN9xvvDZAZJ6nebd62kErM1wU5HnRyrW3Dnn8LkKB2BrWhtSHoKEq2akJRbbCKknRoBtXEHoE"
+  ],
+  "recentOutcomes": [
+    {
+      "outcome": "LOSS",
+      "returnPct": -16.2086,
+      "prediction": 0,
+      "entryConfidence": 0
+    }
+  ],
+  "lastTrainedAt": "2026-12-16T19:56:00.833Z"
 }
