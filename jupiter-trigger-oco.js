@@ -34,7 +34,7 @@ function validatePositiveNumber(value, name) {
 
 function validateRawAmount(value) {
   const amount = String(value);
-  if (!/^\\d+$/.test(amount) || BigInt(amount) <= 0n) {
+  if (!/^\d+$/.test(amount) || BigInt(amount) <= 0n) {
     throw new Error("TOKEN_AMOUNT_INVALID");
   }
   return amount;
