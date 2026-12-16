@@ -939,3 +939,43 @@ test("scanTokens marks eligible candidates beyond the rank cap as rejected", asy
     assert.equal(result.filter(item => item.rejectionReasons.includes("VOLUME_RANK_LIMIT")).length, 2);
   }));
 });
+
+
+test("discovery task and group runners preserve primitive provider failure details", async () => {
+  await withConsoleLog(async () => {
+    const taskResults = await runDiscoveryTasks([
+      { source: "STRING_FAILURE", run: async () => { throw "provider string failure"; } },
+      { source: "NULL_FAILURE", run: async () => { throw null; } }
+    ]);
+    assert.equal(taskResults[0].diagnostic.status, "FAILED");
+    assert.equal(taskResults[0].diagnostic.error, "provider string failure");
+    assert.equal(taskResults[1].diagnostic.status, "FAILED");
+    assert.equal(taskResults[1].diagnostic.error, "DISCOVERY_TASK_FAILED");
+
+    const grouped = await runDiscoveryGroup("PRIMITIVE_GROUP", async () => { throw "group string failure"; });
+    assert.equal(grouped[0].diagnostic.status, "FAILED");
+    assert.equal(grouped[0].diagnostic.error, "group string failure");
+  });
+});
+
+test("trending meta detail failures preserve primitive rejection diagnostics without losing healthy siblings", async () => {
+  await withSettings({ retryAttempts: 1 }, async () => {
+    await withFetch(async url => {
+      if (String(url).endsWith("/metas/trending/v1")) {
+        return { ok: true, status: 200, json: async () => [{ slug: "healthy" }, { slug: "primitive-failure" }] };
+      }
+      if (String(url).endsWith("/metas/meta/v1/healthy")) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ pairs: [{ chainId: "solana", baseToken: { address: validMint } }] })
+        };
+      }
+      throw "meta detail primitive failure";
+    }, async () => withConsoleLog(async () => {
+      const feed = await fetchTrendingMetaFeed();
+      assert.deepEqual(feed.map(item => item.address), [validMint]);
+      assert.equal(feed.diagnostic.status, "PARTIAL");
+      assert.match(feed.diagnostic.error, /1 meta detail request/);
+    }));
+  });
+});
