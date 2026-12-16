@@ -427,9 +427,13 @@ test("persists entry features into the confirmed close ledger for learning", asy
   await manager.recordOpen({
     mint: "learning-mint", symbol: "LEARN", costUsd: 20,
     tokenAmount: "100", entryPrice: 0.2, orderId: "learning-buy",
-    learningFeatures
+    learningFeatures,
+    learningPrediction: 0.42,
+    learningConfidence: 0.35
   });
   await manager.recordClose({ mint: "learning-mint", proceedsUsd: 22, orderId: "learning-sell" });
   const trade = manager.snapshot().recentClosedTrades[0];
   assert.deepEqual(trade.learningFeatures, learningFeatures);
+  assert.equal(trade.learningPrediction, 0.42);
+  assert.equal(trade.learningConfidence, 0.35);
 });
