@@ -58,6 +58,8 @@ jobs:
           BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
           PREDATOR_X_LIVE_TRADING_ENABLED: "true"
           PREDATOR_X_JUPITER_PRICE_CROSSCHECK_ENABLED: "true"
           PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"

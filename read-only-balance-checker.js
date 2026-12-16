@@ -5,7 +5,21 @@
 const { PublicKey, Connection } = require("@solana/web3.js");
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const DEFAULT_RPC = "https://public-solana-mainnet.rpcnode.dev";
+// Never silently fall back to a restricted public RPC for token-account reads.
+const DEFAULT_RPC = null;
+
+function resolveRpcUrl({ rpcUrl = process.env.SOLANA_RPC_URL, heliusApiKey = process.env.HELIUS_API_KEY } = {}) {
+  const configuredUrl = typeof rpcUrl === "string" ? rpcUrl.trim() : "";
+  if (configuredUrl) {
+    let parsed;
+    try { parsed = new URL(configuredUrl); } catch { throw new Error("SOLANA_RPC_URL_INVALID"); }
+    if (parsed.protocol !== "https:") throw new Error("SOLANA_RPC_URL_MUST_USE_HTTPS");
+    return configuredUrl;
+  }
+  const key = typeof heliusApiKey === "string" ? heliusApiKey.trim() : "";
+  if (key) return "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(key);
+  throw new Error("SOLANA_RPC_URL_REQUIRED: configure GitHub Actions secret SOLANA_RPC_URL or HELIUS_API_KEY");
+}
 
 function publicKey(value, code) {
   try { return new PublicKey(value); }
@@ -49,12 +63,29 @@ function sumMintTokenAccounts(response) {
 }
 
 class ReadOnlyBalanceChecker {
-  constructor({ rpcUrl = process.env.SOLANA_RPC_URL || DEFAULT_RPC, connection, usdcMint = USDC_MINT } = {}) {
-    this.connection = connection || new Connection(rpcUrl, "confirmed");
+  constructor({ rpcUrl, heliusApiKey = process.env.HELIUS_API_KEY, connection, usdcMint = USDC_MINT } = {}) {
+    this.rpcConfigurationError = null;
+    if (connection) {
+      this.connection = connection;
+    } else {
+      try {
+        this.connection = new Connection(resolveRpcUrl({ rpcUrl, heliusApiKey }), "confirmed");
+      } catch (error) {
+        // Defer the configuration error to the read call so the scanner can
+        // still produce a report; the position monitor will fail closed.
+        this.connection = null;
+        this.rpcConfigurationError = error;
+      }
+    }
     this.usdcMint = publicKey(usdcMint, "USDC_MINT_INVALID");
   }
 
+  assertConnection() {
+    if (!this.connection) throw this.rpcConfigurationError || new Error("SOLANA_RPC_CONNECTION_UNAVAILABLE");
+  }
+
   async getTokenBalance(ownerAddress, mintAddress) {
+    this.assertConnection();
     const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
     const mint = publicKey(mintAddress, "TOKEN_MINT_INVALID");
     const accounts = await this.connection.getParsedTokenAccountsByOwner(
@@ -65,6 +96,7 @@ class ReadOnlyBalanceChecker {
   }
 
   async getOwnerBalances(ownerAddress) {
+    this.assertConnection();
     const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
     const [lamports, tokenAccounts] = await Promise.all([
       this.connection.getBalance(owner, "confirmed"),
@@ -116,5 +148,5 @@ class ReadOnlyBalanceChecker {
 }
 
 module.exports = {
-  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, sumTokenAccounts, sumMintTokenAccounts
+  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts
 };
