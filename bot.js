@@ -458,6 +458,34 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    executionQuality: (() => {
+      const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED");
+      const slippage = confirmed.map(item => item?.executionSlippagePercent)
+        .filter(value => Number.isFinite(value));
+      const quoteChecks = liveResults.map(item => item?.executionQuote).filter(isRecord);
+      const deterioration = quoteChecks.map(item => item.deteriorationPercent)
+        .filter(value => Number.isFinite(value));
+      const impact = quoteChecks.map(item => item.priceImpactPercent)
+        .filter(value => Number.isFinite(value));
+      const average = values => values.length
+        ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4))
+        : null;
+      return {
+        confirmedFills: confirmed.length,
+        measuredFillSlippageSamples: slippage.length,
+        averageFillSlippagePercent: average(slippage),
+        worstFillSlippagePercent: slippage.length ? Number(Math.max(...slippage).toFixed(4)) : null,
+        executionQuoteSamples: quoteChecks.length,
+        averageQuoteDeteriorationPercent: average(deterioration),
+        worstQuoteDeteriorationPercent: deterioration.length ? Number(Math.max(...deterioration).toFixed(4)) : null,
+        priceImpactSamples: impact.length,
+        averagePriceImpactPercent: average(impact),
+        priceImpactRejections: liveResults.filter(item =>
+          /EXECUTION_PRICE_IMPACT/i.test(String(item?.reason || ""))).length,
+        quoteDeteriorationRejections: liveResults.filter(item =>
+          /EXECUTION_QUOTE_DETERIORATED/i.test(String(item?.reason || ""))).length
+      };
+    })(),
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     pendingOrderReconciliation: pendingReconciliation || { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
     dataQuality: (() => {

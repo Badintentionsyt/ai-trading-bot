@@ -805,6 +805,10 @@ test("fetchAllMarketPairs rotates bounded fallback lookups across scans", async 
     assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), [unresolved[4], unresolved[0]]);
     const restarted = new MarketMemory(path.join(directory, "memory.json"));
     assert.deepEqual(await restarted.selectFallbackTokens(unresolved, 2), [unresolved[1], unresolved[2]]);
+    const legacyFile = path.join(directory, "legacy-memory.json");
+    await fs.writeFile(legacyFile, JSON.stringify({ version: 1, tokens: {} }));
+    const legacy = new MarketMemory(legacyFile);
+    assert.deepEqual(await legacy.selectFallbackTokens(unresolved, 2), unresolved.slice(0, 2));
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
