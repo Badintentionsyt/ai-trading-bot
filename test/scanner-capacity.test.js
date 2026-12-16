@@ -1032,7 +1032,7 @@ test("scanTokens builds candidates, ranks eligible pairs and retains coverage me
   Object.defineProperty(pairs, "marketDataCoverage", {
     value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
   });
-  await withSettings({ maxCandidatesToReturn: 10 }, async () => withConsoleLog(async () => {
+  await withConsoleLog(async () => {
     const result = await scanTokens({
       discover: async () => discovered,
       fetchMarketPairs: async () => pairs
@@ -1044,7 +1044,7 @@ test("scanTokens builds candidates, ranks eligible pairs and retains coverage me
     assert.equal(result.discoveryDiagnostics[0].source, "PROFILE");
     assert.equal(result.marketDataCoverage.complete, true);
     assert.deepEqual(result.nearMisses, []);
-  }));
+  });
 });
 
 test("selectBestPair safely ignores malformed provider collections and rows", () => {
@@ -1096,14 +1096,14 @@ test("scanTokens marks eligible candidates beyond the rank cap as rejected", asy
     makePair(secondMint, { volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 13_000_000 } }),
     makePair(thirdMint, { volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 14_000_000 } })
   ];
-  await withSettings({ maxCandidatesToReturn: 1 }, async () => withConsoleLog(async () => {
+  await withConsoleLog(async () => {
     const result = await scanTokens({
       discover: async () => discovered,
       fetchMarketPairs: async () => pairs
     });
     assert.equal(result.filter(item => item.eligible).length, 1);
     assert.equal(result.filter(item => item.rejectionReasons.includes("VOLUME_RANK_LIMIT")).length, 2);
-  }));
+  });
 });
 
 
@@ -1622,8 +1622,8 @@ test("scanTokens blocks a shallow pool after a fresh severe liquidity withdrawal
   });
 });
 
-test("scanTokens reports discovery feed failures and enforces the candidate shortlist cap", async () => {
-  await withSettings({ maxCandidatesToReturn: 1 }, async () => {
+test("scanTokens reports discovery feed failures without imposing a candidate shortlist cap", async () => {
+  await (async () => {
     const discovered = [
       { address: validMint, discoverySources: ["PROFILE"] },
       { address: secondMint, discoverySources: ["BOOST"] }
@@ -1643,8 +1643,8 @@ test("scanTokens reports discovery feed failures and enforces the candidate shor
         marketMemory
       });
       assert.equal(result.scannerHealth.discoveryFeedFailures, 1);
-      assert.equal(result.filter(token => token.eligible).length, 1);
-      assert.ok(result.some(token => token.rejectionReasons.includes("VOLUME_RANK_LIMIT")));
+      assert.equal(result.filter(token => token.eligible).length, 2);
+      assert.ok(result.every(token => !token.rejectionReasons.includes("VOLUME_RANK_LIMIT")));
     });
   });
 });
