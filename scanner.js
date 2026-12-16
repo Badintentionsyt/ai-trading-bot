@@ -1807,7 +1807,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       (b.volume5mUsd ?? -1) - (a.volume5mUsd ?? -1) ||
       (b.transactions5m ?? -1) - (a.transactions5m ?? -1) ||
       b.earlyEntryScore - a.earlyEntryScore || b.scannerScore - a.scannerScore)
-    .slice(0, 100);
+    .slice(0, 250);
   Object.defineProperty(candidates, "earlyEntryDiagnostics", {
     value: earlyEntryDiagnostics,
     enumerable: false
