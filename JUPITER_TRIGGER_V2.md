@@ -82,3 +82,10 @@ Base URL: `https://api.jup.ag/trigger/v2`
 - https://developers.jup.ag/docs/trigger/create-order
 - https://developers.jup.ag/docs/trigger/order-history
 - https://developers.jup.ag/docs/trigger/manage-orders
+
+
+## Scheduled read-only order monitoring
+
+The scheduled workflow now authenticates with a signed message (not a transaction), reads complete active and past Trigger V2 order history, and writes a sanitized `data/otoco-history-report.json`. The scanner also writes `data/latest-run-report.json` with candidate quote outcomes and explicit no-execution flags. These reports contain no private keys, JWTs, signed transactions, or raw deposit payloads.
+
+The history report deliberately does not claim that an OCO record is a child of a particular OTOCO parent. Jupiter's documented history response does not provide a parent-child identifier. Jupiter documents that an OTOCO parent activates its TP/SL OCO pair only after the parent fills; a parent that expires or fails never activates the children. A parent fill in history is therefore not represented as independent proof that both child exit legs are currently active.
