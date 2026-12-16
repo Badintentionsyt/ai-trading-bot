@@ -1496,3 +1496,55 @@ test("scanTokens marks market coverage incomplete when provider rows are malform
     assert.equal(result.marketDataCoverage.malformedPairCount, 1);
   });
 });
+
+
+test("discovery coverage falls back from invalid per-feed diagnostics and preserves source identity", () => {
+  const queueWithInvalidCounts = [{ address: validMint, source: "ITEM_SOURCE" }, { address: secondMint }];
+  Object.defineProperties(queueWithInvalidCounts, {
+    source: { value: "QUEUE_SOURCE" },
+    diagnostic: { value: {
+      source: "DIAGNOSTIC_SOURCE",
+      rawCount: 1,
+      invalidAddressCount: -4
+    }}
+  });
+  const anonymousQueue = [];
+  const coverage = buildDiscoveryCoverage([queueWithInvalidCounts, anonymousQueue], 1);
+
+  assert.equal(coverage.rawEntries, 2);
+  assert.equal(coverage.validEntries, 2);
+  assert.equal(coverage.invalidAddressCount, 0);
+  assert.equal(coverage.uniqueBeforeCap, 2);
+  assert.equal(coverage.selectedUnique, 1);
+  assert.equal(coverage.capReached, true);
+  assert.deepEqual(coverage.sources.map(source => source.source), [
+    "ITEM_SOURCE",
+    "DISCOVERY_QUEUE_2"
+  ]);
+  assert.equal(coverage.sources[0].rawEntries, 2);
+  assert.equal(coverage.sources[0].newUniqueAddresses, 2);
+  assert.equal(coverage.sources[0].overlapsWithEarlierSources, 0);
+  assert.equal(coverage.sources[1].validEntries, 0);
+});
+
+test("market pair grouping ignores non-Solana rows without marking valid provider coverage incomplete", async () => {
+  const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
+  const pairs = [
+    { chainId: "ethereum", baseToken: { address: secondMint } },
+    makePair(validMint)
+  ];
+  Object.defineProperty(pairs, "marketDataCoverage", {
+    value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+  });
+
+  await withConsoleLog(async () => {
+    const result = await scanTokens({
+      discover: async () => discovered,
+      fetchMarketPairs: async () => pairs
+    });
+    assert.equal(result.length, 1);
+    assert.equal(result[0].eligible, true);
+    assert.equal(result.marketDataCoverage.complete, true);
+    assert.equal(result.marketDataCoverage.malformedPairCount, undefined);
+  });
+});

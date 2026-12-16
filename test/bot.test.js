@@ -1753,3 +1753,79 @@ test("run report treats malformed numeric telemetry as unknown instead of invent
   assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
   assert.equal(report.performance.recentClosedTradeWinRate, null);
 });
+
+
+test("run report combines independent readiness blockers and reconciles pending-order telemetry", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [{ reason: "MARKET_REGIME_RISK_OFF" }],
+      selectionDiagnostics: {
+        candidatesRanked: 4,
+        eligibleBeforePortfolioRisk: 3,
+        rejectedByScanner: 1,
+        invalidMarketMetricCandidates: 2
+      },
+      marketRegime: { status: "RISK_OFF", entryAllowed: false, gateApplied: true },
+      marketDataCoverage: { complete: true, failedBatchCount: 0 }
+    },
+    preflight: { checked: 0, skipped: 0, results: [] },
+    pendingReconciliation: { checked: 2, resolved: 1, unresolved: 1, entryGateBlocked: true, results: [] },
+    state: {
+      tradingHalted: true,
+      staleMarkCount: 2,
+      pendingEntriesRequiringReconciliation: 0,
+      stalePendingEntryCount: 3,
+      pendingEntriesByStatus: { SUBMISSION_UNKNOWN: 1 },
+      oldestPendingEntryAgeSeconds: 120
+    }
+  });
+
+  assert.deepEqual(report.readiness.blockers, [
+    "MARKET_REGIME_RISK_OFF",
+    "RISK_MANAGER_HALTED",
+    "STALE_POSITION_MARKS",
+    "PENDING_ORDER_RECONCILIATION",
+    "STALE_PENDING_ENTRY"
+  ]);
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.equal(report.pipelineFunnel.rankedCandidates, 4);
+  assert.equal(report.pipelineFunnel.scannerEligible, 3);
+  assert.equal(report.pipelineFunnel.scannerRejected, 1);
+  assert.equal(report.pipelineFunnel.marketRegimeBlocked, 1);
+  assert.equal(report.pipelineFunnel.riskRejected, 2);
+  assert.equal(report.dataQuality.regimeEntryGateApplied, true);
+  assert.equal(report.dataQuality.invalidMarketMetricCandidates, 2);
+  assert.deepEqual(report.dataQuality.pendingEntriesByStatus, { SUBMISSION_UNKNOWN: 1 });
+  assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, 0);
+  assert.equal(report.dataQuality.stalePendingEntryCount, 3);
+  assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, 120);
+  assert.deepEqual(report.pendingOrderReconciliation, {
+    checked: 2, resolved: 1, unresolved: 1, entryGateBlocked: true, results: []
+  });
+});
+
+test("run report permits preflight readiness when all independent safety blockers are clear", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ volumeTier: "PREMIUM" }],
+      rejected: [],
+      marketDataCoverage: { complete: true },
+      marketRegime: { status: "NORMAL", entryAllowed: true }
+    },
+    preflight: { checked: 1, skipped: 0, results: [{ mode: "QUOTE_ONLY" }] },
+    pendingReconciliation: { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
+    state: {
+      tradingHalted: false,
+      staleMarkCount: 0,
+      pendingEntriesRequiringReconciliation: 0,
+      stalePendingEntryCount: 0
+    }
+  });
+
+  assert.deepEqual(report.readiness.blockers, []);
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.equal(report.pipelineFunnel.riskRejected, 0);
+  assert.equal(report.pipelineFunnel.quotePreflightPassed, 1);
+  assert.equal(report.safety.transactionsSubmitted, false);
+});
