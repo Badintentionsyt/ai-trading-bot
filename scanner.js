@@ -627,7 +627,7 @@ async function runDiscoveryTasks(tasks) {
     const error = result.status === "rejected"
       ? result.reason
       : new Error("DISCOVERY_TASK_RESPONSE_NOT_ARRAY");
-    const message = String(error?.message || "DISCOVERY_TASK_FAILED").slice(0, 180);
+    const message = getErrorMessage(error, "DISCOVERY_TASK_FAILED").slice(0, 180);
     console.error("Discovery task failed:", source, message);
     return tagDiscoveryFeed([], source, result.status === "rejected" ? "FAILED" : "INVALID_RESPONSE", message);
   });
@@ -640,7 +640,7 @@ async function runDiscoveryGroup(source, task) {
     }
     return result;
   } catch (error) {
-    const message = String(error?.message || "DISCOVERY_GROUP_FAILED").slice(0, 180);
+    const message = getErrorMessage(error, "DISCOVERY_GROUP_FAILED").slice(0, 180);
     console.error("Discovery group failed:", source, message);
     return [tagDiscoveryFeed([], source, "FAILED", message)];
   }
