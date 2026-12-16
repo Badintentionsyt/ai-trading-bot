@@ -55,10 +55,18 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
     // Safe diagnostics only: expose the required signer count and public
     // signer addresses, never transaction bytes or signature material.
     const signerKeys = message.staticAccountKeys.slice(0, required).map(key => key.toBase58());
+    const populatedSignerIndexes = transaction.signatures
+      .map((signature, index) => signature.some(byte => byte !== 0) ? index : -1)
+      .filter(index => index >= 0);
+    const unsignedSignerIndexes = transaction.signatures
+      .map((signature, index) => signature.every(byte => byte === 0) ? index : -1)
+      .filter(index => index >= 0);
     throw new Error(
       "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED" +
       ":required=" + required +
       ":signatureSlots=" + transaction.signatures.length +
+      ":populatedSignerIndexes=" + populatedSignerIndexes.join(",") +
+      ":unsignedSignerIndexes=" + unsignedSignerIndexes.join(",") +
       ":signerKeys=" + signerKeys.join(",")
     );
   }
