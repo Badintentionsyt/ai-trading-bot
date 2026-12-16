@@ -68,6 +68,7 @@ test("executes only the preflight-approved $20 Swap V2 buy and records the confi
   assert.equal(f.calls[1].method, "execute");
   assert.equal(f.state.opened[0].tokenAmount, "200000000");
   assert.equal(f.state.opened[0].costUsd, 20);
+  assert.equal(f.state.opened[0].entryPrice, 0.1);
   assert.equal(f.state.opened[0].orderId, "confirmed-signature");
   assert.equal(f.state.released.length, 0);
 });
@@ -137,4 +138,25 @@ test("does not sign a live buy when the executable quote is over 2 percent worse
   assert.equal(f.calls.some(call => call.method === "execute"), false);
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.opened.length, 0);
+});
+
+
+test("does not execute a candidate that is no longer scanner-eligible", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].eligible = false;
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
+
+test("deduplicates repeated preflight results for the same mint", async () => {
+  const f = setup();
+  const args = input(f);
+  args.preflight.results.push({ ...args.preflight.results[0] });
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 1);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.calls.filter(call => call.method === "execute").length, 1);
 });
