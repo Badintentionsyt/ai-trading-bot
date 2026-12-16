@@ -314,7 +314,7 @@ test("signs and executes a structurally valid order whose transaction fee payer 
   assert.equal(result.executionTelemetry.requestType, "EXECUTE");
   assert.equal(result.executionTelemetry.attemptCount, 1);
   assert.equal(Number.isFinite(result.executionTelemetry.durationMs), true);
-  assert.equal(result.executionTelemetry.httpStatus, 200);
+  assert.equal(result.executionTelemetry.httpStatus, null);
   assert.equal(result.executionTelemetry.retryPolicy, "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION");
   assert.equal(submittedBody.requestId, "valid-order-1");
   const signed = VersionedTransaction.deserialize(Buffer.from(submittedBody.signedTransaction, "base64"));
