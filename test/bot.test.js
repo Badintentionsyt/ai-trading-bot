@@ -357,7 +357,7 @@ test("run report persists a bounded near-miss diagnostic without changing approv
 
 
 test("run report exposes bounded early-entry evidence and exact rejection reasons", () => {
-  const earlyEntryDiagnostics = Array.from({ length: 300 }, (_, index) => ({
+  const earlyEntryDiagnostics = Array.from({ length: 1_100 }, (_, index) => ({
     symbol: index === 0 ? "YOUNG" : `YOUNG-${index}`,
     mint: `mint-young-${index}`,
     pairAddress: `pair-young-${index}`,
@@ -393,18 +393,18 @@ test("run report exposes bounded early-entry evidence and exact rejection reason
     positionMonitoring: { checked: 0, results: [] },
     state: {}
   });
-  assert.equal(report.scan.earlyEntryDiagnostics.length, 250);
-  assert.equal(report.scan.earlyEntryDiagnostics[249].symbol, "YOUNG-249");
+  assert.equal(report.scan.earlyEntryDiagnostics.length, 1_000);
+  assert.equal(report.scan.earlyEntryDiagnostics[999].symbol, "YOUNG-999");
   assert.equal(report.scan.earlyEntryDiagnostics[0].volume5mUsd, 14000);
   assert.equal(report.scan.earlyEntryDiagnostics[0].transactions5m, 38);
   assert.equal(report.scan.earlyEntryDiagnostics[0].earlyEntryRejectionReasons[0],
     "EARLY_ENTRY_1H_VOLUME_BELOW_100000");
-  assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates.length, 300);
+  assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates.length, 1_100);
   assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates[0].symbol, "YOUNG");
 });
 
-test("scanner selection diagnostics retain 250 early-entry candidates", async () => {
-  const tokens = Array.from({ length: 300 }, (_, index) => ({
+test("scanner selection diagnostics retain 1000 early-entry candidates", async () => {
+  const tokens = Array.from({ length: 1_100 }, (_, index) => ({
     address: `mint-${index}`,
     symbol: `TOKEN-${index}`,
     eligible: false,
@@ -427,8 +427,8 @@ test("scanner selection diagnostics retain 250 early-entry candidates", async ()
   } finally {
     console.log = originalLog;
   }
-  assert.equal(result.selectionDiagnostics.earlyEntryCandidates.length, 250);
-  assert.equal(new Set(result.selectionDiagnostics.earlyEntryCandidates.map(item => item.mint)).size, 250);
+  assert.equal(result.selectionDiagnostics.earlyEntryCandidates.length, 1_000);
+  assert.equal(new Set(result.selectionDiagnostics.earlyEntryCandidates.map(item => item.mint)).size, 1_000);
 });
 
 test("zero-token scans preserve discovery coverage through the run report", async () => {

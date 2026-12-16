@@ -24,7 +24,7 @@ const {
 const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
-const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 250;
+const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
 const CONFIG = Object.freeze({
   name: "Predator X",

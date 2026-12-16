@@ -82,7 +82,7 @@ const SETTINGS = {
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
-  maxTokensToCheck: 1_000,
+  maxTokensToCheck: 2_000,
   maxCandidatesToReturn: 50,
   batchSize: 30,
   // Bounded per-token fallback recovers pools omitted by the 30-mint batch endpoint.
@@ -768,7 +768,7 @@ async function discoverTokens() {
   // DexScreener's search endpoint does not expose a page/cursor parameter.
   // Deeper coverage is therefore collected through additional targeted
   // search queries plus more individual trending-meta detail requests.
-  // Round-robin prevents any one source from consuming the entire 1,000-token cap.
+  // Round-robin prevents any one source from consuming the entire 2,000-token cap.
   const addresses = selectBalancedAddresses(
     queues,
     SETTINGS.maxTokensToCheck

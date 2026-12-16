@@ -5,6 +5,10 @@ const assert = require("node:assert/strict");
 const bs58 = require("bs58");
 const scanner = require("../scanner");
 
+test("scanner discovery pool is configured for 2000 unique tokens", () => {
+  assert.equal(SETTINGS.maxTokensToCheck, 2_000);
+});
+
 const {
   SETTINGS,
   JUPITER_DISCOVERY_ENDPOINTS,
