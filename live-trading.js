@@ -47,6 +47,25 @@ async function executeLiveOtocoCandidates({
     throw new Error("EXPECTED_WALLET_REQUIRED");
   }
 
+  if (!Number.isInteger(maxOrdersPerRun) || maxOrdersPerRun < 1 || maxOrdersPerRun > 5) {
+    throw new Error("MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5");
+  }
+  const candidateByMint = new Map(candidates.map(token => [token.address, token]));
+  const eligibleResults = preflight.results.filter(result =>
+    result && result.mode === "QUOTE_ONLY" &&
+    result.otocoPlan?.status === "PLAN_ONLY_READY" &&
+    candidateByMint.has(result.mint)
+  ).slice(0, maxOrdersPerRun);
+  if (!eligibleResults.length) {
+    return {
+      mode: "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "NO_APPROVED_OTOCO_CANDIDATES"
+    };
+  }
+
   const client = triggerClient || new JupiterTriggerReadOnlyClient({ expectedWallet: walletAddress, minRequestIntervalMs: 1100 });
   if (client.walletAddress !== walletAddress) throw new Error("TRIGGER_CLIENT_WALLET_MISMATCH");
   await client.authenticate();
@@ -55,13 +74,6 @@ async function executeLiveOtocoCandidates({
     connection,
     env
   });
-
-  const candidateByMint = new Map(candidates.map(token => [token.address, token]));
-  const eligibleResults = preflight.results.filter(result =>
-    result && result.mode === "QUOTE_ONLY" &&
-    result.otocoPlan?.status === "PLAN_ONLY_READY" &&
-    candidateByMint.has(result.mint)
-  ).slice(0, maxOrdersPerRun);
 
   const results = [];
   for (const checked of eligibleResults) {
