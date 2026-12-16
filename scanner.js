@@ -1221,8 +1221,7 @@ function getRejectionReasons(token) {
   const sixHours = token.activity?.sixHours || {};
   const changes = token.priceChanges || {};
   for (const [field, label] of [
-    ["fiveMinutes", "5M"], ["oneHour", "1H"],
-    ["sixHours", "6H"], ["twentyFourHours", "24H"]
+    ["fiveMinutes", "5M"], ["oneHour", "1H"], ["sixHours", "6H"]
   ]) {
     if (optionalNumber(changes[field]) === null) {
       reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
