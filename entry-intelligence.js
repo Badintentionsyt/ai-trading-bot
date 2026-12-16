@@ -47,7 +47,10 @@ function evaluateRugRisk(safety) {
   }
   const concentrations = [
     finite(safety.topHoldersPercentage),
-    finite(safety.rugCheckTopTenPercentage)
+    finite(safety.rugCheckTopTenPercentage),
+    finite(safety.largestOwnerPercentage),
+    finite(safety.creatorPercentage),
+    finite(safety.insiderPercentage)
   ].filter(value => value !== null);
   const highest = concentrations.length ? Math.max(...concentrations) : null;
   if (highest !== null && highest >= MAX_TOP_HOLDERS_PERCENT) {
@@ -56,7 +59,12 @@ function evaluateRugRisk(safety) {
   return {
     safe: true,
     topHoldersPercentage: highest,
-    warning: highest !== null && highest >= 50 ? "HIGH_HOLDER_CONCENTRATION_WARNING" : null
+    largestOwnerPercentage: finite(safety.largestOwnerPercentage),
+    creatorPercentage: finite(safety.creatorPercentage),
+    insiderPercentage: finite(safety.insiderPercentage),
+    lpLockedPct: finite(safety.lpLockedPct),
+    warning: safety.concentrationWarning ||
+      (highest !== null && highest >= 40 ? "HIGH_HOLDER_CONCENTRATION_WARNING" : null)
   };
 }
 
