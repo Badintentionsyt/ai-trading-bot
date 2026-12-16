@@ -123,6 +123,20 @@ test("Jupiter price corroboration records large cross-provider divergence withou
   assert.equal(candidate.eligible, true);
 });
 
+test("Jupiter price corroboration reports omitted token prices as partial", async () => {
+  const result = await scanner.crossCheckJupiterPrices([
+    { address: mintA, eligible: true, price: "1" },
+    { address: mintB, eligible: true, price: "2" }
+  ], {
+    apiKey: "test-key",
+    fetcher: async () => ({ [mintA]: { usdPrice: 1, blockId: 124 } })
+  });
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.matched, 1);
+  assert.equal(result.missing, 1);
+  assert.equal(result.results[1].status, "NO_REFERENCE_PRICE");
+});
+
 test("Jupiter price corroboration skips cleanly when no API key is configured", async () => {
   const result = await scanner.crossCheckJupiterPrices([
     { address: mintA, eligible: true, priceUsd: "1" }
