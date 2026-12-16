@@ -680,83 +680,90 @@ function getLiquidityMetrics(pair) {
 // 8. OPPORTUNITY SCORING
 // =======================================================
 
+function getSelectionBreakdown(token) {
+  const liquidity = number(token.liquidity);
+  const volume = number(token.volume24h);
+  const transactions = number(token.transactions24h);
+  const buyRatio = number(token.buyRatio24h);
+  const m5 = number(token.priceChanges?.fiveMinutes);
+  const h1 = number(token.priceChanges?.oneHour);
+  const oneHour = token.activity?.oneHour || {};
+  const sixHours = token.activity?.sixHours || {};
+  const volumeLiquidityRatio = number(token.volumeLiquidityRatio);
+
+  const liquidityScore = liquidity >= 100_000 ? 15 : liquidity >= 50_000 ? 12 :
+    liquidity >= 25_000 ? 8 : liquidity >= SETTINGS.minLiquidity ? 5 : 0;
+  const volumeScore = volume >= 100_000_000 ? 10 : volume >= 50_000_000 ? 9 :
+    volume >= 20_000_000 ? 7 : volume >= SETTINGS.minVolume24h ? 5 : 0;
+  const activityScore = transactions >= 5_000 ? 10 : transactions >= 1_000 ? 8 :
+    transactions >= 250 ? 5 : transactions >= SETTINGS.minTransactions24h ? 2 : 0;
+
+  const buyPressureScore = buyRatio >= 0.55 && buyRatio <= 0.68 ? 15 :
+    buyRatio >= 0.50 && buyRatio <= 0.75 ? 12 :
+    buyRatio >= 0.42 && buyRatio <= 0.82 ? 8 :
+    buyRatio >= 0.35 && buyRatio <= 0.88 ? 4 : 0;
+
+  const fiveMinuteMomentumScore = m5 > 0 && m5 <= 3 ? 10 :
+    m5 > 3 && m5 <= 6 ? 7 : m5 >= -3 && m5 <= 0 ? 3 : 0;
+  const oneHourMomentumScore = h1 > 0 && h1 <= 12 ? 10 :
+    h1 > 12 && h1 <= 25 ? 7 : h1 >= -5 && h1 <= 0 ? 2 : 0;
+
+  const oneHourBuyPressureScore = number(oneHour.buyRatio) > 0.58 && number(oneHour.transactions) >= 10 ? 10 :
+    number(oneHour.buyRatio) > 0.54 && number(oneHour.transactions) >= 5 ? 7 :
+    number(oneHour.buyRatio) > 0.50 && number(oneHour.transactions) >= 5 ? 4 : 0;
+  const sixHourConfirmationScore = number(sixHours.buyRatio) > 0.52 && number(sixHours.transactions) >= 20 ? 5 :
+    number(sixHours.buyRatio) > 0.50 && number(sixHours.transactions) >= 10 ? 3 : 0;
+  const volumeLiquidityScore = volumeLiquidityRatio >= 0.5 && volumeLiquidityRatio <= 5 ? 5 :
+    volumeLiquidityRatio >= 0.25 && volumeLiquidityRatio <= 10 ? 3 : 0;
+  const pairQualityScore = Math.round(clamp(number(token.pairQuality) / 10, 0, 10));
+
+  // Penalize sharp dumps and near-vertical pumps; both can produce poor entries.
+  const downsidePenalty = (m5 < -5 ? 6 : 0) + (h1 < -10 ? 6 : 0);
+  const chasePenalty = (m5 > 12 ? 5 : 0) + (h1 > 40 ? 5 : 0);
+  const trendAlignmentBonus = m5 > 0 && h1 > 0 ? 5 :
+    m5 >= 0 && h1 > 0 ? 3 : 0;
+
+  const raw = liquidityScore + volumeScore + activityScore + buyPressureScore +
+    fiveMinuteMomentumScore + oneHourMomentumScore + oneHourBuyPressureScore +
+    sixHourConfirmationScore + volumeLiquidityScore + pairQualityScore +
+    trendAlignmentBonus - downsidePenalty - chasePenalty;
+
+  return {
+    liquidity: liquidityScore,
+    volume: volumeScore,
+    activity: activityScore,
+    buyPressure: buyPressureScore,
+    fiveMinuteMomentum: fiveMinuteMomentumScore,
+    oneHourMomentum: oneHourMomentumScore,
+    oneHourBuyPressure: oneHourBuyPressureScore,
+    sixHourConfirmation: sixHourConfirmationScore,
+    volumeLiquidity: volumeLiquidityScore,
+    pairQuality: pairQualityScore,
+    trendAlignmentBonus,
+    downsidePenalty,
+    chasePenalty,
+    total: clamp(Math.round(raw), 0, 100)
+  };
+}
+
 function calculateScore(token) {
-  let score = 0;
+  return getSelectionBreakdown(token).total;
+}
 
-  // Liquidity: 20 points.
-  if (token.liquidity >= 100_000) score += 20;
-  else if (token.liquidity >= 50_000) score += 18;
-  else if (token.liquidity >= 25_000) score += 15;
-  else if (token.liquidity >= 15_000) score += 12;
-  else if (token.liquidity >= 8_000) score += 8;
-
-  // Volume: 15 points.
-  if (token.volume24h >= 500_000) score += 15;
-  else if (token.volume24h >= 250_000) score += 13;
-  else if (token.volume24h >= 100_000) score += 11;
-  else if (token.volume24h >= 50_000) score += 9;
-  else if (token.volume24h >= 15_000) score += 6;
-
-  // Transaction activity: 15 points.
-  if (token.transactions24h >= 5_000) score += 15;
-  else if (token.transactions24h >= 2_000) score += 13;
-  else if (token.transactions24h >= 1_000) score += 11;
-  else if (token.transactions24h >= 300) score += 9;
-  else if (token.transactions24h >= 30) score += 6;
-
-  // Buy pressure: 15 points.
-  if (
-    token.buyRatio24h >= 0.55 &&
-    token.buyRatio24h <= 0.75
-  ) {
-    score += 15;
-  } else if (
-    token.buyRatio24h >= 0.45 &&
-    token.buyRatio24h <= 0.85
-  ) {
-    score += 10;
-  } else if (token.buyRatio24h >= 0.35) {
-    score += 5;
+function rankEligibleCandidates(candidates, limit = SETTINGS.maxCandidatesToReturn) {
+  if (!Array.isArray(candidates) || !Number.isInteger(limit) || limit < 1) {
+    throw new Error("CANDIDATE_RANKING_INPUT_INVALID");
   }
-
-  // Volume/liquidity relationship: 10 points.
-  if (
-    token.volumeLiquidityRatio >= 0.5 &&
-    token.volumeLiquidityRatio <= 5
-  ) {
-    score += 10;
-  } else if (token.volumeLiquidityRatio > 0) {
-    score += 5;
-  }
-
-  // Short-term momentum: 15 points.
-  if (
-    token.priceChanges.fiveMinutes > 0 &&
-    token.priceChanges.fiveMinutes < 8
-  ) {
-    score += 5;
-  }
-
-  if (
-    token.priceChanges.oneHour > 0 &&
-    token.priceChanges.oneHour < 20
-  ) {
-    score += 5;
-  }
-
-  if (
-    token.activity.oneHour.buyRatio > 0.55 &&
-    token.activity.oneHour.transactions >= 5
-  ) {
-    score += 5;
-  }
-
-  // Pair quality: 10 points.
-  score += Math.round(
-    clamp(token.pairQuality / 10, 0, 10)
-  );
-
-  return clamp(Math.round(score), 0, 100);
+  return candidates
+    .filter(token => token && token.eligible === true && token.address)
+    .slice()
+    .sort((a, b) =>
+      number(b.score) - number(a.score) ||
+      number(b.pairQuality) - number(a.pairQuality) ||
+      number(b.liquidity) - number(a.liquidity) ||
+      number(b.volume24h) - number(a.volume24h)
+    )
+    .slice(0, limit);
 }
 
 // =======================================================
@@ -894,7 +901,8 @@ function buildToken(pair, discoverySources) {
     scannerVersion: "PREDATOR_X_2.0"
   };
 
-  token.score = calculateScore(token);
+  token.selectionBreakdown = getSelectionBreakdown(token);
+  token.score = token.selectionBreakdown.total;
 
   token.rejectionReasons =
     getRejectionReasons(token);
@@ -1011,16 +1019,15 @@ async function scanTokens() {
     candidates.push(token);
   }
 
-  // Advance only the top-volume candidates that clear every quality gate.
-  // Discovery coverage is not an instruction to trade every discovered asset.
-  const volumeRankedEligible = candidates
-    .filter(token => token.eligible)
-    .sort((a, b) => b.volume24h - a.volume24h);
+  // Advance the strongest risk-adjusted candidates, not simply the largest
+  // raw-volume pairs. Eligibility gates remain unchanged.
+  const rankedEligible = rankEligibleCandidates(
+    candidates,
+    SETTINGS.maxCandidatesToReturn
+  );
 
   const selectedAddresses = new Set(
-    volumeRankedEligible
-      .slice(0, SETTINGS.maxCandidatesToReturn)
-      .map(token => token.address)
+    rankedEligible.map(token => token.address)
   );
 
   for (const token of candidates) {
@@ -1035,7 +1042,7 @@ async function scanTokens() {
 
   candidates.sort((a, b) => {
     if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
-    return b.volume24h - a.volume24h || b.score - a.score;
+    return number(b.score) - number(a.score) || number(b.volume24h) - number(a.volume24h);
   });
 
   const eligible = candidates.filter(token => token.eligible);
@@ -1102,6 +1109,8 @@ module.exports = {
   extractSolanaSearchTokens,
   fetchAllMarketPairs,
   calculateScore,
+  getSelectionBreakdown,
+  rankEligibleCandidates,
   getRejectionReasons,
   buildNearMissReport,
   selectBestPair,
