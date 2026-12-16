@@ -52,8 +52,9 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
     throw new Error("DEPOSIT_TRANSACTION_FEE_PAYER_MISMATCH");
   }
   if (required !== 1 || transaction.signatures.length !== 1) {
-    // Safe diagnostics only: expose the required signer count and public
-    // signer addresses, never transaction bytes or signature material.
+    // Safe diagnostics only: expose public signer keys and where each signer
+    // is referenced by compiled instructions. Never log transaction bytes,
+    // message data, or signature material.
     const signerKeys = message.staticAccountKeys.slice(0, required).map(key => key.toBase58());
     const populatedSignerIndexes = transaction.signatures
       .map((signature, index) => signature.some(byte => byte !== 0) ? index : -1)
@@ -61,13 +62,26 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
     const unsignedSignerIndexes = transaction.signatures
       .map((signature, index) => signature.every(byte => byte === 0) ? index : -1)
       .filter(index => index >= 0);
+    const signerUsage = (message.compiledInstructions || []).map((instruction, instructionIndex) => {
+      const program = message.staticAccountKeys[instruction.programIdIndex]?.toBase58?.() || "unknown";
+      const indexes = instruction.accountKeyIndexes || [];
+      const uses = indexes.map((accountIndex, accountPosition) => ({
+        accountIndex, accountPosition
+      })).filter(item => item.accountIndex < required);
+      return uses.length
+        ? instructionIndex + ":" + program + ":" + uses.map(item =>
+            item.accountIndex + "@" + item.accountPosition
+          ).join(",")
+        : null;
+    }).filter(Boolean);
     throw new Error(
       "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED" +
       ":required=" + required +
       ":signatureSlots=" + transaction.signatures.length +
       ":populatedSignerIndexes=" + populatedSignerIndexes.join(",") +
       ":unsignedSignerIndexes=" + unsignedSignerIndexes.join(",") +
-      ":signerKeys=" + signerKeys.join(",")
+      ":signerKeys=" + signerKeys.join(",") +
+      ":signerInstructionUsage=" + signerUsage.join(";")
     );
   }
   if (!transaction.signatures[0].every(byte => byte === 0)) {
