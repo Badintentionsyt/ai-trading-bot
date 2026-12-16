@@ -327,19 +327,32 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       };
     })(),
     risk: state || null,
-    safety: {
-      transactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
-        ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
-      )) || (Array.isArray(positionMonitoring?.results) && positionMonitoring.results.some(item =>
-        ["SWAP_V2_SELL_CONFIRMED", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(item.execution)
-      )),
-      swapTransactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
-        ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
-      )) || (Array.isArray(positionMonitoring?.results) && positionMonitoring.results.some(item =>
-        ["SWAP_V2_SELL_CONFIRMED", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(item.execution)
-      )),
-      liveTradingEnabled: CONFIG.liveTradingEnabled
-    }
+    safety: (() => {
+      const buyResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
+      const sellResults = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
+      const outcomes = [
+        ...buyResults.map(item => item.status),
+        ...sellResults.map(item => item.execution)
+      ].filter(value => typeof value === "string");
+      const successful = outcomes.filter(value =>
+        ["SWAP_V2_BUY_CONFIRMED", "SWAP_V2_SELL_CONFIRMED"].includes(value)
+      ).length;
+      const failed = outcomes.filter(value =>
+        ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED",
+          "SELL_CONFIRMED_FAILED"].includes(value)
+      ).length;
+      const ambiguous = outcomes.filter(value =>
+        ["BUY_SUBMISSION_UNKNOWN_HOLD", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(value)
+      ).length;
+      return {
+        transactionsSubmitted: successful + failed + ambiguous > 0,
+        swapTransactionsSubmitted: successful + failed + ambiguous > 0,
+        successfulTransactions: successful,
+        failedTransactions: failed,
+        ambiguousTransactions: ambiguous,
+        liveTradingEnabled: CONFIG.liveTradingEnabled
+      };
+    })()
   };
 }
 
