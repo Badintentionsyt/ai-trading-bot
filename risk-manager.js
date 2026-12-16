@@ -302,7 +302,6 @@ class RiskManager {
       entry.orderId = orderId;
       await this.save();
       return { ...entry, idempotent: false };
-      return { ...entry };
     });
   }
 
