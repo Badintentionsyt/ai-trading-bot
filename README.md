@@ -80,6 +80,7 @@ Every newly confirmed position stores the model's prediction and confidence as t
 ## Patch 16 quality controls
 
 - Scanner price-change windows are treated as unknown when the provider omits or malforms them; missing 5m, 1h, 6h, or 24h movement data blocks eligibility instead of being silently converted to zero.
+- Token discovery now supplements DexScreener with Jupiter Token API recent, top-traded, top-trending, and top-organic-score feeds across 5m/1h/6h/24h intervals (up to 100 results per category feed), paced serially at the documented free-tier request rate.
 - Discovery retries transient rate-limit and server failures, honors a bounded Retry-After value, and stops retrying permanent client errors.
 - Holder concentration checks require reported holder identities, reject duplicate account rows, and calculate the largest ten reported accounts independent of provider sort order.
 - Live buys force a fresh Jupiter/RugCheck mint audit after quote preflight and immediately before requesting the executable order. Cached audit results are not accepted as the final live-entry recheck.
