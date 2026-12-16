@@ -2,7 +2,64 @@
   "version": 1,
   "day": "2026-12-16",
   "dailyRealizedPnlUsd": 0,
-  "openPositions": {},
-  "processedOrderIds": [],
+  "openPositions": {
+    "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump": {
+      "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+      "symbol": "Punch",
+      "costUsd": 19.980019,
+      "tokenAmount": "16854009911",
+      "entryPrice": 0.0011866612222024816,
+      "unrealizedPnlUsd": 0,
+      "openedAt": "2026-12-16T03:41:36.215Z",
+      "entryOrderId": "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT"
+    },
+    "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc": {
+      "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+      "symbol": "ISO",
+      "costUsd": 19.980019,
+      "tokenAmount": "145780301017456",
+      "entryPrice": 0.00013719274730819196,
+      "unrealizedPnlUsd": 0,
+      "openedAt": "2026-12-16T03:41:38.423Z",
+      "entryOrderId": "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc"
+    },
+    "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump": {
+      "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+      "symbol": "Pnut ",
+      "costUsd": 19.980019,
+      "tokenAmount": "1502607078",
+      "entryPrice": 0.01331019951444685,
+      "unrealizedPnlUsd": 0,
+      "openedAt": "2026-12-16T03:41:40.619Z",
+      "entryOrderId": "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3"
+    },
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "symbol": "Bonk",
+      "costUsd": 19.980019,
+      "tokenAmount": "1096450421523",
+      "entryPrice": 0.0000018240678837278797,
+      "unrealizedPnlUsd": 0,
+      "openedAt": "2026-12-16T03:41:43.086Z",
+      "entryOrderId": "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb"
+    },
+    "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump": {
+      "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
+      "symbol": "Chadmas",
+      "costUsd": 19.980019,
+      "tokenAmount": "100326391589",
+      "entryPrice": 0.00019934934051981634,
+      "unrealizedPnlUsd": 0,
+      "openedAt": "2026-12-16T03:41:45.022Z",
+      "entryOrderId": "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z"
+    }
+  },
+  "processedOrderIds": [
+    "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
+    "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
+    "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3",
+    "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
+    "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z"
+  ],
   "pendingEntries": []
 }
