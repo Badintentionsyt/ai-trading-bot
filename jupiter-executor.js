@@ -117,6 +117,14 @@ class JupiterExecutor {
     if (!order.requestId) {
       throw new Error("Jupiter order is missing requestId.");
     }
+    // Bind the returned quote to the exact request before it can be considered
+    // for signing. Jupiter documents these fields on the V2 /order response.
+    if (order.inputMint !== input || order.outputMint !== output) {
+      throw new Error("Jupiter order mint fields do not match the request.");
+    }
+    if (String(order.inAmount || "") !== rawAmount) {
+      throw new Error("Jupiter order input amount does not match the request.");
+    }
     if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
     }
