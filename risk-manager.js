@@ -60,7 +60,11 @@ class RiskManager {
       typeof trade.symbol !== "string" || !Number.isFinite(trade.costUsd) ||
       !Number.isFinite(trade.proceedsUsd) || !Number.isFinite(trade.realizedPnlUsd) ||
       typeof trade.orderId !== "string" || typeof trade.closedAt !== "string" ||
-      !Number.isFinite(Date.parse(trade.closedAt))
+      !Number.isFinite(Date.parse(trade.closedAt)) ||
+      (trade.learningPrediction !== undefined &&
+        (!Number.isFinite(trade.learningPrediction) || trade.learningPrediction < -1 || trade.learningPrediction > 1)) ||
+      (trade.learningConfidence !== undefined &&
+        (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1))
     )) fail();
     const pendingIds = new Set();
     const pendingMints = new Set();
