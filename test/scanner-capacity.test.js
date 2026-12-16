@@ -192,3 +192,39 @@ test("discovery source metrics deduplicate repeated addresses within one source"
   assert.equal(coverage.uniqueBeforeCap, 2);
   assert.equal(coverage.sources[0].uniqueWithinSource, 2);
 });
+
+
+test("near-miss report lists the closest rejected pair-backed tokens with gate progress", () => {
+  const { buildNearMissReport, SETTINGS } = require("../scanner");
+  const report = buildNearMissReport([
+    {
+      symbol: "FAR", address: "far", pairAddress: "pair-far", price: 1,
+      eligible: false, score: 20, liquidity: 1000, volume24h: 10000,
+      transactions24h: 2, buyRatio24h: 0.2,
+      priceChanges: { fiveMinutes: -20 },
+      rejectionReasons: ["LOW_LIQUIDITY", "LOW_24H_VOLUME", "LOW_TRANSACTION_ACTIVITY", "HEAVY_SELL_PRESSURE", "SEVERE_SHORT_TERM_PRICE_DROP"]
+    },
+    {
+      symbol: "CLOSE", address: "close", pairAddress: "pair-close", price: 1,
+      eligible: false, score: 75, liquidity: SETTINGS.minLiquidity * 0.9,
+      volume24h: SETTINGS.minVolume24h * 0.8, transactions24h: 100,
+      buyRatio24h: 0.6, priceChanges: { fiveMinutes: 1 },
+      rejectionReasons: ["LOW_LIQUIDITY", "LOW_24H_VOLUME"]
+    },
+    {
+      symbol: "NO_PAIR", address: "no-pair", price: 1, eligible: false,
+      rejectionReasons: ["NO_VALID_SOLANA_PAIR"]
+    },
+    {
+      symbol: "APPROVED", address: "approved", pairAddress: "pair-approved",
+      price: 1, eligible: true, rejectionReasons: []
+    }
+  ], 20);
+
+  assert.equal(report.length, 2);
+  assert.equal(report[0].symbol, "CLOSE");
+  assert.equal(report[0].rejectionCount, 2);
+  assert.equal(report[0].volumeVsMinimum, 0.8);
+  assert.equal(report[0].liquidityVsMinimum, 0.9);
+  assert.deepEqual(report[0].rejectionReasons, ["LOW_LIQUIDITY", "LOW_24H_VOLUME"]);
+});
