@@ -108,7 +108,7 @@ async function validateSourceUsdcAccount(connection, deposit, walletAddress, amo
       parsed?.type !== "account" || !info ||
       info.mint !== USDC_MINT || info.owner !== walletAddress ||
       String(info.tokenAmount?.amount || "") === "" ||
-      !/^\\d+$/.test(String(info.tokenAmount.amount)) ||
+      !/^\d+$/.test(String(info.tokenAmount.amount)) ||
       BigInt(String(info.tokenAmount.amount)) < BigInt(amountRaw)) {
     throw new Error("DEPOSIT_SOURCE_USDC_ACCOUNT_MISMATCH_OR_INSUFFICIENT");
   }
