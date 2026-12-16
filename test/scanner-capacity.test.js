@@ -526,3 +526,40 @@ test("missing Jupiter API key is reported as skipped feeds without making networ
     else process.env.JUPITER_API_KEY = originalKey;
   }
 });
+
+
+test("Jupiter discovery requests forward the configured API key header", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let receivedHeaders;
+  try {
+    SETTINGS.retryAttempts = 1;
+    global.fetch = async (url, options) => {
+      receivedHeaders = options.headers;
+      return { ok: true, json: async () => ({ authenticated: true }) };
+    };
+    const result = await fetchJSON("https://example.invalid/jupiter", {
+      "x-api-key": "test-key"
+    });
+    assert.deepEqual(result, { authenticated: true });
+    assert.equal(receivedHeaders["x-api-key"], "test-key");
+    assert.equal(receivedHeaders.accept, "application/json");
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
+
+test("discovery feed diagnostics distinguish healthy, failed and skipped sources", () => {
+  const { tagDiscoveryFeed } = require("../scanner");
+  const healthy = tagDiscoveryFeed([{ address: "mint-a" }], "DEX_SEARCH", "OK");
+  const failed = tagDiscoveryFeed([], "JUPITER_TOP", "FAILED", "HTTP 503");
+  const skipped = tagDiscoveryFeed([], "JUPITER_RECENT", "SKIPPED_NO_API_KEY");
+  assert.deepEqual(healthy.diagnostic, {
+    source: "DEX_SEARCH", status: "OK", count: 1, error: null
+  });
+  assert.equal(failed.diagnostic.status, "FAILED");
+  assert.equal(failed.diagnostic.error, "HTTP 503");
+  assert.equal(skipped.diagnostic.status, "SKIPPED_NO_API_KEY");
+});
