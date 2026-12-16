@@ -285,6 +285,7 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
   assert.deepEqual(report.dataQuality, {
     discoverySourcesReported: 2,
     failedDiscoverySources: 1,
+    invalidDiscoverySources: 0,
     partialDiscoverySources: 0,
     skippedDiscoverySources: 0,
     marketDataComplete: false,
@@ -317,8 +318,9 @@ test("run report surfaces discovery and market-data quality failures explicitly"
     state: {}
   });
   assert.deepEqual(report.dataQuality, {
-    discoverySourcesReported: 3,
+    discoverySourcesReported: 4,
     failedDiscoverySources: 1,
+    invalidDiscoverySources: 1,
     partialDiscoverySources: 1,
     skippedDiscoverySources: 1,
     marketDataComplete: false,
