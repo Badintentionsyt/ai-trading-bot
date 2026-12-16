@@ -121,7 +121,12 @@ async function executeLiveSwapCandidates({
         confirmation: env.PREDATOR_X_LIVE_CONFIRMATION
       });
       executionSignature = executed.signature || null;
-      const tokenAmount = amountString(executed.totalOutputAmount || executed.outputAmountResult, "SWAP_V2_BUY_OUTPUT");
+      const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
+      const actualInputRaw = amountString(executed.totalInputAmount, "SWAP_V2_BUY_INPUT");
+      const actualCostUsd = Number(BigInt(actualInputRaw)) / 1_000_000;
+      if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 || actualCostUsd > MAX_TRADE_USD + 0.000001) {
+        throw new Error("SWAP_V2_ACTUAL_INPUT_EXCEEDED_20_USD_OR_UNVERIFIED");
+      }
       const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
       const entryPrice = MAX_TRADE_USD / tokenUnits;
       if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
@@ -131,7 +136,7 @@ async function executeLiveSwapCandidates({
       await riskManager.recordOpen({
         mint: token.address,
         symbol: token.symbol || "UNKNOWN",
-        costUsd: MAX_TRADE_USD,
+        costUsd: actualCostUsd,
         tokenAmount,
         entryPrice,
         orderId: executed.signature,
@@ -144,12 +149,14 @@ async function executeLiveSwapCandidates({
         status: "SWAP_V2_BUY_CONFIRMED",
         signature: executed.signature,
         tokenAmount,
-        costUsd: MAX_TRADE_USD,
+        costUsd: actualCostUsd,
         solscanUrl: executed.solscanUrl
       });
     } catch (error) {
       if (reserved) {
-        if (executionAttempted) {
+        if (executionAttempted && error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
+          try { await riskManager.releasePendingEntry({ intentId, reconciliationStatus: "CONFIRMED_NO_ORDER" }); } catch {}
+        } else if (executionAttempted) {
           try { await riskManager.markPendingEntryUnknown(intentId, executionSignature); } catch {}
         } else {
           try {
