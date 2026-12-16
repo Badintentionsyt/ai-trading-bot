@@ -403,6 +403,34 @@ test("run report exposes bounded early-entry evidence and exact rejection reason
   assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates[0].symbol, "YOUNG");
 });
 
+test("scanner selection diagnostics retain 250 early-entry candidates", async () => {
+  const tokens = Array.from({ length: 300 }, (_, index) => ({
+    address: `mint-${index}`,
+    symbol: `TOKEN-${index}`,
+    eligible: false,
+    score: 300 - index,
+    liquidity: 100000,
+    volume24h: 50000,
+    earlyEntry: {
+      eligible: false,
+      score: 0,
+      ageHours: index + 1,
+      evidence: { volume5mUsd: 3000, transactions5m: 12, buyRatio5m: 0.6 },
+      reasons: ["EARLY_ENTRY_TEST_REJECTION"]
+    }
+  }));
+  const originalLog = console.log;
+  let result;
+  try {
+    console.log = () => {};
+    result = await runScanner({ riskManager: fakeRiskManager(), scanner: async () => tokens });
+  } finally {
+    console.log = originalLog;
+  }
+  assert.equal(result.selectionDiagnostics.earlyEntryCandidates.length, 250);
+  assert.equal(new Set(result.selectionDiagnostics.earlyEntryCandidates.map(item => item.mint)).size, 250);
+});
+
 test("zero-token scans preserve discovery coverage through the run report", async () => {
   const { emptyScanResult } = require("../scanner");
   const { buildRunReport } = require("../bot");
