@@ -1,7 +1,7 @@
 
 "use strict";
 
-const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./trade-selection");
+const { scoreCandidate, scorePairForSelection, rankCandidates } = require("../trade-selection");
 const bs58 = require("bs58");
 
 /*
