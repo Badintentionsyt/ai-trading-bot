@@ -80,10 +80,13 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
         extraSignerUsage.push({
           signerIndex: index,
           signer: message.staticAccountKeys[index].toBase58(),
-          programIdUses: message.compiledInstructions
-            .map((instruction, instructionIndex) => instruction.programIdIndex === index ? instructionIndex : -1)
-            .filter(value => value >= 0),
-          instructionUses: uses
+          uses: uses.map(use =>
+            use.instructionIndex + ":" + use.programId + ":account@" +
+            use.accountPosition + ":data=" + use.dataPrefix
+          ).concat(message.compiledInstructions
+            .map((instruction, instructionIndex) => instruction.programIdIndex === index
+              ? instructionIndex + ":PROGRAM_ID" : null)
+            .filter(Boolean))
         });
       } else {
         removable.push(index);
