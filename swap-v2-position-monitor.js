@@ -1,0 +1,186 @@
+"use strict";
+
+const { USDC_MINT } = require("./jupiter-trigger-otoco");
+
+const USDC_DECIMALS = 1_000_000n;
+
+function positiveRaw(value, name) {
+  const raw = String(value || "");
+  if (!/^\\d+$/.test(raw) || BigInt(raw) <= 0n) throw new Error(name + "_INVALID");
+  return raw;
+}
+
+class SwapV2PositionMonitor {
+  constructor({
+    riskManager,
+    executor,
+    walletAddress,
+    stopLossPercent = 15,
+    takeProfitPercent = 30,
+    autoSell = false,
+    keypair,
+    confirmation
+  }) {
+    if (!riskManager || typeof riskManager.getPositions !== "function" ||
+        typeof riskManager.updateMark !== "function" ||
+        typeof riskManager.markExitPending !== "function" ||
+        typeof riskManager.clearExitPending !== "function" ||
+        typeof riskManager.recordClose !== "function") {
+      throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
+    }
+    if (!executor || typeof executor.getOrder !== "function" ||
+        (autoSell && typeof executor.executeOrder !== "function")) {
+      throw new Error("JUPITER_SWAP_V2_EXECUTOR_REQUIRED");
+    }
+    if (typeof walletAddress !== "string" || !walletAddress.trim()) {
+      throw new Error("EXPECTED_WALLET_REQUIRED");
+    }
+    if (!Number.isFinite(stopLossPercent) || stopLossPercent <= 0 || stopLossPercent >= 100 ||
+        !Number.isFinite(takeProfitPercent) || takeProfitPercent <= 0) {
+      throw new Error("EXIT_THRESHOLDS_INVALID");
+    }
+    this.riskManager = riskManager;
+    this.executor = executor;
+    this.walletAddress = walletAddress;
+    this.stopLossPercent = stopLossPercent;
+    this.takeProfitPercent = takeProfitPercent;
+    this.autoSell = autoSell;
+    this.keypair = keypair;
+    this.confirmation = confirmation;
+  }
+
+  async checkPosition(position) {
+    if (position.exitPending) {
+      return {
+        mint: position.mint,
+        symbol: position.symbol,
+        signal: "EXIT_SUBMISSION_UNKNOWN",
+        execution: "HELD_NO_RETRY",
+        requestId: position.exitPending.requestId
+      };
+    }
+
+    const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
+    const quote = await this.executor.getOrder({
+      inputMint: position.mint,
+      outputMint: USDC_MINT,
+      amount: tokenAmount
+    });
+    if (!quote || quote.request?.taker != null || quote.response?.transaction != null ||
+        quote.request?.inputMint !== position.mint ||
+        quote.request?.outputMint !== USDC_MINT ||
+        String(quote.request?.amount) !== tokenAmount ||
+        quote.response?.inputMint !== position.mint ||
+        quote.response?.outputMint !== USDC_MINT ||
+        String(quote.response?.inAmount) !== tokenAmount) {
+      throw new Error("POSITION_MARK_QUOTE_MISMATCH");
+    }
+    const outputRaw = positiveRaw(quote.response.outAmount, "POSITION_MARK_USDC_OUTPUT");
+    const valueUsd = Number(BigInt(outputRaw)) / Number(USDC_DECIMALS);
+    if (!Number.isFinite(valueUsd) || valueUsd <= 0) throw new Error("POSITION_MARK_VALUE_INVALID");
+
+    const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
+    await this.riskManager.updateMark(position.mint, valueUsd);
+    let signal = "HOLD";
+    if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
+    else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
+
+    if (!this.autoSell || signal === "HOLD") {
+      return {
+        mint: position.mint,
+        symbol: position.symbol,
+        costUsd: position.costUsd,
+        estimatedValueUsd: Number(valueUsd.toFixed(4)),
+        estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
+        estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
+        signal,
+        execution: "NOT_EXECUTED"
+      };
+    }
+
+    const sellOrder = await this.executor.getOrder({
+      inputMint: position.mint,
+      outputMint: USDC_MINT,
+      amount: tokenAmount,
+      taker: this.walletAddress
+    });
+    if (!sellOrder || sellOrder.request?.taker !== this.walletAddress ||
+        sellOrder.request?.inputMint !== position.mint ||
+        sellOrder.request?.outputMint !== USDC_MINT ||
+        String(sellOrder.request?.amount) !== tokenAmount ||
+        String(sellOrder.response?.inAmount) !== tokenAmount ||
+        !sellOrder.response?.transaction ||
+        typeof sellOrder.response?.requestId !== "string") {
+      throw new Error("SWAP_V2_SELL_ORDER_MISMATCH");
+    }
+
+    await this.riskManager.markExitPending(position.mint, sellOrder.response.requestId);
+    try {
+      const sold = await this.executor.executeOrder(sellOrder, {
+        ...(this.keypair ? { keypair: this.keypair } : {}),
+        confirmation: this.confirmation
+      });
+      const proceedsRaw = positiveRaw(sold.totalOutputAmount || sold.outputAmountResult, "SWAP_V2_SELL_PROCEEDS");
+      const proceedsUsd = Number(BigInt(proceedsRaw)) / Number(USDC_DECIMALS);
+      await this.riskManager.recordClose({
+        mint: position.mint,
+        proceedsUsd,
+        orderId: sold.signature
+      });
+      return {
+        mint: position.mint,
+        symbol: position.symbol,
+        signal,
+        execution: "SWAP_V2_SELL_CONFIRMED",
+        proceedsUsd: Number(proceedsUsd.toFixed(4)),
+        signature: sold.signature,
+        solscanUrl: sold.solscanUrl
+      };
+    } catch (error) {
+      if (error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
+        await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId);
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal,
+          execution: "SELL_CONFIRMED_FAILED",
+          reason: String(error.message || "JUPITER_SELL_FAILED").slice(0, 240)
+        };
+      }
+      return {
+        mint: position.mint,
+        symbol: position.symbol,
+        signal,
+        execution: "SELL_OUTCOME_UNKNOWN_HOLD",
+        requestId: sellOrder.response.requestId,
+        reason: String(error.message || "JUPITER_SELL_OUTCOME_UNKNOWN").slice(0, 240)
+      };
+    }
+  }
+
+  async monitorAll() {
+    const positions = await this.riskManager.getPositions();
+    if (!positions.length) return { checked: 0, results: [], warning: "NO_OPEN_POSITIONS" };
+    const results = [];
+    for (const position of positions) {
+      try {
+        results.push(await this.checkPosition(position));
+      } catch (error) {
+        results.push({
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "MARK_UNAVAILABLE",
+          execution: "NOT_EXECUTED",
+          error: String(error.message || "POSITION_MONITOR_FAILED").slice(0, 240)
+        });
+      }
+    }
+    return {
+      checked: positions.length,
+      results,
+      warning: "Swap V2 exits are bot-managed and checked on each scheduled run. GitHub's free schedule is not continuous and cannot guarantee a stop price. An ambiguous sell is locked against automatic retry until reconciled."
+    };
+  }
+}
+
+module.exports = { SwapV2PositionMonitor, USDC_DECIMALS, positiveRaw };
