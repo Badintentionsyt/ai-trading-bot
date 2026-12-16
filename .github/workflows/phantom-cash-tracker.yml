@@ -25,7 +25,7 @@ jobs:
           node-version: "20"
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Run read-only Phantom cash tracker
         env:
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
