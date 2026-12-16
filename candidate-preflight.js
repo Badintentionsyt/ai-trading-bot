@@ -67,7 +67,7 @@ async function quoteOtocoCandidate({
   env = process.env,
   now = Date.now()
 }) {
-  await mintSafetyChecker.checkMint(token.address);
+  const mintSafety = await mintSafetyChecker.checkMint(token.address);
   const risk = await riskManager.canOpen({
     mint: token.address,
     costUsd: MAX_TRADE_USD
@@ -112,7 +112,7 @@ async function quoteOtocoCandidate({
     reason: "OTOCO_PLAN_NOT_BUILT"
   };
   try {
-    const plan = buildCandidateOtocoPlan({ token, walletAddress, env, now });
+    const plan = buildCandidateOtocoPlan({ token, walletAddress, env, now, tokenProgram: mintSafety.tokenProgram });
     otocoPlan = {
       status: "PLAN_ONLY_READY",
       planHash: hashOtocoPlan(plan),
