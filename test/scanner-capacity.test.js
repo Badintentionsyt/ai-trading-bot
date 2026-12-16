@@ -817,3 +817,61 @@ test("scanner applies the top-candidate cap after eligibility without changing t
   assert.equal(capped.length, 1);
   assert.equal(capped[0].eligible, false);
 });
+
+
+test("market-data batching reports malformed responses as incomplete instead of empty success", async () => {
+  const { fetchAllMarketPairs, SETTINGS } = require("../scanner");
+  const originalFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const tokens = Array.from({ length: SETTINGS.batchSize + 1 }, (_, index) => ({
+    address: "market-batch-mint-" + index
+  }));
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 1;
+    global.fetch = async () => {
+      calls++;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => calls === 1 ? [{ pairAddress: "first-batch-pair" }] : { unexpected: true }
+      };
+    };
+    const pairs = await fetchAllMarketPairs(tokens);
+    assert.equal(calls, 2);
+    assert.equal(pairs.length, 1);
+    assert.equal(pairs.marketDataCoverage.requestedTokens, tokens.length);
+    assert.equal(pairs.marketDataCoverage.totalBatches, 2);
+    assert.equal(pairs.marketDataCoverage.completedBatches, 1);
+    assert.equal(pairs.marketDataCoverage.failedBatchCount, 1);
+    assert.equal(pairs.marketDataCoverage.complete, false);
+    assert.match(pairs.marketDataCoverage.failedBatches[0].reason, /MARKET_DATA_RESPONSE_NOT_ARRAY/);
+  } finally {
+    global.fetch = originalFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
+
+test("empty market-data input returns complete zero-batch coverage without network calls", async () => {
+  const { fetchAllMarketPairs } = require("../scanner");
+  const originalFetch = global.fetch;
+  let calls = 0;
+  try {
+    global.fetch = async () => { calls++; throw new Error("No request expected"); };
+    const pairs = await fetchAllMarketPairs([]);
+    assert.equal(pairs.length, 0);
+    assert.equal(calls, 0);
+    assert.deepEqual(pairs.marketDataCoverage, {
+      requestedTokens: 0,
+      batchSize: require("../scanner").SETTINGS.batchSize,
+      totalBatches: 0,
+      completedBatches: 0,
+      failedBatchCount: 0,
+      failedBatches: [],
+      receivedPairs: 0,
+      complete: true
+    });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
