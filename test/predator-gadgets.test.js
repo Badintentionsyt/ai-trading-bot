@@ -60,3 +60,19 @@ test("emergency shield stays clear when known health checks are clean", () => {
   assert.equal(result.allowNewEntries, true);
   assert.deepEqual(result.blockers, []);
 });
+
+test("market radar adjustment reaches the scanner ranking score", () => {
+  const base = {
+    eligible: true, liquidity: 100000, volume24h: 3000000, transactions24h: 500,
+    buyRatio24h: 0.6, volumeLiquidityRatio: 3, pairQuality: 80,
+    priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 4 },
+    activity: { oneHour: { buyRatio: 0.65, transactions: 100 },
+      sixHours: { buyRatio: 0.6, transactions: 200 } }
+  };
+  const quiet = scoreCandidate(base);
+  const accelerating = scoreCandidate({ ...base, marketAcceleration: {
+    volumeGrowthPercent: 40, transactionGrowthPercent: 30, liquidityGrowthPercent: 8
+  } });
+  assert.ok(accelerating.total > quiet.total);
+  assert.equal(accelerating.marketRadarAdjustment, 5);
+});
