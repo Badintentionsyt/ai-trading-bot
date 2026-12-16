@@ -45,7 +45,7 @@ function setup({ outAmount = "85000000", solUsdPrice = 100 } = {}) {
 }
 
 test("marks position using a Jupiter reverse quote and SOL/USD price", async () => {
-  const { monitor, marks, requests } = setup({ outAmount: "170000000", solUsdPrice: 100 });
+  const { monitor, marks, requests } = setup({ outAmount: "180000000", solUsdPrice: 100 });
   const result = await monitor.monitorAll();
 
   assert.equal(result.checked, 1);
