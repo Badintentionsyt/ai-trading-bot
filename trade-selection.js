@@ -97,6 +97,9 @@ function scoreCandidate(token) {
     trendConflictPenalty,
     activityQualityPenalty,
     liquidityDurabilityPenalty,
+    liquidityTrapPenalty,
+    liquidityTrapStatus: token.liquidityTrap?.status || "UNKNOWN",
+    liquidityTrapFlags: Array.isArray(token.liquidityTrap?.flags) ? token.liquidityTrap.flags : [],
     falseBreakoutPenalty: falseBreakout.penalty,
     falseBreakoutStatus: falseBreakout.status,
     falseBreakoutFlags: falseBreakout.flags,
@@ -111,9 +114,9 @@ function scoreCandidate(token) {
     hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
     hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore +
     volumeAccelerationScore + transactionAccelerationScore + liquidityAccelerationScore +
-    momentumConfirmationScore;
+    momentumConfirmationScore + marketRadar.rankAdjustment;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
-    turnoverPenalty + trendConflictPenalty + activityQualityPenalty + liquidityDurabilityPenalty +
+    turnoverPenalty + trendConflictPenalty + activityQualityPenalty + liquidityDurabilityPenalty + liquidityTrapPenalty +
     falseBreakout.penalty + entryTiming.penalty;
   return { ...components, volumeQualityPenalty: turnoverPenalty, intradaySellPressurePenalty: sellPressurePenalty, total: Math.round(clamp(positive - penalties, 0, 100)) };
 }
