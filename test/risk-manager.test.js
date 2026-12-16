@@ -64,3 +64,33 @@ test("persists positions across manager restarts", async t => {
   assert.equal(second.snapshot().openPositions, 1);
   assert.equal(second.snapshot().exposureUsd, 20);
 });
+
+
+test("serializes concurrent entries so limits cannot be raced", async t => {
+  const manager = await fixture(t);
+  const results = await Promise.allSettled(
+    Array.from({ length: 8 }, (_, i) => manager.recordOpen({
+      mint: "parallel-" + i,
+      costUsd: 20,
+      tokenAmount: "100",
+      entryPrice: 0.2,
+      orderId: "parallel-order-" + i
+    }))
+  );
+  assert.equal(results.filter(result => result.status === "fulfilled").length, 5);
+  assert.equal(manager.snapshot().openPositions, 5);
+  assert.equal(manager.snapshot().exposureUsd, 100);
+});
+
+test("rejects negative or invalid market values", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "mark-token",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "mark-buy"
+  });
+  await assert.rejects(manager.updateMark("mark-token", -1), /INVALID_MARK/);
+  await assert.rejects(manager.updateMark("mark-token", Number.NaN), /INVALID_MARK/);
+});
