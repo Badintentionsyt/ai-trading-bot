@@ -7,10 +7,14 @@ async function main() {
   const client = new JupiterTriggerReadOnlyClient();
   await client.authenticate();
 
-  const [active, past] = await Promise.all([
-    client.getAllOrderHistory({ state: "active", pageSize: 100, maxPages: 10 }),
-    client.getAllOrderHistory({ state: "past", pageSize: 100, maxPages: 10 })
-  ]);
+  const active = await client.getAllOrderHistory({
+    state: "active", pageSize: 100, maxPages: 10
+  });
+  // The free Jupiter API tier is rate-limited; leave a gap between history queries.
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  const past = await client.getAllOrderHistory({
+    state: "past", pageSize: 100, maxPages: 10
+  });
   if (active.complete !== true || past.complete !== true) {
     throw new Error("ORDER_HISTORY_NOT_COMPLETE");
   }
