@@ -44,6 +44,19 @@ Before live use, the project still needs:
 
 A successful CI run proves the tested code passed; it does not prove profitable trading, guaranteed fills, or live execution readiness.
 
+## OTOCO strategy configuration
+
+The scanner's USDC quote-only preflight can build an OTOCO plan, but it will not submit it. To make a plan, GitHub Actions repository variables must explicitly provide:
+
+- `PREDATOR_X_ENTRY_PULLBACK_PERCENT` — entry trigger discount below the latest market price (must be greater than 0 and no more than 20%).
+- `PREDATOR_X_PARENT_SLIPPAGE_BPS`
+- `PREDATOR_X_TP_SLIPPAGE_BPS`
+- `PREDATOR_X_SL_SLIPPAGE_BPS`
+
+Each slippage value is restricted to 1–500 bps (0.01%–5%). OTOCO expiry defaults to 24 hours; optional `PREDATOR_X_OTOCO_EXPIRY_HOURS` can be 1–72.
+
+These variables only generate a plan. They do not authorize deposits, signing, or order submission.
+
 ## Free infrastructure
 
 The scheduled scanner uses GitHub Actions and public/free data endpoints. Free-tier rate limits and scheduled-run delays apply. Do not add paid services without owner approval.
