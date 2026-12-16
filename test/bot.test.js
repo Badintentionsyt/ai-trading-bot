@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { CONFIG, validateConfig, runScanner, buildRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
@@ -588,4 +589,62 @@ test("writeRunReport creates parent directories and atomically writes a private 
   const stat = await fs.stat(target);
   assert.equal(stat.isFile(), true);
   await assert.rejects(fs.stat(target + ".tmp"), { code: "ENOENT" });
+});
+
+
+test("force-exit-only startup writes its report and never invokes scanner or buy preflight", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-exit-only-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const reportPath = path.join(dir, "run.json");
+  const script = `
+    const { startBot } = require("./bot");
+    const riskManager = {
+      async init() { return this.snapshot(); },
+      snapshot() { return { openPositions: 0, exposureUsd: 0, dailyLossUsd: 0, tradingHalted: false }; }
+    };
+    startBot({
+      riskManager,
+      scanner: async () => { throw new Error("SCANNER_MUST_NOT_RUN"); },
+      candidatePreflight: async () => { throw new Error("BUY_PREFLIGHT_MUST_NOT_RUN"); },
+      reportPath: process.env.REPORT_PATH
+    }).then(result => {
+      console.log("FORCE_EXIT_RESULT=" + JSON.stringify({
+        approved: result.approved.length,
+        rejected: result.rejected.length,
+        preflightMode: result.preflight.mode,
+        liveMode: result.liveExecution.mode,
+        noTransactionsSubmitted: result.liveExecution.noTransactionsSubmitted,
+        reportSaved: result.report.scan.scanned === 0
+      }));
+    }).catch(error => {
+      console.error(error.stack || error.message);
+      process.exitCode = 1;
+    });
+  `;
+  const child = spawnSync(process.execPath, ["-e", script], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PREDATOR_X_FORCE_EXIT_ALL: "true",
+      PREDATOR_X_LIVE_TRADING_ENABLED: "false",
+      PREDATOR_X_LIVE_CONFIRMATION: "",
+      EXPECTED_WALLET: "",
+      REPORT_PATH: reportPath
+    }
+  });
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+  const marker = child.stdout.split("\\n").find(line => line.startsWith("FORCE_EXIT_RESULT="));
+  assert.ok(marker, child.stdout);
+  assert.deepEqual(JSON.parse(marker.slice("FORCE_EXIT_RESULT=".length)), {
+    approved: 0,
+    rejected: 0,
+    preflightMode: "EXIT_ALL_ONLY",
+    liveMode: "EXIT_ALL_ONLY_NO_BUYS",
+    noTransactionsSubmitted: true,
+    reportSaved: true
+  });
+  const report = JSON.parse(await fs.readFile(reportPath, "utf8"));
+  assert.equal(report.liveOrders.mode, "EXIT_ALL_ONLY_NO_BUYS");
+  assert.equal(report.safety.transactionsSubmitted, false);
 });
