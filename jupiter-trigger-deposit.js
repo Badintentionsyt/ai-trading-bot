@@ -52,7 +52,15 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
     throw new Error("DEPOSIT_TRANSACTION_FEE_PAYER_MISMATCH");
   }
   if (required !== 1 || transaction.signatures.length !== 1) {
-    throw new Error("DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED");
+    // Safe diagnostics only: expose the required signer count and public
+    // signer addresses, never transaction bytes or signature material.
+    const signerKeys = message.staticAccountKeys.slice(0, required).map(key => key.toBase58());
+    throw new Error(
+      "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED" +
+      ":required=" + required +
+      ":signatureSlots=" + transaction.signatures.length +
+      ":signerKeys=" + signerKeys.join(",")
+    );
   }
   if (!transaction.signatures[0].every(byte => byte === 0)) {
     throw new Error("DEPOSIT_TRANSACTION_MUST_BE_UNSIGNED");
