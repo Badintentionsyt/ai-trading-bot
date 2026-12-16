@@ -51,7 +51,7 @@ const SETTINGS = {
   maxCandidatesToReturn: 50,
   batchSize: 30,
   maxTrendingMetasToFetch: 10,
-  searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump", "pumpfun", "solana", "raydium", "jupiter", "launch"],
+  searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump", "pumpfun", "solana", "raydium", "jupiter", "launch", "solana meme", "new pair solana", "ai agent", "pump.fun", "launchpad"],
 
   requestTimeoutMs: 15_000,
   retryAttempts: 3,
@@ -246,8 +246,22 @@ function extractSolanaSearchTokens(searchResponse, query) {
   return tokens;
 }
 
+async function mapWithConcurrency(items, limit, mapper) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 async function fetchSearchDiscoveryFeeds() {
-  const results = await Promise.all(SETTINGS.searchDiscoveryQueries.map(async query => {
+  const results = await mapWithConcurrency(SETTINGS.searchDiscoveryQueries, 3, async query => {
     try {
       const payload = await fetchJSON(
         `${API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`
@@ -257,7 +271,7 @@ async function fetchSearchDiscoveryFeeds() {
       console.error("Pair search discovery failed:", query, error.message);
       return [];
     }
-  }));
+  });
   return results;
 }
 
@@ -268,7 +282,7 @@ async function fetchTrendingMetaFeed() {
     const selected = metas
       .filter(meta => meta && typeof meta.slug === "string" && meta.slug)
       .slice(0, SETTINGS.maxTrendingMetasToFetch);
-    const results = await Promise.all(selected.map(async meta => {
+    const results = await mapWithConcurrency(selected, 3, async meta => {
       try {
         const detail = await fetchJSON(
           `${API_BASE}/metas/meta/v1/${encodeURIComponent(meta.slug)}`
@@ -278,7 +292,7 @@ async function fetchTrendingMetaFeed() {
         console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), error.message);
         return [];
       }
-    }));
+    });
     return results.flat();
   } catch (error) {
     console.error("Trending meta discovery failed:", error.message);
@@ -365,6 +379,8 @@ async function discoverTokens() {
     ]),
     fetchSearchDiscoveryFeeds()
   ]);
+
+  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
   const all = [...feeds.flat(), ...searchFeeds.flat(), ...watchlist];
@@ -883,7 +899,7 @@ async function scanTokens() {
   }
 
   // Advance only the top-volume candidates that clear every quality gate.
-  // The 250-token pool is discovery coverage, not an instruction to trade 250 assets.
+  // Discovery coverage is not an instruction to trade every discovered asset.
   const volumeRankedEligible = candidates
     .filter(token => token.eligible)
     .sort((a, b) => b.volume24h - a.volume24h);
