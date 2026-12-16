@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { JupiterExecutor, validateAmount, validateMint, LIVE_CONFIRMATION } = require("../jupiter-executor");
+const { JupiterExecutor, validateAmount, validateMint, validateSignature, LIVE_CONFIRMATION } = require("../jupiter-executor");
 const { Keypair, TransactionMessage, VersionedTransaction } = require("@solana/web3.js");
 const bs58 = require("bs58");
 
@@ -353,4 +353,45 @@ test("rejects missing, zero or malformed actual swap amounts", () => {
   assert.throws(() => validateAmount(undefined), /positive integer/);
   assert.throws(() => validateAmount("0"), /positive integer/);
   assert.throws(() => validateAmount("12.5"), /positive integer/);
+});
+
+
+test("does not report execution success without a canonical signature and actual fill amounts", async () => {
+  const keypair = Keypair.generate();
+  const transaction = makeOrderTransaction(keypair);
+  const base = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction, requestId: "fill-validation"
+    }
+  };
+  const invalidSignatureExecutor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        status: "Success", code: 0, signature: "not-a-signature",
+        totalInputAmount: "20000000", totalOutputAmount: "123456"
+      })
+    })
+  });
+  await assert.rejects(invalidSignatureExecutor.executeOrder(base, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+
+  const missingAmountsExecutor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        status: "Success", code: 0,
+        signature: bs58.encode(Buffer.alloc(64, 8))
+      })
+    })
+  });
+  await assert.rejects(missingAmountsExecutor.executeOrder(base, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /positive integer/);
 });
