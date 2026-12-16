@@ -389,3 +389,27 @@ test("holder concentration includes every reported holder rather than truncating
   });
   assert.throws(() => checker.analyzeHolderRisk({ topHolders }), /TOP_TEN_CONCENTRATION_AT_OR_ABOVE_60_PERCENT/);
 });
+
+
+test("rejects RugCheck liquidity summaries returned for a different mint", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    rugCheckMinIntervalMs: 0,
+    fetchImpl: async url => {
+      if (url.includes("/tokens/v2/search?")) return response([token(MINT_A)]);
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(MINT_B));
+      return response(splRugCheckReport(MINT_A));
+    }
+  });
+  await checker.checkMints([MINT_A]);
+  await assert.rejects(checker.checkMint(MINT_A), /RUGCHECK_SUMMARY_MINT_MISMATCH/);
+});
+
+test("rejects malformed RugCheck risk entries instead of treating them as clean", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.validateReportRisks({
+    risks: [{ name: "unknown-risk-without-level" }]
+  }, { risks: [] }), /RUGCHECK_RISK_RECORD_INVALID/);
+  assert.throws(() => checker.validateReportRisks({
+    risks: []
+  }, { risks: [null] }), /RUGCHECK_RISK_RECORD_INVALID/);
+});
