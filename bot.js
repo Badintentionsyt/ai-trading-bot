@@ -13,7 +13,7 @@ const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidat
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
-const { analyzeMarketRegime } = require("./market-regime");
+const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
@@ -116,10 +116,16 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
   const marketRegime = analyzeMarketRegime(tokens);
-  const rankedTokens = brain.rankCandidates(tokens);
-  if (!Array.isArray(rankedTokens)) {
+  const rawRankedTokens = brain.rankCandidates(tokens);
+  if (!Array.isArray(rawRankedTokens)) {
     throw new Error("RANKED_TOKEN_COLLECTION_INVALID");
   }
+  const rankedTokens = rawRankedTokens.map(token => {
+    const regimeRankingPenalty = getRegimeRankingPenalty(token, marketRegime);
+    return { ...token, regimeRankingPenalty,
+      brainScore: Number((Number(token.brainScore || 0) - regimeRankingPenalty).toFixed(2)) };
+  }).sort((a, b) => b.brainScore - a.brainScore ||
+    Number(b.liquidity || 0) - Number(a.liquidity || 0));
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
@@ -268,6 +274,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     discoveryCoverage: tokens?.discoveryCoverage || null,
     discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
     memoryDiagnostics: tokens?.memoryDiagnostics || null,
+    scannerHealth: tokens?.scannerHealth || null,
     marketDataCoverage: tokens?.marketDataCoverage || null,
     nearMisses: tokens?.nearMisses || []
   };
@@ -398,6 +405,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       marketRegime: scan.marketRegime || null,
       discoveryCoverage: scan.discoveryCoverage || null,
       discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
+      scannerHealth: isRecord(scan.scannerHealth) ? scan.scannerHealth : null,
       candidateMemory: isRecord(scan.memoryDiagnostics) ? scan.memoryDiagnostics : null,
       marketAcceleration: (() => {
         const values = approvedCandidates.map(token => token?.marketAcceleration).filter(isRecord);

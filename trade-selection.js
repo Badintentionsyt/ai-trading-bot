@@ -61,6 +61,10 @@ function scoreCandidate(token) {
   const turnoverPenalty = turnover > 20 ? 8 : turnover > 12 ? 4 : 0;
   const trendConflictPenalty = m5 > 5 && h1 < -5 ? 6 :
     m5 < -5 && h1 > 15 ? 3 : 0;
+  const activityQualityPenalty = clamp(n(token.activityQuality?.penalty), 0, 10);
+  const liquidityDurabilityPenalty = acceleration.liquidityGrowthPercent === null ||
+    acceleration.liquidityGrowthPercent === undefined ? 0 :
+    acceleration.liquidityGrowthPercent <= -15 ? 5 : 0;
 
   const components = {
     liquidity: liquidityScore,
@@ -83,7 +87,9 @@ function scoreCandidate(token) {
     chasePenalty,
     sellPressurePenalty,
     turnoverPenalty,
-    trendConflictPenalty
+    trendConflictPenalty,
+    activityQualityPenalty,
+    liquidityDurabilityPenalty
   };
   const positive = liquidityScore + volumeScore + activityScore + dailyPressureScore +
     hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
@@ -91,7 +97,7 @@ function scoreCandidate(token) {
     volumeAccelerationScore + transactionAccelerationScore + liquidityAccelerationScore +
     momentumConfirmationScore;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
-    turnoverPenalty + trendConflictPenalty;
+    turnoverPenalty + trendConflictPenalty + activityQualityPenalty + liquidityDurabilityPenalty;
   return { ...components, volumeQualityPenalty: turnoverPenalty, intradaySellPressurePenalty: sellPressurePenalty, total: Math.round(clamp(positive - penalties, 0, 100)) };
 }
 
