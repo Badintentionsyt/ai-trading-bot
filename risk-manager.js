@@ -191,6 +191,20 @@ class RiskManager {
     });
   }
 
+  async attachPendingEntryOrderId(intentId, orderId) {
+    return this.withLock(async () => {
+      if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+      const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
+      if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
+      if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+      entry.orderId = orderId;
+      entry.status = "SUBMITTED";
+      await this.save();
+      return { ...entry };
+    });
+  }
+
   async markPendingEntrySubmitted(intentId, orderId) {
     return this.withLock(async () => {
       if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
