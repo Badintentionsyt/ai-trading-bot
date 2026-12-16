@@ -75,13 +75,28 @@ class JupiterExecutor {
   constructor({
     apiKey = process.env.JUPITER_API_KEY,
     fetchImpl = global.fetch,
-    baseUrl = BASE_URL
+    baseUrl = BASE_URL,
+    timeoutMs = 15_000
   } = {}) {
     this.apiKey = apiKey || "";
     this.fetchImpl = fetchImpl;
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     if (typeof this.fetchImpl !== "function") {
       throw new Error("A fetch implementation is required.");
+    }
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+      throw new Error("JUPITER_HTTP_TIMEOUT_INVALID");
+    }
+    this.timeoutMs = timeoutMs;
+  }
+
+  async fetchWithTimeout(url, options = {}) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      return await this.fetchImpl(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -109,7 +124,7 @@ class JupiterExecutor {
     });
     if (wallet) params.set("taker", wallet);
 
-    const response = await this.fetchImpl(
+    const response = await this.fetchWithTimeout(
       this.baseUrl + "/order?" + params.toString(),
       { method: "GET", headers: this.headers() }
     );
@@ -212,7 +227,7 @@ class JupiterExecutor {
     transaction.sign([keypair]);
 
     const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
-    const response = await this.fetchImpl(this.baseUrl + "/execute", {
+    const response = await this.fetchWithTimeout(this.baseUrl + "/execute", {
       method: "POST",
       headers: this.headers(true),
       body: JSON.stringify({
