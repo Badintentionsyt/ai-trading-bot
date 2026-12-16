@@ -88,6 +88,11 @@ const SETTINGS = {
   // The 80-request cap stays below DexScreener's 300 RPM tier alongside batch calls.
   maxFallbackTokenLookups: 80,
   fallbackLookupConcurrency: 4,
+  batchRecoveryAttempts: 1,
+  batchRecoveryDelayMs: 500,
+  jupiterPriceCrossCheckLimit: 50,
+  jupiterPriceDivergenceWarningPercent: 15,
+  jupiterPriceDivergenceSeverePercent: 30,
   maxTrendingMetasToFetch: 30,
   searchDiscoveryQueries: [
     "pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump",
@@ -792,6 +797,68 @@ async function fetchTokenBatch(addresses) {
   return data;
 }
 
+async function crossCheckJupiterPrices(candidates, {
+  apiKey = process.env.JUPITER_API_KEY,
+  fetcher = fetchJSON
+} = {}) {
+  if (!Array.isArray(candidates)) throw new Error("JUPITER_PRICE_CROSSCHECK_CANDIDATES_INVALID");
+  const targets = candidates
+    .filter(token => token && token.eligible === true && isValidSolanaAddress(token.address))
+    .slice(0, SETTINGS.jupiterPriceCrossCheckLimit);
+  if (!targets.length) {
+    return { status: "SKIPPED_NO_ELIGIBLE_CANDIDATES", provider: "JUPITER_PRICE_V3",
+      requested: 0, matched: 0, divergent: 0, severeDivergence: 0, results: [] };
+  }
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    return { status: "SKIPPED_NO_API_KEY", provider: "JUPITER_PRICE_V3",
+      requested: targets.length, matched: 0, divergent: 0, severeDivergence: 0, results: [] };
+  }
+  const url = "https://api.jup.ag/price/v3?ids=" +
+    targets.map(token => token.address).join(",");
+  let payload;
+  try {
+    payload = await fetcher(url, { "x-api-key": apiKey.trim() });
+  } catch (error) {
+    return { status: "FAILED", provider: "JUPITER_PRICE_V3",
+      requested: targets.length, matched: 0, divergent: 0, severeDivergence: 0,
+      error: getErrorMessage(error, "JUPITER_PRICE_CROSSCHECK_FAILED"), results: [] };
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { status: "INVALID_RESPONSE", provider: "JUPITER_PRICE_V3",
+      requested: targets.length, matched: 0, divergent: 0, severeDivergence: 0, results: [] };
+  }
+  const results = [];
+  for (const token of targets) {
+    const reference = payload[token.address];
+    const localPrice = number(token.priceUsd, NaN);
+    const referencePrice = number(reference?.usdPrice, NaN);
+    if (!Number.isFinite(localPrice) || localPrice <= 0 ||
+        !Number.isFinite(referencePrice) || referencePrice <= 0) {
+      results.push({ address: token.address, status: "NO_REFERENCE_PRICE" });
+      continue;
+    }
+    const divergencePercent = Number((Math.abs(localPrice - referencePrice) /
+      referencePrice * 100).toFixed(3));
+    const status = divergencePercent >= SETTINGS.jupiterPriceDivergenceSeverePercent
+      ? "SEVERE_DIVERGENCE"
+      : divergencePercent >= SETTINGS.jupiterPriceDivergenceWarningPercent
+        ? "DIVERGENT" : "ALIGNED";
+    results.push({
+      address: token.address, status, localPriceUsd: localPrice,
+      referencePriceUsd: referencePrice, divergencePercent,
+      referenceBlockId: Number.isSafeInteger(reference.blockId) ? reference.blockId : null
+    });
+  }
+  const matched = results.filter(item => item.status !== "NO_REFERENCE_PRICE").length;
+  const divergent = results.filter(item =>
+    item.status === "DIVERGENT" || item.status === "SEVERE_DIVERGENCE").length;
+  const severeDivergence = results.filter(item => item.status === "SEVERE_DIVERGENCE").length;
+  return {
+    status: "COMPLETE", provider: "JUPITER_PRICE_V3", requested: targets.length,
+    matched, missing: targets.length - matched, divergent, severeDivergence, results
+  };
+}
+
 async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {}) {
   if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
   if (tokens.some(token => !token || typeof token !== "object" || Array.isArray(token))) {
@@ -826,10 +893,38 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
       failedBatches.push({
         batch: i + 1,
         requestedTokens: batch.length,
-        reason: message
+        reason: message,
+        tokenAddresses: batch.map(token => token.address)
       });
     }
     if (i < batches.length - 1) await wait(300);
+  }
+
+  // A second bounded pass recovers transient batch-level outages without
+  // multiplying requests for batches that already succeeded.
+  const recoveryAttempts = Number.isSafeInteger(SETTINGS.batchRecoveryAttempts)
+    ? Math.max(0, Math.min(2, SETTINGS.batchRecoveryAttempts)) : 0;
+  const recoveryDelay = Number.isFinite(SETTINGS.batchRecoveryDelayMs)
+    ? Math.max(0, Math.min(5_000, SETTINGS.batchRecoveryDelayMs)) : 500;
+  const recoveredBatchNumbers = new Set();
+  for (const failed of [...failedBatches]) {
+    const batch = batches[failed.batch - 1];
+    for (let attempt = 1; attempt <= recoveryAttempts; attempt++) {
+      if (recoveryDelay > 0) await wait(recoveryDelay);
+      try {
+        const pairs = await fetchTokenBatch(batch.map(token => token.address));
+        if (!Array.isArray(pairs)) throw new Error("MARKET_DATA_RESPONSE_NOT_ARRAY");
+        allPairs.push(...pairs);
+        completedBatches++;
+        recoveredBatchNumbers.add(failed.batch);
+        const index = failedBatches.indexOf(failed);
+        if (index >= 0) failedBatches.splice(index, 1);
+        break;
+      } catch (error) {
+        failed.reason = getErrorMessage(error, "MARKET_DATA_BATCH_RECOVERY_FAILED");
+        failed.recoveryAttempts = attempt;
+      }
+    }
   }
 
   // The batch endpoint can omit pools for a mint even when the token has
@@ -837,7 +932,9 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
   // documented per-token pools endpoint; never infer a pair or price.
   const matchedMints = new Set(allPairs
     .filter(pair => pair?.chainId === "solana" &&
-      isValidSolanaAddress(pair?.baseToken?.address))
+      isValidSolanaAddress(pair?.baseToken?.address) &&
+      isValidSolanaAddress(pair?.pairAddress) &&
+      number(pair?.priceUsd) > 0)
     .map(pair => pair.baseToken.address));
   const unresolved = uniqueTokens.filter(token => !matchedMints.has(token.address));
   const fallbackLimit = Number.isSafeInteger(SETTINGS.maxFallbackTokenLookups) &&
@@ -852,6 +949,7 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
   }
   const fallbackFailures = [];
   let fallbackResolvedTokens = 0;
+  let fallbackCheckedTokens = 0;
 
   if (fallbackTokens.length) {
     console.log(`Running per-token market fallback for ${fallbackTokens.length} unresolved mints...`);
@@ -893,9 +991,12 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
           address: result.token.address,
           reason: result.error
         });
-      } else if (result.pairs.length) {
-        allPairs.push(...result.pairs);
-        fallbackResolvedTokens++;
+      } else {
+        fallbackCheckedTokens++;
+        if (result.pairs.length) {
+          allPairs.push(...result.pairs);
+          fallbackResolvedTokens++;
+        }
       }
     }
   }
@@ -912,8 +1013,11 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
       completedBatches,
       failedBatchCount: failedBatches.length,
       failedBatches,
+      recoveredBatchCount: recoveredBatchNumbers.size,
       fallbackRequested: fallbackTokens.length,
+      fallbackCheckedTokens,
       fallbackResolvedTokens,
+      fallbackNoPairTokens: fallbackCheckedTokens - fallbackResolvedTokens,
       fallbackFailedCount: fallbackFailures.length,
       fallbackFailures,
       fallbackPendingCount,
@@ -1508,6 +1612,34 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     }
   }
 
+  // Cross-check the top executable shortlist against Jupiter Price V3 when
+  // explicitly enabled. This is corroboration only: it never fabricates
+  // liquidity, volume, transactions, or a DEX pair.
+  let providerCrossCheck = {
+    status: "DISABLED",
+    provider: "JUPITER_PRICE_V3",
+    requested: 0,
+    matched: 0,
+    divergent: 0,
+    severeDivergence: 0
+  };
+  if (process.env.PREDATOR_X_JUPITER_PRICE_CROSSCHECK_ENABLED === "true") {
+    providerCrossCheck = await crossCheckJupiterPrices(
+      rankEligibleCandidates(candidates, SETTINGS.jupiterPriceCrossCheckLimit)
+    );
+    const byAddress = new Map((providerCrossCheck.results || []).map(item => [item.address, item]));
+    for (const token of candidates) {
+      const check = byAddress.get(token.address);
+      if (!check) continue;
+      token.providerPriceCrossCheck = check;
+      if (check.status === "DIVERGENT" || check.status === "SEVERE_DIVERGENCE") {
+        const penalty = check.status === "SEVERE_DIVERGENCE" ? 10 : 5;
+        token.score = Math.max(0, number(token.score) - penalty);
+        token.providerPriceRankingPenalty = penalty;
+      }
+    }
+  }
+
   // Advance the strongest risk-adjusted candidates, not simply the largest
   // raw-volume pairs. Eligibility gates remain unchanged.
   const rankedEligible = rankEligibleCandidates(
@@ -1599,16 +1731,20 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     discoveryFeedFailures: feedDiagnostics.filter(item => item?.ok === false || item?.success === false ||
       item?.status === "FAILED" || typeof item?.error === "string").length,
     eligibleCandidates: eligible.length, rejectedCandidates: candidates.length-eligible.length,
-    marketDataComplete: pairs.marketDataCoverage?.complete === true && malformedMarketPairCount === 0
+    malformedPairCount: malformedMarketPairCount,
+    providerCrossCheckStatus: providerCrossCheck.status,
+    providerCrossCheckRequested: providerCrossCheck.requested || 0,
+    providerCrossCheckDivergent: providerCrossCheck.divergent || 0,
+    marketDataComplete: pairs.marketDataCoverage?.complete === true
   });
   Object.defineProperty(candidates, "scannerHealth", { value: scannerHealth, enumerable: false });
-  const marketDataCoverage = malformedMarketPairCount > 0
+  const marketDataCoverage = pairs.marketDataCoverage
     ? {
-        ...(pairs.marketDataCoverage || {}),
+        ...pairs.marketDataCoverage,
         malformedPairCount: malformedMarketPairCount,
-        complete: false
+        providerCrossCheck
       }
-    : pairs.marketDataCoverage || null;
+    : null;
   Object.defineProperty(candidates, "marketDataCoverage", {
     value: marketDataCoverage,
     enumerable: false
@@ -1643,6 +1779,7 @@ module.exports = {
   extractSolanaMetaTokens,
   extractSolanaSearchTokens,
   fetchAllMarketPairs,
+  crossCheckJupiterPrices,
   calculateScore,
   getSelectionBreakdown,
   rankEligibleCandidates,
