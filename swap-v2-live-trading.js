@@ -185,8 +185,8 @@ async function executeLiveSwapCandidates({
       const quotedTokenAmount = amountString(order.response.outAmount, "SWAP_V2_QUOTED_BUY_OUTPUT");
       const actualOutputRaw = BigInt(tokenAmount);
       const quotedOutputRaw = BigInt(quotedTokenAmount);
-      const slippageBasisPoints = ((quotedOutputRaw - actualOutputRaw) * 10_000n) / quotedOutputRaw;
-      const executionSlippagePercent = Number(slippageBasisPoints) / 100;
+      const slippagePartsPerMillion = ((quotedOutputRaw - actualOutputRaw) * 1_000_000n) / quotedOutputRaw;
+      const executionSlippagePercent = Number(slippagePartsPerMillion) / 10_000;
       const actualInputRaw = amountString(executed.totalInputAmount, "SWAP_V2_BUY_INPUT");
       const actualCostUsd = Number(BigInt(actualInputRaw)) / 1_000_000;
       if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 ||

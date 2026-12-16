@@ -108,6 +108,18 @@ test("measures confirmed fill slippage against the executable Jupiter quote", as
   assert.equal(result.results[0].executionSlippagePercent, 1);
 });
 
+test("retains sub-basis-point precision in confirmed fill slippage", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "small-slippage-measurement",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "199990000"
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].executionSlippagePercent, 0.005);
+});
+
 test("holds the pending reservation when the Swap V2 execution outcome is ambiguous", async () => {
   const f = setup({ executeError: new Error("network timeout") });
   const result = await executeLiveSwapCandidates(input(f));
