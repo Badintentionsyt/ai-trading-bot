@@ -27,6 +27,9 @@ const CONFIG = Object.freeze({
   minQualifiedVolume24h: 2_000_000,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
+  minExploratoryVolume24h: 1_000_000,
+  minExploratoryLiquidity: 75_000,
+  minExploratoryTransactions24h: 200,
   minTransactions24h: 50,
   autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
   autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
@@ -50,6 +53,9 @@ function validateConfig() {
     CONFIG.minQualifiedVolume24h !== SCANNER_SETTINGS.minQualifiedVolume24h ||
     CONFIG.minQualifiedLiquidity !== SCANNER_SETTINGS.minQualifiedLiquidity ||
     CONFIG.minQualifiedTransactions24h !== SCANNER_SETTINGS.minQualifiedTransactions24h ||
+    CONFIG.minExploratoryVolume24h !== SCANNER_SETTINGS.minExploratoryVolume24h ||
+    CONFIG.minExploratoryLiquidity !== SCANNER_SETTINGS.minExploratoryLiquidity ||
+    CONFIG.minExploratoryTransactions24h !== SCANNER_SETTINGS.minExploratoryTransactions24h ||
     CONFIG.minTransactions24h !== SCANNER_SETTINGS.minTransactions24h
   ) {
     throw new Error("Bot and scanner eligibility thresholds do not match.");
@@ -148,13 +154,49 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("\nREJECTIONS:");
   console.log(JSON.stringify(rejected, null, 2));
 
+  const eligibleScores = rankedTokens
+    .filter(token => token?.eligible === true)
+    .map(token => Number(token.score))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const medianScore = eligibleScores.length
+    ? eligibleScores[Math.floor(eligibleScores.length / 2)] : null;
+  const selectionDiagnostics = {
+    candidatesRanked: rankedTokens.length,
+    eligibleBeforePortfolioRisk: eligibleScores.length,
+    rejectedByScanner: rankedTokens.length - eligibleScores.length,
+    scoreRange: eligibleScores.length ? {
+      min: eligibleScores[0],
+      median: medianScore,
+      max: eligibleScores[eligibleScores.length - 1]
+    } : null,
+    topCandidates: rankedTokens.slice(0, 10).map(token => ({
+      mint: token.address || null,
+      symbol: token.symbol || "UNKNOWN",
+      eligible: token.eligible === true,
+      volumeTier: token.volumeTier || "UNKNOWN",
+      score: Number.isFinite(token.score) ? token.score : null,
+      brainScore: Number.isFinite(token.brainScore) ? token.brainScore : null,
+      brainBonus: Number.isFinite(token.brainBonus) ? token.brainBonus : 0,
+      liquidityUsd: Number.isFinite(token.liquidity) ? token.liquidity : null,
+      volume24hUsd: Number.isFinite(token.volume24h) ? token.volume24h : null,
+      transactions24h: Number.isFinite(token.transactions24h) ? token.transactions24h : null,
+      selectionBreakdown: token.selectionBreakdown || null,
+      learningPrediction: Number.isFinite(token.learningPrediction) ? token.learningPrediction : null,
+      learningConfidence: Number.isFinite(token.learningConfidence) ? token.learningConfidence : null,
+      rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : []
+    }))
+  };
+
   return {
     approved,
     rejected,
     tierCounts: {
       premium: approved.filter(token => token.volumeTier === "PREMIUM").length,
-      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length
+      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length,
+      exploratory: approved.filter(token => token.volumeTier === "EXPLORATORY").length
     },
+    selectionDiagnostics,
     state,
     intelligence: brain.snapshot(),
     discoveryCoverage: tokens?.discoveryCoverage || null,
@@ -182,8 +224,10 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scanned: scan.approved.length + scan.rejected.length,
       approvedByTier: scan.tierCounts || {
         premium: scan.approved.filter(token => token.volumeTier === "PREMIUM").length,
-        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length
+        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length,
+        exploratory: scan.approved.filter(token => token.volumeTier === "EXPLORATORY").length
       },
+      selectionDiagnostics: scan.selectionDiagnostics || null,
       qualifiedTierRules: {
         minVolume24h: SCANNER_SETTINGS.minQualifiedVolume24h,
         maxVolume24hExclusive: SCANNER_SETTINGS.minVolume24h,
@@ -192,6 +236,17 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         minBuyRatio24h: SCANNER_SETTINGS.minQualifiedBuyRatio24h,
         minOneHourTransactions: SCANNER_SETTINGS.minQualifiedOneHourTransactions,
         minOneHourBuyRatio: SCANNER_SETTINGS.minQualifiedOneHourBuyRatio,
+        minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
+        minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
+      },
+      exploratoryTierRules: {
+        minVolume24h: SCANNER_SETTINGS.minExploratoryVolume24h,
+        maxVolume24hExclusive: SCANNER_SETTINGS.minQualifiedVolume24h,
+        minLiquidity: SCANNER_SETTINGS.minExploratoryLiquidity,
+        minTransactions24h: SCANNER_SETTINGS.minExploratoryTransactions24h,
+        minBuyRatio24h: SCANNER_SETTINGS.minExploratoryBuyRatio24h,
+        minOneHourTransactions: SCANNER_SETTINGS.minExploratoryOneHourTransactions,
+        minOneHourBuyRatio: SCANNER_SETTINGS.minExploratoryOneHourBuyRatio,
         minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
         minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
       },
