@@ -138,7 +138,7 @@ class PositionMonitor {
       checked: positions.length,
       solUsdPrice,
       results,
-      warning: "Signals are quote-based only. No automatic sale was submitted. Five-minute scheduled runs cannot guarantee timely stop-loss execution."
+      warning: "This monitor is advisory and never submits a sale. Automatic exits depend on Jupiter activating the OTOCO child OCO after the parent buy fills; the history reconciler can only infer child linkage from a unique wallet/vault/mint/amount/time match because Jupiter exposes no direct parent-child ID. Never treat a quote signal as an executed exit."
     };
   }
 }
