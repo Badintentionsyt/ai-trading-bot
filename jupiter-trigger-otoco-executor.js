@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { VersionedTransaction } = require("@solana/web3.js");
+const { PublicKey, VersionedTransaction } = require("@solana/web3.js");
 const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
 const { validateOtocoDepositCraftResponse } = require("./jupiter-trigger-deposit");
 
@@ -92,8 +92,36 @@ function validateDepositTransaction(deposit, vault, walletAddress, plan) {
   return transaction;
 }
 
+async function validateSourceUsdcAccount(connection, deposit, walletAddress, amountRaw) {
+  if (!connection || typeof connection.getParsedAccountInfo !== "function") {
+    throw new Error("DEPOSIT_SOURCE_ACCOUNT_VERIFIER_REQUIRED");
+  }
+  const account = await connection.getParsedAccountInfo(
+    new PublicKey(deposit.inputTokenAccount),
+    "confirmed"
+  );
+  const value = account?.value;
+  const parsed = value?.data?.parsed;
+  const info = parsed?.info;
+  const ownerProgram = value?.owner?.toBase58?.();
+  if (!value || ownerProgram !== require("./jupiter-token-safety").SPL_TOKEN_PROGRAM_ID ||
+      parsed?.type !== "account" || !info ||
+      info.mint !== USDC_MINT || info.owner !== walletAddress ||
+      String(info.tokenAmount?.amount || "") === "" ||
+      !/^\\d+$/.test(String(info.tokenAmount.amount)) ||
+      BigInt(String(info.tokenAmount.amount)) < BigInt(amountRaw)) {
+    throw new Error("DEPOSIT_SOURCE_USDC_ACCOUNT_MISMATCH_OR_INSUFFICIENT");
+  }
+  return Object.freeze({
+    verified: true,
+    mint: info.mint,
+    owner: info.owner,
+    availableAmountRaw: String(info.tokenAmount.amount)
+  });
+}
+
 class JupiterTriggerOtocoExecutor {
-  constructor({ client, env = process.env } = {}) {
+  constructor({ client, connection, env = process.env } = {}) {
     if (!client || typeof client.request !== "function" ||
         typeof client.getVault !== "function" || !client.wallet ||
         typeof client.walletAddress !== "string") {
@@ -103,6 +131,7 @@ class JupiterTriggerOtocoExecutor {
       throw new Error("JUPITER_TRIGGER_WALLET_IDENTITY_MISMATCH");
     }
     this.client = client;
+    this.connection = connection;
     this.env = env;
   }
 
@@ -132,6 +161,11 @@ class JupiterTriggerOtocoExecutor {
     });
     const transaction = validateDepositTransaction(
       deposit, vault, this.client.walletAddress, plan
+    );
+    // Verify the source account against confirmed chain state before signing.
+    // No fallback to trusting Jupiter's craft response is permitted.
+    const sourceAccount = await validateSourceUsdcAccount(
+      this.connection, deposit, this.client.walletAddress, plan.deposit.amount
     );
     transaction.sign([this.client.wallet]);
     const depositSignedTx = Buffer.from(transaction.serialize()).toString("base64");
@@ -175,6 +209,7 @@ class JupiterTriggerOtocoExecutor {
       orderId: created.id,
       depositSignature: created.txSignature,
       depositConfirmed: true,
+      sourceAccountVerified: sourceAccount.verified,
       planHash: expectedHash,
       warning: "Order submission is not a fill. Reconcile the parent and child OCO lifecycle before treating the position as protected."
     };
@@ -186,6 +221,7 @@ module.exports = {
   hashOtocoPlan,
   validatePlan,
   validateDepositTransaction,
+  validateSourceUsdcAccount,
   LIVE_CONFIRMATION,
   ALLOWED_DEPOSIT_PROGRAMS
 };
