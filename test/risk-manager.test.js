@@ -172,3 +172,93 @@ test("retains entry IDs for still-open positions when pruning old duplicate hist
   await restarted.init();
   assert.equal(restarted.snapshot().openPositions, 1);
 });
+
+
+test("pending entry reservations prevent duplicate buys and reserve exposure", async t => {
+  const manager = await fixture(t);
+  const first = await manager.reservePendingEntry({
+    mint: "reserved-mint", costUsd: 20, intentId: "intent-1"
+  });
+  assert.equal(first.idempotent, false);
+  const repeated = await manager.reservePendingEntry({
+    mint: "reserved-mint", costUsd: 20, intentId: "intent-1"
+  });
+  assert.equal(repeated.idempotent, true);
+  assert.deepEqual(await manager.canOpen({ mint: "reserved-mint", costUsd: 20 }), {
+    ok: false, reason: "ENTRY_ALREADY_PENDING"
+  });
+  assert.equal(manager.snapshot().pendingEntries, 1);
+  assert.equal(manager.snapshot().reservedExposureUsd, 20);
+  assert.equal(manager.snapshot().exposureUsd, 20);
+});
+
+test("pending reservations count against the five-position and $100 exposure limits", async t => {
+  const manager = await fixture(t);
+  for (let i = 0; i < 5; i++) {
+    await manager.reservePendingEntry({
+      mint: "pending-" + i, costUsd: 20, intentId: "intent-" + i
+    });
+  }
+  assert.deepEqual(await manager.canOpen({ mint: "sixth", costUsd: 20 }), {
+    ok: false, reason: "MAX_OPEN_POSITIONS"
+  });
+  assert.equal(manager.snapshot().exposureUsd, 100);
+});
+
+test("pending reservations survive restart and unknown submissions cannot be released without proof", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-pending-restart-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const first = new RiskManager(file);
+  await first.init();
+  await first.reservePendingEntry({
+    mint: "uncertain-mint", costUsd: 20, intentId: "uncertain-intent"
+  });
+  await first.markPendingEntryUnknown("uncertain-intent");
+
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  const pending = await restarted.getPendingEntries();
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].status, "SUBMISSION_UNKNOWN");
+  await assert.rejects(
+    restarted.releasePendingEntry({
+      intentId: "uncertain-intent", reconciliationStatus: "NOT_FOUND_YET"
+    }),
+    /CONFIRMED_NO_ORDER/
+  );
+  assert.equal((await restarted.getPendingEntries()).length, 1);
+  await restarted.releasePendingEntry({
+    intentId: "uncertain-intent", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  });
+  assert.equal((await restarted.getPendingEntries()).length, 0);
+});
+
+test("confirmed fill converts a matching pending reservation into an open position atomically", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "filled-mint", costUsd: 20, intentId: "filled-intent"
+  });
+  await manager.recordOpen({
+    mint: "filled-mint",
+    costUsd: 20,
+    tokenAmount: "12345",
+    entryPrice: 0.001,
+    orderId: "filled-order",
+    intentId: "filled-intent"
+  });
+  assert.equal(manager.snapshot().pendingEntries, 0);
+  assert.equal(manager.snapshot().openPositions, 1);
+  assert.equal(manager.snapshot().exposureUsd, 20);
+  await assert.rejects(
+    manager.recordOpen({
+      mint: "other-mint",
+      costUsd: 20,
+      tokenAmount: "12345",
+      entryPrice: 0.001,
+      orderId: "other-order",
+      intentId: "filled-intent"
+    }),
+    /PENDING_ENTRY_POSITION_MISMATCH/
+  );
+});
