@@ -9,7 +9,7 @@ Solana token discovery and trading-system development project.
 - Rejects candidates that fail configured scanner thresholds.
 - Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
 - Checks supported SPL mint authority, freeze authority, supply, and largest token accounts.
-- Requests Jupiter Swap V2 buy and reverse-sell quotes for up to 3 risk-approved candidates per scan, paced to the free API rate limit.
+- Requests Jupiter Swap V2 buy and reverse-sell quotes for up to 5 risk-approved candidates per scan, paced to the free API rate limit.
 - Rejects candidates without a valid reverse quote or with estimated round-trip quote loss above 5%.
 - Monitors any locally recorded positions with read-only reverse quotes and reports stop-loss/take-profit signals.
 - Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
@@ -24,7 +24,7 @@ Solana token discovery and trading-system development project.
 - Daily loss shutdown: $50 (blocks new entries; does not guarantee a $50 maximum loss)
 - Stop-loss signal: 15%
 - Take-profit signal: 30%
-- Maximum quote-only preflight candidates per scan: 3
+- Maximum quote-only preflight candidates per scan: 5
 - Live execution: **disabled**
 
 ## Important execution status
