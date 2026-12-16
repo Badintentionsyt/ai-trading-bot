@@ -7,13 +7,23 @@ const { SwapV2PositionMonitor } = require("../swap-v2-position-monitor");
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-function setup({ quoteValue = "17000000", executeError } = {}) {
+function setup({ quoteValue = "17000000", executeError, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
   const state = { marks: [], pending: [], cleared: [], closed: [] };
-  const position = { mint: MINT, symbol: "TEST", costUsd: 20, tokenAmount: "1000000" };
+  const position = {
+    mint: MINT, symbol: "TEST", costUsd: 20, tokenAmount: "1000000", openedAt,
+    ...(timeExitReferenceValueUsd === undefined ? {} : { timeExitReferenceValueUsd }),
+    ...(timeExitReferenceAt === undefined ? {} : { timeExitReferenceAt })
+  };
   const riskManager = {
     async getPositions() { return [position]; },
-    async updateMark(mint, value) { state.marks.push({ mint, value }); },
+    async updateMark(mint, value, reference) {
+      state.marks.push({ mint, value });
+      if (reference) {
+        position.timeExitReferenceValueUsd = reference.valueUsd;
+        position.timeExitReferenceAt = reference.at;
+      }
+    },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
     async clearExitPending(mint, requestId) { state.cleared.push({ mint, requestId }); },
     async recordClose(value) { state.closed.push(value); }
@@ -88,4 +98,48 @@ test("automatically sells a position when the Swap V2 quote reaches the take-pro
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "TAKE_PROFIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const BASE_TIME = Date.parse("2026-12-15T00:00:00.000Z");
+
+test("sells after six hours when value stayed within the two-percent steady band", async () => {
+  const f = setup({
+    quoteValue: "20000000",
+    openedAt: new Date(BASE_TIME).toISOString(),
+    timeExitReferenceValueUsd: 20,
+    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + SIX_HOURS);
+  assert.equal(result.signal, "STEADY_TIME_EXIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.steadyDriftPercent, 0);
+});
+
+test("sells at twelve hours even when position is not steady", async () => {
+  const f = setup({
+    quoteValue: "22000000",
+    openedAt: new Date(BASE_TIME).toISOString(),
+    timeExitReferenceValueUsd: 20,
+    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + TWELVE_HOURS);
+  assert.equal(result.signal, "MAX_HOLD_TIME");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+test("resets the six-hour reference when movement exceeds two percent", async () => {
+  const f = setup({
+    quoteValue: "21000000",
+    openedAt: new Date(BASE_TIME).toISOString(),
+    timeExitReferenceValueUsd: 20,
+    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + SIX_HOURS);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(result.steadyDriftPercent, 5);
+  assert.equal(f.position.timeExitReferenceValueUsd, 21);
+  assert.equal(f.position.timeExitReferenceAt, new Date(BASE_TIME + SIX_HOURS).toISOString());
 });
