@@ -209,15 +209,18 @@ class RiskManager {
     });
   }
 
-  async releasePendingEntry({ intentId, reconciliationStatus }) {
+  async releasePendingEntry({ intentId, reconciliationStatus, orderId }) {
     return this.withLock(async () => {
-      if (reconciliationStatus !== "CONFIRMED_NO_ORDER") {
-        throw new Error("PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER");
+      if (!["CONFIRMED_NO_ORDER", "CONFIRMED_TERMINAL_REFUND"].includes(reconciliationStatus)) {
+        throw new Error("PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND");
       }
       const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
       if (index < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
-      if (this.state.pendingEntries[index].status === "SUBMITTED") {
-        throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_ORDER_RECONCILIATION");
+      const pending = this.state.pendingEntries[index];
+      if (["SUBMITTED", "SUBMISSION_UNKNOWN"].includes(pending.status) &&
+          (reconciliationStatus !== "CONFIRMED_TERMINAL_REFUND" ||
+           !orderId || pending.orderId !== orderId)) {
+        throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
       }
       const [removed] = this.state.pendingEntries.splice(index, 1);
       await this.save();
