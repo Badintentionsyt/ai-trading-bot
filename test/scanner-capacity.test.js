@@ -61,3 +61,19 @@ test("trending meta discovery keeps only unique Solana base-token addresses", ()
   assert.deepEqual(tokens.map(token => token.address), ["sol-1", "sol-2"]);
   assert.ok(tokens.every(token => token.source === "TRENDING_META:ai-agents"));
 });
+
+
+test("pair-search discovery keeps only unique Solana base tokens", () => {
+  const { extractSolanaSearchTokens } = require("../scanner");
+  const tokens = extractSolanaSearchTokens({
+    pairs: [
+      { chainId: "solana", baseToken: { address: "mint-a" } },
+      { chainId: "ethereum", baseToken: { address: "mint-eth" } },
+      { chainId: "solana", baseToken: { address: "mint-a" } },
+      { chainId: "solana", baseToken: { address: "mint-b" } }
+    ]
+  }, "pump");
+
+  assert.deepEqual(tokens.map(token => token.address), ["mint-a", "mint-b"]);
+  assert.ok(tokens.every(token => token.source === "PAIR_SEARCH:pump"));
+});
