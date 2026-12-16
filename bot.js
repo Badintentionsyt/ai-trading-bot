@@ -24,6 +24,9 @@ const CONFIG = Object.freeze({
   maxDailyLossUSD: 50,
   minLiquidity: 10000,
   minVolume24h: 10_000_000,
+  minQualifiedVolume24h: 2_000_000,
+  minQualifiedLiquidity: 50_000,
+  minQualifiedTransactions24h: 250,
   minTransactions24h: 50,
   autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
   autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
@@ -44,6 +47,9 @@ function validateConfig() {
   if (
     CONFIG.minLiquidity !== SCANNER_SETTINGS.minLiquidity ||
     CONFIG.minVolume24h !== SCANNER_SETTINGS.minVolume24h ||
+    CONFIG.minQualifiedVolume24h !== SCANNER_SETTINGS.minQualifiedVolume24h ||
+    CONFIG.minQualifiedLiquidity !== SCANNER_SETTINGS.minQualifiedLiquidity ||
+    CONFIG.minQualifiedTransactions24h !== SCANNER_SETTINGS.minQualifiedTransactions24h ||
     CONFIG.minTransactions24h !== SCANNER_SETTINGS.minTransactions24h
   ) {
     throw new Error("Bot and scanner eligibility thresholds do not match.");
@@ -85,7 +91,11 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     if (!token || token.eligible !== true || !token.address) {
       rejected.push({
         symbol: token?.symbol || "UNKNOWN",
-        reason: (token?.rejectionReasons || ["SCANNER_REJECTED"]).join(", ")
+        reason: (token?.rejectionReasons || ["SCANNER_REJECTED"]).join(", "),
+        volumeTier: token?.volumeTier || "UNKNOWN",
+        volume24h: Number(token?.volume24h) || 0,
+        liquidity: Number(token?.liquidity) || 0,
+        transactions24h: Number(token?.transactions24h) || 0
       });
       continue;
     }
@@ -159,6 +169,21 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       approved: scan.approved.length,
       rejected: scan.rejected.length,
       scanned: scan.approved.length + scan.rejected.length,
+      approvedByTier: scan.tierCounts || {
+        premium: scan.approved.filter(token => token.volumeTier === "PREMIUM").length,
+        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length
+      },
+      qualifiedTierRules: {
+        minVolume24h: SCANNER_SETTINGS.minQualifiedVolume24h,
+        maxVolume24hExclusive: SCANNER_SETTINGS.minVolume24h,
+        minLiquidity: SCANNER_SETTINGS.minQualifiedLiquidity,
+        minTransactions24h: SCANNER_SETTINGS.minQualifiedTransactions24h,
+        minBuyRatio24h: SCANNER_SETTINGS.minQualifiedBuyRatio24h,
+        minOneHourTransactions: SCANNER_SETTINGS.minQualifiedOneHourTransactions,
+        minOneHourBuyRatio: SCANNER_SETTINGS.minQualifiedOneHourBuyRatio,
+        minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
+        minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
+      },
       intelligence: scan.intelligence || null,
       discoveryCoverage: scan.discoveryCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
