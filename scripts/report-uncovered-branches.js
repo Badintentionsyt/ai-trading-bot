@@ -11,7 +11,7 @@ const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
 let totalMissed = 0;
 
 for (const [file, coverage] of Object.entries(report)) {
-  if (!/(^|\\/)bot\\.js$|(^|\\/)scanner\\.js$/.test(file)) continue;
+  if (!/(^|\/)bot\.js$|(^|\/)scanner\.js$/.test(file)) continue;
 
   const missed = [];
   for (const [branchId, counts] of Object.entries(coverage.b ?? {})) {
@@ -35,10 +35,10 @@ for (const [file, coverage] of Object.entries(report)) {
 
   missed.sort((a, b) => (a.line === "?" ? Infinity : a.line) - (b.line === "?" ? Infinity : b.line) || a.column - b.column);
   totalMissed += missed.length;
-  process.stdout.write("\\n" + file + ": " + missed.length + " uncovered branch arm(s)\\n");
+  process.stdout.write("\n" + file + ": " + missed.length + " uncovered branch arm(s)\n");
   for (const item of missed) {
-    process.stdout.write("  line " + item.line + ", column " + item.column + " (" + item.type + ", arm " + item.arm + ")\\n");
+    process.stdout.write("  line " + item.line + ", column " + item.column + " (" + item.type + ", arm " + item.arm + ")\n");
   }
 }
 
-process.stdout.write("\\nTotal uncovered bot/scanner branch arms: " + totalMissed + "\\n");
+process.stdout.write("\nTotal uncovered bot/scanner branch arms: " + totalMissed + "\n");
