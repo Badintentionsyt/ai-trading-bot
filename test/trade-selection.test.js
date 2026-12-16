@@ -205,3 +205,19 @@ test("candidate ranking rejects malformed collection and limit inputs", () => {
   assert.throws(() => rankEligibleCandidates(null), /CANDIDATE_RANKING_INPUT_INVALID/);
   assert.throws(() => rankEligibleCandidates([candidate()], 0), /CANDIDATE_RANKING_INPUT_INVALID/);
 });
+
+
+test("Jupiter organic score breaks otherwise equal candidate scores without changing eligibility", () => {
+  const organic = candidate({
+    address: "mint-organic",
+    jupiterOrganicScore: 92
+  });
+  const unknown = candidate({
+    address: "mint-unknown",
+    jupiterOrganicScore: null
+  });
+  const ranked = rankEligibleCandidates([unknown, organic], 2);
+  assert.deepEqual(ranked.map(token => token.address), ["mint-organic", "mint-unknown"]);
+  assert.equal(ranked.every(token => token.eligible === true), true);
+  assert.equal(ranked[0].score, ranked[1].score);
+});
