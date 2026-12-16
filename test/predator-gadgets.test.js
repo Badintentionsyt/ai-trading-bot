@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { scoreCandidate } = require("../trade-selection");
 const {
   evaluateMarketRadar, evaluateWalletIntelligence,
   evaluateLiquidityTrap, evaluateEmergencyShield
