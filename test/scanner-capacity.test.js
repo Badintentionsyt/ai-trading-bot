@@ -643,6 +643,25 @@ test("full scanner integrates discovery, market data, pair selection, eligibilit
     assert.ok(result.discoveryDiagnostics.some(item => item.source === "LATEST_PROFILES" && item.status === "OK"));
     assert.equal(result.marketDataCoverage.complete, true);
     assert.deepEqual(result.nearMisses, []);
+
+    global.fetch = async url => {
+      let payload = [];
+      if (url.includes("/token-profiles/latest/v1")) {
+        payload = [{ chainId: "solana", tokenAddress: mint }];
+      } else if (url.includes("/latest/dex/search")) {
+        payload = { pairs: [] };
+      } else if (url.includes("/metas/trending/v1")) {
+        payload = [];
+      } else if (url.includes("/tokens/v1/solana/")) {
+        payload = [];
+      }
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => payload };
+    };
+    const missingPair = await scanTokens();
+    assert.equal(missingPair.length, 1);
+    assert.equal(missingPair[0].eligible, false);
+    assert.deepEqual(missingPair[0].rejectionReasons, ["NO_VALID_SOLANA_PAIR"]);
+    assert.equal(missingPair.marketDataCoverage.complete, true);
   } finally {
     global.fetch = oldFetch;
     global.setTimeout = oldSetTimeout;
