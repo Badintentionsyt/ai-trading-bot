@@ -162,3 +162,33 @@ test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level Ru
   await dangerChecker.checkMints([MINT_B]);
   await assert.rejects(dangerChecker.checkMint(MINT_B), /RUGCHECK_DANGER_RISK_FLAGGED/);
 });
+
+
+test("fails closed when RugCheck omits explicit authority or extension fields", async () => {
+  const base = {
+    mint: MINT_B,
+    tokenProgram: TOKEN_2022,
+    token: { freezeAuthority: null, decimals: 6, isInitialized: true },
+    token_extensions: {},
+    risks: [],
+    topHolders: [{ pct: 10 }],
+    score_normalised: 20
+  };
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
+      : response(base),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await checker.checkMints([MINT_B]);
+  await assert.rejects(checker.checkMint(MINT_B), /RUGCHECK_TOKEN_AUTHORITY_OR_MINT_STATE_UNSAFE/);
+
+  const missingExtensions = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
+      : response({ ...base, token: { ...base.token, mintAuthority: null }, token_extensions: undefined })
+  });
+  await missingExtensions.checkMints([MINT_B]);
+  await assert.rejects(missingExtensions.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_MISSING/);
+});
