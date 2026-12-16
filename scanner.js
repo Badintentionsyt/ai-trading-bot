@@ -3,6 +3,7 @@
 
 const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./trade-selection");
 const bs58 = require("bs58");
+const { MarketMemory } = require("./market-memory");
 
 /*
 =========================================================
@@ -1301,7 +1302,7 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
   return empty;
 }
 
-async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs } = {}) {
+async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs, marketMemory = new MarketMemory() } = {}) {
   console.log("\n========================================");
   console.log("          PREDATOR X 10.0");
   console.log("       SOLANA MARKET SCANNER");
@@ -1434,6 +1435,13 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     candidates.push(token);
   }
 
+  // Persist bounded cross-scan observations. This adds acceleration context
+  // without skipping live market-data refreshes or changing eligibility gates.
+  if (!marketMemory || typeof marketMemory.observe !== "function") {
+    throw new Error("MARKET_MEMORY_STORE_REQUIRED");
+  }
+  const memoryDiagnostics = await marketMemory.observe(candidates);
+
   // Advance the strongest risk-adjusted candidates, not simply the largest
   // raw-volume pairs. Eligibility gates remain unchanged.
   const rankedEligible = rankEligibleCandidates(
@@ -1510,6 +1518,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   Object.defineProperty(candidates, "discoveryDiagnostics", {
     value: discovered.discoveryDiagnostics || [], enumerable: false
   });
+  Object.defineProperty(candidates, "memoryDiagnostics", {
+    value: memoryDiagnostics, enumerable: false
+  });
   const marketDataCoverage = malformedMarketPairCount > 0
     ? {
         ...(pairs.marketDataCoverage || {}),
@@ -1565,5 +1576,6 @@ module.exports = {
   classifyToken,
   buildNearMissReport,
   selectBestPair,
-  SETTINGS
+  SETTINGS,
+  MarketMemory
 };

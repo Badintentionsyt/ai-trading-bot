@@ -34,6 +34,13 @@ function scoreCandidate(token) {
     turnover >= 0.25 && turnover <= 12 ? 5 :
     turnover > 12 && turnover <= 20 ? 2 : 0;
   const pairQualityScore = clamp(n(token.pairQuality) / 100, 0, 1) * 8;
+  const acceleration = token.marketAcceleration || {};
+  const volumeAccelerationScore = acceleration.volumeGrowthPercent === null || acceleration.volumeGrowthPercent === undefined
+    ? 0 : clamp(n(acceleration.volumeGrowthPercent) / 50, -1, 1) * 4;
+  const transactionAccelerationScore = acceleration.transactionGrowthPercent === null || acceleration.transactionGrowthPercent === undefined
+    ? 0 : clamp(n(acceleration.transactionGrowthPercent) / 50, -1, 1) * 4;
+  const liquidityAccelerationScore = acceleration.liquidityGrowthPercent === null || acceleration.liquidityGrowthPercent === undefined
+    ? 0 : clamp(n(acceleration.liquidityGrowthPercent) / 25, -1, 1) * 4;
 
   const downsidePenalty = (m5 < -5 ? 7 : 0) + (h1 < -12 ? 7 : 0) +
     (h6 < -20 ? 4 : 0);
@@ -58,6 +65,9 @@ function scoreCandidate(token) {
     trendAlignment: trendAlignmentScore,
     turnoverQuality: turnoverScore,
     pairQuality: pairQualityScore,
+    volumeAcceleration: volumeAccelerationScore,
+    transactionAcceleration: transactionAccelerationScore,
+    liquidityAcceleration: liquidityAccelerationScore,
     downsidePenalty,
     chasePenalty,
     sellPressurePenalty,
@@ -66,7 +76,8 @@ function scoreCandidate(token) {
   };
   const positive = liquidityScore + volumeScore + activityScore + dailyPressureScore +
     hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
-    hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore;
+    hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore +
+    volumeAccelerationScore + transactionAccelerationScore + liquidityAccelerationScore;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
     turnoverPenalty + trendConflictPenalty;
   return { ...components, volumeQualityPenalty: turnoverPenalty, intradaySellPressurePenalty: sellPressurePenalty, total: Math.round(clamp(positive - penalties, 0, 100)) };
