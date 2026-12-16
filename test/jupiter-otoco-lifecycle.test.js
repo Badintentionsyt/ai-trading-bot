@@ -253,3 +253,75 @@ test("requires complete history before reconciling exits", async () => {
     riskManager: risk
   }), /COMPLETE_TRIGGER_HISTORY_REQUIRED/);
 });
+
+
+test("recovers an unknown submission only from one unique matching order created near its reservation", async () => {
+  const createdAt = new Date().toISOString();
+  const pending = [{
+    intentId: "unknown-1",
+    mint,
+    symbol: "TEST",
+    costUsd: 20,
+    status: "SUBMISSION_UNKNOWN",
+    createdAt
+  }];
+  const attached = [];
+  const opened = [];
+  const riskManager = {
+    async getPendingEntries() { return pending.map(item => ({ ...item })); },
+    async attachPendingEntryOrderId(intentId, orderId) {
+      attached.push({ intentId, orderId });
+      pending[0].status = "SUBMITTED";
+      pending[0].orderId = orderId;
+    },
+    async recordOpen(position) { opened.push(position); }
+  };
+  const order = parent({
+    createdAt: Date.parse(createdAt) + 1000,
+    initialInputAmount: "20000000"
+  });
+  const result = await reconcileSubmittedOtocoEntries({
+    history: { complete: true, orders: [order] },
+    walletAddress: wallet,
+    riskManager
+  });
+  assert.equal(attached[0].orderId, "order-1");
+  assert.equal(result.results[0].status, "POSITION_RECORDED");
+  assert.equal(opened.length, 1);
+});
+
+test("releases a submitted pending reservation only after an expired order has a successful USDC refund event", async () => {
+  const pending = [{
+    intentId: "expired-1",
+    mint,
+    costUsd: 20,
+    status: "SUBMITTED",
+    orderId: "order-1",
+    createdAt: new Date().toISOString()
+  }];
+  const released = [];
+  const riskManager = {
+    async getPendingEntries() { return pending.map(item => ({ ...item })); },
+    async releasePendingEntry(args) { released.push(args); }
+  };
+  const expired = parent({
+    orderState: "expired",
+    events: [{
+      type: "withdrawal",
+      state: "success",
+      mint: USDC_MINT,
+      amount: "20000000"
+    }]
+  });
+  const result = await reconcileSubmittedOtocoEntries({
+    history: { complete: true, orders: [expired] },
+    walletAddress: wallet,
+    riskManager
+  });
+  assert.equal(result.results[0].status, "RESERVATION_RELEASED_AFTER_CONFIRMED_REFUND");
+  assert.deepEqual(released[0], {
+    intentId: "expired-1",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-1"
+  });
+});
