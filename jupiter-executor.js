@@ -23,7 +23,7 @@ function requireString(value, name) {
 
 function validateAmount(amount) {
   const value = String(amount);
-  if (!/^\\d+$/.test(value) || BigInt(value) <= 0n) {
+  if (!/^\d+$/.test(value) || BigInt(value) <= 0n) {
     throw new Error("Amount must be a positive integer in the token's smallest unit.");
   }
   return value;
@@ -64,7 +64,7 @@ class JupiterExecutor {
   } = {}) {
     this.apiKey = apiKey || "";
     this.fetchImpl = fetchImpl;
-    this.baseUrl = baseUrl.replace(/\\/$/, "");
+    this.baseUrl = baseUrl.replace(/\/+$/, "");
     if (typeof this.fetchImpl !== "function") {
       throw new Error("A fetch implementation is required.");
     }
@@ -117,7 +117,7 @@ class JupiterExecutor {
     if (!order.requestId || String(order.inAmount) !== rawAmount) {
       throw new Error("Jupiter order is missing requestId or does not match the requested input amount.");
     }
-    if (!/^\\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
+    if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
     }
 
