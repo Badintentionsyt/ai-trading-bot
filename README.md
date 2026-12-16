@@ -4,7 +4,9 @@ Solana token discovery and trading-system development project.
 
 ## Current capabilities
 
-- Discovers and market-scans up to 250 unique Solana token addresses per run from DexScreener sources.
+- Discovers a broad pool of up to 250 unique Solana token addresses per run from DexScreener sources.
+- Requires at least $10 million in 24-hour volume on the selected Solana pair, while separately enforcing the existing $10,000 minimum liquidity floor.
+- Ranks qualified candidates by 24-hour pair volume and advances no more than the top 50 to downstream risk and quote checks; this is a candidate cap, not a promise of 50 trades.
 - Scores market pairs using liquidity, volume, transactions, and price movement.
 - Rejects candidates that fail configured scanner thresholds.
 - Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
