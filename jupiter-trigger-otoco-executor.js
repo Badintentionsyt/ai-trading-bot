@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const { VersionedTransaction } = require("@solana/web3.js");
+const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
 
 const LIVE_CONFIRMATION = "I_APPROVE_THIS_EXACT_PREDATOR_X_OTOCO_ORDER";
 const ALLOWED_DEPOSIT_PROGRAMS = new Set([
@@ -32,9 +33,13 @@ function validatePlan(plan, walletAddress) {
       plan.order.orderType !== "otoco") {
     throw new Error("OTOCO_ORDER_TYPE_MISMATCH");
   }
-  if (plan.deposit.inputMint !== plan.order.inputMint ||
+  if (plan.deposit.inputMint !== USDC_MINT ||
       plan.deposit.outputMint !== plan.order.outputMint ||
+      plan.deposit.inputMint !== plan.order.inputMint ||
       plan.deposit.amount !== plan.order.inputAmount ||
+      !/^\\d+$/.test(String(plan.deposit.amount)) ||
+      BigInt(plan.deposit.amount) < 10_000_000n ||
+      BigInt(plan.deposit.amount) > BigInt(MAX_TRADE_USD) * 1_000_000n ||
       plan.order.triggerMint !== plan.order.outputMint ||
       plan.order.triggerCondition !== "below") {
     throw new Error("OTOCO_PLAN_FIELDS_MISMATCH");
@@ -96,6 +101,9 @@ class JupiterTriggerOtocoExecutor {
         typeof client.walletAddress !== "string") {
       throw new Error("JUPITER_TRIGGER_AUTHENTICATED_CLIENT_REQUIRED");
     }
+    if (!client.wallet.publicKey || client.wallet.publicKey.toBase58() !== client.walletAddress) {
+      throw new Error("JUPITER_TRIGGER_WALLET_IDENTITY_MISMATCH");
+    }
     this.client = client;
     this.env = env;
   }
@@ -132,18 +140,37 @@ class JupiterTriggerOtocoExecutor {
 
     // This POST submits the signed deposit and creates the OTOCO order.
     // Never retry automatically: a timeout can leave the submission outcome unknown.
-    const created = await this.client.request("/orders/price", {
-      method: "POST",
-      body: {
-        ...plan.order,
+    let created;
+    try {
+      created = await this.client.request("/orders/price", {
+        method: "POST",
+        body: {
+          ...plan.order,
+          depositRequestId: deposit.requestId,
+          depositSignedTx
+        }
+      });
+    } catch (error) {
+      return {
+        status: "SUBMISSION_UNKNOWN",
         depositRequestId: deposit.requestId,
-        depositSignedTx
-      }
-    });
+        planHash: expectedHash,
+        reason: String(error.message || "OTOCO_CREATE_REQUEST_FAILED").slice(0, 180),
+        warning: "The signed create request may have reached Jupiter. Do not retry; reconcile order history and the deposit signature first."
+      };
+    }
     if (!created || typeof created.id !== "string" || !created.id ||
         typeof created.txSignature !== "string" || !created.txSignature ||
         created.depositConfirmed !== true) {
-      throw new Error("OTOCO_SUBMISSION_OUTCOME_REQUIRES_RECONCILIATION");
+      return {
+        status: "SUBMISSION_UNKNOWN",
+        orderId: typeof created?.id === "string" ? created.id : null,
+        depositSignature: typeof created?.txSignature === "string" ? created.txSignature : null,
+        depositRequestId: deposit.requestId,
+        depositConfirmed: created?.depositConfirmed === true,
+        planHash: expectedHash,
+        warning: "Jupiter did not confirm the complete order response. Do not retry; reconcile order history and the deposit signature first."
+      };
     }
     return {
       status: "SUBMITTED",
