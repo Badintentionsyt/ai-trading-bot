@@ -802,9 +802,11 @@ async function crossCheckJupiterPrices(candidates, {
   fetcher = fetchJSON
 } = {}) {
   if (!Array.isArray(candidates)) throw new Error("JUPITER_PRICE_CROSSCHECK_CANDIDATES_INVALID");
+  const limit = Number.isSafeInteger(SETTINGS.jupiterPriceCrossCheckLimit)
+    ? Math.max(0, Math.min(50, SETTINGS.jupiterPriceCrossCheckLimit)) : 0;
   const targets = candidates
     .filter(token => token && token.eligible === true && isValidSolanaAddress(token.address))
-    .slice(0, SETTINGS.jupiterPriceCrossCheckLimit);
+    .slice(0, limit);
   if (!targets.length) {
     return { status: "SKIPPED_NO_ELIGIBLE_CANDIDATES", provider: "JUPITER_PRICE_V3",
       requested: 0, matched: 0, divergent: 0, severeDivergence: 0, results: [] };
@@ -830,7 +832,7 @@ async function crossCheckJupiterPrices(candidates, {
   const results = [];
   for (const token of targets) {
     const reference = payload[token.address];
-    const localPrice = number(token.priceUsd, NaN);
+    const localPrice = number(token.priceUsd ?? token.price, NaN);
     const referencePrice = number(reference?.usdPrice, NaN);
     if (!Number.isFinite(localPrice) || localPrice <= 0 ||
         !Number.isFinite(referencePrice) || referencePrice <= 0) {
