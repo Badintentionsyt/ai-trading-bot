@@ -112,6 +112,16 @@ test("ranking confidence ramps from twenty to sixty new closes and never changes
   assert.ok(Math.abs(ranked[0].brainBonus) <= 10);
 });
 
+test("learning-state saves isolate concurrent temporary files and preserve a complete private model", async t => {
+  const { brain, file } = await tempBrain(t);
+  await Promise.all(Array.from({ length: 12 }, () => brain.save()));
+  const saved = JSON.parse(await fs.readFile(file, "utf8"));
+  assert.equal(saved.version, brain.state.version);
+  assert.deepEqual(saved, brain.state);
+  assert.deepEqual(await fs.readdir(path.dirname(file)), ["learning.json"]);
+  assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+});
+
 test("failed learning persistence rolls back all in-memory model mutations", async t => {
   const { brain, file } = await tempBrain(t);
   const before = structuredClone(brain.state);

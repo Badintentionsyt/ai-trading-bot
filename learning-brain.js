@@ -1,5 +1,6 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
@@ -196,9 +197,19 @@ class PredatorBrain {
   }
 
   async save() {
-    const temporary = this.filePath + ".tmp";
-    await fs.writeFile(temporary, JSON.stringify(this.state, null, 2), { mode: 0o600 });
-    await fs.rename(temporary, this.filePath);
+    // Concurrent bot runs must never share the same temporary model file.
+    // Exclusive creation plus atomic rename prevents partial/colliding writes.
+    const temporary = `${this.filePath}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(temporary, JSON.stringify(this.state, null, 2), {
+        flag: "wx",
+        mode: 0o600
+      });
+      await fs.rename(temporary, this.filePath);
+    } catch (error) {
+      await fs.rm(temporary, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 
   predict(features) {
