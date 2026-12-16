@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { CONFIG, validateConfig, runScanner, startBot } = require("../bot");
+const { CONFIG, validateConfig, runScanner, buildRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
 function fakeRiskManager({ rejectMint } = {}) {
@@ -282,4 +282,37 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
   });
   assert.deepEqual(report.scan.discoveryDiagnostics, discoveryDiagnostics);
   assert.deepEqual(report.scan.marketDataCoverage, marketDataCoverage);
+});
+
+
+test("run report surfaces discovery and market-data quality failures explicitly", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      discoveryDiagnostics: [
+        { source: "DEX_LATEST", status: "FAILED", count: 0, error: "HTTP 503" },
+        { source: "JUPITER_RECENT", status: "SKIPPED_NO_API_KEY", count: 0, error: null },
+        { source: "TRENDING_META", status: "PARTIAL", count: 4, error: "1 meta detail request failed" }
+      ],
+      marketDataCoverage: {
+        requestedTokens: 100,
+        totalBatches: 4,
+        completedBatches: 3,
+        failedBatchCount: 1,
+        complete: false
+      }
+    },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {}
+  });
+  assert.deepEqual(report.dataQuality, {
+    discoverySourcesReported: 3,
+    failedDiscoverySources: 1,
+    partialDiscoverySources: 1,
+    skippedDiscoverySources: 1,
+    marketDataComplete: false,
+    marketDataFailedBatches: 1
+  });
 });
