@@ -1,0 +1,30 @@
+name: DMR Entry Reconciliation
+'on':
+  workflow_dispatch:
+    inputs:
+      signature:
+        description: "Recorded DMR entry transaction signature (leave blank to use the ledger signature)"
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Trace DMR entry and current wallet balances (read-only)
+        env:
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+          DMR_ENTRY_SIGNATURE: ${{ inputs.signature }}
+        run: node scripts/reconcile-dmr-entry.js
