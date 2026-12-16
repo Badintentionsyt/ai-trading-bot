@@ -1,6 +1,7 @@
 "use strict";
 
 const { PublicKey } = require("@solana/web3.js");
+const { MintSafetyChecker, TOKEN_PROGRAM_ID } = require("./mint-safety");
 
 const BASE_URL = "https://api.jup.ag/tokens/v2";
 const RUGCHECK_BASE_URL = "https://api.rugcheck.xyz/v1/tokens";
@@ -28,7 +29,8 @@ class JupiterTokenSafetyChecker {
     timeoutMs = 10000,
     rugCheckMinIntervalMs = 450,
     waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
-    now = () => Date.now()
+    now = () => Date.now(),
+    mintSafetyChecker = null
   } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("TOKEN_API_FETCH_UNAVAILABLE");
     if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
@@ -46,6 +48,7 @@ class JupiterTokenSafetyChecker {
     this.rugCheckMinIntervalMs = rugCheckMinIntervalMs;
     this.waitImpl = waitImpl;
     this.now = now;
+    this.mintSafetyChecker = mintSafetyChecker || new MintSafetyChecker({ fetchImpl });
     this.lastRugCheckAt = null;
     this.rugCheckQueue = Promise.resolve();
     this.cache = new Map();
@@ -114,17 +117,20 @@ class JupiterTokenSafetyChecker {
     }
   }
 
-  validateJupiterAudit(token) {
+  validateJupiterAudit(token, { allowAuthorityFallback = false } = {}) {
     if (!Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 18) {
       throw new Error("TOKEN_DECIMALS_INVALID");
     }
     const audit = token.audit;
     if (!audit || typeof audit !== "object") throw new Error("TOKEN_AUDIT_DATA_MISSING");
     if (audit.isSus === true) throw new Error("JUPITER_FLAGGED_SUSPICIOUS");
-    if (audit.mintAuthorityDisabled !== true) {
+    // Direct validation remains strict. SPL screening may defer an explicit
+    // provider authority flag to independent RPC verification, which preserves
+    // the RPC's specific active-authority rejection reason.
+    if (!allowAuthorityFallback && audit.mintAuthorityDisabled === false) {
       throw new Error("MINT_AUTHORITY_NOT_CONFIRMED_DISABLED");
     }
-    if (audit.freezeAuthorityDisabled !== true) {
+    if (!allowAuthorityFallback && audit.freezeAuthorityDisabled === false) {
       throw new Error("FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED");
     }
     if (!Number.isFinite(audit.topHoldersPercentage) ||
@@ -134,13 +140,46 @@ class JupiterTokenSafetyChecker {
     return audit;
   }
 
+  async verifySplMintAuthorities(token, audit) {
+    if (audit.mintAuthorityDisabled === true && audit.freezeAuthorityDisabled === true) {
+      return Object.freeze({ mintAuthorityDisabled: true, freezeAuthorityDisabled: true, source: "JUPITER_AUDIT" });
+    }
+    const onChain = await this.mintSafetyChecker.checkMint(token.id);
+    if (onChain.tokenProgram !== TOKEN_PROGRAM_ID || onChain.decimals !== token.decimals ||
+        onChain.mintAuthority !== null || onChain.freezeAuthority !== null) {
+      throw new Error("ONCHAIN_MINT_AUTHORITY_VERIFICATION_FAILED");
+    }
+    // A provider's explicit active-authority flag remains a hard rejection,
+    // even if a later RPC snapshot appears revoked. Preserve specific RPC
+    // rejection errors when the independent check itself detects the authority.
+    if (audit.mintAuthorityDisabled === false) {
+      throw new Error("MINT_AUTHORITY_NOT_REVOKED");
+    }
+    if (audit.freezeAuthorityDisabled === false) {
+      throw new Error("FREEZE_AUTHORITY_NOT_REVOKED");
+    }
+    return Object.freeze({ mintAuthorityDisabled: true, freezeAuthorityDisabled: true, source: "SOLANA_ONCHAIN_RPC" });
+  }
+
+  validateRugCheckSummaryIdentity(summary, expectedMint, expectedProgram) {
+    // The documented summary payload omits mint; its request URL is scoped to
+    // the requested mint. If identity is supplied, verify it strictly.
+    if (Object.prototype.hasOwnProperty.call(summary, "mint") && summary.mint !== expectedMint) {
+      throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
+    }
+    if (summary.tokenProgram != null && summary.tokenProgram !== expectedProgram) {
+      throw new Error("RUGCHECK_SUMMARY_TOKEN_PROGRAM_MISMATCH");
+    }
+  }
+
   async validateSplAudit(token) {
     try {
-      const audit = this.validateJupiterAudit(token);
+      const audit = this.validateJupiterAudit(token, { allowAuthorityFallback: true });
+      const mintAuthorityAudit = await this.verifySplMintAuthorities(token, audit);
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
       const liquidity = await this.fetchRugCheckSummary(token.id);
-      if (liquidity.mint !== token.id) throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
+      this.validateRugCheckSummaryIdentity(liquidity, token.id, token.tokenProgram);
       const lpLockedPct = this.validateLiquidityLock(liquidity);
       this.validateReportRisks(report, liquidity);
       const holderRisk = this.analyzeHolderRisk(report);
@@ -150,8 +189,9 @@ class JupiterTokenSafetyChecker {
         safeForPreflight: true,
         tokenProgram: token.tokenProgram,
         decimals: token.decimals,
-        mintAuthorityDisabled: true,
-        freezeAuthorityDisabled: true,
+        mintAuthorityDisabled: mintAuthorityAudit.mintAuthorityDisabled,
+        freezeAuthorityDisabled: mintAuthorityAudit.freezeAuthorityDisabled,
+        mintAuthorityVerification: mintAuthorityAudit.source,
         topHoldersPercentage: audit.topHoldersPercentage,
         rugCheckTopTenPercentage: holderRisk.topTenPercentage,
         largestOwnerPercentage: holderRisk.largestOwnerPercentage,
@@ -316,7 +356,7 @@ class JupiterTokenSafetyChecker {
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
       const liquidity = await this.fetchRugCheckSummary(token.id);
-      if (liquidity.mint !== token.id) throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
+      this.validateRugCheckSummaryIdentity(liquidity, token.id, token.tokenProgram);
       const lpLockedPct = this.validateLiquidityLock(liquidity);
       if (![TOKEN_2022_PROGRAM_ID, "Token-2022"].includes(report.tokenProgram)) {
         throw new Error("RUGCHECK_TOKEN_PROGRAM_MISMATCH");
