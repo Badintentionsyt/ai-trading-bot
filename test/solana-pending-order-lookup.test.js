@@ -147,3 +147,36 @@ test("covers ambiguous finalized balance shapes and spend limits without releasi
   const invalidMint = lookupFor(tx([], []));
   assert.deepEqual(await invalidMint({ ...entry, mint: "not-a-mint" }), { status: "UNRESOLVED" });
 });
+
+
+test("rejects matching balance rows with missing or out-of-range raw token metadata", () => {
+  for (const uiTokenAmount of [
+    {},
+    { amount: 1, decimals: 9 },
+    { amount: "1", decimals: -1 },
+    { amount: "1", decimals: 19 },
+    { amount: "", decimals: 9 }
+  ]) {
+    assert.throws(() => sumOwnedMintBalances([
+      { mint: tokenMint, owner: wallet, uiTokenAmount }
+    ], tokenMint, wallet), /BALANCE_INVALID/);
+  }
+});
+
+test("keeps empty signature status collections and absent transaction metadata unresolved", async () => {
+  const emptyStatuses = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [] }; },
+      async getTransaction() { throw new Error("must not fetch transaction"); }
+    }
+  });
+  assert.deepEqual(await emptyStatuses(entry), { status: "NOT_FOUND" });
+
+  const missingMeta = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return {}; }
+    }
+  });
+  assert.deepEqual(await missingMeta(entry), { status: "UNRESOLVED" });
+});

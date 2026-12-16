@@ -1231,3 +1231,42 @@ test("fetchJSON treats an invalid retry-after date as a bounded nonnegative dela
     });
   });
 });
+
+
+test("fetchJSON handles successful responses without optional headers and terminal 4xx responses", async () => {
+  await withSettings({ retryAttempts: 3, retryDelayMs: 0 }, async () => {
+    let calls = 0;
+    await withFetch(async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }, async () => {
+      assert.deepEqual(await fetchJSON("https://unit.test/no-headers"), { ok: true });
+      assert.equal(calls, 1);
+    });
+
+    await withFetch(async () => {
+      calls++;
+      return { ok: false, status: 404, headers: { get: () => null } };
+    }, async () => {
+      await assert.rejects(fetchJSON("https://unit.test/not-found"), /HTTP 404/);
+    });
+    assert.equal(calls, 2);
+  });
+});
+
+test("discovery coverage and balanced selection retain explicit empty-source diagnostics", () => {
+  const emptySource = tagDiscoveryFeed([], "EMPTY_PROVIDER", "FAILED", "offline");
+  const coverage = buildDiscoveryCoverage([emptySource, null], 2);
+  assert.equal(coverage.rawEntries, 0);
+  assert.equal(coverage.uniqueBeforeCap, 0);
+  assert.equal(coverage.shortfall, 2);
+  assert.equal(coverage.capReached, false);
+  assert.equal(coverage.sources[0].source, "EMPTY_PROVIDER");
+
+  const selected = selectBalancedAddresses([emptySource, null], 2);
+  assert.deepEqual(selected, []);
+  assert.deepEqual(selected.sourceCounts, [
+    { source: "EMPTY_PROVIDER", selectedCount: 0 },
+    { source: "DISCOVERY_QUEUE_2", selectedCount: 0 }
+  ]);
+});

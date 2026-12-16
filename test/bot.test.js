@@ -1426,3 +1426,41 @@ test("run report activates each independent readiness blocker and computes the f
   assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, 1);
   assert.equal(report.safety.transactionsSubmitted, true);
 });
+
+
+test("run report takes the ready path when every entry-readiness prerequisite is clean", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: 0,
+        eligibleBeforePortfolioRisk: 0,
+        rejectedByScanner: 0,
+        invalidMarketMetricCandidates: 0
+      },
+      marketDataCoverage: { complete: true, failedBatchCount: 0 },
+      marketRegime: { status: "NORMAL", entryAllowed: true, gateApplied: false },
+      discoveryDiagnostics: []
+    },
+    preflight: { checked: 0, skipped: 0, results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    liveExecution: { submitted: 0, results: [] },
+    pendingReconciliation: { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
+    state: {
+      tradingHalted: false,
+      staleMarkCount: 0,
+      pendingEntriesRequiringReconciliation: 0,
+      stalePendingEntryCount: 0,
+      oldestPendingEntryAgeSeconds: 0,
+      recentClosedTrades: []
+    }
+  });
+
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.deepEqual(report.readiness.blockers, []);
+  assert.equal(report.pipelineFunnel.riskRejected, 0);
+  assert.equal(report.pipelineFunnel.positionChecks, 0);
+  assert.equal(report.safety.transactionsSubmitted, false);
+  assert.equal(report.performance.recentClosedTradeWinRate, null);
+});

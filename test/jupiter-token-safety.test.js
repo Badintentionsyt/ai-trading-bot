@@ -635,3 +635,41 @@ test("Token API omits an absent API key and preserves explicit unsupported-progr
   assert.equal(result[MINT_A].safeForPreflight, false);
   assert.equal(result[MINT_A].rejectionReason, "UNSUPPORTED_TOKEN_PROGRAM");
 });
+
+
+test("token safety validates rate-limit configuration and skips waits when the interval has elapsed", async () => {
+  for (const options of [
+    { rugCheckMinIntervalMs: -1 },
+    { rugCheckMinIntervalMs: 0, waitImpl: null },
+    { rugCheckMinIntervalMs: 0, now: null }
+  ]) {
+    assert.throws(() => new JupiterTokenSafetyChecker({
+      fetchImpl: async () => response({}),
+      ...options
+    }), /RATE_LIMIT_SETTINGS_INVALID/);
+  }
+
+  const waits = [];
+  let clock = 1000;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response({ mint: MINT_A }),
+    rugCheckMinIntervalMs: 450,
+    now: () => clock,
+    waitImpl: async ms => { waits.push(ms); }
+  });
+  await checker.fetchRugCheckReport(MINT_A);
+  clock = 2000;
+  await checker.fetchRugCheckSummary(MINT_A);
+  assert.deepEqual(waits, []);
+  assert.equal(checker.lastRugCheckAt, 2000);
+});
+
+test("liquidity lock accepts exact policy boundaries and rejects out-of-range values", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.equal(checker.validateLiquidityLock({ lpLockedPct: 80 }), 80);
+  assert.equal(checker.validateLiquidityLock({ lpLockedPct: 100 }), 100);
+  for (const value of [-0.01, 100.01, Number.NaN, "80"]) {
+    assert.throws(() => checker.validateLiquidityLock({ lpLockedPct: value }),
+      /LP_LOCK_DATA_MISSING_OR_INVALID/);
+  }
+});
