@@ -261,3 +261,138 @@ test("concurrent learning batches serialize rollback and cannot erase a later su
   assert.deepEqual(restarted.state.processedOrderIds, ["concurrent-success"]);
   assert.equal(restarted.snapshot().examples, 1);
 });
+
+
+test("learning feature normalization accepts v3, upgrades valid legacy data and rejects malformed records", () => {
+  const { FEATURE_KEYS, LEGACY_FEATURE_KEYS, validFeatures, normalizeStoredFeatures } = require("../learning-brain");
+  const current = sampleFeatures();
+  assert.equal(validFeatures(current), true);
+  assert.deepEqual(normalizeStoredFeatures(current), current);
+  const legacy = Object.fromEntries(LEGACY_FEATURE_KEYS.map(key => [key, 0.25]));
+  const upgraded = normalizeStoredFeatures(legacy);
+  assert.equal(upgraded.liquidity, 0.25);
+  assert.equal(upgraded.sixHourMomentum, 0);
+  assert.deepEqual(Object.keys(upgraded), FEATURE_KEYS);
+  for (const invalid of [null, [], "bad", {}, { ...current, liquidity: 2 }, { ...current, pairQuality: NaN }]) {
+    assert.equal(validFeatures(invalid), false);
+    assert.equal(normalizeStoredFeatures(invalid), null);
+  }
+  assert.equal(normalizeStoredFeatures({ ...legacy, liquidity: 2 }), null);
+});
+
+test("feature extraction safely handles missing nested market data and extreme values", () => {
+  const empty = extractLearningFeatures({});
+  assert.ok(Object.values(empty).every(value => Number.isFinite(value) && value >= -1 && value <= 1));
+  const extreme = extractLearningFeatures({
+    liquidity: Number.MAX_VALUE,
+    volumeLiquidityRatio: Number.MAX_VALUE,
+    buyRatio24h: -100,
+    transactions24h: Number.MAX_VALUE,
+    pairQuality: Number.MAX_VALUE,
+    priceChanges: { fiveMinutes: -Number.MAX_VALUE, oneHour: Number.MAX_VALUE, sixHours: -Number.MAX_VALUE },
+    activity: { oneHour: { buyRatio: 5, transactions: Number.MAX_VALUE }, sixHours: { buyRatio: -5, transactions: Number.MAX_VALUE } }
+  });
+  assert.ok(Object.values(extreme).every(value => Number.isFinite(value) && value >= -1 && value <= 1));
+  assert.equal(extreme.trendAlignment, -1);
+  assert.equal(extreme.downsideRisk, 1);
+});
+
+test("prediction validation discounts weak and missing entry-time predictions", async t => {
+  const { brain } = await tempBrain(t);
+  assert.equal(brain.predict(null), 0);
+  assert.deepEqual(brain.validationMetrics(), {
+    evaluatedPredictions: 0, correctPredictions: 0,
+    directionalAccuracy: null, validationFactor: 0.25
+  });
+  brain.state.examples = FULL_CONFIDENCE_EXAMPLES;
+  brain.state.recentOutcomes = [
+    { outcome: "WIN", returnPct: 10 },
+    { outcome: "LOSS", returnPct: -10 },
+    { outcome: "FLAT", returnPct: 0 },
+    { outcome: "WIN", returnPct: 10, prediction: 0.5 },
+    { outcome: "LOSS", returnPct: -10, prediction: -0.5 }
+  ];
+  const partial = brain.validationMetrics();
+  assert.equal(partial.evaluatedPredictions, 2);
+  assert.equal(partial.correctPredictions, 2);
+  assert.equal(partial.validationFactor, 0.25);
+  brain.state.recentOutcomes = Array.from({ length: 10 }, (_, i) => ({
+    outcome: i < 5 ? "WIN" : "LOSS",
+    returnPct: i < 5 ? 10 : -10,
+    prediction: i < 5 ? -0.5 : 0.5
+  }));
+  assert.equal(brain.validationMetrics().directionalAccuracy, 0);
+  assert.equal(brain.validationMetrics().validationFactor, 0);
+  assert.equal(brain.confidence(), 0);
+  brain.state.recentOutcomes = Array.from({ length: 10 }, (_, i) => ({
+    outcome: i < 7 ? "WIN" : "LOSS",
+    returnPct: i < 7 ? 10 : -10,
+    prediction: i < 7 ? 0.5 : -0.5
+  }));
+  assert.equal(brain.validationMetrics().directionalAccuracy, 1);
+  assert.equal(brain.validationMetrics().validationFactor, 1);
+});
+
+test("learning ignores malformed, duplicate and non-array close records without writing", async t => {
+  const { brain } = await tempBrain(t);
+  let saves = 0;
+  const save = brain.save.bind(brain);
+  brain.save = async () => { saves += 1; return save(); };
+  assert.deepEqual(await brain.learnFromClosedTrades(null), { learned: 0, examples: 0 });
+  const features = sampleFeatures();
+  const valid = { orderId: "accepted-close", costUsd: 20, realizedPnlUsd: 1, learningFeatures: features };
+  const invalid = [
+    null,
+    {},
+    { ...valid, orderId: "" },
+    { ...valid, orderId: "bad-cost", costUsd: 0 },
+    { ...valid, orderId: "bad-cost-nan", costUsd: NaN },
+    { ...valid, orderId: "bad-pnl", realizedPnlUsd: Infinity },
+    { ...valid, orderId: "bad-features", learningFeatures: { ...features, liquidity: 3 } }
+  ];
+  assert.deepEqual(await brain.learnFromClosedTrades(invalid), { learned: 0, examples: 0 });
+  assert.equal(saves, 0);
+  assert.deepEqual(await brain.learnFromClosedTrades([valid, { ...valid, orderId: "flat-close", realizedPnlUsd: 0 }]), {
+    learned: 2, examples: 2
+  });
+  assert.equal(brain.state.outcomeStats.breakeven, 1);
+  assert.equal(saves, 1);
+});
+
+test("learning bounds retained histories and omits invalid entry-time metadata", async t => {
+  const { brain } = await tempBrain(t);
+  brain.state.processedOrderIds = Array.from({ length: 3000 }, (_, i) => "old-" + i);
+  brain.state.examples = 3000;
+  brain.state.outcomeStats.wins = 3000;
+  brain.state.recentOutcomes = Array.from({ length: 100 }, () => ({
+    outcome: "WIN", returnPct: 1
+  }));
+  const result = await brain.learnFromClosedTrades([{
+    orderId: "new-bounded-close",
+    costUsd: 20,
+    realizedPnlUsd: -1,
+    learningFeatures: sampleFeatures(),
+    learningPrediction: 2,
+    learningConfidence: -1
+  }]);
+  assert.equal(result.learned, 1);
+  assert.equal(brain.state.processedOrderIds.length, 3000);
+  assert.equal(brain.state.processedOrderIds.at(-1), "new-bounded-close");
+  assert.equal(brain.state.recentOutcomes.length, 100);
+  assert.equal(brain.state.recentOutcomes.at(-1).outcome, "LOSS");
+  assert.equal("prediction" in brain.state.recentOutcomes.at(-1), false);
+  assert.equal("entryConfidence" in brain.state.recentOutcomes.at(-1), false);
+});
+
+test("learning save removes its own temporary file after a real filesystem failure", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-save-failure-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const blockedParent = path.join(dir, "missing", "learning.json");
+  const brain = new PredatorBrain(blockedParent);
+  await assert.rejects(brain.save(), error => error.code === "ENOENT");
+  await fs.mkdir(path.dirname(blockedParent), { recursive: true });
+  await fs.mkdir(blockedParent);
+  await assert.rejects(brain.save());
+  assert.deepEqual(await fs.readdir(dir), ["missing"]);
+  assert.deepEqual(await fs.readdir(path.dirname(blockedParent)), ["learning.json"]);
+});
