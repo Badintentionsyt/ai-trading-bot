@@ -381,7 +381,7 @@ async function fetchSearchDiscoveryFeeds() {
       const payload = await fetchJSON(
         `${API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`
       );
-      return extractSolanaSearchTokens(payload, query);
+      return tagDiscoveryFeed(extractSolanaSearchTokens(payload, query), "PAIR_SEARCH:" + query);
     } catch (error) {
       console.error("Pair search discovery failed:", query, error.message);
       return [];
@@ -393,7 +393,7 @@ async function fetchSearchDiscoveryFeeds() {
 async function fetchTrendingMetaFeed() {
   try {
     const metas = await fetchJSON(`${API_BASE}/metas/trending/v1`);
-    if (!Array.isArray(metas)) return [];
+    if (!Array.isArray(metas)) return tagDiscoveryFeed([], "TRENDING_META");
     const selected = metas
       .filter(meta => meta && typeof meta.slug === "string" && meta.slug)
       .slice(0, SETTINGS.maxTrendingMetasToFetch);
@@ -408,7 +408,7 @@ async function fetchTrendingMetaFeed() {
         return [];
       }
     });
-    return results.flat();
+    return tagDiscoveryFeed(results.flat(), "TRENDING_META");
   } catch (error) {
     console.error("Trending meta discovery failed:", error.message);
     return [];
@@ -418,14 +418,14 @@ async function fetchTrendingMetaFeed() {
 function getManualWatchlist() {
   const raw = process.env.WATCHLIST_TOKENS || "";
 
-  return raw
+  return tagDiscoveryFeed(raw
     .split(",")
     .map(address => address.trim())
     .filter(Boolean)
     .map(address => ({
       address,
       source: "MANUAL_WATCHLIST"
-    }));
+    })), "MANUAL_WATCHLIST");
 }
 
 function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
@@ -439,7 +439,7 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
     const items = Array.isArray(queue) ? queue : [];
     rawEntries += items.length;
     const source = items.find(item => item && typeof item === "object" && item.source)?.source
-      || "DISCOVERY_QUEUE_" + (index + 1);
+      || items.source || "DISCOVERY_QUEUE_" + (index + 1);
     const local = new Set();
     for (const item of items) {
       const rawAddress = typeof item === "string" ? item : item?.address;
