@@ -79,7 +79,7 @@ class OrderIntentLedger {
       signalId = required(signalId, "SIGNAL_ID");
       if (!["BUY", "SELL"].includes(side)) throw new Error("ORDER_SIDE_INVALID");
       amount = String(amount);
-      if (!/^\\d+$/.test(amount) || BigInt(amount) <= 0n) {
+      if (!/^\d+$/.test(amount) || BigInt(amount) <= 0n) {
         throw new Error("ORDER_AMOUNT_INVALID");
       }
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
