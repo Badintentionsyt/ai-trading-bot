@@ -37,6 +37,11 @@ test("distributes discovery slots across feeds and deduplicates token addresses"
     "boost-2"
   ]);
   assert.equal(new Set(selected).size, selected.length);
+  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [2, 2, 1, 1, 1]);
+  assert.deepEqual(selected.sourceCounts.map(item => item.source), [
+    "DISCOVERY_QUEUE_1", "DISCOVERY_QUEUE_2", "DISCOVERY_QUEUE_3",
+    "DISCOVERY_QUEUE_4", "DISCOVERY_QUEUE_5"
+  ]);
 });
 
 test("balanced discovery stops at the requested cap", () => {
