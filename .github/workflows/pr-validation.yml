@@ -2,7 +2,7 @@ name: Pull Request Validation
 
 on:
   push:
-    branches: [feature/predator-x-elite-intelligence]
+    branches: [feature/predator-x-six-intelligence-systems-mainline]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -31,5 +31,5 @@ jobs:
         run: npm test
       - name: Syntax-check changed intelligence modules
         run: |
-          node --check scanner.js
-          node --check predator-elite-intelligence.js
+          node --check advanced-intelligence.js
+          node --check bot.js
