@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { JupiterExecutor, validateAmount, validateMint, validateSignature, LIVE_CONFIRMATION } = require("../jupiter-executor");
+const { JupiterExecutor, validateAmount, validateMint, validateSignature, createKeypairFromEnvironment, LIVE_CONFIRMATION } = require("../jupiter-executor");
 const { Keypair, TransactionMessage, VersionedTransaction } = require("@solana/web3.js");
 const bs58 = require("bs58");
 
@@ -439,4 +439,28 @@ test("Jupiter HTTP timeout remains active while the response body is being parse
     outputMint: USDC,
     amount: "20000000"
   }), error => error.name === "AbortError");
+});
+
+
+test("loads only a 64-byte secret key matching the configured wallet", () => {
+  const keypair = Keypair.generate();
+  const env = {
+    BS58_PRIVATE_KEY: bs58.encode(keypair.secretKey),
+    EXPECTED_WALLET: keypair.publicKey.toBase58()
+  };
+  const loaded = createKeypairFromEnvironment(env);
+  assert.equal(loaded.publicKey.toBase58(), env.EXPECTED_WALLET);
+  assert.throws(() => createKeypairFromEnvironment({
+    ...env,
+    EXPECTED_WALLET: Keypair.generate().publicKey.toBase58()
+  }), /does not match EXPECTED_WALLET/);
+  assert.throws(() => createKeypairFromEnvironment({
+    BS58_PRIVATE_KEY: bs58.encode(Buffer.alloc(32, 1)),
+    EXPECTED_WALLET: env.EXPECTED_WALLET
+  }), /64-byte Solana secret key/);
+  assert.throws(() => createKeypairFromEnvironment({}), /BS58_PRIVATE_KEY/);
+});
+
+test("rejects executor construction without a fetch implementation", () => {
+  assert.throws(() => new JupiterExecutor({ fetchImpl: null }), /fetch implementation is required/);
 });
