@@ -1156,7 +1156,7 @@ function getPriceChanges(pair) {
     fiveMinutes: optionalNumber(changes.m5),
     oneHour: optionalNumber(changes.h1),
     sixHours: optionalNumber(changes.h6),
-    twelveHours: null,
+    twelveHours: optionalNumber(changes.h12),
     twentyFourHours: optionalNumber(changes.h24)
   };
 }
@@ -1221,8 +1221,7 @@ function getRejectionReasons(token) {
   const sixHours = token.activity?.sixHours || {};
   const changes = token.priceChanges || {};
   for (const [field, label] of [
-    ["fiveMinutes", "5M"], ["oneHour", "1H"],
-    ["sixHours", "6H"], ["twentyFourHours", "24H"]
+    ["fiveMinutes", "5M"], ["oneHour", "1H"], ["sixHours", "6H"], ["twentyFourHours", "24H"]
   ]) {
     if (optionalNumber(changes[field]) === null) {
       reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
@@ -1776,6 +1775,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       twentyFourHourChangePercent: Number.isFinite(token.priceChanges?.twentyFourHours) ? token.priceChanges.twentyFourHours : null,
       earlyEntryEligible: token.earlyEntry.eligible === true,
       earlyEntryScore: Number.isFinite(token.earlyEntry.score) ? token.earlyEntry.score : 0,
+      momentumDataStatus: token.earlyEntry.dataQuality?.status || "UNKNOWN",
+      unknownMomentumWindows: Array.isArray(token.earlyEntry.dataQuality?.unknownWindows)
+        ? token.earlyEntry.dataQuality.unknownWindows : [],
       scannerScore: Number.isFinite(token.score) ? token.score : 0,
       eligible: token.eligible === true,
       rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [],
