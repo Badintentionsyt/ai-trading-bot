@@ -13,6 +13,7 @@ const { PublicKey } = require("@solana/web3.js");
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const LAMPORTS_PER_SOL = 1_000_000_000;
 const TRADE_SIZE_USD = 20;
+const MAX_ROUND_TRIP_LOSS_PERCENT = 5;
 
 function positiveNumber(value, name) {
   const parsed = Number(value);
@@ -111,9 +112,16 @@ class TradeCoordinator {
       amount: tokenOut,
       taker: this.walletAddress
     });
+    if (String(sellOrder.response.inAmount) !== tokenOut) {
+      throw new Error("REVERSE_SELL_INPUT_MISMATCH");
+    }
     const solOut = String(sellOrder.response.outAmount || "");
     if (!/^\d+$/.test(solOut) || BigInt(solOut) <= 0n) {
       throw new Error("REVERSE_SELL_QUOTE_INVALID");
+    }
+    const minimumSolBack = (BigInt(lamports) * BigInt(100 - MAX_ROUND_TRIP_LOSS_PERCENT)) / 100n;
+    if (BigInt(solOut) < minimumSolBack) {
+      throw new Error("ROUND_TRIP_COST_TOO_HIGH");
     }
 
     return Object.freeze({
@@ -164,5 +172,6 @@ module.exports = {
   TradeCoordinator,
   calculateSolLamports,
   SOL_MINT,
-  TRADE_SIZE_USD
+  TRADE_SIZE_USD,
+  MAX_ROUND_TRIP_LOSS_PERCENT
 };
