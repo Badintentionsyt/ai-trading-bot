@@ -52,52 +52,46 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
     throw new Error("DEPOSIT_TRANSACTION_FEE_PAYER_MISMATCH");
   }
   if (required !== 1 || transaction.signatures.length !== 1) {
-    // Safe diagnostics only: expose public signer keys and where each signer
-    // is referenced by compiled instructions. Never log transaction bytes,
-    // message data, or signature material.
-    const signerKeys = message.staticAccountKeys.slice(0, required).map(key => key.toBase58());
-    const populatedSignerIndexes = transaction.signatures
-      .map((signature, index) => signature.some(byte => byte !== 0) ? index : -1)
-      .filter(index => index >= 0);
-    const unsignedSignerIndexes = transaction.signatures
-      .map((signature, index) => signature.every(byte => byte === 0) ? index : -1)
-      .filter(index => index >= 0);
-    const signerUsage = (message.compiledInstructions || []).map((instruction, instructionIndex) => {
-      const programIdIndex = instruction.programIdIndex;
-      const program = message.staticAccountKeys[programIdIndex]?.toBase58?.() || "unknown";
-      const indexes = instruction.accountKeyIndexes || [];
-      const uses = indexes.map((accountIndex, accountPosition) => ({
-        accountIndex, accountPosition
-      })).filter(item => item.accountIndex < required);
-      const programUse = programIdIndex < required ? "programSignerIndex=" + programIdIndex : null;
-      const accountUse = uses.length
-        ? uses.map(item => item.accountIndex + "@" + item.accountPosition).join(",")
-        : null;
-      return programUse || accountUse
-        ? instructionIndex + ":" + program + ":" + [programUse, accountUse].filter(Boolean).join("|")
-        : null;
-    }).filter(Boolean);
-    const signerKeyRoles = signerKeys.map((key, index) => {
-      const accountUses = (message.compiledInstructions || []).flatMap((instruction, instructionIndex) =>
-        (instruction.accountKeyIndexes || []).map((accountIndex, accountPosition) =>
-          accountIndex === index ? instructionIndex + "@" + accountPosition : null
-        ).filter(Boolean)
+    // Jupiter has returned transactions with extra required signer slots that
+    // are not referenced by any instruction. Remove ONLY those provably unused
+    // signer keys and remap compiled instruction indexes. Never drop a signer
+    // that an instruction actually uses.
+    if (transaction.signatures.length !== required ||
+        transaction.signatures.some(signature => !signature.every(byte => byte === 0)) ||
+        !Array.isArray(message.compiledInstructions)) {
+      throw new Error("DEPOSIT_TRANSACTION_SIGNER_LAYOUT_UNSUPPORTED");
+    }
+    const removable = [];
+    for (let index = 1; index < required; index += 1) {
+      const referenced = message.compiledInstructions.some(instruction =>
+        instruction.programIdIndex === index ||
+        (instruction.accountKeyIndexes || []).includes(index)
       );
-      const programUses = (message.compiledInstructions || []).flatMap((instruction, instructionIndex) =>
-        instruction.programIdIndex === index ? [instructionIndex] : []
-      );
-      return index + ":" + key + ":accounts=" + accountUses.join(",") + ":programs=" + programUses.join(",");
-    });
-    throw new Error(
-      "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED" +
-      ":required=" + required +
-      ":signatureSlots=" + transaction.signatures.length +
-      ":populatedSignerIndexes=" + populatedSignerIndexes.join(",") +
-      ":unsignedSignerIndexes=" + unsignedSignerIndexes.join(",") +
-      ":signerKeys=" + signerKeys.join(",") +
-      ":signerInstructionUsage=" + signerUsage.join(";") +
-      ":signerKeyRoles=" + signerKeyRoles.join(";")
+      if (referenced) {
+        throw new Error("DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=" + index +
+          ":key=" + message.staticAccountKeys[index].toBase58());
+      }
+      removable.push(index);
+    }
+    if (message.staticAccountKeys.length < required ||
+        message.header.numReadonlySignedAccounts >= required) {
+      throw new Error("DEPOSIT_TRANSACTION_SIGNER_LAYOUT_UNSUPPORTED");
+    }
+    const shiftIndex = index => index - removable.filter(removed => removed < index).length;
+    message.compiledInstructions = message.compiledInstructions.map(instruction => ({
+      ...instruction,
+      programIdIndex: shiftIndex(instruction.programIdIndex),
+      accountKeyIndexes: instruction.accountKeyIndexes.map(shiftIndex)
+    }));
+    message.staticAccountKeys = message.staticAccountKeys.filter((key, index) =>
+      !removable.includes(index)
     );
+    message.header = {
+      ...message.header,
+      numRequiredSignatures: 1,
+      numReadonlySignedAccounts: 0
+    };
+    transaction.signatures = [transaction.signatures[0]];
   }
   if (!transaction.signatures[0].every(byte => byte === 0)) {
     throw new Error("DEPOSIT_TRANSACTION_MUST_BE_UNSIGNED");
