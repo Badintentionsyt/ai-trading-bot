@@ -28,7 +28,7 @@ Base URL: `https://api.jup.ag/trigger/v2`
 - Resolve the vault with `GET /vault`; register only if absent.
 - Craft deposit with `POST /deposit/craft`; the response includes an unsigned transaction and single-use `requestId`.
 - Sign client-side, then pass `depositRequestId` and `depositSignedTx` to `POST /orders/price`.
-- Monitor using `GET /orders/history?state=active` and reconcile completed records using `state=past`. The read-only client validates pagination and only permits the documented `active` / `past` filters.
+- Monitor using `GET /orders/history?state=active` and reconcile completed records using `state=past`. The read-only client validates pagination and only permits the documented `active` / `past` filters. `getAllOrderHistory()` reads bounded pages (maximum 100 pages of up to 100 orders each), marks the result complete only after a short page, and fails closed if the configured page cap is reached instead of silently treating truncated history as complete.
 - Use `jupiter-trigger-reconcile.js` to render a plan preview and classify matching parent OTOCO history. A filled parent is deliberately **not** marked protected: child OCO activation must be independently verified.
 - Cancellation and withdrawal require a separate two-step signed flow.
 
