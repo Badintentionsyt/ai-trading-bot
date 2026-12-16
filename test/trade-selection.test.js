@@ -221,3 +221,69 @@ test("Jupiter organic score breaks otherwise equal candidate scores without chan
   assert.equal(ranked.every(token => token.eligible === true), true);
   assert.equal(ranked[0].score, ranked[1].score);
 });
+
+
+test("selection score covers turnover bands, inferred turnover, and opposing trend conflicts", () => {
+  const { scoreCandidate } = require("../trade-selection");
+  const cases = [
+    { liquidity: 100_000, volume24h: 30_000, volumeLiquidityRatio: 0, expected: 5 },
+    { liquidity: 100_000, volume24h: 1_000_000, volumeLiquidityRatio: 10, expected: 5 },
+    { liquidity: 100_000, volume24h: 1_500_000, volumeLiquidityRatio: 15, expected: 2 },
+    { liquidity: 100_000, volume24h: 2_500_000, volumeLiquidityRatio: 25, expected: 0 }
+  ];
+  for (const item of cases) {
+    const breakdown = scoreCandidate(candidate({
+      liquidity: item.liquidity,
+      volume24h: item.volume24h,
+      volumeLiquidityRatio: item.volumeLiquidityRatio
+    }));
+    assert.equal(breakdown.turnoverQuality, item.expected);
+  }
+  const inferred = scoreCandidate(candidate({
+    liquidity: 100_000, volume24h: 100_000, volumeLiquidityRatio: 0
+  }));
+  assert.equal(inferred.turnoverQuality, 8);
+  const oppositeConflict = scoreCandidate(candidate({
+    priceChanges: { fiveMinutes: -7, oneHour: 20, sixHours: 1 }
+  }));
+  assert.equal(oppositeConflict.trendConflictPenalty, 3);
+});
+
+test("pair-selection scoring handles absent activity, weak pressure, quote preference and turnover bands", () => {
+  const { scorePairForSelection } = require("../trade-selection");
+  const preferred = SETTINGS.preferredQuoteTokens[0];
+  const base = {
+    liquidity: { usd: 100_000 },
+    volume: { h24: 1_000_000 },
+    quoteToken: { address: preferred },
+    txns: {
+      h24: { buys: 10, sells: 30 },
+      h1: { buys: 0, sells: 0 },
+      h6: { buys: 0, sells: 0 }
+    }
+  };
+  const preferredScore = scorePairForSelection(base, [preferred]);
+  const unpreferredScore = scorePairForSelection({
+    ...base, quoteToken: { address: "unpreferred" }
+  }, [preferred]);
+  assert.equal(preferredScore - unpreferredScore, 4);
+
+  const noActivity = scorePairForSelection({
+    liquidity: { usd: 0 }, volume: { h24: 0 }, txns: {}
+  });
+  assert.equal(Number.isFinite(noActivity), true);
+
+  const extremeTurnover = scorePairForSelection({
+    ...base,
+    liquidity: { usd: 10_000 },
+    volume: { h24: 300_000 },
+    txns: { h24: { buys: 10, sells: 30 } }
+  });
+  const moderateTurnover = scorePairForSelection({
+    ...base,
+    liquidity: { usd: 10_000 },
+    volume: { h24: 200_000 },
+    txns: { h24: { buys: 10, sells: 30 } }
+  });
+  assert.ok(extremeTurnover < moderateTurnover);
+});
