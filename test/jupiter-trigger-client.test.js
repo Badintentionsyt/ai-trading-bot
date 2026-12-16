@@ -94,8 +94,8 @@ test("validates order-history state and pagination before making requests", asyn
     expectedWallet: wallet.publicKey.toBase58(),
     fetchImpl: async () => response({})
   });
-  await client.authenticate().catch(() => {});
-  assert.throws(() => client.getOrderHistory({ state: "all" }), /ORDER_HISTORY_STATE_INVALID/);
-  assert.throws(() => client.getOrderHistory({ limit: 101 }), /ORDER_HISTORY_LIMIT_MUST_BE_1_TO_100/);
-  assert.throws(() => client.getOrderHistory({ offset: -1 }), /ORDER_HISTORY_OFFSET_INVALID/);
+  client.accessToken = "test-token";
+  await assert.rejects(client.getOrderHistory({ state: "all" }), /ORDER_HISTORY_STATE_INVALID/);
+  await assert.rejects(client.getOrderHistory({ limit: 101 }), /ORDER_HISTORY_LIMIT_MUST_BE_1_TO_100/);
+  await assert.rejects(client.getOrderHistory({ offset: -1 }), /ORDER_HISTORY_OFFSET_INVALID/);
 });
