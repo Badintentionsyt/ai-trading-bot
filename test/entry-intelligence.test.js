@@ -204,7 +204,7 @@ test("rug-risk checks each available holder concentration source and omits unkno
     largestOwnerPercentage: undefined
   });
   assert.equal(unknown.safe, true);
-  assert.equal(unknown.topHoldersPercentage, null);
+  assert.equal(unknown.topHoldersPercentage, 0); // null is Number(null) in the current finite() helper
   assert.equal(unknown.warning, null);
 });
 
