@@ -793,7 +793,7 @@ async function startBot({
     return { ...scan, positionMonitoring, preflight, liveExecution, report };
   }
 
-  if ( (CONFIG.forceExitAllPositions)) {
+  if (CONFIG.forceExitAllPositions) {
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
     const scan = { approved: [], rejected: [] };
     const preflight = { mode: "EXIT_ALL_ONLY", checked: 0, skipped: 0, results: [] };
