@@ -6,6 +6,7 @@ const bs58 = require("bs58");
 const { MarketMemory } = require("./market-memory");
 const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./market-quality");
 const { evaluateLiquidityTrap } = require("./predator-gadgets");
+const { evaluateFakeVolume, evaluateMicrostructure, evaluateMomentumExhaustion } = require("./predator-elite-intelligence");
 
 /*
 =========================================================
@@ -1040,7 +1041,15 @@ function getLiquidityMetrics(pair) {
 // =======================================================
 
 function getSelectionBreakdown(token) {
-  return scoreCandidate(token);
+  const breakdown = scoreCandidate(token);
+  const elitePenalty = Number.isFinite(token?.eliteIntelligencePenalty)
+    ? Math.max(0, Math.min(12, token.eliteIntelligencePenalty))
+    : 0;
+  return {
+    ...breakdown,
+    eliteIntelligencePenalty: elitePenalty,
+    total: breakdown.total - elitePenalty
+  };
 }
 
 function calculateScore(token) {
@@ -1253,6 +1262,13 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
   };
 
   token.activityQuality = evaluateActivityQuality(token);
+  token.fakeVolumeIntelligence = evaluateFakeVolume(token);
+  token.microstructureIntelligence = evaluateMicrostructure(token);
+  token.momentumExhaustion = evaluateMomentumExhaustion(token);
+  // Advisory penalties affect ranking only; they do not relax existing eligibility gates.
+  token.eliteIntelligencePenalty = Math.min(12,
+    token.fakeVolumeIntelligence.penalty + token.momentumExhaustion.penalty);
+
   token.selectionBreakdown = getSelectionBreakdown(token);
   token.score = token.selectionBreakdown.total;
 
