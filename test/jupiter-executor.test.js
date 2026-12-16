@@ -150,3 +150,57 @@ test("rejects Jupiter quote if returned input amount differs from the request", 
     /input amount does not match/
   );
 });
+
+
+test("gets a read-only Jupiter quote without a wallet or transaction", async () => {
+  let requestedUrl;
+  const executor = new JupiterExecutor({
+    apiKey: "test-key",
+    fetchImpl: async url => {
+      requestedUrl = url;
+      return {
+        ok: true,
+        async json() {
+          return {
+            transaction: null,
+            requestId: "quote-only-123",
+            inputMint: USDC,
+            outputMint: SOL,
+            inAmount: "20000000",
+            outAmount: "350000000"
+          };
+        }
+      };
+    }
+  });
+
+  const quote = await executor.getOrder({
+    inputMint: USDC,
+    outputMint: SOL,
+    amount: "20000000"
+  });
+  const parsed = new URL(requestedUrl);
+  assert.equal(parsed.searchParams.has("taker"), false);
+  assert.equal(quote.request.taker, null);
+  assert.equal(quote.response.transaction, null);
+  assert.equal(quote.response.outAmount, "350000000");
+});
+
+test("quote-only Jupiter results cannot be executed", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("Network must not be called"); }
+  });
+  await assert.rejects(
+    executor.executeOrder(
+      {
+        request: { inputMint: USDC, outputMint: SOL, amount: "20000000", taker: null },
+        response: { transaction: null, requestId: "quote-only-123" }
+      },
+      {
+        keypair: { publicKey: { toBase58: () => WALLET } },
+        confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+      }
+    ),
+    /Quote-only orders cannot be executed/
+  );
+});
