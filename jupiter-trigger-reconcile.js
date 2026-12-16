@@ -85,7 +85,7 @@ function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
     if (!order || order.userPubkey !== wallet || order.orderType !== "oco") return false;
     if (order.inputMint !== parentOrder.outputMint ||
         order.outputMint !== parentOrder.inputMint) return false;
-    if (parentOrder.privyWalletPubkey && order.privyWalletPubkey &&
+    if (parentOrder.privyWalletPubkey &&
         parentOrder.privyWalletPubkey !== order.privyWalletPubkey) return false;
     if (Number.isFinite(parentOrder.updatedAt) && Number.isFinite(order.createdAt) &&
         order.createdAt < parentOrder.updatedAt) return false;
