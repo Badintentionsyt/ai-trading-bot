@@ -1,34 +1,8 @@
 {
   "version": 1,
   "day": "2026-12-16",
-  "dailyRealizedPnlUsd": -6.559776999999993,
-  "openPositions": {
-    "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump": {
-      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
-      "symbol": "DMR",
-      "costUsd": 19.980018,
-      "tokenAmount": "16438258491",
-      "entryPrice": 0.0012166738958965795,
-      "unrealizedPnlUsd": -11.546928000000001,
-      "openedAt": "2026-12-16T07:45:50.720Z",
-      "entryOrderId": "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
-      "learningFeatures": {
-        "liquidity": -0.18011821000764217,
-        "volumeLiquidityRatio": 0.895168709824588,
-        "buyRatio24h": 0.12182715602601601,
-        "fiveMinuteMomentum": -0.0775,
-        "oneHourMomentum": 0.46475,
-        "oneHourBuyRatio": 0.10055248618784529,
-        "transactions24h": 0.9995445358923751,
-        "pairQuality": 0.9435432591963316
-      },
-      "lastMarkedAt": "2026-12-16T16:58:07.535Z",
-      "timeExitReferenceValueUsd": 19.969554,
-      "timeExitReferenceAt": "2026-12-16T07:49:54.488Z",
-      "highWaterValueUsd": 20.89908,
-      "maxDrawdownPercent": 69.3257741489099
-    }
-  },
+  "dailyRealizedPnlUsd": -9.898006,
+  "openPositions": {},
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -40,11 +14,31 @@
     "3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2",
     "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
     "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G",
-    "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF"
+    "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
+    "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB"
   ],
   "pendingEntries": [],
-  "trackedRealizedPnlUsd": -6.559776999999993,
+  "trackedRealizedPnlUsd": -9.898006,
   "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
-  "totalClosedTradeCount": 0,
-  "closedTrades": []
+  "totalClosedTradeCount": 1,
+  "closedTrades": [
+    {
+      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+      "symbol": "DMR",
+      "costUsd": 19.980018,
+      "proceedsUsd": 16.641789,
+      "realizedPnlUsd": -3.338229,
+      "entryOrderId": "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
+      "orderId": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
+      "openedAt": "2026-12-16T07:45:50.720Z",
+      "closedAt": "2026-12-16T08:50:56.000Z",
+      "externalClose": true,
+      "closeReason": "USER_CONFIRMED_EXTERNAL_SALE",
+      "saleTransactionSignature": "5qoXTR5kQEo7Z2mU4HrrKp2PiEWPxG484VMrucjur1zFa8US82558THEKsvHu8c51fZkr7pRphVXttS97EKwVQee",
+      "proceedsTransactionSignature": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
+      "tokenAmountSold": "16438258491",
+      "feesUsd": null,
+      "reconciliationNote": "User confirmed 16.641789 USDC as DMR sale proceeds; wallet history shows the full DMR position exited and subsequent USDC credit. Fees not separately attributed."
+    }
+  ]
 }
