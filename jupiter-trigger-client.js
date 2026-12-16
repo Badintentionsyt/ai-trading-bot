@@ -105,15 +105,30 @@ class JupiterTriggerReadOnlyClient {
     return this.request("/vault");
   }
 
-  async getActiveOrders({ mint, limit = 20, offset = 0 } = {}) {
+  async getOrderHistory({ state = "active", mint, limit = 20, offset = 0 } = {}) {
     if (!this.accessToken) throw new Error("TRIGGER_AUTH_REQUIRED");
+    if (!["active", "past"].includes(state)) throw new Error("ORDER_HISTORY_STATE_INVALID");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("ORDER_HISTORY_LIMIT_MUST_BE_1_TO_100");
+    }
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error("ORDER_HISTORY_OFFSET_INVALID");
+    }
     const params = new URLSearchParams({
-      state: "active",
+      state,
       limit: String(limit),
       offset: String(offset)
     });
     if (mint) params.set("mint", mint);
     return this.request("/orders/history?" + params.toString());
+  }
+
+  async getActiveOrders(options = {}) {
+    return this.getOrderHistory({ ...options, state: "active" });
+  }
+
+  async getPastOrders(options = {}) {
+    return this.getOrderHistory({ ...options, state: "past" });
   }
 }
 
