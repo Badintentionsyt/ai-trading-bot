@@ -2,7 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { JupiterExecutor, validateAmount, validateMint } = require("../jupiter-executor");
+const { JupiterExecutor, validateAmount, validateMint, LIVE_CONFIRMATION } = require("../jupiter-executor");
+const { Keypair, TransactionMessage, VersionedTransaction } = require("@solana/web3.js");
+const bs58 = require("bs58");
 
 const SOL = "So11111111111111111111111111111111111111112";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -252,4 +254,87 @@ test("rejects malformed base64 transaction data before deserialization", async (
     }),
     /JUPITER_TRANSACTION_BASE64_INVALID/
   );
+});
+
+
+function makeOrderTransaction(feePayer) {
+  const transaction = new VersionedTransaction(new TransactionMessage({
+    payerKey: feePayer.publicKey,
+    recentBlockhash: feePayer.publicKey.toBase58(),
+    instructions: []
+  }).compileToV0Message());
+  return Buffer.from(transaction.serialize()).toString("base64");
+}
+
+test("signs and executes a structurally valid order whose transaction fee payer matches the wallet", async () => {
+  const keypair = Keypair.generate();
+  const transaction = makeOrderTransaction(keypair);
+  let submittedBody = null;
+  const signature = bs58.encode(Buffer.alloc(64, 7));
+  const executor = new JupiterExecutor({
+    fetchImpl: async (url, options) => {
+      assert.match(url, /\/execute$/);
+      submittedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "Success",
+          code: 0,
+          signature,
+          totalInputAmount: "20000000",
+          totalOutputAmount: "123456"
+        })
+      };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "20000000",
+      outAmount: "123456",
+      transaction,
+      requestId: "valid-order-1"
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION });
+
+  assert.equal(result.status, "Success");
+  assert.equal(result.signature, signature);
+  assert.equal(submittedBody.requestId, "valid-order-1");
+  const signed = VersionedTransaction.deserialize(Buffer.from(submittedBody.signedTransaction, "base64"));
+  assert.ok(signed.signatures[0].some(byte => byte !== 0));
+});
+
+test("refuses a validly encoded transaction whose fee payer differs from the requested wallet", async () => {
+  const wallet = Keypair.generate();
+  const otherFeePayer = Keypair.generate();
+  const transaction = makeOrderTransaction(otherFeePayer);
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("Execution endpoint must not be called"); }
+  });
+  await assert.rejects(executor.executeOrder({
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "20000000",
+      taker: wallet.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "20000000",
+      outAmount: "123456",
+      transaction,
+      requestId: "wrong-fee-payer"
+    }
+  }, { keypair: wallet, confirmation: LIVE_CONFIRMATION }),
+  /JUPITER_TRANSACTION_FEE_PAYER_MISMATCH/);
+  assert.equal(called, false);
 });
