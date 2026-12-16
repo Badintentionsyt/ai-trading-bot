@@ -457,7 +457,7 @@ test("DexPaprika discovery paginates recent pools within a fixed request budget"
     assert.equal(requested.length, 2);
     assert.ok(requested[0].includes("created_after=-24h"));
     assert.ok(requested[0].includes("liquidity_usd_min=50000"));
-    assert.ok(requested[0].includes("txns_24h_min=30"));
+    assert.ok(!requested[0].includes("txns_24h_min"));
     assert.ok(requested[1].includes("cursor=cursor%20%2F%20one"));
   });
 });
