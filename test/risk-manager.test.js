@@ -6,6 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { RiskManager } = require("../risk-manager");
+const { PredatorBrain } = require("../learning-brain");
 
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-"));
@@ -436,4 +437,37 @@ test("persists entry features into the confirmed close ledger for learning", asy
   assert.deepEqual(trade.learningFeatures, learningFeatures);
   assert.equal(trade.learningPrediction, 0.42);
   assert.equal(trade.learningConfidence, 0.35);
+});
+
+
+test("confirmed fills carry frozen entry predictions into the adaptive-learning validation loop", async t => {
+  const manager = await fixture(t);
+  const brain = new PredatorBrain(path.join(path.dirname(manager.filePath), "learning.json"));
+  await brain.init();
+  const learningFeatures = {
+    liquidity: 0.4, volumeLiquidityRatio: 0.2, buyRatio24h: 0.5,
+    fiveMinuteMomentum: 0.1, oneHourMomentum: 0.2, oneHourBuyRatio: 0.3,
+    transactions24h: 0.6, pairQuality: 0.7
+  };
+  await manager.recordOpen({
+    mint: "validated-learning-mint",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "validated-learning-buy",
+    learningFeatures,
+    learningPrediction: 0.42,
+    learningConfidence: 0.35
+  });
+  await manager.recordClose({
+    mint: "validated-learning-mint",
+    proceedsUsd: 22,
+    orderId: "validated-learning-sell"
+  });
+  const closedTrades = await manager.getClosedTradesForLearning();
+  const result = await brain.learnFromClosedTrades(closedTrades);
+  assert.equal(result.learned, 1);
+  assert.equal(brain.snapshot().validation.evaluatedPredictions, 1);
+  assert.equal(brain.snapshot().validation.correctPredictions, 1);
+  assert.equal(brain.snapshot().validation.directionalAccuracy, 1);
 });
