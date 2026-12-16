@@ -64,6 +64,7 @@ function evaluateRugRisk(safety) {
   }
   return {
     safe: true,
+    walletIntelligence,
     topHoldersPercentage: highest,
     largestOwnerPercentage: finite(safety.largestOwnerPercentage),
     creatorPercentage: finite(safety.creatorPercentage),
