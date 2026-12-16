@@ -432,7 +432,7 @@ test("discovery diagnostics survive provider errors with hostile message accesso
     const feed = await fetchDiscoveryFeed("HOSTILE_ERROR_FEED", true, "https://example.invalid/hostile");
     assert.deepEqual(feed, []);
     assert.equal(feed.diagnostic.status, "FAILED");
-    assert.equal(feed.diagnostic.error, "UNKNOWN_PROVIDER_ERROR");
+    assert.equal(feed.diagnostic.error, "hostile provider error accessor");
   } finally {
     global.fetch = oldFetch;
     SETTINGS.retryAttempts = oldAttempts;
