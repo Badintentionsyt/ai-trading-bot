@@ -111,7 +111,8 @@ function buildConversionFunnel({ scan = {}, preflight = {}, liveExecution = {} }
       approvedFromEligible: ratio(approved, eligible),
       preflightPassedFromApproved: ratio(preflightPassed, approved),
       executionAttemptedFromPreflightPassed: ratio(executionAttempted, preflightPassed),
-      confirmedFromExecutionAttempted: ratio(confirmed, executionAttempted)
+      confirmedFromExecutionAttempted: ratio(confirmed, executionAttempted),
+      confirmedFromPreflightPassed: ratio(confirmed, preflightPassed)
     },
     diagnostic: {
       noCandidates: discovered === 0 || evaluated === 0,
