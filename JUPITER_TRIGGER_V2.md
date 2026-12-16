@@ -1,47 +1,53 @@
 # Predator X — Jupiter Trigger V2 integration notes
 
-Status: documentation verified; code remains plan-only. No authentication, wallet signing, deposit, order creation, cancellation, or withdrawal is performed by this repository's OCO planner.
+Status: read-only authentication and empty vault registration are verified. OCO and OTOCO modules are planners only. No order funding, transaction signing, order creation, cancellation, or withdrawal is enabled by these planners.
+
+## Preferred entry/exit design: OTOCO
+
+Jupiter documents OTOCO as a parent trigger that executes first and then activates a take-profit/stop-loss OCO pair on the output tokens. This is a better fit than a separate market buy followed by a later OCO deposit because the child OCO is part of the same Trigger order lifecycle.
+
+1. Keep USDC in the registered Privy vault as the order's input asset.
+2. Craft a price deposit with `orderType: "price"` and `orderSubType: "otoco"`.
+3. Sign the deposit transaction only after exact transaction review and explicit approval.
+4. Submit an OTOCO order with USDC as `inputMint`, the candidate token as `outputMint`, and that token as `triggerMint`.
+5. Set `triggerCondition: "below"` and `triggerPriceUsd` to the desired entry level. Jupiter's parent order buys when the token price crosses below that level.
+6. Configure the child TP/SL levels and explicit slippage settings. After the parent fills, Jupiter activates the OCO pair on the acquired token.
+7. Verify `depositConfirmed` and active order history before recording the position as protected.
+
+The OTOCO planner in `jupiter-trigger-otoco.js` uses the user's fixed $20 maximum order and computes the existing +30% take-profit / -15% stop-loss from the configured trigger price. These are reference levels based on the trigger price, not a promise that the actual parent fill occurs at exactly that price. Slippage settings are deliberately not guessed; they must be chosen and reviewed before any live order.
+
+## OCO alternative
+
+A standalone OCO sells tokens already held in the vault into USDC. It is suitable for protecting an existing position that is already in the vault, but buying in Phantom first and then transferring/depositing leaves an unprotected interval. Do not use the separate-buy-then-deposit flow as the bot's default entry path.
 
 ## Verified API flow
 
 Base URL: `https://api.jup.ag/trigger/v2`
 
-1. Request a wallet challenge: `POST /auth/challenge`.
-2. Sign the challenge message locally and verify: `POST /auth/verify`. Use `authMode: "access_refresh"`; the recommended access token lasts 15 minutes and the refresh token rotates.
-3. Resolve the wallet's Privy-managed vault: `GET /vault`; only if no vault exists, register via `GET /vault/register`.
-4. Craft the deposit: `POST /deposit/craft` with `orderType: "price"` and `orderSubType: "oco"`. This returns an unsigned transaction and a single-use `requestId`.
-5. A wallet must sign the deposit transaction. The signed transaction and request ID are passed to `POST /orders/price` with `orderType: "oco"`, token input/output mints, token amount, trigger mint, TP price, SL price, and expiry.
-6. Confirm the created order and monitor it through `GET /orders/history?state=active`.
-
-## Current OCO parameters
-
-- Input: the token being sold from the vault.
-- Output: USDC.
-- Trigger mint: the token being monitored.
-- Take profit: entry price +30%.
-- Stop loss: entry price -15%.
-- Minimum deposit/order value: USD $10.
-- Expiry is required and must be a future timestamp in milliseconds.
-- TP price must be above SL price.
-- The API accepts separate optional TP and SL slippage basis-point values. These must be deliberately configured before live use; leaving them out relies on Jupiter defaults and can materially affect execution.
+- Authenticate with `POST /auth/challenge` and `POST /auth/verify`; use `authMode: "access_refresh"`.
+- Resolve the vault with `GET /vault`; register only if absent.
+- Craft deposit with `POST /deposit/craft`; the response includes an unsigned transaction and single-use `requestId`.
+- Sign client-side, then pass `depositRequestId` and `depositSignedTx` to `POST /orders/price`.
+- Monitor using `GET /orders/history?state=active`.
+- Cancellation and withdrawal require a separate two-step signed flow.
 
 ## Custody and operational risks
 
-- Trigger V2 deposits are held in a Privy-managed vault, not in the Phantom wallet while the order is active.
-- OCO shares one deposit; when one leg fills, the other is cancelled automatically.
-- Trigger prices are not guaranteed execution prices. Slippage, liquidity, failed swap attempts, or market gaps can produce a worse result or no fill.
-- Cancellation is two-step: initiate cancellation, then sign and confirm the withdrawal transaction. A failed second step can leave funds awaiting withdrawal.
-- An OCO created after a separate market buy leaves an unprotected interval between the buy and the confirmed vault deposit/order. The live design must explicitly address this gap; a five-minute GitHub Actions schedule is not an acceptable stop-loss monitor.
+- Trigger V2 deposits are held in a Privy-managed vault, not in Phantom while an order is active.
+- OTOCO reduces the gap between entry and activating the child exit pair, but it does not guarantee an exit price or fill.
+- Trigger prices are not guaranteed execution prices. Slippage, liquidity collapse, market gaps, failed swaps, or API/keeper failures can produce a worse result or no fill.
+- The $50 daily-loss setting only blocks new entries; it is not a hard maximum-loss guarantee.
+- The five-minute GitHub Actions schedule is not a suitable live stop-loss monitor. Trigger's own order service handles the conditional order lifecycle, but the bot still needs reconciliation and alerting.
 
-## Safety gates before any live integration
+## Safety gates before live integration
 
 - Keep `autoBuy`, `autoSell`, and `liveTradingEnabled` false.
-- Never register/fund a vault, sign a deposit, create/cancel an order, or submit a transaction as part of a test.
+- Never sign a deposit or create/cancel/withdraw an order in a test.
 - Keep wallet secrets in GitHub Actions secrets only; never print them.
 - Verify wallet identity before any future signing.
-- Require an explicit, reviewed approval step for each transaction type.
-- Verify active order history and vault balances before considering a position protected.
-- Keep the configured $20 trade cap, five-position cap, and $50 daily-loss entry shutdown. These are not guaranteed maximum-loss limits.
+- Require explicit approval for every transaction type and display exact input mint, output mint, amount, trigger price, TP, SL, expiry, and slippage before signing.
+- Never treat a parent order as a protected token position until its fill and child OCO activation are confirmed.
+- Keep the $20 trade cap, five-position cap, 15% stop, 30% take profit, and $50 daily-loss entry shutdown.
 
 ## Official references
 
