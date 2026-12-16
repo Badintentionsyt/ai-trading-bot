@@ -91,6 +91,8 @@ test("GeckoTerminal market fallback fills only missing short-window metrics for 
       assert.equal(candidate.priceChange.m5, 1.2);
       assert.equal(candidate.priceChange.h24, 12);
       assert.equal(Date.parse("2026-12-16T20:00:00Z"), candidate.pairCreatedAt);
+      const built = scanner.buildToken(candidate, ["GECKOTERMINAL_NEW_POOLS"]);
+      assert.equal(scanner.evaluateEarlyEntry(built).eligible, true);
     });
   });
 });
