@@ -55,7 +55,7 @@ test("reads the existing vault and active order history without registering or s
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
       if (url.endsWith("/auth/challenge")) return response({ challenge: "challenge" });
-      if (url.endsWith("/auth/verify")) return response({ accessToken: "token" });
+      if (url.endsWith("/auth/verify")) return response({ accessToken: "token", refreshToken: "refresh-token" });
       if (url.endsWith("/vault")) return response({ vaultPubkey: "vault-address" });
       if (url.includes("/orders/history?")) return response({ orders: [] });
       throw new Error("Unexpected endpoint: " + url);
@@ -98,4 +98,66 @@ test("validates order-history state and pagination before making requests", asyn
   await assert.rejects(client.getOrderHistory({ state: "all" }), /ORDER_HISTORY_STATE_INVALID/);
   await assert.rejects(client.getOrderHistory({ limit: 101 }), /ORDER_HISTORY_LIMIT_MUST_BE_1_TO_100/);
   await assert.rejects(client.getOrderHistory({ offset: -1 }), /ORDER_HISTORY_OFFSET_INVALID/);
+});
+
+test("refreshes a 401 session once and retries the read-only request", async () => {
+  const wallet = Keypair.generate();
+  const calls = [];
+  let historyCalls = 0;
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/auth/challenge")) return response({ challenge: "fresh challenge" });
+      if (url.endsWith("/auth/verify")) return response({
+        accessToken: "access-1", refreshToken: "refresh-1", expiresAt: "2026-12-16T02:00:00.000Z"
+      });
+      if (url.endsWith("/auth/refresh")) {
+        assert.deepEqual(JSON.parse(options.body), { refreshToken: "refresh-1" });
+        return response({ accessToken: "access-2", refreshToken: "refresh-2", expiresAt: "2026-12-16T02:15:00.000Z" });
+      }
+      if (url.includes("/orders/history?")) {
+        historyCalls++;
+        if (historyCalls === 1) return response({ error: "expired" }, false, 401);
+        assert.equal(options.headers.Authorization, "Bearer access-2");
+        return response({ orders: [] });
+      }
+      throw new Error("Unexpected endpoint: " + url);
+    }
+  });
+  await client.authenticate();
+  const result = await client.getActiveOrders();
+  assert.deepEqual(result.orders, []);
+  assert.equal(client.accessToken, "access-2");
+  assert.equal(client.refreshToken, "refresh-2");
+  assert.equal(historyCalls, 2);
+  assert.equal(calls.filter(x => x.url.endsWith("/auth/refresh")).length, 1);
+});
+
+test("reauthenticates with a fresh wallet challenge when refresh token is rejected", async () => {
+  const wallet = Keypair.generate();
+  let challengeCount = 0;
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async (url) => {
+      if (url.endsWith("/auth/challenge")) return response({ challenge: "challenge-" + (++challengeCount) });
+      if (url.endsWith("/auth/verify")) return response({
+        accessToken: "new-access", refreshToken: "new-refresh"
+      });
+      if (url.endsWith("/auth/refresh")) return response({ error: "refresh rejected" }, false, 401);
+      if (url.includes("/orders/history?")) return response({ orders: [] });
+      throw new Error("Unexpected endpoint: " + url);
+    }
+  });
+  await client.authenticate();
+  client.accessToken = "expired-access";
+  const result = await client.getActiveOrders();
+  assert.deepEqual(result.orders, []);
+  assert.equal(challengeCount, 2);
+  assert.equal(client.accessToken, "new-access");
+  assert.equal(client.refreshToken, "new-refresh");
 });
