@@ -39,7 +39,7 @@ function scoreCandidate(token) {
     (h6 < -20 ? 4 : 0);
   const chasePenalty = (m5 > 12 ? 5 : 0) + (h1 > 40 ? 6 : 0) +
     (h6 > 100 ? 3 : 0);
-  const sellPressurePenalty = (n(oneHour.transactions) >= 20 && hourlyBuy < 0.45 ? 5 : 0) +
+  const sellPressurePenalty = (n(oneHour.transactions) >= 20 && hourlyBuy < 0.45 ? 6 : 0) +
     (n(sixHours.transactions) >= 50 && sixHourBuy < 0.45 ? 5 : 0) +
     (dailyBuy < 0.45 ? 5 : 0);
   const turnoverPenalty = turnover > 20 ? 8 : turnover > 12 ? 4 : 0;
@@ -69,7 +69,7 @@ function scoreCandidate(token) {
     hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
     turnoverPenalty + trendConflictPenalty;
-  return { ...components, total: Math.round(clamp(positive - penalties, 0, 100)) };
+  return { ...components, volumeQualityPenalty: turnoverPenalty, intradaySellPressurePenalty: sellPressurePenalty, total: Math.round(clamp(positive - penalties, 0, 100)) };
 }
 
 function scorePairForSelection(pair, preferredQuoteTokens = []) {
