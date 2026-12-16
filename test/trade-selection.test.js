@@ -105,3 +105,56 @@ test("ranking never promotes ineligible candidates or changes scanner gates", ()
   assert.equal(SETTINGS.minTransactions24h, 50);
   assert.equal(SETTINGS.maxCandidatesToReturn, 50);
 });
+
+test("quality-first pair choice prefers deeper balanced liquidity over raw volume", () => {
+  const { selectBestPair } = require("../scanner");
+  const deepBalanced = {
+    chainId: "solana", pairAddress: "deep", baseToken: { address: "mint" },
+    priceUsd: "1", quoteToken: { address: SETTINGS.preferredQuoteTokens[0] },
+    liquidity: { usd: 300_000 }, volume: { h24: 20_000_000 },
+    txns: {
+      h24: { buys: 1240, sells: 760 },
+      h1: { buys: 90, sells: 45 },
+      h6: { buys: 450, sells: 250 }
+    }
+  };
+  const shallowHighVolume = {
+    chainId: "solana", pairAddress: "shallow", baseToken: { address: "mint" },
+    priceUsd: "1", quoteToken: { address: "unknown" },
+    liquidity: { usd: 15_000 }, volume: { h24: 90_000_000 },
+    txns: {
+      h24: { buys: 150, sells: 150 },
+      h1: { buys: 8, sells: 12 },
+      h6: { buys: 40, sells: 60 }
+    }
+  };
+  assert.equal(selectBestPair([shallowHighVolume, deepBalanced]), deepBalanced);
+});
+
+test("new selection model penalizes chase entries, downside and inconsistent buying", () => {
+  const healthy = candidate();
+  const risky = candidate({
+    volumeLiquidityRatio: 30,
+    buyRatio24h: 0.46,
+    priceChanges: { fiveMinutes: 18, oneHour: -14, sixHours: -25 },
+    activity: {
+      oneHour: { buyRatio: 0.40, transactions: 100 },
+      sixHours: { buyRatio: 0.42, transactions: 400 }
+    }
+  });
+  const healthyBreakdown = getSelectionBreakdown(healthy);
+  const riskyBreakdown = getSelectionBreakdown(risky);
+  assert.ok(healthyBreakdown.total > riskyBreakdown.total);
+  assert.ok(riskyBreakdown.downsidePenalty > 0);
+  assert.ok(riskyBreakdown.chasePenalty > 0);
+  assert.ok(riskyBreakdown.sellPressurePenalty > 0);
+});
+
+test("selection ranking recalculates quality but never admits an ineligible token", () => {
+  const { rankEligibleCandidates } = require("../scanner");
+  const valid = candidate({ address: "valid" });
+  const rejected = candidate({ address: "rejected", eligible: false, score: 100 });
+  const ranked = rankEligibleCandidates([rejected, valid], 5);
+  assert.deepEqual(ranked.map(token => token.address), ["valid"]);
+  assert.ok(ranked[0].selectionBreakdown.total >= 0);
+});
