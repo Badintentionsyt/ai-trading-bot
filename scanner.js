@@ -135,7 +135,8 @@ const SETTINGS = {
   useLatestAds: true,
   useJupiterTokenDiscovery: true,
   useDexPaprikaDiscovery: true,
-  dexPaprikaMaxPages: 3
+  dexPaprikaMaxPages: 3,
+  useGeckoTerminalDiscovery: true
 };
 
 // =======================================================
@@ -530,6 +531,55 @@ async function fetchDexPaprikaNewPoolFeed() {
   );
 }
 
+const GECKOTERMINAL_API_BASE_URL = "https://api.geckoterminal.com/api/v2";
+
+function extractGeckoTerminalNewPoolTokens(payload, source = "GECKOTERMINAL_NEW_POOLS") {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+      !Array.isArray(payload.data)) return [];
+  const seen = new Set();
+  const tokens = [];
+  const quoteTokens = new Set(SETTINGS.preferredQuoteTokens);
+  for (const pool of payload.data) {
+    const relationships = pool?.relationships;
+    for (const side of ["base_token", "quote_token"]) {
+      const rawId = relationships?.[side]?.data?.id;
+      if (typeof rawId !== "string" || !rawId.startsWith("solana_")) continue;
+      const address = rawId.slice("solana_".length);
+      if (!isValidSolanaAddress(address) || quoteTokens.has(address) || seen.has(address)) continue;
+      seen.add(address);
+      tokens.push({ address, source });
+    }
+  }
+  return tokens;
+}
+
+async function fetchGeckoTerminalNewPoolFeed() {
+  if (!SETTINGS.useGeckoTerminalDiscovery) {
+    return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "DISABLED");
+  }
+  const url = GECKOTERMINAL_API_BASE_URL +
+    "/networks/solana/new_pools?page=1&include=base_token,quote_token";
+  try {
+    const payload = await fetchJSON(url, {
+      Accept: "application/json;version=20230203"
+    });
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        !Array.isArray(payload.data)) {
+      return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "INVALID_RESPONSE",
+        "GECKOTERMINAL_NEW_POOLS_RESPONSE_INVALID");
+    }
+    return tagDiscoveryFeed(
+      extractGeckoTerminalNewPoolTokens(payload),
+      "GECKOTERMINAL_NEW_POOLS",
+      "OK"
+    );
+  } catch (error) {
+    const message = getErrorMessage(error);
+    console.error("GeckoTerminal new-pool discovery failed:", message);
+    return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "FAILED", message);
+  }
+}
+
 async function fetchJupiterDiscoveryFeeds() {
   if (!SETTINGS.useJupiterTokenDiscovery) {
     return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source, "DISABLED"));
@@ -693,7 +743,8 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   // feed must never crash selection or be interpreted as a list of addresses.
   const sourcePriority = source => {
     const name = String(source || "").toUpperCase();
-    if (name.includes("JUPITER_RECENT")) return 0;
+    if (name.includes("JUPITER_RECENT") || name.includes("DEXPAPRIKA_NEW_POOLS") ||
+        name.includes("GECKOTERMINAL_NEW_POOLS")) return 0;
     if (name.includes("LATEST_PROFILES")) return 1;
     if (name.includes("RECENT_PROFILE_UPDATES")) return 2;
     if (name.includes("COMMUNITY_TAKEOVERS")) return 3;
@@ -797,7 +848,7 @@ async function discoverTokens() {
 
   // Isolate provider families so one unexpected rejection cannot discard
   // valid discovery results returned by the other providers.
-  const [feeds, searchFeeds, jupiterFeeds, dexPaprikaFeeds] = await Promise.all([
+  const [feeds, searchFeeds, jupiterFeeds, dexPaprikaFeeds, geckoTerminalFeeds] = await Promise.all([
     runDiscoveryTasks([
       { source: "LATEST_PROFILES", run: () => fetchDiscoveryFeed("LATEST_PROFILES", SETTINGS.useLatestProfiles, `${API_BASE}/token-profiles/latest/v1`) },
       { source: "LATEST_BOOSTS", run: () => fetchDiscoveryFeed("LATEST_BOOSTS", SETTINGS.useLatestBoosts, `${API_BASE}/token-boosts/latest/v1`) },
@@ -809,13 +860,14 @@ async function discoverTokens() {
     ]),
     runDiscoveryGroup("DEXSCREENER_SEARCH", fetchSearchDiscoveryFeeds),
     runDiscoveryGroup("JUPITER_DISCOVERY", fetchJupiterDiscoveryFeeds),
-    runDiscoveryGroup("DEXPAPRIKA_NEW_POOLS", async () => [await fetchDexPaprikaNewPoolFeed()])
+    runDiscoveryGroup("DEXPAPRIKA_NEW_POOLS", async () => [await fetchDexPaprikaNewPoolFeed()]),
+    runDiscoveryGroup("GECKOTERMINAL_NEW_POOLS", async () => [await fetchGeckoTerminalNewPoolFeed()])
   ]);
 
-  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })), dexPaprikaFeeds: dexPaprikaFeeds.map(feed => ({ source: feed.source || feed.diagnostic?.source, addresses: feed.length })) }));
+  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })), dexPaprikaFeeds: dexPaprikaFeeds.map(feed => ({ source: feed.source || feed.diagnostic?.source, addresses: feed.length })), geckoTerminalFeeds: geckoTerminalFeeds.map(feed => ({ source: feed.source || feed.diagnostic?.source, addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
-  const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, ...dexPaprikaFeeds, watchlist];
+  const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, ...dexPaprikaFeeds, ...geckoTerminalFeeds, watchlist];
   // Reject malformed public keys before they consume discovery capacity or trigger market-data requests.
   const queues = rawQueues.map(filterValidDiscoveryQueue);
   const all = queues.flat();
@@ -1993,12 +2045,15 @@ module.exports = {
   extractJupiterDiscoveryTokens,
   fetchDexPaprikaNewPoolFeed,
   extractDexPaprikaNewPoolTokens,
+  fetchGeckoTerminalNewPoolFeed,
+  extractGeckoTerminalNewPoolTokens,
   fetchDiscoveryFeed,
   fetchSearchDiscoveryFeeds,
   fetchTrendingMetaFeed,
   mapWithConcurrency,
   JUPITER_DISCOVERY_ENDPOINTS,
   DEXPAPRIKA_API_BASE_URL,
+  GECKOTERMINAL_API_BASE_URL,
   selectBalancedAddresses,
   isValidSolanaAddress,
   filterValidDiscoveryQueue,
