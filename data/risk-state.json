@@ -9,7 +9,7 @@
       "costUsd": 19.980019,
       "tokenAmount": "5108219",
       "entryPrice": 3.911347379585722,
-      "unrealizedPnlUsd": 0.07523000000000124,
+      "unrealizedPnlUsd": 0.06353500000000167,
       "highWaterValueUsd": 20.055249,
       "maxDrawdownPercent": 1.0224514801512439,
       "openedAt": "2026-12-16T19:08:12.692Z",
@@ -36,7 +36,7 @@
       },
       "learningPrediction": 0,
       "learningConfidence": 0,
-      "lastMarkedAt": "2026-12-16T20:11:19.136Z",
+      "lastMarkedAt": "2026-12-16T20:21:16.853Z",
       "timeExitReferenceValueUsd": 19.84014,
       "timeExitReferenceAt": "2026-12-16T19:16:21.477Z"
     },
@@ -46,9 +46,9 @@
       "costUsd": 19.980019,
       "tokenAmount": "56744067754",
       "entryPrice": 0.00035210762623889553,
-      "unrealizedPnlUsd": 0,
+      "unrealizedPnlUsd": -1.4144049999999986,
       "highWaterValueUsd": 19.980019,
-      "maxDrawdownPercent": 0,
+      "maxDrawdownPercent": 7.07909737222972,
       "openedAt": "2026-12-16T20:11:54.868Z",
       "entryOrderId": "2iimEG5yziWozoFdrV5hBpmdoiHSpimLbvFskdUmLRc7wn6PDPGNUk75Yw6dzShJg7MqwNi36dLFq4NemNRLUiCT",
       "learningFeatures": {
@@ -72,6 +72,43 @@
         "liquidityAcceleration": 0.01619
       },
       "learningPrediction": -0.024,
+      "learningConfidence": 0,
+      "lastMarkedAt": "2026-12-16T20:21:17.861Z",
+      "timeExitReferenceValueUsd": 18.565614,
+      "timeExitReferenceAt": "2026-12-16T20:21:16.854Z"
+    },
+    "5ncjxroYnJJ9DaXQA3gCNRCVDx6XgdioHb1BCXxrcMYt": {
+      "mint": "5ncjxroYnJJ9DaXQA3gCNRCVDx6XgdioHb1BCXxrcMYt",
+      "symbol": "NOAH",
+      "costUsd": 19.980019,
+      "tokenAmount": "29271042732",
+      "entryPrice": 0.0006825865133310481,
+      "unrealizedPnlUsd": 0,
+      "highWaterValueUsd": 19.980019,
+      "maxDrawdownPercent": 0,
+      "openedAt": "2026-12-16T20:21:47.338Z",
+      "entryOrderId": "3zm8ppvk7iGC1JzaQ6WS9UpCYa3aqiDR4W5qCQHUheUtUWucJnSo7jGNJNs3mUMTDfwdUPMij4KvunN9pkLtoXwK",
+      "learningFeatures": {
+        "liquidity": -0.1567005865005514,
+        "volumeLiquidityRatio": 0.5800828389483371,
+        "buyRatio24h": 0.12467866323907462,
+        "fiveMinuteMomentum": 0.403,
+        "oneHourMomentum": 0.31425000000000003,
+        "oneHourBuyRatio": 0.14982578397212554,
+        "transactions24h": 0.9925402107593284,
+        "pairQuality": 0.6954338493662197,
+        "sixHourMomentum": 1,
+        "sixHourBuyRatio": 0.12467866323907462,
+        "oneHourTransactions": 1,
+        "sixHourTransactions": 1,
+        "trendAlignment": 1,
+        "downsideRisk": 0,
+        "buyPressureConsistency": 0.9497057585338982,
+        "volumeAcceleration": -0.5515599999999999,
+        "transactionAcceleration": -0.49165,
+        "liquidityAcceleration": 0.0379
+      },
+      "learningPrediction": -0.0156,
       "learningConfidence": 0
     }
   },
@@ -91,7 +128,8 @@
     "KcZV648QxPy8BijvKR737XYiKbBQ1cvdFvFEsZAfKzRw3PbRyRYBE2ca8E83p9rAvQmF6DiSpq2yn229dAa47Jo",
     "4jtaxADKUkc1B5t4e2LTdgfoLAoJ6XFCScM2pyqAe6fbjUs82swE61FrGES3b61eoAv8SSN4yZeqDqonUcDMuMmW",
     "4kdxZy1swvUnDNPyN9xvvDZAZJ6nebd62kErM1wU5HnRyrW3Dnn8LkKB2BrWhtSHoKEq2akJRbbCKknRoBtXEHoE",
-    "2iimEG5yziWozoFdrV5hBpmdoiHSpimLbvFskdUmLRc7wn6PDPGNUk75Yw6dzShJg7MqwNi36dLFq4NemNRLUiCT"
+    "2iimEG5yziWozoFdrV5hBpmdoiHSpimLbvFskdUmLRc7wn6PDPGNUk75Yw6dzShJg7MqwNi36dLFq4NemNRLUiCT",
+    "3zm8ppvk7iGC1JzaQ6WS9UpCYa3aqiDR4W5qCQHUheUtUWucJnSo7jGNJNs3mUMTDfwdUPMij4KvunN9pkLtoXwK"
   ],
   "pendingEntries": [],
   "trackedRealizedPnlUsd": -13.136483,
