@@ -13,7 +13,7 @@ function candidate(overrides = {}) {
     volume24h: 4_000_000,
     transactions24h: 500,
     buyRatio24h: 0.65,
-    priceChanges: { fiveMinutes: 2 },
+    priceChanges: { fiveMinutes: 2, oneHour: 3, sixHours: 4, twentyFourHours: 5 },
     activity: {
       oneHour: { transactions: 40, buyRatio: 0.62 },
       sixHours: { transactions: 150, buyRatio: 0.55 }
