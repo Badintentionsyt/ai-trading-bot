@@ -63,11 +63,15 @@ function buildOtocoPlan({
   const raw = String(usdcAmountRaw);
   if (!/^\d+$/.test(raw) || BigInt(raw) <= 0n) throw new Error("USDC_AMOUNT_INVALID");
 
-  const value = positive(estimatedOrderValueUsd, "ORDER_VALUE");
+  // Derive the actual USDC notional from the raw six-decimal amount; never
+  // trust a separately supplied USD estimate to enforce the hard trade cap.
+  const value = Number(BigInt(raw)) / 1_000_000;
   if (value < MIN_ORDER_USD) throw new Error("JUPITER_TRIGGER_MINIMUM_10_USD");
   if (value > MAX_TRADE_USD) throw new Error("TRADE_EXCEEDS_20_USD_CAP");
-  // USDC has 6 decimals; the raw amount must not exceed the configured USD cap.
-  if (BigInt(raw) > 20_000_000n) throw new Error("TRADE_EXCEEDS_20_USD_CAP");
+  if (estimatedOrderValueUsd != null) {
+    const estimate = positive(estimatedOrderValueUsd, "ORDER_VALUE");
+    if (Math.abs(estimate - value) > 0.01) throw new Error("ORDER_VALUE_ESTIMATE_MISMATCH");
+  }
   const expiry = Number(expiresAt);
   if (!Number.isSafeInteger(expiry) || expiry <= Date.now()) {
     throw new Error("EXPIRY_MUST_BE_A_FUTURE_TIMESTAMP");
