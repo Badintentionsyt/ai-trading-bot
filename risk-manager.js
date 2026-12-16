@@ -50,6 +50,7 @@ class RiskManager {
           !Number.isFinite(entry.costUsd) || entry.costUsd !== CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
           typeof entry.createdAt !== "string" || !Number.isFinite(Date.parse(entry.createdAt)) ||
+          (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId)) ||
           pendingIds.has(entry.intentId) || pendingMints.has(entry.mint) ||
           state.openPositions[entry.mint]) fail();
       pendingIds.add(entry.intentId);
@@ -195,9 +196,14 @@ class RiskManager {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMISSION_UNKNOWN") throw new Error("UNKNOWN_SUBMISSION_REQUIRES_RECONCILIATION");
+      if (entry.status === "SUBMITTED") {
+        if (entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+        return { ...entry, idempotent: true };
+      }
       entry.status = "SUBMITTED";
       entry.orderId = orderId;
       await this.save();
+      return { ...entry, idempotent: false };
       return { ...entry };
     });
   }
@@ -209,6 +215,9 @@ class RiskManager {
       }
       const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
       if (index < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      if (this.state.pendingEntries[index].status === "SUBMITTED") {
+        throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_ORDER_RECONCILIATION");
+      }
       const [removed] = this.state.pendingEntries.splice(index, 1);
       await this.save();
       return { ...removed, released: true };
