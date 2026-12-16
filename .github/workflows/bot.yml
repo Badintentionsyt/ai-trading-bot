@@ -77,7 +77,7 @@ jobs:
         run: node trigger-readonly-check.js
 
       - name: Review OTOCO child orders (manual, read-only)
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_otoco_children
+        if: github.event_name != 'workflow_dispatch' || inputs.verify_otoco_children
         env:
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
           BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
