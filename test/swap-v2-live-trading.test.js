@@ -312,3 +312,19 @@ test("rejects invalid Jupiter input-fee metadata and missing fee mint before sig
     /SWAP_V2_INPUT_FEE_RATE_UNVERIFIED/
   );
 });
+
+
+test("reports reconciliation when a definitive failed buy cannot release its reservation", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  f.riskManager.releasePendingEntry = async () => {
+    throw new Error("risk ledger write unavailable");
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].reservationCleanupError, "risk ledger write unavailable");
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
