@@ -384,7 +384,7 @@ async function fetchSearchDiscoveryFeeds() {
       return tagDiscoveryFeed(extractSolanaSearchTokens(payload, query), "PAIR_SEARCH:" + query);
     } catch (error) {
       console.error("Pair search discovery failed:", query, error.message);
-      return [];
+      return tagDiscoveryFeed([], "PAIR_SEARCH:" + query);
     }
   });
   return results;
