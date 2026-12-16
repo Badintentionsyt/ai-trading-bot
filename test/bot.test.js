@@ -404,7 +404,7 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
     marketDataComplete: false,
     marketCoverageIntelligence: {
       status: "INCOMPLETE", complete: false, integrity: "CONSISTENT",
-      requestedTokens: 1000, receivedPairs: 812, matchedTokens: null, unresolvedTokens: null,
+      requestedTokens: 1000, receivedPairs: 812, matchedTokens: null, noPairTokens: null, unresolvedTokens: null,
       failedBatches: 2, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null,
       fallbackPending: null, fallbackFailed: null, malformedPairCount: null,
       ratios: { pairRowsPerRequestedToken: 0.812, matchedFromRequested: null, fallbackResolution: null },
@@ -454,7 +454,7 @@ test("run report surfaces discovery and market-data quality failures explicitly"
     marketDataComplete: false,
     marketCoverageIntelligence: {
       status: "INCOMPLETE", complete: false, integrity: "CONSISTENT",
-      requestedTokens: 100, receivedPairs: null, matchedTokens: null, unresolvedTokens: null,
+      requestedTokens: 100, receivedPairs: null, matchedTokens: null, noPairTokens: null, unresolvedTokens: null,
       failedBatches: 1, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null,
       fallbackPending: null, fallbackFailed: null, malformedPairCount: null,
       ratios: { pairRowsPerRequestedToken: null, matchedFromRequested: null, fallbackResolution: null },
