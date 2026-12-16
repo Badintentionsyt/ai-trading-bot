@@ -237,3 +237,78 @@ test("an existing idempotent pending reservation is held without a duplicate ord
   assert.equal(f.calls.length, 0);
   assert.equal(f.state.released.length, 0);
 });
+
+
+test("releases a pending reservation when order creation fails before submission", async () => {
+  const f = setup();
+  f.executor.getOrder = async () => { throw new Error("order endpoint unavailable"); };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.calls.some(call => call.method === "execute"), false);
+});
+
+test("releases a reservation only for a definitive Jupiter execution failure", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("keeps an ambiguous reservation when a confirmed response reports an over-budget input", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "confirmed-over-budget",
+    totalInputAmount: "20000001",
+    totalOutputAmount: "200000000"
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /ACTUAL_INPUT_EXCEEDED/);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("rejects invalid Jupiter input-fee metadata and missing fee mint before signing", async () => {
+  const executor = {
+    async getOrder(request) {
+      return {
+        request,
+        response: {
+          inputMint: USDC_MINT, outputMint: MINT,
+          inAmount: request.amount, outAmount: "1000000",
+          feeBps: 25, transaction: "unsigned", requestId: "bad-fee"
+        }
+      };
+    }
+  };
+  await assert.rejects(
+    getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT }),
+    /SWAP_V2_FEE_MINT_UNVERIFIED/
+  );
+  executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: USDC_MINT, outputMint: MINT,
+      inAmount: request.amount, outAmount: "1000000",
+      feeMint: USDC_MINT, feeBps: 10001,
+      transaction: "unsigned", requestId: "invalid-fee-rate"
+    }
+  });
+  await assert.rejects(
+    getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT }),
+    /SWAP_V2_INPUT_FEE_RATE_UNVERIFIED/
+  );
+});
