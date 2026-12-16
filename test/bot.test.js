@@ -1910,3 +1910,26 @@ test("runScanner uses one trimmed mint identity for risk checks and approved can
   assert.equal(result.approved[0].address, "canonical-mint");
   assert.equal(result.rejected[0].reason, "DUPLICATE_MINT_IN_SCANNER_OUTPUT");
 });
+
+
+test("run report excludes null and blank realized PnL instead of counting them as zero outcomes", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: { results: [] },
+    state: {
+      recentClosedTrades: [
+        { realizedPnlUsd: 5 },
+        { realizedPnlUsd: "-2" },
+        { realizedPnlUsd: null },
+        { realizedPnlUsd: "" },
+        { realizedPnlUsd: "   " },
+        { realizedPnlUsd: "not-a-number" }
+      ]
+    }
+  });
+  assert.equal(report.performance.recentClosedTradeSampleSize, 6);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 4);
+  assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 3);
+});

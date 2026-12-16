@@ -1615,3 +1615,22 @@ test("scanTokens rejects invalid Jupiter metadata and preserves valid metadata f
   assert.equal(result[0].jupiterVerified, true);
   assert.equal(result[0].jupiterHolderCount, 0);
 });
+
+
+test("scanTokens trims, filters and deduplicates discovery source labels", async () => {
+  const discovered = [
+    { address: validMint, discoverySources: [" PROFILE ", "", 7, "PROFILE"] },
+    { address: validMint, discoverySources: [" TRENDING ", "PROFILE"] }
+  ];
+  const result = await withConsoleLog(async () => scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => {
+      const pairs = [makePair(validMint)];
+      Object.defineProperty(pairs, "marketDataCoverage", {
+        value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+      });
+      return pairs;
+    }
+  }));
+  assert.deepEqual(result[0].discoverySources, ["PROFILE", "TRENDING"]);
+});

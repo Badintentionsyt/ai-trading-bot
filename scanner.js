@@ -652,6 +652,14 @@ async function runDiscoveryGroup(source, task) {
   }
 }
 
+function normalizeDiscoverySources(sources) {
+  if (!Array.isArray(sources)) return [];
+  return [...new Set(sources
+    .filter(source => typeof source === "string")
+    .map(source => source.trim())
+    .filter(Boolean))];
+}
+
 function normalizeJupiterMetadata(metadata) {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
   return {
@@ -1203,9 +1211,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
         !isValidSolanaAddress(item.address)) {
       throw new Error("DISCOVERY_TOKEN_ENTRY_INVALID");
     }
-    const sources = Array.isArray(item.discoverySources)
-      ? item.discoverySources.filter(source => typeof source === "string" && source.trim())
-      : [];
+    const sources = normalizeDiscoverySources(item.discoverySources);
     const metadata = normalizeJupiterMetadata(item.jupiterMetadata);
     const existing = discoveredByAddress.get(item.address);
     if (!existing) {
@@ -1218,7 +1224,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       discovered.push(normalized);
       continue;
     }
-    existing.discoverySources = [...new Set([...existing.discoverySources, ...sources])];
+    existing.discoverySources = normalizeDiscoverySources([...existing.discoverySources, ...sources]);
     if (metadata) {
       const prior = existing.jupiterMetadata || {};
       const normalizedPrior = normalizeJupiterMetadata(prior);

@@ -436,9 +436,13 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       const closed = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades : [];
       // Invalid ledger samples must not be silently counted as losses or poison
       // the aggregate with NaN. Report both the raw and usable sample sizes.
-      const validClosed = closed.filter(trade =>
-        Number.isFinite(Number(trade?.realizedPnlUsd))
-      );
+      const validClosed = closed.filter(trade => {
+        const value = trade?.realizedPnlUsd;
+        // Missing/null/blank P&L is not a zero-dollar close; only actual
+        // finite numbers and non-empty numeric strings are valid samples.
+        return (typeof value === "number" && Number.isFinite(value)) ||
+          (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
+      });
       const wins = validClosed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
       const recentPnl = validClosed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd), 0);
       return {
