@@ -124,7 +124,6 @@ async function quoteSwapCandidate({
     liveExecution: false,
     tradeSizeUsd: MAX_TRADE_USD,
     estimatedTokenOut: tokenOut,
-    tradeSizeUsd: MAX_TRADE_USD,
     entryTiming: timing,
     rugRisk,
     estimatedUsdcBack: Number(BigInt(usdcOut)) / 1_000_000,
