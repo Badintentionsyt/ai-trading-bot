@@ -139,6 +139,7 @@ test("refreshes a 401 session once and retries the read-only request", async () 
 test("reauthenticates with a fresh wallet challenge when refresh token is rejected", async () => {
   const wallet = Keypair.generate();
   let challengeCount = 0;
+  let historyCalls = 0;
   const client = new JupiterTriggerReadOnlyClient({
     apiKey: "test-api-key",
     privateKey: bs58.encode(wallet.secretKey),
@@ -149,7 +150,11 @@ test("reauthenticates with a fresh wallet challenge when refresh token is reject
         accessToken: "new-access", refreshToken: "new-refresh"
       });
       if (url.endsWith("/auth/refresh")) return response({ error: "refresh rejected" }, false, 401);
-      if (url.includes("/orders/history?")) return response({ orders: [] });
+      if (url.includes("/orders/history?")) {
+        historyCalls++;
+        if (historyCalls === 1) return response({ error: "expired access" }, false, 401);
+        return response({ orders: [] });
+      }
       throw new Error("Unexpected endpoint: " + url);
     }
   });
