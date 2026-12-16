@@ -1,0 +1,212 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  TransactionMessage,
+  VersionedTransaction
+} = require("@solana/web3.js");
+const { buildCandidateOtocoPlan } = require("../otoco-strategy");
+const {
+  JupiterTriggerOtocoExecutor,
+  hashOtocoPlan,
+  LIVE_CONFIRMATION
+} = require("../jupiter-trigger-otoco-executor");
+const { USDC_MINT } = require("../jupiter-trigger-otoco");
+
+const ENV = {
+  PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+  PREDATOR_X_ENTRY_PULLBACK_PERCENT: "2",
+  PREDATOR_X_PARENT_SLIPPAGE_BPS: "100",
+  PREDATOR_X_TP_SLIPPAGE_BPS: "150",
+  PREDATOR_X_SL_SLIPPAGE_BPS: "200"
+};
+const TOKEN_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+
+function makePlan(walletAddress) {
+  return buildCandidateOtocoPlan({
+    token: { address: TOKEN_MINT, price: 0.1 },
+    walletAddress,
+    env: ENV,
+    now: Date.now()
+  });
+}
+
+function makeUnsignedDepositTx(wallet) {
+  const message = new TransactionMessage({
+    payerKey: wallet.publicKey,
+    recentBlockhash: Keypair.generate().publicKey.toBase58(),
+    instructions: [
+      SystemProgram.transfer({
+        fromPubkey: wallet.publicKey,
+        toPubkey: Keypair.generate().publicKey,
+        lamports: 1
+      })
+    ]
+  }).compileToV0Message();
+  return Buffer.from(new VersionedTransaction(message).serialize()).toString("base64");
+}
+
+function fakeClient({ wallet, vaultUser, depositOverrides = {}, createResult, createError } = {}) {
+  const actualWallet = wallet || Keypair.generate();
+  const walletAddress = actualWallet.publicKey.toBase58();
+  const vaultPubkey = Keypair.generate().publicKey.toBase58();
+  const requests = [];
+  const deposit = {
+    transaction: makeUnsignedDepositTx(actualWallet),
+    requestId: "deposit-request-123",
+    receiverAddress: vaultPubkey,
+    mint: USDC_MINT,
+    amount: "20000000",
+    tokenDecimals: 6,
+    inputTokenAccount: Keypair.generate().publicKey.toBase58(),
+    outputTokenAccount: Keypair.generate().publicKey.toBase58(),
+    ...depositOverrides
+  };
+  const client = {
+    wallet: actualWallet,
+    walletAddress,
+    async getVault() {
+      return { userPubkey: vaultUser || walletAddress, vaultPubkey };
+    },
+    async request(path, options) {
+      requests.push({ path, options });
+      if (path === "/deposit/craft") return deposit;
+      if (path === "/orders/price") {
+        if (createError) throw createError;
+        return createResult || {
+          id: "otoco-order-123",
+          txSignature: "deposit-signature-123",
+          depositConfirmed: true
+        };
+      }
+      throw new Error("UNEXPECTED_PATH");
+    }
+  };
+  return { client, requests, deposit, walletAddress, vaultPubkey };
+}
+
+test("blocks live OTOCO submission unless the live switch is explicitly enabled", async () => {
+  const fixture = fakeClient();
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: {} });
+  const plan = makePlan(fixture.walletAddress);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  }), /LIVE_TRADING_DISABLED/);
+  assert.equal(fixture.requests.length, 0);
+});
+
+test("requires the exact confirmation and exact plan hash before any deposit request", async () => {
+  const fixture = fakeClient();
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: "yes"
+  }), /LIVE_OTOCO_CONFIRMATION_REQUIRED/);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: "wrong-hash",
+    confirmation: LIVE_CONFIRMATION
+  }), /OTOCO_APPROVAL_HASH_MISMATCH/);
+  assert.equal(fixture.requests.length, 0);
+});
+
+test("validates wallet identity and vault identity before deposit crafting", async () => {
+  const wallet = Keypair.generate();
+  const fixture = fakeClient({ wallet, vaultUser: "DifferentWallet111111111111111111111111111" });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  }), /JUPITER_VAULT_IDENTITY_MISMATCH/);
+  assert.equal(fixture.requests.length, 0);
+});
+
+test("rejects a deposit draft whose amount or receiver differs from the approved plan", async () => {
+  const fixture = fakeClient({ depositOverrides: { amount: "19000000" } });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  }), /OTOCO_DEPOSIT_DETAILS_MISMATCH/);
+  assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft"]);
+});
+
+test("rejects deposit transactions containing a program outside the allowlist", async () => {
+  const wallet = Keypair.generate();
+  const fake = fakeClient({ wallet });
+  const maliciousMessage = new TransactionMessage({
+    payerKey: wallet.publicKey,
+    recentBlockhash: Keypair.generate().publicKey.toBase58(),
+    instructions: [{
+      programId: Keypair.generate().publicKey,
+      keys: [],
+      data: Buffer.from([1])
+    }]
+  }).compileToV0Message();
+  fake.deposit.transaction = Buffer.from(new VersionedTransaction(maliciousMessage).serialize()).toString("base64");
+  const executor = new JupiterTriggerOtocoExecutor({ client: fake.client, env: ENV });
+  const plan = makePlan(fake.walletAddress);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  }), /OTOCO_DEPOSIT_PROGRAM_NOT_ALLOWLISTED/);
+  assert.deepEqual(fake.requests.map(item => item.path), ["/deposit/craft"]);
+});
+
+test("submits only an approved, validated OTOCO plan and returns its order identity", async () => {
+  const fixture = fakeClient();
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+  const result = await executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  });
+
+  assert.equal(result.status, "SUBMITTED");
+  assert.equal(result.orderId, "otoco-order-123");
+  assert.equal(result.depositConfirmed, true);
+  assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft", "/orders/price"]);
+  const createBody = fixture.requests[1].options.body;
+  assert.equal(createBody.depositRequestId, "deposit-request-123");
+  assert.equal(createBody.userPubkey, fixture.walletAddress);
+  assert.equal(createBody.inputAmount, "20000000");
+  const signed = VersionedTransaction.deserialize(Buffer.from(createBody.depositSignedTx, "base64"));
+  assert.equal(signed.signatures.length, 1);
+  assert.equal(signed.verifySignatures(), true);
+});
+
+test("does not retry an uncertain create-order submission", async () => {
+  const fixture = fakeClient({ createError: new Error("network timeout") });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+  const result = await executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  });
+  assert.equal(result.status, "SUBMISSION_UNKNOWN");
+  assert.equal(result.reason, "network timeout");
+  assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft", "/orders/price"]);
+});
+
+test("requires a fully confirmed order response before reporting submission success", async () => {
+  const fixture = fakeClient({
+    createResult: { id: "order-pending", txSignature: "sig-pending", depositConfirmed: false }
+  });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+  const result = await executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  });
+  assert.equal(result.status, "SUBMISSION_UNKNOWN");
+  assert.equal(result.orderId, "order-pending");
+  assert.equal(result.depositConfirmed, false);
+});
