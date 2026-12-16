@@ -33,6 +33,7 @@ test("read-only child report summarizes OTOCO parents without claiming unproven 
         rawState: "fill_success",
         inputMint: "USDC",
         outputMint: "TOKEN",
+        outputAmount: "12345",
         updatedAt: 100,
         events: [{ type: "fill", state: "success", orderContext: "buy_below" }]
       }, {
@@ -44,6 +45,7 @@ test("read-only child report summarizes OTOCO parents without claiming unproven 
         rawState: "open",
         inputMint: "TOKEN",
         outputMint: "USDC",
+        initialInputAmount: "12345",
         createdAt: 101
       }]
     }
