@@ -108,3 +108,40 @@ test("startup sends risk-approved scanner candidates through the quote preflight
   assert.equal(result.preflight.mode, "QUOTE_ONLY_PREFLIGHT");
   assert.equal(result.preflight.results[0].execution, "NOT_EXECUTED");
 });
+
+
+test("run report records sanitized quote-only outcomes and explicitly records no execution", () => {
+  const { buildRunReport } = require("../bot");
+  const report = buildRunReport({
+    scan: {
+      approved: [{ address: "mint-a" }],
+      rejected: [{ symbol: "BAD" }]
+    },
+    preflight: {
+      mode: "OTOCO_QUOTE_ONLY_PREFLIGHT",
+      checked: 1,
+      skipped: 0,
+      results: [{
+        mint: "mint-a",
+        symbol: "GOOD",
+        mode: "QUOTE_ONLY",
+        estimatedTokenOut: "12345",
+        estimatedUsdcBack: 19.4,
+        roundTripLossPercent: 3,
+        otocoPlan: { status: "PLAN_ONLY_READY", planHash: "not-needed" },
+        execution: "NOT_EXECUTED"
+      }]
+    },
+    positionMonitoring: { checked: 0, results: [] },
+    state: { openPositions: 0, dailyLossUsd: 0, tradingHalted: false },
+    timestamp: "2026-12-16T00:00:00.000Z"
+  });
+
+  assert.equal(report.mode, "READ_ONLY_QUOTE_PREFLIGHT");
+  assert.equal(report.scan.scanned, 2);
+  assert.equal(report.preflight.results[0].otocoPlanStatus, "PLAN_ONLY_READY");
+  assert.equal(report.preflight.results[0].execution, "NOT_EXECUTED");
+  assert.equal(report.safety.transactionsSubmitted, false);
+  assert.equal(report.safety.depositsMade, false);
+  assert.equal(JSON.stringify(report).includes("planHash"), false);
+});
