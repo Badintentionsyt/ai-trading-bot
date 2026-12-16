@@ -81,12 +81,27 @@ function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
     });
   }
 
+  // The documented history schema exposes the vault pubkey. Without it,
+  // candidate matching could accidentally cross custody accounts.
+  if (typeof parentOrder.privyWalletPubkey !== "string" ||
+      !parentOrder.privyWalletPubkey.trim()) {
+    return Object.freeze({
+      mode: "READ_ONLY_CHILD_RECONCILIATION",
+      parentOrderId: typeof parentOrder.id === "string" ? parentOrder.id : null,
+      parentFilled: true,
+      candidateCount: 0,
+      candidates: Object.freeze([]),
+      childProtectionStatus: "PARENT_VAULT_IDENTITY_UNAVAILABLE",
+      relationVerified: false
+    });
+  }
+
   const candidates = history.orders.filter(order => {
     if (!order || order.userPubkey !== wallet || order.orderType !== "oco") return false;
     if (order.inputMint !== parentOrder.outputMint ||
         order.outputMint !== parentOrder.inputMint) return false;
-    if (parentOrder.privyWalletPubkey &&
-        parentOrder.privyWalletPubkey !== order.privyWalletPubkey) return false;
+    if (typeof order.privyWalletPubkey !== "string" ||
+        order.privyWalletPubkey !== parentOrder.privyWalletPubkey) return false;
     if (Number.isFinite(parentOrder.updatedAt) && Number.isFinite(order.createdAt) &&
         order.createdAt < parentOrder.updatedAt) return false;
     return true;
