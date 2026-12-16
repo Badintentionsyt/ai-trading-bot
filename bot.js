@@ -1,5 +1,8 @@
 "use strict";
 
+const fs = require("node:fs/promises");
+const path = require("node:path");
+
 const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
 const { JupiterExecutor } = require("./jupiter-executor");
@@ -118,13 +121,68 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   return { approved, rejected, state };
 }
 
+function buildRunReport({ scan, preflight, positionMonitoring, state, timestamp = new Date().toISOString() }) {
+  const results = Array.isArray(preflight?.results) ? preflight.results : [];
+  return {
+    version: 1,
+    timestamp,
+    mode: "READ_ONLY_QUOTE_PREFLIGHT",
+    liveExecution: false,
+    riskLimits: {
+      tradeSizeUsd: CONFIG.tradeSizeUSD,
+      maxOpenPositions: CONFIG.maxOpenPositions,
+      maxDailyLossUsd: CONFIG.maxDailyLossUSD,
+      stopLossPercent: CONFIG.stopLossPercent,
+      takeProfitPercent: CONFIG.takeProfitPercent
+    },
+    scan: {
+      approved: scan.approved.length,
+      rejected: scan.rejected.length,
+      scanned: scan.approved.length + scan.rejected.length
+    },
+    preflight: {
+      mode: preflight?.mode || "NOT_RUN",
+      checked: Number.isInteger(preflight?.checked) ? preflight.checked : results.length,
+      skipped: Number.isInteger(preflight?.skipped) ? preflight.skipped : 0,
+      results: results.map(result => ({
+        mint: result.mint || null,
+        symbol: result.symbol || "UNKNOWN",
+        mode: result.mode || "UNKNOWN",
+        reason: result.reason || null,
+        estimatedTokenOut: result.estimatedTokenOut || null,
+        estimatedUsdcBack: Number.isFinite(result.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
+        roundTripLossPercent: Number.isFinite(result.roundTripLossPercent) ? result.roundTripLossPercent : null,
+        otocoPlanStatus: result.otocoPlan?.status || null,
+        otocoPlanReason: result.otocoPlan?.reason || null,
+        execution: result.execution || "NOT_EXECUTED"
+      }))
+    },
+    positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    risk: state || null,
+    safety: {
+      transactionsSubmitted: false,
+      depositsMade: false,
+      liveTradingEnabled: false
+    }
+  };
+}
+
+async function writeRunReport(report, reportPath = path.join(process.cwd(), "data", "latest-run-report.json")) {
+  await fs.mkdir(path.dirname(reportPath), { recursive: true });
+  const temporaryPath = reportPath + ".tmp";
+  await fs.writeFile(temporaryPath, JSON.stringify(report, null, 2), { mode: 0o600 });
+  await fs.rename(temporaryPath, reportPath);
+  return reportPath;
+}
+
 async function startBot({
   scanner = scanTokens,
   riskManager = new RiskManager(),
   executor = new JupiterExecutor(),
   solUsdPriceProvider = fetchSolUsdPrice,
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
-  candidatePreflight = runCandidatePreflight
+  candidatePreflight = runCandidatePreflight,
+  reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
   const state = await riskManager.init();
@@ -168,7 +226,10 @@ async function startBot({
     walletAddress: process.env.EXPECTED_WALLET
   });
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  return { ...scan, positionMonitoring, preflight };
+  const report = buildRunReport({ scan, preflight, positionMonitoring, state });
+  await writeRunReport(report, reportPath);
+  console.log("READ-ONLY RUN REPORT SAVED:", reportPath);
+  return { ...scan, positionMonitoring, preflight, report };
 }
 
 if (require.main === module) {
@@ -182,5 +243,7 @@ module.exports = {
   CONFIG,
   validateConfig,
   runScanner,
+  buildRunReport,
+  writeRunReport,
   startBot
 };
