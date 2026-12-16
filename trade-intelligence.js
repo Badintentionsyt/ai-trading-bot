@@ -136,9 +136,96 @@ function evaluateTrailingExit({
   };
 }
 
+
+function analyzeMarketDataCoverage(coverage = {}) {
+  if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) {
+    return { status: "UNKNOWN", complete: false, integrity: "UNVERIFIED", ratios: {}, anomalies: ["COVERAGE_RECORD_MISSING"] };
+  }
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const requested = count(coverage.requestedTokens);
+  const received = count(coverage.receivedPairs);
+  const matched = count(coverage.matchedTokens);
+  const fallbackRequested = count(coverage.fallbackRequested ?? coverage.fallbackCheckedTokens);
+  const fallbackResolved = count(coverage.fallbackResolved ?? coverage.fallbackNoPairTokens);
+  const failedBatches = count(coverage.failedBatchCount);
+  const recoveredBatches = count(coverage.recoveredBatchCount);
+  const anomalies = [];
+  if (requested !== null && received !== null && received > requested * 20) anomalies.push("PAIR_COUNT_OUTLIER");
+  if (requested !== null && matched !== null && matched > requested) anomalies.push("MATCHED_EXCEEDS_REQUESTED");
+  if (fallbackRequested !== null && fallbackResolved !== null && fallbackResolved > fallbackRequested) anomalies.push("FALLBACK_RESOLVED_EXCEEDS_REQUESTED");
+  const ratio = (n, d) => n !== null && d !== null && d > 0 ? Number((n / d).toFixed(4)) : null;
+  const complete = coverage.complete === true && anomalies.length === 0;
+  const status = !complete ? "INCOMPLETE" :
+    (failedBatches > 0 || (recoveredBatches || 0) > 0 ? "COMPLETE_WITH_RECOVERY" : "COMPLETE");
+  return {
+    status,
+    complete,
+    integrity: anomalies.length ? "ANOMALOUS" : "CONSISTENT",
+    requestedTokens: requested,
+    receivedPairs: received,
+    matchedTokens: matched,
+    failedBatches,
+    recoveredBatches,
+    fallbackRequested,
+    fallbackResolved,
+    ratios: {
+      pairRowsPerRequestedToken: ratio(received, requested),
+      matchedFromRequested: ratio(matched, requested),
+      fallbackResolution: ratio(fallbackResolved, fallbackRequested)
+    },
+    anomalies
+  };
+}
+
+function analyzeLiveExecutionHealth(liveExecution = {}) {
+  const execution = liveExecution && typeof liveExecution === "object" && !Array.isArray(liveExecution)
+    ? liveExecution : {};
+  const results = Array.isArray(execution.results) ? execution.results.filter(item =>
+    item && typeof item === "object" && !Array.isArray(item)) : [];
+  const statuses = results.map(item => typeof item.status === "string" ? item.status.trim() : "")
+    .filter(Boolean);
+  const confirmed = statuses.filter(status => status === "SWAP_V2_BUY_CONFIRMED" || status === "SWAP_V2_SELL_CONFIRMED").length;
+  const failed = statuses.filter(status => /FAILED/.test(status)).length;
+  const ambiguous = statuses.filter(status => /UNKNOWN|AMBIGUOUS/.test(status)).length;
+  const pending = statuses.filter(status => /PENDING|SUBMITTED/.test(status)).length;
+  const slippage = results.map(item => item.executionSlippagePercent)
+    .filter(value => Number.isFinite(value) && value >= 0);
+  const latency = results.map(item => item.latencyMs ?? item.executionDurationMs ?? item.confirmationLatencyMs)
+    .filter(value => Number.isFinite(value) && value >= 0);
+  const average = values => values.length
+    ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4)) : null;
+  const submitted = Number.isSafeInteger(execution.submitted) && execution.submitted >= 0
+    ? execution.submitted : null;
+  const submissionEvidence = (submitted || 0) > 0 || confirmed + failed + ambiguous + pending > 0;
+  const state = ambiguous > 0 ? "DEGRADED_AMBIGUOUS_OUTCOMES"
+    : failed > 0 ? "DEGRADED_FAILURES"
+    : pending > 0 ? "AWAITING_CONFIRMATION"
+    : confirmed > 0 ? "HEALTHY_CONFIRMED_ACTIVITY"
+    : submissionEvidence ? "SUBMISSION_REPORTED_WITHOUT_RESULT"
+    : "NO_EXECUTION_ACTIVITY";
+  return {
+    state,
+    resultCount: results.length,
+    submitted,
+    confirmed,
+    failed,
+    ambiguous,
+    pending,
+    submissionEvidence,
+    measuredSlippageSamples: slippage.length,
+    averageSlippagePercent: average(slippage),
+    worstSlippagePercent: slippage.length ? Number(Math.max(...slippage).toFixed(4)) : null,
+    measuredLatencySamples: latency.length,
+    averageLatencyMs: average(latency),
+    worstLatencyMs: latency.length ? Math.max(...latency) : null
+  };
+}
+
 module.exports = {
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
+  analyzeMarketDataCoverage,
+  analyzeLiveExecutionHealth,
   evaluateTrailingExit
 };
