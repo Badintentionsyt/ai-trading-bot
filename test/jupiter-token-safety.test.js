@@ -64,7 +64,7 @@ test("rejects enabled authorities, suspicious flags, and unsupported token progr
   const checker = new JupiterTokenSafetyChecker({
     fetchImpl: async () => response([
       token(MINT_A, { audit: { mintAuthorityDisabled: false, freezeAuthorityDisabled: true, topHoldersPercentage: 20 } }),
-      token(MINT_B, { tokenProgram: TOKEN_2022 })
+      token(MINT_B, { tokenProgram: "unknown-token-program" })
     ])
   });
   await checker.checkMints([MINT_A, MINT_B]);
@@ -100,4 +100,65 @@ test("rejects malformed Token API responses and HTTP errors", async () => {
     fetchImpl: async () => response({ error: "denied" }, false, 403)
   });
   await assert.rejects(failed.checkMints([MINT_A]), /JUPITER_TOKEN_API_HTTP_403/);
+});
+
+
+test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted metadata extensions", async () => {
+  const calls = [];
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => {
+      calls.push(url);
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_B, { tokenProgram: TOKEN_2022 })]);
+      }
+      return response({
+        mint: MINT_B,
+        tokenProgram: TOKEN_2022,
+        token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
+        token_extensions: { metadataPointer: {}, tokenMetadata: {} },
+        risks: [],
+        topHolders: [{ pct: 12 }, { pct: 8 }],
+        score_normalised: 18
+      });
+    },
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await checker.checkMints([MINT_B]);
+  const result = await checker.checkMint(MINT_B);
+  assert.equal(result.safeForPreflight, true);
+  assert.deepEqual(result.token2022Extensions, ["metadataPointer", "tokenMetadata"]);
+  assert.equal(result.rugCheckTopTenPercentage, 20);
+  assert.equal(calls.length, 2);
+});
+
+test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level RugCheck risks", async () => {
+  const makeChecker = report => new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
+      : response(report),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  const base = {
+    mint: MINT_B,
+    tokenProgram: TOKEN_2022,
+    token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
+    token_extensions: {},
+    risks: [],
+    topHolders: [{ pct: 10 }],
+    score_normalised: 20
+  };
+
+  const hookChecker = makeChecker({ ...base, token_extensions: { transferHook: { programId: "hook" } } });
+  await hookChecker.checkMints([MINT_B]);
+  await assert.rejects(hookChecker.checkMint(MINT_B), /TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook/);
+
+  const unknownChecker = makeChecker({ ...base, token_extensions: { futureUnknownExtension: {} } });
+  await unknownChecker.checkMints([MINT_B]);
+  await assert.rejects(unknownChecker.checkMint(MINT_B), /TOKEN_2022_UNSUPPORTED_EXTENSION_futureunknownextension/);
+
+  const dangerChecker = makeChecker({ ...base, risks: [{ level: "danger", name: "Malicious risk" }] });
+  await dangerChecker.checkMints([MINT_B]);
+  await assert.rejects(dangerChecker.checkMint(MINT_B), /RUGCHECK_DANGER_RISK_FLAGGED/);
 });
