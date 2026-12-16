@@ -2,6 +2,8 @@
 
 const { scanTokens } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
+const { JupiterExecutor } = require("./jupiter-executor");
+const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -109,10 +111,27 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
 async function startBot({
   scanner = scanTokens,
-  riskManager = new RiskManager()
+  riskManager = new RiskManager(),
+  executor = new JupiterExecutor(),
+  solUsdPriceProvider = fetchSolUsdPrice
 } = {}) {
   validateConfig();
   const state = await riskManager.init();
+  let positionMonitoring = null;
+  if (typeof riskManager.getPositions === "function") {
+    const walletAddress = process.env.EXPECTED_WALLET;
+    if (!walletAddress) throw new Error("EXPECTED_WALLET_REQUIRED_FOR_POSITION_MONITOR");
+    const monitor = new PositionMonitor({
+      riskManager,
+      executor,
+      walletAddress,
+      solUsdPriceProvider,
+      stopLossPercent: CONFIG.stopLossPercent,
+      takeProfitPercent: CONFIG.takeProfitPercent
+    });
+    positionMonitoring = await monitor.monitorAll();
+    console.log("POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
+  }
 
   console.log("\n================================");
   console.log("PREDATOR X INITIALIZED");
@@ -128,7 +147,8 @@ async function startBot({
   console.log("Auto buy: OFF | Auto sell: OFF | Live: OFF");
   console.log("================================\n");
 
-  return runScanner({ scanner, riskManager });
+  const scan = await runScanner({ scanner, riskManager });
+  return { ...scan, positionMonitoring };
 }
 
 if (require.main === module) {
