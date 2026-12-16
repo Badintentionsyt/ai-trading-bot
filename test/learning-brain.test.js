@@ -302,7 +302,7 @@ test("prediction validation discounts weak and missing entry-time predictions", 
   assert.equal(brain.predict(null), 0);
   assert.deepEqual(brain.validationMetrics(), {
     evaluatedPredictions: 0, correctPredictions: 0,
-    directionalAccuracy: null, validationFactor: 0.25
+    directionalAccuracy: null, balancedDirectionalAccuracy: null, validationFactor: 0.25
   });
   brain.state.examples = FULL_CONFIDENCE_EXAMPLES;
   brain.state.recentOutcomes = [
@@ -395,4 +395,20 @@ test("learning save removes its own temporary file after a real filesystem failu
   await assert.rejects(brain.save());
   assert.deepEqual(await fs.readdir(dir), ["missing"]);
   assert.deepEqual(await fs.readdir(path.dirname(blockedParent)), ["learning.json"]);
+});
+
+
+test("balanced prediction validation detects majority-class bias in imbalanced closes", async t => {
+  const { brain } = await tempBrain(t);
+  brain.state.examples = FULL_CONFIDENCE_EXAMPLES;
+  brain.state.recentOutcomes = Array.from({ length: 10 }, (_, index) => ({
+    outcome: index < 9 ? "WIN" : "LOSS",
+    returnPct: index < 9 ? 10 : -10,
+    prediction: 0.5
+  }));
+  const metrics = brain.validationMetrics();
+  assert.equal(metrics.directionalAccuracy, 0.9);
+  assert.equal(metrics.balancedDirectionalAccuracy, 0.5);
+  assert.equal(metrics.validationFactor, 0.2);
+  assert.ok(brain.confidence() < 0.3);
 });

@@ -227,20 +227,28 @@ class PredatorBrain {
       Number.isFinite(item.prediction) && Math.abs(item.prediction) >= 0.02 &&
       item.outcome !== "FLAT"
     );
-    const correct = evaluated.filter(item =>
-      (item.prediction > 0 && item.outcome === "WIN") ||
-      (item.prediction < 0 && item.outcome === "LOSS")
-    ).length;
+    const wins = evaluated.filter(item => item.outcome === "WIN");
+    const losses = evaluated.filter(item => item.outcome === "LOSS");
+    const correctWins = wins.filter(item => item.prediction > 0).length;
+    const correctLosses = losses.filter(item => item.prediction < 0).length;
+    const correct = correctWins + correctLosses;
     const accuracy = evaluated.length ? correct / evaluated.length : null;
+    // Balanced accuracy prevents a model that always predicts the majority
+    // outcome from appearing reliable when the close sample is imbalanced.
+    const winRecall = wins.length ? correctWins / wins.length : null;
+    const lossRecall = losses.length ? correctLosses / losses.length : null;
+    const balancedAccuracy = winRecall === null || lossRecall === null
+      ? null : (winRecall + lossRecall) / 2;
     // Confidence is earned on predictions recorded at entry, before the
     // corresponding outcome existed. No re-scoring old trades with today's model.
-    const validationFactor = evaluated.length < 10
+    const validationFactor = evaluated.length < 10 || balancedAccuracy === null
       ? 0.25
-      : clamp((accuracy - 0.45) / 0.25, 0, 1);
+      : clamp((balancedAccuracy - 0.45) / 0.25, 0, 1);
     return {
       evaluatedPredictions: evaluated.length,
       correctPredictions: correct,
       directionalAccuracy: accuracy === null ? null : Number(accuracy.toFixed(3)),
+      balancedDirectionalAccuracy: balancedAccuracy === null ? null : Number(balancedAccuracy.toFixed(3)),
       validationFactor: Number(validationFactor.toFixed(3))
     };
   }
