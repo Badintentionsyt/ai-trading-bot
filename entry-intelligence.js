@@ -53,19 +53,24 @@ function evaluateRugRisk(safety) {
 }
 
 function evaluateExecutionQuote({ preflight, order }) {
-  const baselineOut = finite(preflight?.estimatedTokenOut);
-  const baselineIn = finite(preflight?.tradeSizeUsd);
-  const actualOut = finite(order?.response?.outAmount);
-  const actualIn = finite(order?.request?.amount);
-  if (!(baselineOut > 0) || !(baselineIn > 0) || !(actualOut > 0) || !(actualIn > 0)) {
+  const baselineOut = String(preflight?.estimatedTokenOut || "");
+  const actualOut = String(order?.response?.outAmount || "");
+  const actualIn = String(order?.request?.amount || "");
+  const baselineUsd = Number(preflight?.tradeSizeUsd);
+  if (!/^\\d+$/.test(baselineOut) || !/^\\d+$/.test(actualOut) ||
+      !/^\\d+$/.test(actualIn) || !(baselineUsd > 0)) {
     return { safe: false, reason: "EXECUTION_QUOTE_COMPARISON_DATA_MISSING" };
   }
+  const baselineIn = BigInt(Math.round(baselineUsd * 1_000_000));
+  const denominator = BigInt(baselineOut) * BigInt(actualIn);
+  if (baselineIn <= 0n || denominator <= 0n) {
+    return { safe: false, reason: "EXECUTION_QUOTE_COMPARISON_DATA_INVALID" };
+  }
 
-  // Compare token output per USDC input so fee-aware smaller orders are
-  // compared fairly with the original quote.
-  const expectedRate = baselineOut / baselineIn;
-  const actualRate = actualOut / actualIn;
-  const deteriorationPercent = (1 - actualRate / expectedRate) * 100;
+  // BigInt cross-multiplication avoids precision loss for raw token amounts
+  // and compares output per USDC, including fee-adjusted input amounts.
+  const ratioPpm = (BigInt(actualOut) * baselineIn * 1_000_000n) / denominator;
+  const deteriorationPercent = Number(1_000_000n - ratioPpm) / 10_000;
   if (!Number.isFinite(deteriorationPercent) ||
       deteriorationPercent > MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT) {
     return {
