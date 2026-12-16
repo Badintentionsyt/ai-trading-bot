@@ -975,3 +975,23 @@ test("forwards the optional block-height execution hint and normalizes absent fi
   assert.equal(result.inputAmountResult, null);
   assert.equal(result.outputAmountResult, null);
 });
+
+
+test("rejects signing keypairs with absent or non-callable public-key encoders", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("network must not be called"); }
+  });
+  const envelope = {
+    request: { inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "1", outAmount: "2",
+      requestId: "keypair-shape", transaction: "AAAA"
+    }
+  };
+  for (const keypair of [null, {}, { publicKey: {} }, { publicKey: { toBase58: "not-callable" } }]) {
+    await assert.rejects(
+      executor.executeOrder(envelope, { keypair, confirmation: LIVE_CONFIRMATION }),
+      /Signing wallet does not match/
+    );
+  }
+});

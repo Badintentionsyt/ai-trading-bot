@@ -1197,15 +1197,18 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
 
   const pairs = await fetchMarketPairs(discovered);
 
+  // Validate the collection before reading length or attached coverage metadata.
+  // A malformed provider adapter response must fail with a stable, actionable
+  // error rather than an incidental TypeError.
+  if (!Array.isArray(pairs)) {
+    throw new Error("MARKET_DATA_PAIR_COLLECTION_INVALID");
+  }
   console.log(`Received ${pairs.length} market pairs.`);
   console.log("MARKET DATA COVERAGE:", JSON.stringify(pairs.marketDataCoverage));
 
   // Validate provider rows before dereferencing them. A malformed row makes
   // market coverage incomplete even when the HTTP request itself succeeded;
   // the bot must not open new positions from a potentially truncated shortlist.
-  if (!Array.isArray(pairs)) {
-    throw new Error("MARKET_DATA_PAIR_COLLECTION_INVALID");
-  }
   const malformedMarketPairCount = pairs.reduce((count, pair) => {
     if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
         typeof pair.chainId !== "string") return count + 1;

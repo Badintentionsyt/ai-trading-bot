@@ -1729,3 +1729,27 @@ test("configuration rejects each independent bankroll, threshold, risk-limit and
     }), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/, key);
   }
 });
+
+
+test("run report treats malformed numeric telemetry as unknown instead of inventing blockers", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [], rejected: [],
+      marketDataCoverage: { complete: true },
+      selectionDiagnostics: {}
+    },
+    state: {
+      tradingHalted: false,
+      staleMarkCount: "1",
+      pendingEntriesRequiringReconciliation: "2",
+      stalePendingEntryCount: "3",
+      recentClosedTrades: [{ realizedPnlUsd: "not-a-number" }]
+    },
+    pendingReconciliation: { unresolved: "4" }
+  });
+  assert.deepEqual(report.readiness.blockers, []);
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.equal(report.readiness.staleMarkCount, null);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
+  assert.equal(report.performance.recentClosedTradeWinRate, null);
+});

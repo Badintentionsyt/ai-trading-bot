@@ -1468,3 +1468,31 @@ test("period metrics mark malformed provider numbers invalid while preserving nu
     buyRatio: 0.6
   });
 });
+
+
+test("scanTokens rejects a non-array market-pair response with a stable validation error", async () => {
+  const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
+  await withConsoleLog(async () => {
+    await assert.rejects(
+      scanTokens({ discover: async () => discovered, fetchMarketPairs: async () => null }),
+      /MARKET_DATA_PAIR_COLLECTION_INVALID/
+    );
+  });
+});
+
+test("scanTokens marks market coverage incomplete when provider rows are malformed", async () => {
+  const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
+  const pairs = [null, makePair()];
+  Object.defineProperty(pairs, "marketDataCoverage", {
+    value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+  });
+  await withConsoleLog(async () => {
+    const result = await scanTokens({
+      discover: async () => discovered,
+      fetchMarketPairs: async () => pairs
+    });
+    assert.equal(result.length, 1);
+    assert.equal(result.marketDataCoverage.complete, false);
+    assert.equal(result.marketDataCoverage.malformedPairCount, 1);
+  });
+});
