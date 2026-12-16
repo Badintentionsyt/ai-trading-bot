@@ -2,7 +2,7 @@
 
 // Reconciliation is deliberately adapter-driven: only a provider integration
 // that can prove an outcome may release exposure or create a position.
-async function reconcilePendingOrders({ riskManager, lookupOrder, now = Date.now() } = {}) {
+async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress, now = Date.now() } = {}) {
   if (!riskManager || typeof riskManager.getPendingEntries !== "function" ||
       typeof riskManager.releasePendingEntry !== "function" ||
       typeof riskManager.recordOpen !== "function") {
@@ -47,7 +47,7 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, now = Date.now
 
     let outcome;
     try {
-      outcome = await lookupOrder(Object.freeze({ ...entry }));
+      outcome = await lookupOrder(Object.freeze({ ...entry, walletAddress: entry.walletAddress || walletAddress }));
     } catch (error) {
       results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: safeReason(error) });
       continue;

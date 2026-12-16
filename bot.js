@@ -15,6 +15,7 @@ const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
+const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -490,13 +491,13 @@ async function startBot({
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight,
   liveCandidateExecutor = executeLiveSwapCandidates,
-  pendingOrderLookup = null,
+  pendingOrderLookup = createSolanaPendingOrderLookup({ rpcUrl: process.env.SOLANA_RPC_URL }),
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
   let state = await riskManager.init();
   const pendingReconciliation = typeof riskManager.getPendingEntries === "function"
-    ? await reconcilePendingOrders({ riskManager, lookupOrder: pendingOrderLookup })
+    ? await reconcilePendingOrders({ riskManager, lookupOrder: pendingOrderLookup, walletAddress: process.env.EXPECTED_WALLET })
     : { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] };
   state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   const walletAddress = process.env.EXPECTED_WALLET;
