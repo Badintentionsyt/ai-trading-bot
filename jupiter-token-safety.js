@@ -204,7 +204,13 @@ class JupiterTokenSafetyChecker {
       if (extensions != null && (typeof extensions !== "object" || Array.isArray(extensions))) {
         throw new Error("RUGCHECK_TOKEN_EXTENSIONS_INVALID");
       }
-      const extensionNames = extensions ? Object.keys(extensions) : [];
+      // RugCheck's response includes a fixed set of extension fields; null/false
+      // values mean the extension is not enabled. Only inspect active values.
+      const extensionNames = extensions
+        ? Object.entries(extensions)
+            .filter(([, value]) => value !== null && value !== undefined && value !== false)
+            .map(([name]) => name)
+        : [];
       const unsupported = extensionNames.filter(name =>
         !SAFE_TOKEN_2022_EXTENSIONS.has(normalizeExtensionName(name))
       );
