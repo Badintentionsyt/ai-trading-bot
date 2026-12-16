@@ -39,6 +39,11 @@ test("sums arbitrary-mint balances using parsed decimals and handles missing acc
   assert.throws(() => sumMintTokenAccounts({ value: [account("1", 6), account("2", 9)] }),
     /TOKEN_ACCOUNT_DECIMALS_MISMATCH/);
 });
+test("defers missing RPC configuration to the read call without crashing bot startup", async () => {
+  const checker = new ReadOnlyBalanceChecker({ rpcUrl: "", heliusApiKey: "" });
+  await assert.rejects(checker.getTokenBalance(WALLET, USDC_MINT), /SOLANA_RPC_URL_REQUIRED/);
+});
+
 test("reads arbitrary mint balances through read-only RPC", async () => {
   const connection = {
     async getParsedTokenAccountsByOwner(owner, filter) {
