@@ -1,10 +1,9 @@
 "use strict";
 
 /*
- * Read-only Jupiter Trigger V2 client.
- * Authenticates by signing a challenge, then reads the existing vault and
- * order history. It never registers a vault, crafts a deposit, signs a
- * transaction, creates/cancels an order, or moves tokens.
+ * Authenticated Jupiter Trigger V2 client.
+ * Reads vault and order history; the OTOCO executor separately uses its
+ * authenticated request method for deposit-craft and order creation.
  */
 
 const bs58 = require("bs58");
@@ -19,7 +18,9 @@ class JupiterTriggerReadOnlyClient {
     privateKey = process.env.BS58_PRIVATE_KEY,
     expectedWallet = process.env.EXPECTED_WALLET,
     fetchImpl = globalThis.fetch,
-    baseUrl = BASE_URL
+    baseUrl = BASE_URL,
+    minRequestIntervalMs = 0,
+    waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
   } = {}) {
     if (!apiKey) throw new Error("JUPITER_API_KEY_REQUIRED");
     if (!privateKey) throw new Error("BS58_PRIVATE_KEY_REQUIRED");
@@ -44,9 +45,30 @@ class JupiterTriggerReadOnlyClient {
     this.refreshToken = null;
     this.accessTokenExpiresAt = null;
     this.refreshInFlight = null;
+    if (!Number.isFinite(minRequestIntervalMs) || minRequestIntervalMs < 0) {
+      throw new Error("TRIGGER_REQUEST_INTERVAL_INVALID");
+    }
+    if (typeof waitImpl !== "function") throw new Error("TRIGGER_WAIT_IMPL_REQUIRED");
+    this.minRequestIntervalMs = minRequestIntervalMs;
+    this.waitImpl = waitImpl;
+    this.lastRequestAt = null;
+    this.requestQueue = Promise.resolve();
+  }
+
+  async waitForRequestSlot() {
+    const operation = this.requestQueue.then(async () => {
+      if (this.lastRequestAt !== null) {
+        const remaining = this.minRequestIntervalMs - (Date.now() - this.lastRequestAt);
+        if (remaining > 0) await this.waitImpl(remaining);
+      }
+      this.lastRequestAt = Date.now();
+    });
+    this.requestQueue = operation.then(() => undefined, () => undefined);
+    await operation;
   }
 
   async request(path, { method = "GET", body, authenticated = true, retry401 = true } = {}) {
+    await this.waitForRequestSlot();
     const headers = {
       "x-api-key": this.apiKey,
       "Content-Type": "application/json"
