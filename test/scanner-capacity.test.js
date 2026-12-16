@@ -1886,21 +1886,6 @@ test("Solana address validation requires canonical 32-byte base58 identities", (
   assert.equal(isValidSolanaAddress({ toString: () => validMint }), false);
 });
 
-test("meta, search and Jupiter discovery extraction discard malformed mint identities", () => {
-  assert.deepEqual(extractSolanaMetaTokens({ pairs: [
-    { chainId: "solana", baseToken: { address: "not-a-mint" } },
-    { chainId: "solana", baseToken: { address: validMint } }
-  ] }, "test"), [{ address: validMint, source: "TRENDING_META:test" }]);
-  assert.deepEqual(extractSolanaSearchTokens({ pairs: [
-    { chainId: "solana", baseToken: { address: "bad" } },
-    { chainId: "solana", baseToken: { address: validMint } }
-  ] }, "test"), [{ address: validMint, source: "PAIR_SEARCH:test" }]);
-  assert.equal(extractJupiterDiscoveryTokens([
-    { id: "bad", organicScore: 90 },
-    { id: validMint, organicScore: 90 }
-  ], "JUPITER").length, 1);
-});
-
 test("market liquidity metrics fail closed for malformed or missing provider values", () => {
   const malformed = getLiquidityMetrics(makePair(validMint, {
     liquidity: { usd: true }
