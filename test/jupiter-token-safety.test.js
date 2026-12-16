@@ -570,3 +570,68 @@ test("checkMint refreshes only on explicit request and reports a missing cached 
   await assert.rejects(checker.checkMint(MINT_A), /TOKEN_AUDIT_UNAVAILABLE/);
   assert.equal(calls, 0);
 });
+
+
+test("Token-2022 permits an explicitly empty extension set and ignores disabled extension values", async () => {
+  for (const token_extensions of [null, {
+    transferFeeConfig: false,
+    permanentDelegate: null,
+    metadataPointer: {},
+    tokenMetadata: false
+  }]) {
+    const checker = new JupiterTokenSafetyChecker({
+      fetchImpl: async url => url.includes("/tokens/v2/search?")
+        ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
+        : url.endsWith("/report/summary")
+          ? response(splRugCheckSummary(MINT_B))
+          : response({
+              mint: MINT_B,
+              tokenProgram: TOKEN_2022,
+              token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
+              token_extensions,
+              risks: [],
+              topHolders: [{ address: "holder-one", pct: 5 }]
+            }),
+      rugCheckMinIntervalMs: 0
+    });
+    await checker.checkMints([MINT_B]);
+    const result = await checker.checkMint(MINT_B);
+    assert.equal(result.safeForPreflight, true);
+    assert.deepEqual(result.token2022Extensions,
+      token_extensions ? ["metadataPointer"] : []);
+  }
+});
+
+test("holder analysis covers address-owner fallback, absent creators and invalid concentration records", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const result = checker.analyzeHolderRisk({
+    creator: "creator-not-reported",
+    topHolders: [
+      { address: "wallet-a", pct: 10, insider: false },
+      { address: "wallet-b", pct: 5 }
+    ]
+  });
+  assert.equal(result.creatorPercentage, 0);
+  assert.equal(result.largestOwnerPercentage, 10);
+  assert.equal(result.insiderPercentage, 0);
+  assert.equal(result.concentrationWarning, null);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [{ address: "bad-percentage", pct: 100.01 }]
+  }), /TOP_HOLDER_DATA_INVALID/);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: Array.from({ length: 10001 }, (_, i) => ({ address: "holder-" + i, pct: 0 }))
+  }), /TOP_HOLDER_DATA_MISSING_OR_OVERSIZED/);
+});
+
+test("Token API omits an absent API key and preserves explicit unsupported-program rejection", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    apiKey: "",
+    fetchImpl: async (_url, options) => {
+      assert.equal(Object.hasOwn(options.headers, "x-api-key"), false);
+      return response([token(MINT_A, { tokenProgram: "unrecognized-program" })]);
+    }
+  });
+  const result = await checker.checkMints([MINT_A]);
+  assert.equal(result[MINT_A].safeForPreflight, false);
+  assert.equal(result[MINT_A].rejectionReason, "UNSUPPORTED_TOKEN_PROGRAM");
+});
