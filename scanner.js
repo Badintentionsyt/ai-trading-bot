@@ -491,7 +491,7 @@ async function fetchDexPaprikaNewPoolFeed() {
   const maxPages = Number.isSafeInteger(SETTINGS.dexPaprikaMaxPages)
     ? Math.max(1, Math.min(5, SETTINGS.dexPaprikaMaxPages)) : 1;
   const baseUrl = DEXPAPRIKA_API_BASE_URL +
-    "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h";
+    "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h&liquidity_usd_min=50000&txns_24h_min=30";
   const headers = {};
   const apiKey = process.env.DEXPAPRIKA_API_KEY;
   if (typeof apiKey === "string" && apiKey.trim()) headers.Authorization = apiKey.trim();
