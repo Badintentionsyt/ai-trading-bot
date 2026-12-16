@@ -185,7 +185,11 @@ test("run report exposes auditable recent performance and mark-quality metrics",
   assert.equal(report.performance.trackedRealizedPnlUsd, -2.5);
   assert.equal(report.performance.totalClosedTradeCount, 3);
   assert.equal(report.performance.recentClosedTradeSampleSize, 2);
-  assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
+  assert.equal(report.performance.recentClosedTradeWinRate, 1);
+  assert.equal(report.performance.recentClosedTradeSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 1);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 3);
   assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 1);
   assert.equal(report.performance.worstOpenPositionDrawdownPercent, 8.5);
   assert.equal(report.performance.staleMarkCount, 0);
@@ -487,7 +491,7 @@ test("run report exercises safe defaults for absent optional diagnostics and mal
       nearMisses: "not-an-array",
       marketDataCoverage: null
     },
-    preflight: { results: "not-an-array", checked: 1.5, skipped: -1 },
+    preflight: { results: "not-an-array", checked: -1, skipped: -1 },
     positionMonitoring: null,
     liveExecution: null,
     state: null
@@ -502,7 +506,7 @@ test("run report exercises safe defaults for absent optional diagnostics and mal
   ]);
   assert.equal(report.preflight.mode, "NOT_RUN");
   assert.equal(report.preflight.checked, 0);
-  assert.equal(report.preflight.skipped, -1);
+  assert.equal(report.preflight.skipped, 0);
   assert.deepEqual(report.preflight.results, []);
   assert.deepEqual(report.positions, { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" });
   assert.equal(report.liveOrders.mode, "LIVE_EXECUTION_DISABLED");

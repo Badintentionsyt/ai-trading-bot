@@ -271,8 +271,10 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
-      checked: Number.isInteger(preflight?.checked) ? preflight.checked : results.length,
-      skipped: Number.isInteger(preflight?.skipped) ? preflight.skipped : 0,
+      checked: Number.isInteger(preflight?.checked) && preflight.checked >= 0
+        ? preflight.checked : results.length,
+      skipped: Number.isInteger(preflight?.skipped) && preflight.skipped >= 0
+        ? preflight.skipped : 0,
       results: results.map(result => ({
         mint: result.mint || null,
         symbol: result.symbol || "UNKNOWN",
@@ -307,14 +309,21 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     })(),
     performance: (() => {
       const closed = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades : [];
-      const wins = closed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
-      const recentPnl = closed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd || 0), 0);
+      // Invalid ledger samples must not be silently counted as losses or poison
+      // the aggregate with NaN. Report both the raw and usable sample sizes.
+      const validClosed = closed.filter(trade =>
+        Number.isFinite(Number(trade?.realizedPnlUsd))
+      );
+      const wins = validClosed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
+      const recentPnl = validClosed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd), 0);
       return {
         trackedRealizedPnlUsd: Number.isFinite(state?.trackedRealizedPnlUsd) ? state.trackedRealizedPnlUsd : null,
         trackedPnlBaselineAt: state?.trackedRealizedPnlBaselineAt || null,
         totalClosedTradeCount: Number.isInteger(state?.totalClosedTradeCount) ? state.totalClosedTradeCount : 0,
         recentClosedTradeSampleSize: closed.length,
-        recentClosedTradeWinRate: closed.length ? Number((wins / closed.length).toFixed(3)) : null,
+        recentClosedTradeValidSampleSize: validClosed.length,
+        recentClosedTradeInvalidSampleCount: closed.length - validClosed.length,
+        recentClosedTradeWinRate: validClosed.length ? Number((wins / validClosed.length).toFixed(3)) : null,
         recentClosedTradeRealizedPnlUsd: Number(recentPnl.toFixed(6)),
         openCostUsd: Number.isFinite(state?.openCostUsd) ? state.openCostUsd : null,
         unrealizedPnlUsd: Number.isFinite(state?.unrealizedPnlUsd) ? state.unrealizedPnlUsd : null,
