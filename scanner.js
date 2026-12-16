@@ -224,6 +224,33 @@ function getManualWatchlist() {
     }));
 }
 
+function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
+  if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1) {
+    throw new Error("DISCOVERY_QUEUE_OR_LIMIT_INVALID");
+  }
+  const cursors = queues.map(() => 0);
+  const seen = new Set();
+  const addresses = [];
+  while (addresses.length < limit) {
+    let addedThisRound = false;
+    for (let feedIndex = 0; feedIndex < queues.length; feedIndex++) {
+      const queue = queues[feedIndex];
+      while (cursors[feedIndex] < queue.length) {
+        const item = queue[cursors[feedIndex]++];
+        const address = typeof item === "string" ? item : item?.address;
+        if (!address || seen.has(address)) continue;
+        seen.add(address);
+        addresses.push(address);
+        addedThisRound = true;
+        break;
+      }
+      if (addresses.length >= limit) break;
+    }
+    if (!addedThisRound) break;
+  }
+  return addresses;
+}
+
 async function discoverTokens() {
   console.log("\nDISCOVERING SOLANA TOKENS...");
 
@@ -265,27 +292,10 @@ async function discoverTokens() {
 
   // Round-robin across discovery feeds so a large first feed cannot crowd
   // out boosts, community takeovers, or the user's own watchlist.
-  const queues = [...feeds, watchlist];
-  const cursors = queues.map(() => 0);
-  const seen = new Set();
-  const addresses = [];
-
-  while (addresses.length < SETTINGS.maxTokensToCheck) {
-    let addedThisRound = false;
-    for (let feedIndex = 0; feedIndex < queues.length; feedIndex++) {
-      const queue = queues[feedIndex];
-      while (cursors[feedIndex] < queue.length) {
-        const address = queue[cursors[feedIndex]++].address;
-        if (!address || seen.has(address)) continue;
-        seen.add(address);
-        addresses.push(address);
-        addedThisRound = true;
-        break;
-      }
-      if (addresses.length >= SETTINGS.maxTokensToCheck) break;
-    }
-    if (!addedThisRound) break;
-  }
+  const addresses = selectBalancedAddresses(
+    [...feeds, watchlist],
+    SETTINGS.maxTokensToCheck
+  );
 
   console.log(
     `Discovered ${addresses.length} unique token addresses.`
@@ -843,6 +853,7 @@ async function scanTokens() {
 module.exports = {
   scanTokens,
   discoverTokens,
+  selectBalancedAddresses,
   fetchAllMarketPairs,
   calculateScore,
   getRejectionReasons,
