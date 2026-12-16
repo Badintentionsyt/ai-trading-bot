@@ -10,6 +10,14 @@ function positiveRaw(value, name) {
   return raw;
 }
 
+function quotePriceImpactPercent(response) {
+  const raw = response?.priceImpactPct;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const decimal = Number(raw);
+  if (!Number.isFinite(decimal) || decimal < 0 || decimal > 1) return null;
+  return Number((decimal * 100).toFixed(3));
+}
+
 class SwapV2PositionMonitor {
   constructor({
     riskManager,
