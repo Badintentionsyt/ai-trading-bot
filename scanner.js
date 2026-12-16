@@ -856,7 +856,8 @@ async function crossCheckJupiterPrices(candidates, {
     item.status === "DIVERGENT" || item.status === "SEVERE_DIVERGENCE").length;
   const severeDivergence = results.filter(item => item.status === "SEVERE_DIVERGENCE").length;
   return {
-    status: "COMPLETE", provider: "JUPITER_PRICE_V3", requested: targets.length,
+    status: matched === targets.length ? "COMPLETE" : "PARTIAL",
+    provider: "JUPITER_PRICE_V3", requested: targets.length,
     matched, missing: targets.length - matched, divergent, severeDivergence, results
   };
 }
