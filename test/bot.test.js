@@ -118,7 +118,7 @@ test("run report records sanitized quote-only outcomes and explicitly records no
       rejected: [{ symbol: "BAD" }]
     },
     preflight: {
-      mode: "OTOCO_QUOTE_ONLY_PREFLIGHT",
+      mode: "SWAP_V2_QUOTE_PREFLIGHT",
       checked: 1,
       skipped: 0,
       results: [{
@@ -128,7 +128,6 @@ test("run report records sanitized quote-only outcomes and explicitly records no
         estimatedTokenOut: "12345",
         estimatedUsdcBack: 19.4,
         roundTripLossPercent: 3,
-        otocoPlan: { status: "PLAN_ONLY_READY", planHash: "not-needed" },
         execution: "NOT_EXECUTED"
       }]
     },
@@ -139,9 +138,8 @@ test("run report records sanitized quote-only outcomes and explicitly records no
 
   assert.equal(report.mode, "READ_ONLY_QUOTE_PREFLIGHT");
   assert.equal(report.scan.scanned, 2);
-  assert.equal(report.preflight.results[0].otocoPlanStatus, "PLAN_ONLY_READY");
   assert.equal(report.preflight.results[0].execution, "NOT_EXECUTED");
   assert.equal(report.safety.transactionsSubmitted, false);
-  assert.equal(report.safety.depositsMade, false);
+  assert.equal(report.safety.swapTransactionsSubmitted, false);
   assert.equal(JSON.stringify(report).includes("planHash"), false);
 });
