@@ -1829,3 +1829,38 @@ test("run report permits preflight readiness when all independent safety blocker
   assert.equal(report.pipelineFunnel.quotePreflightPassed, 1);
   assert.equal(report.safety.transactionsSubmitted, false);
 });
+
+
+test("configuration rejects non-finite, zero and fractional portfolio limits", () => {
+  assert.throws(() => validateConfig({ config: { ...CONFIG, bankrollUSD: Number.NaN } }), /Invalid positive bot limit/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, tradeSizeUSD: 0 } }), /Invalid positive bot limit/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxOpenPositions: 1.5 } }), /maxOpenPositions/);
+});
+
+test("runScanner rejects a malformed scanner collection with a stable error", async () => {
+  await assert.rejects(
+    runScanner({ riskManager: fakeRiskManager(), scanner: async () => ({ tokens: [] }) }),
+    /SCANNER_TOKEN_COLLECTION_INVALID/
+  );
+});
+
+test("runScanner only risk-checks and approves the first ranked instance of a mint", async () => {
+  let checks = 0;
+  const riskManager = fakeRiskManager();
+  const originalCanOpen = riskManager.canOpen;
+  riskManager.canOpen = async input => {
+    checks++;
+    return originalCanOpen.call(riskManager, input);
+  };
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      { address: "duplicate-mint", symbol: "FIRST", eligible: true, score: 95 },
+      { address: "duplicate-mint", symbol: "SECOND", eligible: true, score: 90 }
+    ]
+  });
+  assert.equal(checks, 1);
+  assert.equal(result.approved.length, 1);
+  assert.equal(result.approved[0].symbol, "FIRST");
+  assert.equal(result.rejected[0].reason, "DUPLICATE_MINT_IN_SCANNER_OUTPUT");
+});

@@ -1548,3 +1548,44 @@ test("market pair grouping ignores non-Solana rows without marking valid provide
     assert.equal(result.marketDataCoverage.malformedPairCount, undefined);
   });
 });
+
+
+test("scanTokens rejects malformed discovery collections and entries before market requests", async () => {
+  let marketRequests = 0;
+  await withConsoleLog(async () => {
+    await assert.rejects(
+      scanTokens({ discover: async () => null, fetchMarketPairs: async () => { marketRequests++; return []; } }),
+      /DISCOVERY_TOKEN_COLLECTION_INVALID/
+    );
+    await assert.rejects(
+      scanTokens({ discover: async () => [{ address: "not-a-mint" }], fetchMarketPairs: async () => { marketRequests++; return []; } }),
+      /DISCOVERY_TOKEN_ENTRY_INVALID/
+    );
+  });
+  assert.equal(marketRequests, 0);
+});
+
+test("scanTokens merges duplicate discovery mints and retains valid source metadata", async () => {
+  const duplicateFeeds = [
+    { address: validMint, discoverySources: ["PROFILE"], jupiterMetadata: { organicScore: 88, isVerified: true, holderCount: 100 } },
+    { address: validMint, discoverySources: ["TRENDING", "PROFILE"], jupiterMetadata: { organicScore: null, isVerified: null, holderCount: null } }
+  ];
+  let requested = null;
+  const result = await withConsoleLog(async () => scanTokens({
+    discover: async () => duplicateFeeds,
+    fetchMarketPairs: async tokens => {
+      requested = tokens;
+      const pairs = [makePair(validMint)];
+      Object.defineProperty(pairs, "marketDataCoverage", {
+        value: { requestedTokens: tokens.length, complete: true, failedBatchCount: 0 }
+      });
+      return pairs;
+    }
+  }));
+  assert.equal(requested.length, 1);
+  assert.equal(result.length, 1);
+  assert.deepEqual(result[0].discoverySources, ["PROFILE", "TRENDING"]);
+  assert.equal(result[0].jupiterOrganicScore, 88);
+  assert.equal(result[0].jupiterVerified, true);
+  assert.equal(result[0].jupiterHolderCount, 100);
+});

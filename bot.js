@@ -42,6 +42,24 @@ const CONFIG = Object.freeze({
 });
 
 function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, riskConfig = RISK_CONFIG, env = process.env } = {}) {
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+      !scannerSettings || typeof scannerSettings !== "object" ||
+      !riskConfig || typeof riskConfig !== "object" ||
+      !env || typeof env !== "object") {
+    throw new Error("Invalid bot configuration shape.");
+  }
+  const positiveLimits = [
+    "bankrollUSD", "tradeSizeUSD", "stopLossPercent", "takeProfitPercent",
+    "maxOpenPositions", "maxDailyLossUSD"
+  ];
+  for (const key of positiveLimits) {
+    if (!Number.isFinite(config[key]) || config[key] <= 0) {
+      throw new Error("Invalid positive bot limit: " + key);
+    }
+  }
+  if (!Number.isInteger(config.maxOpenPositions)) {
+    throw new Error("Invalid positive bot limit: maxOpenPositions");
+  }
   if (config.bankrollUSD <= 0 || config.tradeSizeUSD <= 0) {
     throw new Error("Invalid bankroll or trade size.");
   }
@@ -88,6 +106,9 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("================================\n");
 
   const tokens = await scanner();
+  if (!Array.isArray(tokens)) {
+    throw new Error("SCANNER_TOKEN_COLLECTION_INVALID");
+  }
   const brain = new PredatorBrain();
   await brain.init();
   const ledger = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : null;
@@ -97,12 +118,16 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   const learning = await brain.learnFromClosedTrades(learningTrades);
   const marketRegime = analyzeMarketRegime(tokens);
   const rankedTokens = brain.rankCandidates(tokens);
+  if (!Array.isArray(rankedTokens)) {
+    throw new Error("RANKED_TOKEN_COLLECTION_INVALID");
+  }
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
+  const seenEligibleMints = new Set();
 
   for (const token of rankedTokens) {
-    if (!token || token.eligible !== true || !token.address) {
+    if (!token || token.eligible !== true || typeof token.address !== "string" || !token.address.trim()) {
       rejected.push({
         symbol: token?.symbol || "UNKNOWN",
         reason: Array.isArray(token?.rejectionReasons) && token.rejectionReasons.length > 0
@@ -115,6 +140,20 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       });
       continue;
     }
+
+    const mint = token.address.trim();
+    if (seenEligibleMints.has(mint)) {
+      rejected.push({
+        symbol: token.symbol || "UNKNOWN",
+        reason: "DUPLICATE_MINT_IN_SCANNER_OUTPUT",
+        volumeTier: token.volumeTier || "UNKNOWN",
+        volume24h: Number(token.volume24h) || 0,
+        liquidity: Number(token.liquidity) || 0,
+        transactions24h: Number(token.transactions24h) || 0
+      });
+      continue;
+    }
+    seenEligibleMints.add(mint);
 
     if (!marketRegime.entryAllowed) {
       rejected.push({

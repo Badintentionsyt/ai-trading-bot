@@ -1178,7 +1178,51 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   console.log("       SOLANA MARKET SCANNER");
   console.log("========================================");
 
-  const discovered = await discover();
+  const rawDiscovered = await discover();
+  if (!Array.isArray(rawDiscovered)) {
+    throw new Error("DISCOVERY_TOKEN_COLLECTION_INVALID");
+  }
+  const discovered = [];
+  const discoveredByAddress = new Map();
+  for (const item of rawDiscovered) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        !isValidSolanaAddress(item.address)) {
+      throw new Error("DISCOVERY_TOKEN_ENTRY_INVALID");
+    }
+    const sources = Array.isArray(item.discoverySources)
+      ? item.discoverySources.filter(source => typeof source === "string" && source.trim())
+      : [];
+    const metadata = item.jupiterMetadata && typeof item.jupiterMetadata === "object" &&
+      !Array.isArray(item.jupiterMetadata) ? item.jupiterMetadata : null;
+    const existing = discoveredByAddress.get(item.address);
+    if (!existing) {
+      const normalized = {
+        ...item,
+        discoverySources: [...new Set(sources)],
+        ...(metadata ? { jupiterMetadata: { ...metadata } } : {})
+      };
+      discoveredByAddress.set(item.address, normalized);
+      discovered.push(normalized);
+      continue;
+    }
+    existing.discoverySources = [...new Set([...existing.discoverySources, ...sources])];
+    if (metadata) {
+      const prior = existing.jupiterMetadata || {};
+      existing.jupiterMetadata = {
+        organicScore: Number.isFinite(prior.organicScore) ? prior.organicScore : metadata.organicScore ?? null,
+        isVerified: typeof prior.isVerified === "boolean" ? prior.isVerified : metadata.isVerified ?? null,
+        holderCount: Number.isFinite(prior.holderCount) ? prior.holderCount : metadata.holderCount ?? null
+      };
+    }
+  }
+
+  Object.defineProperties(discovered, {
+    discoveryCoverage: { value: rawDiscovered.discoveryCoverage || null, enumerable: false },
+    discoveryDiagnostics: {
+      value: Array.isArray(rawDiscovered.discoveryDiagnostics) ? rawDiscovered.discoveryDiagnostics : [],
+      enumerable: false
+    }
+  });
 
   if (!discovered.length) {
     console.log("No tokens discovered.");
@@ -1189,10 +1233,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   }
 
   const sourceLookup = new Map(
-    discovered.map(token => [
-      token.address,
-      token.discoverySources
-    ])
+    discovered.map(token => [token.address, token.discoverySources])
   );
 
   const pairs = await fetchMarketPairs(discovered);

@@ -995,3 +995,26 @@ test("rejects signing keypairs with absent or non-callable public-key encoders",
     );
   }
 });
+
+
+test("executor rejects insecure or malformed Jupiter base URLs", () => {
+  for (const baseUrl of ["http://api.example.test/swap/v2", "not a URL", "https://user:pass@example.test"]) {
+    assert.throws(() => new JupiterExecutor({ baseUrl, fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }),
+      /JUPITER_BASE_URL_INVALID/);
+  }
+});
+
+test("executor HTTP timeout bounds a fetch implementation that ignores abort", async () => {
+  const executor = new JupiterExecutor({
+    timeoutMs: 5,
+    fetchImpl: async () => new Promise(() => {})
+  });
+  await assert.rejects(executor.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_TIMEOUT/);
+});
+
+test("executor rejects malformed fetch response envelopes and missing JSON readers", async () => {
+  const malformed = new JupiterExecutor({ fetchImpl: async () => null });
+  await assert.rejects(malformed.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_RESPONSE_INVALID/);
+  const missingJson = new JupiterExecutor({ fetchImpl: async () => ({ ok: true }) });
+  await assert.rejects(missingJson.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_RESPONSE_BODY_INVALID/);
+});

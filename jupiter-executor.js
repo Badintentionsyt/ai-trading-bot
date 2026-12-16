@@ -78,8 +78,21 @@ class JupiterExecutor {
     baseUrl = BASE_URL,
     timeoutMs = 15_000
   } = {}) {
-    this.apiKey = apiKey || "";
+    this.apiKey = typeof apiKey === "string" ? apiKey.trim() : "";
     this.fetchImpl = fetchImpl;
+    if (typeof baseUrl !== "string" || !baseUrl.trim()) {
+      throw new Error("JUPITER_BASE_URL_INVALID");
+    }
+    let parsedBaseUrl;
+    try {
+      parsedBaseUrl = new URL(baseUrl);
+    } catch {
+      throw new Error("JUPITER_BASE_URL_INVALID");
+    }
+    if (parsedBaseUrl.protocol !== "https:" || parsedBaseUrl.username ||
+        parsedBaseUrl.password || parsedBaseUrl.search || parsedBaseUrl.hash) {
+      throw new Error("JUPITER_BASE_URL_INVALID");
+    }
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     if (typeof this.fetchImpl !== "function") {
       throw new Error("A fetch implementation is required.");
@@ -92,17 +105,36 @@ class JupiterExecutor {
 
   async fetchJsonWithTimeout(url, options = {}) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
-    try {
+    let timeout;
+    const timedOut = new Promise((resolve, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(new Error("JUPITER_HTTP_TIMEOUT"));
+      }, this.timeoutMs);
+    });
+    const request = (async () => {
       const response = await this.fetchImpl(url, { ...options, signal: controller.signal });
-      // Keep the abort timer active while the response body is consumed too;
-      // otherwise a stalled JSON stream could outlive the HTTP timeout.
-      const payload = response.ok
-        ? await response.json()
-        : (typeof response.text === "function"
-            ? await response.text().catch(() => "")
-            : "");
+      if (!response || typeof response !== "object" || typeof response.ok !== "boolean") {
+        throw new Error("JUPITER_HTTP_RESPONSE_INVALID");
+      }
+      if (response.ok) {
+        if (typeof response.json !== "function") {
+          throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
+        }
+        return { response, payload: await response.json() };
+      }
+      let payload = "";
+      if (typeof response.text === "function") {
+        try {
+          payload = await response.text();
+        } catch {
+          payload = "";
+        }
+      }
       return { response, payload };
+    })();
+    try {
+      return await Promise.race([request, timedOut]);
     } finally {
       clearTimeout(timeout);
     }
