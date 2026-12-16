@@ -297,7 +297,7 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
   await assert.rejects(highRisk.checkMint(MINT_A), /RUGCHECK_HIGH_RISK_FLAGGED/);
 
   const concentrated = makeChecker(splRugCheckReport(MINT_A, {
-    topHolders: [{ pct: 25 }, { pct: 20 }, { pct: 18 }]
+    topHolders: [{ address: "holder-large-1", pct: 25 }, { address: "holder-large-2", pct: 20 }, { address: "holder-large-3", pct: 18 }]
   }));
   await concentrated.checkMints([MINT_A]);
   await assert.rejects(concentrated.checkMint(MINT_A), /RUGCHECK_TOP_TEN_CONCENTRATION/);
