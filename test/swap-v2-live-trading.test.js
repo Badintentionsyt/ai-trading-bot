@@ -108,14 +108,14 @@ test("executes only the preflight-approved $20 Swap V2 buy and records the confi
   assert.equal(f.state.opened[0].costUsd, 20);
   assert.equal(f.state.opened[0].entryPrice, 0.1);
   assert.equal(f.state.opened[0].orderId, "confirmed-signature");
-  assert.deepEqual(f.state.opened[0].quoteTelemetry, {
+  assert.deepEqual(result.results[0].quoteTelemetry, {
     requestType: "QUOTE", attemptCount: 1, durationMs: 24, httpStatus: 200
   });
-  assert.deepEqual(f.state.opened[0].executionTelemetry, {
+  assert.deepEqual(result.results[0].executionTelemetry, {
     requestType: "EXECUTE", attemptCount: 1, durationMs: 180, httpStatus: 200,
     retryPolicy: "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION"
   });
-  assert.equal(f.state.opened[0].requestId, "swap-request-1");
+  assert.equal(result.results[0].requestId, "swap-request-1");
   assert.equal(f.state.released.length, 0);
 });
 
