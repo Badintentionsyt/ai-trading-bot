@@ -810,6 +810,40 @@ test("fetchAllMarketPairs rotates bounded fallback lookups across scans", async 
   }
 });
 
+test("fetchAllMarketPairs rejects invalid fallback selections before making per-token requests", async t => {
+  const scenarios = [
+    { name: "non-array selection", limit: 2, select: async () => null },
+    { name: "selection above budget", limit: 1, select: async unresolved => unresolved },
+    { name: "mint outside unresolved set", limit: 2, select: async () => [{ address: pairAddress }] },
+    { name: "duplicate mint selection", limit: 2, select: async unresolved => [unresolved[0], unresolved[0]] }
+  ];
+
+  for (const scenario of scenarios) {
+    await t.test(scenario.name, async () => {
+      await withSettings({
+        batchSize: 2,
+        maxFallbackTokenLookups: scenario.limit,
+        retryAttempts: 1
+      }, async () => {
+        let requests = 0;
+        await withFetch(async () => {
+          requests++;
+          return { ok: true, status: 200, json: async () => [] };
+        }, async () => withConsoleLog(async () => {
+          await assert.rejects(
+            fetchAllMarketPairs([
+              { address: validMint },
+              { address: secondMint }
+            ], { selectFallbackTokens: scenario.select }),
+            /MARKET_DATA_FALLBACK_SELECTION_INVALID/
+          );
+          assert.equal(requests, 1);
+        }));
+      });
+    });
+  }
+});
+
 test("fetchAllMarketPairs marks a successful HTTP response with a non-array payload as a failed batch", async () => {
   await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
     await withFetch(async () => ({
