@@ -61,7 +61,7 @@ function buildOtocoPlan({
   if (mint === USDC_MINT) throw new Error("TOKEN_MINT_MUST_DIFFER_FROM_USDC");
 
   const raw = String(usdcAmountRaw);
-  if (!/^\\d+$/.test(raw) || BigInt(raw) <= 0n) throw new Error("USDC_AMOUNT_INVALID");
+  if (!/^\d+$/.test(raw) || BigInt(raw) <= 0n) throw new Error("USDC_AMOUNT_INVALID");
 
   const value = positive(estimatedOrderValueUsd, "ORDER_VALUE");
   if (value < MIN_ORDER_USD) throw new Error("JUPITER_TRIGGER_MINIMUM_10_USD");
