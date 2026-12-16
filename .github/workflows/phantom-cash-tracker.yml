@@ -1,0 +1,35 @@
+name: Phantom Cash Balance Tracker
+
+on:
+  workflow_dispatch:
+    inputs:
+      history_limit:
+        description: "Wallet transactions to inspect (1-1000)"
+        required: false
+        default: "250"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run read-only Phantom cash tracker
+        env:
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+          PHANTOM_CASH_HISTORY_LIMIT: ${{ inputs.history_limit }}
+        run: node scripts/phantom-cash-tracker.js
