@@ -732,6 +732,14 @@ async function startBot({
         results: [],
         warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
       }
+    : marketDataIncomplete
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
+      }
     : !emergencyShield.allowNewEntries
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
@@ -740,14 +748,6 @@ async function startBot({
         results: [],
         warning: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
         blockers: emergencyShield.blockers
-      }
-    : marketDataIncomplete
-    ? {
-        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
-        checked: 0,
-        skipped: scan.approved.length,
-        results: [],
-        warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
       }
     : await candidatePreflight({
         candidates: scan.approved,
@@ -759,7 +759,15 @@ async function startBot({
       });
   if (!isRecord(preflight)) throw new Error("BOT_PREFLIGHT_RESULT_INVALID");
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  const liveExecution = !emergencyShield.allowNewEntries
+  const liveExecution = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : !emergencyShield.allowNewEntries
     ? {
         mode: "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD",
         submitted: 0,
@@ -767,14 +775,6 @@ async function startBot({
         noTransactionsSubmitted: true,
         reason: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
         blockers: emergencyShield.blockers
-      }
-    : pendingReconciliation.entryGateBlocked
-    ? {
-        mode: "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION",
-        submitted: 0,
-        results: [],
-        noTransactionsSubmitted: true,
-        reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
       }
     : await liveCandidateExecutor({
     candidates: scan.approved,
