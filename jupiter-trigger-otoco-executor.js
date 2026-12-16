@@ -18,7 +18,7 @@ const ALLOWED_DEPOSIT_PROGRAMS = new Set([
 function hashOtocoPlan(plan) {
   if (!plan || !plan.deposit || !plan.order) throw new Error("OTOCO_PLAN_INVALID");
   return crypto.createHash("sha256")
-    .update(JSON.stringify({ deposit: plan.deposit, order: plan.order }))
+    .update(JSON.stringify({ deposit: plan.deposit, order: plan.order, tokenProgram: plan.tokenProgram }))
     .digest("hex");
 }
 
@@ -33,6 +33,9 @@ function validatePlan(plan, walletAddress) {
   if (plan.deposit.orderType !== "price" || plan.deposit.orderSubType !== "otoco" ||
       plan.order.orderType !== "otoco") {
     throw new Error("OTOCO_ORDER_TYPE_MISMATCH");
+  }
+  if (![require("./jupiter-token-safety").SPL_TOKEN_PROGRAM_ID, require("./jupiter-token-safety").TOKEN_2022_PROGRAM_ID].includes(plan.tokenProgram)) {
+    throw new Error("OTOCO_TOKEN_PROGRAM_UNSUPPORTED");
   }
   if (plan.deposit.inputMint !== USDC_MINT ||
       plan.deposit.outputMint !== plan.order.outputMint ||
@@ -71,6 +74,8 @@ function validateDepositTransaction(deposit, vault, walletAddress, plan) {
     walletAddress,
     vaultAddress: vault.vaultPubkey,
     inputMint: plan.deposit.inputMint,
+    outputMint: plan.order.outputMint,
+    outputTokenProgramId: plan.tokenProgram,
     amountRaw: plan.deposit.amount
   });
 
