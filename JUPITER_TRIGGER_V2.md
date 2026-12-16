@@ -17,7 +17,14 @@ Jupiter documents OTOCO as a parent trigger that executes first and then activat
 The OTOCO planner in `jupiter-trigger-otoco.js` uses the user's fixed $20 maximum order and computes the existing +30% take-profit / -15% stop-loss from the configured trigger price. These are reference levels based on the trigger price, not a promise that the actual parent fill occurs at exactly that price. Slippage settings are deliberately not guessed; they must be chosen and reviewed before any live order.
 
 
-## Deposit-craft response validation (local only)
+## Two-phase OTOCO approval and deposit-craft validation
+
+- `jupiter-trigger-otoco-executor.js` now separates preparation from submission. `prepare()` obtains and validates an unsigned deposit draft, checks the wallet-owned USDC source account through confirmed RPC, and returns a human-readable review plus an approval hash. It does not sign or create an order.
+- The approval hash commits to the exact unsigned serialized transaction bytes, deposit request ID, vault, wallet, source account, raw USDC amount, full OTOCO order payload, trigger/TP/SL prices, slippage values, and expiry. A plan hash alone is explicitly rejected.
+- `submitPrepared()` accepts only the opaque in-memory handle created by `prepare()`, requires the exact review hash and explicit confirmation, rechecks vault identity and source balance, and consumes the handle before signing/network submission to prevent retries. An uncertain submission must be reconciled, not replayed.
+- The prepared handle and unsigned transaction remain in process memory only. No private key, signed transaction, or approval state is written to the repository or trading ledger.
+
+### Deposit-craft response validation (local only)
 
 - `jupiter-trigger-deposit.js` validates the response shape returned by Jupiter's OTOCO `POST /deposit/craft` without making that request itself.
 - It binds the response to the expected wallet fee payer, already-registered vault receiver, USDC mint, exact raw amount, six USDC decimals, request ID, and both token-account addresses.
