@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { ReadOnlyBalanceChecker, USDC_MINT, sumTokenAccounts } = require("../read-only-balance-checker");
+const { ReadOnlyBalanceChecker, USDC_MINT, sumTokenAccounts, sumMintTokenAccounts } = require("../read-only-balance-checker");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const VAULT = "11111111111111111111111111111111";
@@ -17,6 +17,34 @@ test("sums USDC token accounts using raw integer precision", () => {
   assert.deepEqual(sumTokenAccounts(tokenAccounts(["1200000", "3456789"])), {
     raw: "4656789", amount: 4.656789
   });
+});
+
+test("sums arbitrary-mint balances using their parsed decimals and handles missing accounts", () => {
+  const result = sumMintTokenAccounts({ value: [
+    { account: { data: { parsed: { info: { tokenAmount: { amount: "1200", decimals: 9 } } } } } },
+    { account: { data: { parsed: { info: { tokenAmount: { amount: "800", decimals: 9 } } } } } }
+  ] });
+  assert.deepEqual(result, { raw: "2000", decimals: 9, amount: 0.000002 });
+  assert.deepEqual(sumMintTokenAccounts({ value: [] }), { raw: "0", decimals: null, amount: 0 });
+  assert.throws(() => sumMintTokenAccounts({ value: [
+    { account: { data: { parsed: { info: { tokenAmount: { amount: "1", decimals: 6 } } } } },
+    { account: { data: { parsed: { info: { tokenAmount: { amount: "2", decimals: 9 } } } } }
+  ] }), /TOKEN_ACCOUNT_DECIMALS_MISMATCH/);
+});
+
+test("reads arbitrary mint balances through read-only RPC", async () => {
+  const connection = {
+    async getParsedTokenAccountsByOwner(owner, filter) {
+      assert.equal(owner.toBase58(), WALLET);
+      assert.equal(filter.mint.toBase58(), USDC_MINT);
+      return tokenAccounts(["25000000"]);
+    }
+  };
+  const checker = new ReadOnlyBalanceChecker({ connection });
+  const balance = await checker.getTokenBalance(WALLET, USDC_MINT);
+  assert.equal(balance.raw, "25000000");
+  assert.equal(balance.decimals, 6);
+  assert.equal(balance.readOnly, true);
 });
 
 test("reads wallet and vault SOL and USDC without any write method", async () => {
