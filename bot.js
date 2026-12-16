@@ -9,6 +9,8 @@ const { JupiterExecutor } = require("./jupiter-executor");
 const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
+const { JupiterTriggerReadOnlyClient } = require("./jupiter-trigger-client");
+const { reconcileSubmittedOtocoEntries } = require("./jupiter-otoco-lifecycle");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -175,6 +177,29 @@ async function writeRunReport(report, reportPath = path.join(process.cwd(), "dat
   return reportPath;
 }
 
+async function reconcilePendingTriggerEntries({ riskManager, triggerClient, waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+  if (typeof riskManager.getPendingEntries !== "function") {
+    return { skipped: true, reason: "PENDING_ENTRY_LEDGER_UNAVAILABLE" };
+  }
+  const pending = await riskManager.getPendingEntries();
+  if (!pending.length) return { skipped: true, reason: "NO_PENDING_ENTRIES" };
+
+  const client = triggerClient || new JupiterTriggerReadOnlyClient();
+  await client.authenticate();
+  const active = await client.getAllOrderHistory({ state: "active", pageSize: 100, maxPages: 10 });
+  await waitImpl(1100);
+  const past = await client.getAllOrderHistory({ state: "past", pageSize: 100, maxPages: 10 });
+  const history = {
+    orders: [...active.orders, ...past.orders],
+    complete: active.complete === true && past.complete === true
+  };
+  return reconcileSubmittedOtocoEntries({
+    history,
+    walletAddress: client.walletAddress,
+    riskManager
+  });
+}
+
 async function startBot({
   scanner = scanTokens,
   riskManager = new RiskManager(),
@@ -182,10 +207,19 @@ async function startBot({
   solUsdPriceProvider = fetchSolUsdPrice,
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight,
+  triggerClient,
+  triggerHistoryWaitImpl,
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
   let state = await riskManager.init();
+  const triggerReconciliation = await reconcilePendingTriggerEntries({
+    riskManager,
+    triggerClient,
+    ...(triggerHistoryWaitImpl ? { waitImpl: triggerHistoryWaitImpl } : {})
+  });
+  console.log("JUPITER OTOCO ENTRY RECONCILIATION:", JSON.stringify(triggerReconciliation, null, 2));
+  state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   let positionMonitoring = null;
   if (typeof riskManager.getPositions === "function") {
     const walletAddress = process.env.EXPECTED_WALLET;
@@ -230,7 +264,7 @@ async function startBot({
   const report = buildRunReport({ scan, preflight, positionMonitoring, state });
   await writeRunReport(report, reportPath);
   console.log("READ-ONLY RUN REPORT SAVED:", reportPath);
-  return { ...scan, positionMonitoring, preflight, report };
+  return { ...scan, triggerReconciliation, positionMonitoring, preflight, report };
 }
 
 if (require.main === module) {
@@ -246,5 +280,6 @@ module.exports = {
   runScanner,
   buildRunReport,
   writeRunReport,
+  reconcilePendingTriggerEntries,
   startBot
 };
