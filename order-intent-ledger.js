@@ -55,7 +55,7 @@ class OrderIntentLedger {
       if (typeof item.wallet !== "string" || !item.wallet ||
           typeof item.mint !== "string" || !item.mint ||
           !["BUY", "SELL"].includes(item.side) ||
-          typeof item.amount !== "string" || !/^\\d+$/.test(item.amount) || BigInt(item.amount) <= 0n ||
+          typeof item.amount !== "string" || !/^\d+$/.test(item.amount) || BigInt(item.amount) <= 0n ||
           typeof item.signalId !== "string" || !item.signalId) fail();
       if (item.intentId !== makeIntentId(item) || seen.has(item.intentId)) fail();
       seen.add(item.intentId);
