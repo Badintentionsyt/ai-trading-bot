@@ -1,8 +1,9 @@
 "use strict";
 
 const MAX_TOP_HOLDERS_PERCENT = 70;
-const MAX_ENTRY_5M_CHANGE_PERCENT = 12;
-const MAX_ENTRY_1H_CHANGE_PERCENT = 40;
+const MAX_ENTRY_5M_CHANGE_PERCENT = 8;
+const MAX_ENTRY_1H_CHANGE_PERCENT = 25;
+const MAX_ENTRY_6H_CHANGE_PERCENT = 60;
 const MAX_ENTRY_5M_DRAWDOWN_PERCENT = -8;
 const MAX_ENTRY_1H_DRAWDOWN_PERCENT = -20;
 const MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT = 2;
@@ -17,6 +18,7 @@ function evaluateEntryTiming(token) {
   const changes = token?.priceChanges || {};
   const m5 = finite(changes.fiveMinutes);
   const h1 = finite(changes.oneHour);
+  const h6 = finite(changes.sixHours);
   const oneHour = token?.activity?.oneHour || {};
   const oneHourBuyRatio = finite(oneHour.buyRatio);
   const oneHourTransactions = finite(oneHour.transactions);
@@ -24,6 +26,7 @@ function evaluateEntryTiming(token) {
 
   if (m5 !== null && m5 > MAX_ENTRY_5M_CHANGE_PERCENT) reasons.push("ENTRY_SPIKE_5M");
   if (h1 !== null && h1 > MAX_ENTRY_1H_CHANGE_PERCENT) reasons.push("ENTRY_SPIKE_1H");
+  if (h6 !== null && h6 > MAX_ENTRY_6H_CHANGE_PERCENT) reasons.push("ENTRY_SPIKE_6H");
   if (m5 !== null && m5 < MAX_ENTRY_5M_DRAWDOWN_PERCENT) reasons.push("ENTRY_DRAWDOWN_5M");
   if (h1 !== null && h1 < MAX_ENTRY_1H_DRAWDOWN_PERCENT) reasons.push("ENTRY_DRAWDOWN_1H");
   if (m5 !== null && h1 !== null && m5 > 5 && h1 < -5) {
@@ -37,7 +40,7 @@ function evaluateEntryTiming(token) {
   return {
     safe: reasons.length === 0,
     reasons,
-    metrics: { fiveMinuteChangePercent: m5, oneHourChangePercent: h1,
+    metrics: { fiveMinuteChangePercent: m5, oneHourChangePercent: h1, sixHourChangePercent: h6,
       oneHourBuyRatio, oneHourTransactions }
   };
 }
@@ -143,6 +146,7 @@ module.exports = {
   MAX_TOP_HOLDERS_PERCENT,
   MAX_ENTRY_5M_CHANGE_PERCENT,
   MAX_ENTRY_1H_CHANGE_PERCENT,
+  MAX_ENTRY_6H_CHANGE_PERCENT,
   MAX_ENTRY_5M_DRAWDOWN_PERCENT,
   MAX_ENTRY_1H_DRAWDOWN_PERCENT,
   MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT,
