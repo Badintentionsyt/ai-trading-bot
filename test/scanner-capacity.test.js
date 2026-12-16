@@ -1270,3 +1270,15 @@ test("discovery coverage and balanced selection retain explicit empty-source dia
     { source: "DISCOVERY_QUEUE_2", selectedCount: 0 }
   ]);
 });
+
+
+test("balanced discovery selection rejects invalid limits and safely skips malformed queues", () => {
+  assert.throws(() => selectBalancedAddresses(null, 10), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
+  assert.throws(() => selectBalancedAddresses([], 0), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
+  assert.throws(() => selectBalancedAddresses([], 1.5), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
+  const selected = selectBalancedAddresses([null, "bad-feed", [{ address: " mint-a " }, null, { address: "" }]], 3);
+  assert.deepEqual(selected, ["mint-a"]);
+  assert.equal(selected.sourceCounts[0].selectedCount, 0);
+  assert.equal(selected.sourceCounts[1].selectedCount, 0);
+  assert.equal(selected.sourceCounts[2].selectedCount, 1);
+});

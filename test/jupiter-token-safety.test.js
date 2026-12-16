@@ -673,3 +673,18 @@ test("liquidity lock accepts exact policy boundaries and rejects out-of-range va
       /LP_LOCK_DATA_MISSING_OR_INVALID/);
   }
 });
+
+
+test("duplicate Jupiter records for a requested mint are rejected as ambiguous", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([
+      token(MINT_A),
+      token(MINT_A, { isVerified: true, organicScore: 99 })
+    ]),
+    rugCheckMinIntervalMs: 0
+  });
+  const result = await checker.checkMints([MINT_A]);
+  assert.equal(result[MINT_A].safeForPreflight, false);
+  assert.equal(result[MINT_A].rejectionReason, "JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD");
+  await assert.rejects(checker.checkMint(MINT_A), /JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD/);
+});

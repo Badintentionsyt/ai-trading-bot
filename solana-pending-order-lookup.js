@@ -40,10 +40,17 @@ function createSolanaPendingOrderLookup({ rpcUrl = process.env.SOLANA_RPC_URL, c
       const decimals = tokenAfter.decimals ?? tokenBefore.decimals;
       if (!Number.isInteger(decimals)) return { status: "UNRESOLVED" };
       const usdcDelta = usdcAfter - usdcBefore, tokenDelta = tokenAfter.amount - tokenBefore.amount;
-      if (usdcDelta >= 0n || tokenDelta <= 0n) return { status: "UNRESOLVED" };
+      if (usdcDelta >= 0n || tokenDelta <= 0n ||
+          sumOwnedMintBalances(pre, USDC_MINT, owner).decimals !== 6 ||
+          sumOwnedMintBalances(post, USDC_MINT, owner).decimals !== 6 ||
+          !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 ||
+          -usdcDelta > BigInt(Number.MAX_SAFE_INTEGER) ||
+          tokenDelta > BigInt(Number.MAX_SAFE_INTEGER)) return { status: "UNRESOLVED" };
       const costUsd = Number(-usdcDelta) / 1_000_000, tokenAmount = tokenDelta.toString();
       const tokenUnits = Number(tokenDelta) / (10 ** decimals), entryPrice = costUsd / tokenUnits;
-      if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > entry.costUsd + 0.000001 || !Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "UNRESOLVED" };
+      if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > entry.costUsd + 0.000001 ||
+          !Number.isFinite(tokenUnits) || tokenUnits <= 0 ||
+          !Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "UNRESOLVED" };
       return { status: "FILLED", fill: { orderId: signature, costUsd, tokenAmount, entryPrice } };
     } catch { return { status: "UNRESOLVED" }; }
   };

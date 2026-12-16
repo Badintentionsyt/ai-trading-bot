@@ -81,15 +81,19 @@ class JupiterTokenSafetyChecker {
       if (!Array.isArray(payload)) throw new Error("JUPITER_TOKEN_API_RESPONSE_INVALID");
 
       const tokens = new Map();
+      const duplicateAddresses = new Set();
       for (const token of payload) {
         if (!token || typeof token.id !== "string" || !addresses.includes(token.id)) continue;
-        tokens.set(token.id, token);
+        if (tokens.has(token.id)) duplicateAddresses.add(token.id);
+        else tokens.set(token.id, token);
       }
 
       for (const address of addresses) {
         const token = tokens.get(address);
         let result;
-        if (!token) {
+        if (duplicateAddresses.has(address)) {
+          result = { safeForPreflight: false, rejectionReason: "JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD" };
+        } else if (!token) {
           result = { safeForPreflight: false, rejectionReason: "TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API" };
         } else if (token.tokenProgram === SPL_TOKEN_PROGRAM_ID) {
           result = await this.validateSplAudit(token);

@@ -180,3 +180,39 @@ test("keeps empty signature status collections and absent transaction metadata u
   });
   assert.deepEqual(await missingMeta(entry), { status: "UNRESOLVED" });
 });
+
+
+test("reconciliation rejects non-canonical USDC decimals, invalid spend caps and unsafe integer conversion", async () => {
+  const lookupFor = transaction => createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return transaction; }
+    }
+  });
+  const usdc = (amount, decimals = 6) => ({
+    mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: String(amount), decimals }
+  });
+  const tokenBalance = amount => ({
+    mint: tokenMint, owner: wallet, uiTokenAmount: { amount: String(amount), decimals: 9 }
+  });
+  const tx = (preTokenBalances, postTokenBalances) => ({
+    meta: { err: null, preTokenBalances, postTokenBalances }
+  });
+  const invalidDecimals = lookupFor(tx(
+    [usdc(100000000, 9), tokenBalance(0)],
+    [usdc(80000000, 9), tokenBalance(2000000000)]
+  ));
+  assert.deepEqual(await invalidDecimals(entry), { status: "UNRESOLVED" });
+
+  const unsafeInteger = lookupFor(tx(
+    [usdc("900719925474099300"), tokenBalance(0)],
+    [usdc("900719925374099300"), tokenBalance("9007199254740993")]
+  ));
+  assert.deepEqual(await unsafeInteger({ ...entry, costUsd: 1000000000 }), { status: "UNRESOLVED" });
+
+  const invalidCap = lookupFor(tx(
+    [usdc(100000000), tokenBalance(0)],
+    [usdc(80000000), tokenBalance(2000000000)]
+  ));
+  assert.deepEqual(await invalidCap({ ...entry, costUsd: Number.NaN }), { status: "UNRESOLVED" });
+});

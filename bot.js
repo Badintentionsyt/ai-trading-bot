@@ -232,6 +232,9 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 }
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
+  scan = scan && typeof scan === "object" ? scan : {};
+  const approvedCandidates = Array.isArray(scan.approved) ? scan.approved : [];
+  const rejectedCandidates = Array.isArray(scan.rejected) ? scan.rejected : [];
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
   const selection = scan.selectionDiagnostics || {};
   const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
@@ -258,9 +261,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     ? selection.eligibleBeforePortfolioRisk : null;
   const scannerRejected = Number.isInteger(selection.rejectedByScanner)
     ? selection.rejectedByScanner : null;
-  const riskApproved = Array.isArray(scan.approved) ? scan.approved.length : 0;
-  const marketRegimeBlocked = Array.isArray(scan.rejected)
-    ? scan.rejected.filter(item => item?.reason === "MARKET_REGIME_RISK_OFF").length : 0;
+  const riskApproved = Array.isArray(scan.approved) ? approvedCandidates.length : 0;
+  const marketRegimeBlocked = rejectedCandidates.filter(item => item?.reason === "MARKET_REGIME_RISK_OFF").length : 0;
   const riskRejected = scannerEligible === null
     ? null : Math.max(0, scannerEligible - riskApproved - marketRegimeBlocked);
   const preflightChecked = Number.isInteger(preflight?.checked) && preflight.checked >= 0
@@ -287,13 +289,13 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       takeProfitPercent: CONFIG.takeProfitPercent
     },
     scan: {
-      approved: scan.approved.length,
-      rejected: scan.rejected.length,
-      scanned: scan.approved.length + scan.rejected.length,
+      approved: approvedCandidates.length,
+      rejected: rejectedCandidates.length,
+      scanned: approvedCandidates.length + rejectedCandidates.length,
       approvedByTier: scan.tierCounts || {
-        premium: scan.approved.filter(token => token.volumeTier === "PREMIUM").length,
-        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length,
-        exploratory: scan.approved.filter(token => token.volumeTier === "EXPLORATORY").length
+        premium: approvedCandidates.filter(token => token.volumeTier === "PREMIUM").length,
+        qualified: approvedCandidates.filter(token => token.volumeTier === "QUALIFIED").length,
+        exploratory: approvedCandidates.filter(token => token.volumeTier === "EXPLORATORY").length
       },
       selectionDiagnostics: scan.selectionDiagnostics || null,
       qualifiedTierRules: {
@@ -325,7 +327,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       marketDataCoverage: scan.marketDataCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       rejectionReasonCounts: Object.entries(
-        scan.rejected.reduce((counts, item) => {
+        rejectedCandidates.reduce((counts, item) => {
           const reasons = String(item.reason || "UNKNOWN_REJECTION")
             .split(",").map(reason => reason.trim()).filter(Boolean);
           for (const reason of reasons) counts[reason] = (counts[reason] || 0) + 1;

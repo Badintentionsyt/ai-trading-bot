@@ -1464,3 +1464,16 @@ test("run report takes the ready path when every entry-readiness prerequisite is
   assert.equal(report.safety.transactionsSubmitted, false);
   assert.equal(report.performance.recentClosedTradeWinRate, null);
 });
+
+
+test("run report safely normalizes malformed scan candidate collections", () => {
+  const report = buildRunReport({
+    scan: { approved: null, rejected: "not-an-array" },
+    preflight: { results: [] },
+    state: {}
+  });
+  assert.equal(report.scan.approved, 0);
+  assert.equal(report.scan.rejected, 0);
+  assert.equal(report.scan.scanned, 0);
+  assert.deepEqual(report.scan.rejectionReasonCounts, []);
+});
