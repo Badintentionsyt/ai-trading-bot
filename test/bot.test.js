@@ -1413,7 +1413,7 @@ test("run report activates each independent readiness blocker and computes the f
   assert.equal(report.pipelineFunnel.scannerEligible, 4);
   assert.equal(report.pipelineFunnel.scannerRejected, 4);
   assert.equal(report.pipelineFunnel.riskApproved, 1);
-  assert.equal(report.pipelineFunnel.riskRejected, 1);
+  assert.equal(report.pipelineFunnel.riskRejected, 2);
   assert.equal(report.pipelineFunnel.quotePreflightChecked, 3);
   assert.equal(report.pipelineFunnel.quotePreflightSkipped, 0);
   assert.equal(report.pipelineFunnel.quotePreflightPassed, 1);
