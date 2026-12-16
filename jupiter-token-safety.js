@@ -132,6 +132,8 @@ class JupiterTokenSafetyChecker {
       const audit = this.validateJupiterAudit(token);
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
+      const liquidity = await this.fetchRugCheckSummary(token.id);
+      const lpLockedPct = this.validateLiquidityLock(liquidity);
       if (!Array.isArray(report.risks)) throw new Error("RUGCHECK_RISK_DATA_MISSING");
       const dangerousRisks = report.risks.filter(risk =>
         risk && ["danger", "high"].includes(String(risk.level).toLowerCase())
@@ -161,6 +163,7 @@ class JupiterTokenSafetyChecker {
         topHoldersPercentage: audit.topHoldersPercentage,
         rugCheckTopTenPercentage: Number(topTenPercentage.toFixed(4)),
         rugCheckScore: Number.isFinite(report.score_normalised) ? report.score_normalised : null,
+        lpLockedPct,
         concentrationWarning: Math.max(audit.topHoldersPercentage, topTenPercentage) >= 40
           ? "Jupiter or RugCheck reports elevated holder concentration."
           : null,
@@ -175,7 +178,26 @@ class JupiterTokenSafetyChecker {
     }
   }
 
+  validateLiquidityLock(summary) {
+    if (!summary || !Number.isFinite(summary.lpLockedPct) ||
+        summary.lpLockedPct < 0 || summary.lpLockedPct > 100) {
+      throw new Error("RUGCHECK_LP_LOCK_DATA_MISSING_OR_INVALID");
+    }
+    if (summary.lpLockedPct < 80) {
+      throw new Error("RUGCHECK_LP_LOCK_BELOW_80_PERCENT");
+    }
+    return Number(summary.lpLockedPct.toFixed(4));
+  }
+
   async fetchRugCheckReport(mint) {
+    return this.fetchRugCheckEndpoint(mint, "/report");
+  }
+
+  async fetchRugCheckSummary(mint) {
+    return this.fetchRugCheckEndpoint(mint, "/report/summary");
+  }
+
+  async fetchRugCheckEndpoint(mint, suffix) {
     const operation = this.rugCheckQueue.then(async () => {
       if (this.lastRugCheckAt !== null) {
         const remaining = this.rugCheckMinIntervalMs - (this.now() - this.lastRugCheckAt);
@@ -186,7 +208,7 @@ class JupiterTokenSafetyChecker {
       const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
       try {
         const response = await this.fetchImpl(
-          this.rugCheckBaseUrl + "/" + encodeURIComponent(mint) + "/report",
+          this.rugCheckBaseUrl + "/" + encodeURIComponent(mint) + suffix,
           { method: "GET", headers: { accept: "application/json" }, signal: controller.signal }
         );
         if (!response.ok) throw new Error("RUGCHECK_HTTP_" + response.status);
@@ -208,6 +230,8 @@ class JupiterTokenSafetyChecker {
       const audit = this.validateJupiterAudit(token);
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
+      const liquidity = await this.fetchRugCheckSummary(token.id);
+      const lpLockedPct = this.validateLiquidityLock(liquidity);
       if (![TOKEN_2022_PROGRAM_ID, "Token-2022"].includes(report.tokenProgram)) {
         throw new Error("RUGCHECK_TOKEN_PROGRAM_MISMATCH");
       }
@@ -261,6 +285,7 @@ class JupiterTokenSafetyChecker {
         topHoldersPercentage: audit.topHoldersPercentage,
         rugCheckTopTenPercentage: Number(topTenPercentage.toFixed(4)),
         rugCheckScore: Number.isFinite(report.score_normalised) ? report.score_normalised : null,
+        lpLockedPct,
         token2022Extensions: extensionNames,
         concentrationWarning: Math.max(audit.topHoldersPercentage, topTenPercentage) >= 50
           ? "Token API or RugCheck reports top holders own at least half the supply."
