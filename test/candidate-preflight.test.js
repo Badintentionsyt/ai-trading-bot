@@ -107,3 +107,36 @@ test("paces concurrent Jupiter requests through a single queue", async () => {
   await Promise.all([paced.getOrder({}), paced.getOrder({}), paced.getOrder({})]);
   assert.deepEqual(times, [0, 100, 200]);
 });
+
+
+test("batch-audits candidates once and blocks all quotes if the batch audit fails", async () => {
+  const deps = dependencies();
+  let audited = null;
+  let mintChecks = 0;
+  const checker = {
+    async checkMints(mints) { audited = mints; },
+    async checkMint() { mintChecks++; return { safeForPreflight: true, decimals: 6 }; }
+  };
+  const result = await runCandidatePreflight({
+    ...deps,
+    mintSafetyChecker: checker,
+    candidates: [
+      { address: TOKEN, symbol: "TEST", eligible: true },
+      { address: "So11111111111111111111111111111111111111112", symbol: "SOL", eligible: true }
+    ]
+  });
+  assert.deepEqual(audited, [TOKEN, "So11111111111111111111111111111111111111112"]);
+  assert.equal(mintChecks, 2);
+  assert.equal(deps.calls.length, 4);
+
+  const failed = await runCandidatePreflight({
+    ...deps,
+    mintSafetyChecker: {
+      async checkMints() { throw new Error("TOKEN_AUDIT_UNAVAILABLE"); },
+      async checkMint() { throw new Error("must not run"); }
+    },
+    candidates: [{ address: TOKEN, symbol: "TEST", eligible: true }]
+  });
+  assert.equal(failed.results[0].mode, "REJECTED");
+  assert.match(failed.results[0].reason, /TOKEN_AUDIT_UNAVAILABLE/);
+});
