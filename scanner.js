@@ -275,8 +275,11 @@ async function fetchJSON(url, extraHeaders = {}) {
     try {
       const response = await fetch(url, {
         signal: controller.signal,
+        cache: "no-store",
         headers: {
           accept: "application/json",
+          "cache-control": "no-cache",
+          pragma: "no-cache",
           "user-agent": "PredatorX/1.0",
           ...extraHeaders
         }

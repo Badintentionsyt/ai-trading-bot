@@ -1299,3 +1299,24 @@ test("HTTP discovery does not retry permanent client errors", async () => {
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+test("HTTP discovery explicitly bypasses browser and intermediary caches", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let requestOptions;
+  try {
+    SETTINGS.retryAttempts = 1;
+    global.fetch = async (_url, options) => {
+      requestOptions = options;
+      return { ok: true, status: 200, json: async () => ({ fresh: true }) };
+    };
+    assert.deepEqual(await fetchJSON("https://example.invalid/cache-bypass-test"), { fresh: true });
+    assert.equal(requestOptions.cache, "no-store");
+    assert.equal(requestOptions.headers["cache-control"], "no-cache");
+    assert.equal(requestOptions.headers.pragma, "no-cache");
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
