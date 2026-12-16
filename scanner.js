@@ -1089,6 +1089,21 @@ function getPairQuality(pair) {
   return scorePairForSelection(pair, SETTINGS.preferredQuoteTokens);
 }
 
+function getRequiredMarketMetricCompleteness(pair) {
+  const hasNonNegativeMetric = value =>
+    value !== null && value !== undefined && value !== "" &&
+    !hasInvalidProviderMetric(value);
+  const periods = ["m5", "h1", "h6"];
+  let completeness = 0;
+  for (const period of periods) {
+    if (hasNonNegativeMetric(pair?.volume?.[period])) completeness++;
+    if (hasNonNegativeMetric(pair?.txns?.[period]?.buys)) completeness++;
+    if (hasNonNegativeMetric(pair?.txns?.[period]?.sells)) completeness++;
+    if (optionalNumber(pair?.priceChange?.[period]) !== null) completeness++;
+  }
+  return completeness;
+}
+
 function selectBestPair(pairs) {
   // Malformed provider collections and rows are not executable markets.
   // Ignore them safely so one bad row cannot abort the entire token scan.
@@ -1126,6 +1141,7 @@ function selectBestPair(pairs) {
   // This changes pair selection only: buildToken still independently checks
   // every required activity, momentum, liquidity and market-integrity gate.
   selectionPool.sort((a, b) =>
+    getRequiredMarketMetricCompleteness(b) - getRequiredMarketMetricCompleteness(a) ||
     getPairQuality(b) - getPairQuality(a) ||
     number(b.liquidity?.usd) - number(a.liquidity?.usd) ||
     number(b.volume?.h24) - number(a.volume?.h24)
