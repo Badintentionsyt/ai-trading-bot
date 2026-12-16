@@ -905,6 +905,7 @@ test("run report builds a stage-by-stage candidate funnel without inventing miss
     scannerRejected: 80,
     riskApproved: 3,
     riskRejected: 17,
+    marketRegimeBlocked: 0,
     quotePreflightChecked: 3,
     quotePreflightPassed: 2,
     quotePreflightRejected: 1,
