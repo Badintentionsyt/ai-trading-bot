@@ -1,6 +1,6 @@
 # Predator X — Jupiter Trigger V2 integration notes
 
-Status: read-only authentication and empty vault registration are verified. OCO and OTOCO modules are planners only. The read-only preview and history reconciler do not sign, deposit, create, cancel, or withdraw orders.
+Status: wallet authentication and empty vault registration were verified. The scheduled workflow now invokes the gated OTOCO executor, but mainnet deposit-craft currently returns three required unsigned signer slots. The validator rejects this unknown signer layout; no deposit or order has been signed or submitted.
 
 ## Preferred entry/exit design: OTOCO
 
@@ -32,7 +32,7 @@ The OTOCO planner in `jupiter-trigger-otoco.js` uses the user's fixed $20 maximu
 - It decodes the supported SPL Token TransferChecked instruction and verifies the exact USDC mint, amount, vault-associated destination, wallet authority, expected source account, and required signer/writable privileges. Associated-token-account creation is restricted to the expected wallet, vault, mint, and token program. Unknown programs, direct System Program transfers, Token-2022 transfer instructions, and unsupported instruction forms fail closed.
 - Before wallet signing, the executor now requires a confirmed RPC read of the source token account and verifies that it is an SPL USDC account owned by the expected wallet with at least the planned amount. The RPC verifier is injected; without it, signing fails closed.
 - Tests use generated local keypairs, synthetic transactions, and a fake read-only RPC response. They do not contact Jupiter or use the configured wallet.
-- This is still not authorization to sign. Exact human approval must bind the final deposit transaction bytes and complete order payload, not merely the OTOCO plan. The live executor is not wired into the scheduled scanner, and live switches remain off.
+- This is still not authorization to sign. Exact human approval must bind the final deposit transaction bytes and complete order payload, not merely the OTOCO plan. The live executor is wired into the scheduled scanner. GitHub Actions currently sets the live switch and exact confirmation, but execution fails closed at the three-signer deposit transaction validation step.
 
 ## OCO alternative
 
@@ -67,7 +67,7 @@ Base URL: `https://api.jup.ag/trigger/v2`
 
 ## Safety gates before live integration
 
-- Keep `autoBuy`, `autoSell`, and `liveTradingEnabled` false.
+- Keep the signer-layout validation fail-closed until all required signer roles are documented and independently verified. Do not enable signing of unknown additional accounts.
 - Never sign a deposit or create/cancel/withdraw an order in a test.
 - Keep wallet secrets in GitHub Actions secrets only; never print them.
 - Verify wallet identity before any future signing.
@@ -89,3 +89,8 @@ Base URL: `https://api.jup.ag/trigger/v2`
 The scheduled workflow now authenticates with a signed message (not a transaction), reads complete active and past Trigger V2 order history, and writes a sanitized `data/otoco-history-report.json`. The scanner also writes `data/latest-run-report.json` with candidate quote outcomes and explicit no-execution flags. These reports contain no private keys, JWTs, signed transactions, or raw deposit payloads.
 
 The history report deliberately does not claim that an OCO record is a child of a particular OTOCO parent. Jupiter's documented history response does not provide a parent-child identifier. Jupiter documents that an OTOCO parent activates its TP/SL OCO pair only after the parent fills; a parent that expires or fails never activates the children. A parent fill in history is therefore not represented as independent proof that both child exit legs are currently active.
+
+
+## Current mainnet blocker (2026-12-16)
+
+The latest sanitized run report shows Jupiter `/deposit/craft` returning a VersionedTransaction with three required signer slots and all slots unsigned. The first signer is the configured wallet; the other signer identities/roles are not yet established. The deposit validator rejects any required signer count other than one, so the executor stops before signing or submitting. Do not relax this check or sign the transaction until Jupiter documents the additional signer roles and the exact instruction/account constraints are validated. No live deposit or order has been made.
