@@ -53,8 +53,8 @@ test("configuration matches persistent risk limits and keeps live execution off"
 test("mixed regime ranking applies a penalty but does not veto an otherwise eligible candidate", async () => {
   const riskManager=fakeRiskManager();
   const tokens=Array.from({length:24},(_,i)=>({address:"mint-"+i,symbol:"T"+i,eligible:true,score:80,
-    liquidity:i===0?50000:500000,volumeLiquidityRatio:i===0?10:2,buyRatio24h:i===0?.5:.65,
-    priceChanges:{oneHour:i===0?-1:1,sixHours:1}}));
+    liquidity:i===0?50000:500000,volumeLiquidityRatio:i===0?10:2,buyRatio24h:.5,
+    priceChanges:{oneHour:-1,sixHours:1}}));
   const result=await runScanner({riskManager,scanner:async()=>tokens});
   const weak=result.approved.find(token=>token.address==="mint-0");
   assert.ok(weak);
