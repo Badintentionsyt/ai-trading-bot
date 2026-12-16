@@ -111,6 +111,25 @@ function fakeClient({ wallet, vaultUser, depositOverrides = {}, createResult, cr
     outputTokenAccount,
     ...depositOverrides
   };
+  const connection = {
+    async getParsedAccountInfo() {
+      return {
+        value: {
+          owner: new PublicKey(SPL_TOKEN_PROGRAM_ID),
+          data: {
+            parsed: {
+              type: "account",
+              info: {
+                mint: USDC_MINT,
+                owner: walletAddress,
+                tokenAmount: { amount: "20000000" }
+              }
+            }
+          }
+        }
+      };
+    }
+  };
   const client = {
     wallet: actualWallet,
     walletAddress,
@@ -131,12 +150,12 @@ function fakeClient({ wallet, vaultUser, depositOverrides = {}, createResult, cr
       throw new Error("UNEXPECTED_PATH");
     }
   };
-  return { client, requests, deposit, walletAddress, vaultPubkey };
+  return { client, connection, requests, deposit, walletAddress, vaultPubkey };
 }
 
 test("blocks live OTOCO submission unless the live switch is explicitly enabled", async () => {
   const fixture = fakeClient();
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: {} });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: {} });
   const plan = makePlan(fixture.walletAddress);
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -147,7 +166,7 @@ test("blocks live OTOCO submission unless the live switch is explicitly enabled"
 
 test("requires the exact confirmation and exact plan hash before any deposit request", async () => {
   const fixture = fakeClient();
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
 
   await assert.rejects(executor.submit(plan, {
@@ -197,7 +216,7 @@ test("rejects deposit transactions containing a program outside the allowlist", 
     }]
   }).compileToV0Message();
   fake.deposit.transaction = Buffer.from(new VersionedTransaction(maliciousMessage).serialize()).toString("base64");
-  const executor = new JupiterTriggerOtocoExecutor({ client: fake.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fake.client, connection: fake.connection, env: ENV });
   const plan = makePlan(fake.walletAddress);
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -245,6 +264,28 @@ test("submits only an approved, validated OTOCO plan and returns its order ident
     signed.signatures[0],
     signed.message.staticAccountKeys[0].toBytes()
   ), true);
+});
+
+test("fails closed when the source USDC account is not owned by the wallet", async () => {
+  const fixture = fakeClient();
+  fixture.connection.getParsedAccountInfo = async () => ({
+    value: {
+      owner: new PublicKey(SPL_TOKEN_PROGRAM_ID),
+      data: { parsed: { type: "account", info: {
+        mint: USDC_MINT,
+        owner: Keypair.generate().publicKey.toBase58(),
+        tokenAmount: { amount: "20000000" }
+      } } }
+    }
+  });
+  const executor = new JupiterTriggerOtocoExecutor({
+    client: fixture.client, connection: fixture.connection, env: ENV
+  });
+  const plan = makePlan(fixture.walletAddress);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan), confirmation: LIVE_CONFIRMATION
+  }), /DEPOSIT_SOURCE_USDC_ACCOUNT_MISMATCH_OR_INSUFFICIENT/);
+  assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft"]);
 });
 
 test("does not retry an uncertain create-order submission", async () => {
