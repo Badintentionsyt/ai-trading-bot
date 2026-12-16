@@ -47,7 +47,7 @@ async function executeLiveOtocoCandidates({
     throw new Error("EXPECTED_WALLET_REQUIRED");
   }
 
-  const client = triggerClient || new JupiterTriggerReadOnlyClient({ expectedWallet: walletAddress });
+  const client = triggerClient || new JupiterTriggerReadOnlyClient({ expectedWallet: walletAddress, minRequestIntervalMs: 1100 });
   if (client.walletAddress !== walletAddress) throw new Error("TRIGGER_CLIENT_WALLET_MISMATCH");
   await client.authenticate();
   const otocoExecutor = triggerExecutor || new JupiterTriggerOtocoExecutor({
