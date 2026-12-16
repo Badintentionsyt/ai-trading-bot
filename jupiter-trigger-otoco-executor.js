@@ -37,7 +37,7 @@ function validatePlan(plan, walletAddress) {
       plan.deposit.outputMint !== plan.order.outputMint ||
       plan.deposit.inputMint !== plan.order.inputMint ||
       plan.deposit.amount !== plan.order.inputAmount ||
-      !/^\\d+$/.test(String(plan.deposit.amount)) ||
+      !/^\d+$/.test(String(plan.deposit.amount)) ||
       BigInt(plan.deposit.amount) < 10_000_000n ||
       BigInt(plan.deposit.amount) > BigInt(MAX_TRADE_USD) * 1_000_000n ||
       plan.order.triggerMint !== plan.order.outputMint ||
