@@ -92,6 +92,7 @@ function buildOcoPlan({
     takeProfitPercent
   });
 
+  // These fields mirror Jupiter Trigger API V2's documented deposit-craft body.
   const deposit = Object.freeze({
     inputMint: mint,
     outputMint: USDC_MINT,
@@ -101,6 +102,9 @@ function buildOcoPlan({
     orderSubType: "oco"
   });
 
+  // This is the create-order body shape. depositRequestId and
+  // depositSignedTx are intentionally absent until a real deposit-craft
+  // response exists and a user explicitly approves signing/submission.
   const order = Object.freeze({
     orderType: "oco",
     userPubkey: wallet,
@@ -116,7 +120,7 @@ function buildOcoPlan({
   return Object.freeze({
     mode: "OCO_PLAN_ONLY",
     liveExecution: false,
-    custody: "JUPITER_PRIVY_VAULT",
+    custody: "JUPITER_PRIVY_VAULT",\n    api: "JUPITER_TRIGGER_V2",\n    depositEndpoint: "/trigger/v2/deposit/craft",\n    createOrderEndpoint: "/trigger/v2/orders/price",
     tokenMint: mint,
     tokenAmount: amount,
     estimatedPositionValueUsd: value,
