@@ -32,6 +32,10 @@ function response(payload, ok = true, status = 200) {
   return { ok, status, json: async () => payload };
 }
 
+function splRugCheckSummary(mint, overrides = {}) {
+  return { mint, lpLockedPct: 85, risks: [], score_normalised: 10, ...overrides };
+}
+
 function splRugCheckReport(mint, overrides = {}) {
   return {
     mint,
@@ -52,12 +56,13 @@ test("batches known mints into one Jupiter Token API request and caches audits",
         return response([token(MINT_A), token(MINT_B, { decimals: 9 })]);
       }
       const mint = url.split("/").slice(-2, -1)[0];
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(mint));
       return response(splRugCheckReport(mint));
     }
   });
 
   const batch = await checker.checkMints([MINT_A, MINT_B, MINT_A]);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 5);
   assert.match(calls[0].url, /\/tokens\/v2\/search\?query=/);
   assert.equal(calls[0].options.headers["x-api-key"], "test-key");
   assert.equal(Object.keys(batch).length, 2);
@@ -125,6 +130,7 @@ test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted
       if (url.includes("/tokens/v2/search?")) {
         return response([token(MINT_B, { tokenProgram: TOKEN_2022 })]);
       }
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(MINT_B));
       return response({
         mint: MINT_B,
         tokenProgram: TOKEN_2022,
@@ -159,7 +165,9 @@ test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level Ru
   const makeChecker = report => new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response(report),
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response(report),
     rugCheckMinIntervalMs: 0,
     waitImpl: async () => {}
   });
@@ -200,7 +208,9 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
   const checker = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response(base),
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response(base),
     rugCheckMinIntervalMs: 0,
     waitImpl: async () => {}
   });
@@ -211,7 +221,9 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
   const missingExtensions = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response({ ...withoutExtensions, token: { ...base.token, mintAuthority: null } })
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response({ ...withoutExtensions, token: { ...base.token, mintAuthority: null } })
   });
   await missingExtensions.checkMints([MINT_B]);
   await assert.rejects(missingExtensions.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_MISSING/);
@@ -222,7 +234,9 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
   const makeChecker = report => new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_A)])
-      : response(report),
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_A))
+        : response(report),
     rugCheckMinIntervalMs: 0,
     waitImpl: async () => {}
   });
@@ -241,6 +255,20 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
   }));
   await concentrated.checkMints([MINT_A]);
   await assert.rejects(concentrated.checkMint(MINT_A), /RUGCHECK_TOP_TEN_CONCENTRATION/);
+
+  const unlocked = makeChecker(splRugCheckReport(MINT_A));
+  unlocked.fetchImpl;
+  const missingLp = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A)])
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_A, { lpLockedPct: 35 }))
+        : response(splRugCheckReport(MINT_A)),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await missingLp.checkMints([MINT_A]);
+  await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_80_PERCENT/);
 
   const missing = makeChecker({ mint: MINT_A, risks: [] });
   await missing.checkMints([MINT_A]);
