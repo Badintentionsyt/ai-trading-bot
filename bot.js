@@ -131,7 +131,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("\nREJECTIONS:");
   console.log(JSON.stringify(rejected, null, 2));
 
-  return { approved, rejected, state };
+  return { approved, rejected, state, intelligence: brain.snapshot() };
 }
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
