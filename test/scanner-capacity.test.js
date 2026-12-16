@@ -1048,3 +1048,20 @@ test("Solana discovery address validation accepts 32-byte base58 keys and reject
   assert.equal(isValidSolanaAddress(""), false);
   assert.equal(isValidSolanaAddress(null), false);
 });
+
+
+test("discovery feed diagnostics count malformed addresses without losing source health", () => {
+  const { filterValidDiscoveryQueue, tagDiscoveryFeed } = require("../scanner");
+  const feed = tagDiscoveryFeed([
+    { address: "So11111111111111111111111111111111111111112", source: "TEST" },
+    { address: "bad-mint", source: "TEST" },
+    { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", source: "TEST" }
+  ], "TEST_FEED", "OK");
+  const filtered = filterValidDiscoveryQueue(feed);
+  assert.equal(filtered.length, 2);
+  assert.equal(filtered.diagnostic.source, "TEST_FEED");
+  assert.equal(filtered.diagnostic.status, "OK");
+  assert.equal(filtered.diagnostic.rawCount, 3);
+  assert.equal(filtered.diagnostic.count, 2);
+  assert.equal(filtered.diagnostic.invalidAddressCount, 1);
+});
