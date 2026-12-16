@@ -1321,3 +1321,41 @@ test("HTTP discovery explicitly bypasses browser and intermediary caches", async
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+test("HTTP discovery keeps cache bypass enabled after a transient provider failure", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  const requests = [];
+  try {
+    SETTINGS.retryAttempts = 2;
+    SETTINGS.retryDelayMs = 0;
+    global.fetch = async (_url, options) => {
+      requests.push(options);
+      if (requests.length === 1) {
+        return {
+          ok: false,
+          status: 503,
+          headers: { get: () => null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    };
+
+    assert.deepEqual(
+      await fetchJSON("https://example.invalid/retry-cache-bypass-test"),
+      { recovered: true }
+    );
+    assert.equal(requests.length, 2);
+    for (const options of requests) {
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.headers["cache-control"], "no-cache");
+      assert.equal(options.headers.pragma, "no-cache");
+    }
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+  }
+});
