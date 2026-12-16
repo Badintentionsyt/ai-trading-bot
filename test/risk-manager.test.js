@@ -179,10 +179,13 @@ test("retains entry IDs for still-open positions when pruning old duplicate hist
       entryPrice: 0.2,
       orderId: "round-trip-buy-" + i
     });
+    const exitRequestId = "round-trip-exit-" + i;
+    await manager.markExitPending(mint, exitRequestId);
     await manager.recordClose({
       mint,
       proceedsUsd: 20,
-      orderId: "round-trip-sell-" + i
+      orderId: "round-trip-sell-" + i,
+      exitRequestId
     });
   }
 
@@ -356,8 +359,10 @@ test("records every confirmed close and keeps tracked realized P&L across UTC da
     mint: "ledger-mint", symbol: "LEDGER", costUsd: 20,
     tokenAmount: "100", entryPrice: 0.2, orderId: "ledger-buy"
   });
+  await manager.markExitPending("ledger-mint", "ledger-exit");
   await manager.recordClose({
-    mint: "ledger-mint", proceedsUsd: 23.5, orderId: "ledger-sell"
+    mint: "ledger-mint", proceedsUsd: 23.5, orderId: "ledger-sell",
+    exitRequestId: "ledger-exit"
   });
 
   let snapshot = manager.snapshot();
@@ -386,8 +391,11 @@ test("learning export includes the full bounded close ledger beyond the 20-trade
       mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
       orderId: "learning-history-buy-" + i
     });
+    const exitRequestId = "learning-history-exit-" + i;
+    await manager.markExitPending(mint, exitRequestId);
     await manager.recordClose({
-      mint, proceedsUsd: 21, orderId: "learning-history-sell-" + i
+      mint, proceedsUsd: 21, orderId: "learning-history-sell-" + i,
+      exitRequestId
     });
   }
   assert.equal(manager.snapshot().recentClosedTrades.length, 20);
@@ -432,7 +440,11 @@ test("persists entry features into the confirmed close ledger for learning", asy
     learningPrediction: 0.42,
     learningConfidence: 0.35
   });
-  await manager.recordClose({ mint: "learning-mint", proceedsUsd: 22, orderId: "learning-sell" });
+  await manager.markExitPending("learning-mint", "learning-exit");
+  await manager.recordClose({
+    mint: "learning-mint", proceedsUsd: 22, orderId: "learning-sell",
+    exitRequestId: "learning-exit"
+  });
   const trade = manager.snapshot().recentClosedTrades[0];
   assert.deepEqual(trade.learningFeatures, learningFeatures);
   assert.equal(trade.learningPrediction, 0.42);
@@ -459,10 +471,12 @@ test("confirmed fills carry frozen entry predictions into the adaptive-learning 
     learningPrediction: 0.42,
     learningConfidence: 0.35
   });
+  await manager.markExitPending("validated-learning-mint", "validated-learning-exit");
   await manager.recordClose({
     mint: "validated-learning-mint",
     proceedsUsd: 22,
-    orderId: "validated-learning-sell"
+    orderId: "validated-learning-sell",
+    exitRequestId: "validated-learning-exit"
   });
   const closedTrades = await manager.getClosedTradesForLearning();
   const result = await brain.learnFromClosedTrades(closedTrades);
@@ -598,4 +612,35 @@ test("invalid time-exit metadata cannot partially mutate a position mark", async
     /TIME_EXIT_REFERENCE_INVALID/
   );
   assert.deepEqual(manager.state.openPositions["atomic-mark-position"], before);
+});
+
+
+test("risk ledger refuses to close a position without its matching persisted exit reservation", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "exit-lock-required", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "exit-lock-entry"
+  });
+  await assert.rejects(
+    manager.recordClose({
+      mint: "exit-lock-required", proceedsUsd: 22,
+      orderId: "exit-lock-sell", exitRequestId: "not-reserved"
+    }),
+    /CONFIRMED_EXIT_RESERVATION_REQUIRED/
+  );
+  assert.equal(manager.snapshot().openPositions, 1);
+  await manager.markExitPending("exit-lock-required", "exact-jupiter-request");
+  await assert.rejects(
+    manager.recordClose({
+      mint: "exit-lock-required", proceedsUsd: 22,
+      orderId: "exit-lock-sell", exitRequestId: "different-request"
+    }),
+    /CONFIRMED_EXIT_RESERVATION_REQUIRED/
+  );
+  assert.equal(manager.snapshot().openPositions, 1);
+  await manager.recordClose({
+    mint: "exit-lock-required", proceedsUsd: 22,
+    orderId: "exit-lock-sell", exitRequestId: "exact-jupiter-request"
+  });
+  assert.equal(manager.snapshot().openPositions, 0);
 });
