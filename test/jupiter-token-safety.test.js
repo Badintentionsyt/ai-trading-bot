@@ -351,3 +351,25 @@ test("holder analysis fails closed when identities are missing and sorts concent
     ]
   }), /TOP_TEN_CONCENTRATION_AT_OR_ABOVE_60_PERCENT/);
 });
+
+
+test("live-execution refresh bypasses cached mint audits and fetches current provider reports", async () => {
+  let calls = 0;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => {
+      calls++;
+      if (url.includes("/tokens/v2/search?")) return response([token(MINT_A)]);
+      const mint = url.split("/v1/tokens/")[1].split("/")[0];
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(mint));
+      return response(splRugCheckReport(mint));
+    },
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await checker.checkMint(MINT_A);
+  assert.equal(calls, 3);
+  await checker.checkMint(MINT_A);
+  assert.equal(calls, 3);
+  await checker.checkMint(MINT_A, { refresh: true });
+  assert.equal(calls, 6);
+});
