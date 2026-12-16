@@ -253,26 +253,39 @@ async function discoverTokens() {
     )
   ]);
 
-  const all = [
-    ...feeds.flat(),
-    ...getManualWatchlist()
-  ];
+  const watchlist = getManualWatchlist();
+  const all = [...feeds.flat(), ...watchlist];
 
   const sourceMap = new Map();
-
   for (const item of all) {
     const existing = sourceMap.get(item.address) || [];
-
     existing.push(item.source);
-
-    sourceMap.set(
-      item.address,
-      unique(existing)
-    );
+    sourceMap.set(item.address, unique(existing));
   }
 
-  const addresses = [...sourceMap.keys()]
-    .slice(0, SETTINGS.maxTokensToCheck);
+  // Round-robin across discovery feeds so a large first feed cannot crowd
+  // out boosts, community takeovers, or the user's own watchlist.
+  const queues = [...feeds, watchlist];
+  const cursors = queues.map(() => 0);
+  const seen = new Set();
+  const addresses = [];
+
+  while (addresses.length < SETTINGS.maxTokensToCheck) {
+    let addedThisRound = false;
+    for (let feedIndex = 0; feedIndex < queues.length; feedIndex++) {
+      const queue = queues[feedIndex];
+      while (cursors[feedIndex] < queue.length) {
+        const address = queue[cursors[feedIndex]++].address;
+        if (!address || seen.has(address)) continue;
+        seen.add(address);
+        addresses.push(address);
+        addedThisRound = true;
+        break;
+      }
+      if (addresses.length >= SETTINGS.maxTokensToCheck) break;
+    }
+    if (!addedThisRound) break;
+  }
 
   console.log(
     `Discovered ${addresses.length} unique token addresses.`
