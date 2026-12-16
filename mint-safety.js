@@ -77,14 +77,7 @@ class MintSafetyChecker {
     this.timeoutMs = timeoutMs;
   }
 
-  async checkMint(mint) {
-    let address;
-    try {
-      address = new PublicKey(mint).toBase58();
-    } catch {
-      throw new Error("INVALID_MINT_ADDRESS");
-    }
-
+  async rpc(method, params) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -93,23 +86,74 @@ class MintSafetyChecker {
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({
           jsonrpc: "2.0",
-          id: "predator-x-mint-check",
-          method: "getAccountInfo",
-          params: [address, { encoding: "base64", commitment: "confirmed" }]
+          id: "predator-x-" + method,
+          method,
+          params
         }),
         signal: controller.signal
       });
-
       if (!response.ok) throw new Error("SOLANA_RPC_HTTP_" + response.status);
       const payload = await response.json();
-      if (payload.error) throw new Error("SOLANA_RPC_ERROR");
-      if (!payload.result || !payload.result.value) {
-        throw new Error("MINT_ACCOUNT_NOT_FOUND");
-      }
-      return parseMintAccount(payload.result.value);
+      if (payload.error || !payload.result) throw new Error("SOLANA_RPC_" + method.toUpperCase() + "_FAILED");
+      return payload.result;
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  async checkMint(mint) {
+    let address;
+    try {
+      address = new PublicKey(mint).toBase58();
+    } catch {
+      throw new Error("INVALID_MINT_ADDRESS");
+    }
+
+    const accountResult = await this.rpc("getAccountInfo", [
+      address,
+      { encoding: "base64", commitment: "confirmed" }
+    ]);
+    if (!accountResult.value) throw new Error("MINT_ACCOUNT_NOT_FOUND");
+    const mintInfo = parseMintAccount(accountResult.value);
+
+    const [supplyResult, largestResult] = await Promise.all([
+      this.rpc("getTokenSupply", [address, { commitment: "confirmed" }]),
+      this.rpc("getTokenLargestAccounts", [address, { commitment: "confirmed" }])
+    ]);
+
+    const supply = supplyResult.value;
+    const largest = largestResult.value;
+    if (!supply || !Array.isArray(largest)) {
+      throw new Error("TOKEN_DISTRIBUTION_DATA_MISSING");
+    }
+    const rawSupply = BigInt(supply.amount || "0");
+    if (rawSupply <= 0n || Number(supply.decimals) !== mintInfo.decimals) {
+      throw new Error("TOKEN_SUPPLY_INVALID");
+    }
+    const topAccounts = largest.map(item => {
+      if (!item || !/^\\d+$/.test(String(item.amount || ""))) {
+        throw new Error("TOKEN_ACCOUNT_BALANCE_INVALID");
+      }
+      return {
+        address: item.address,
+        rawAmount: String(item.amount),
+        supplyPercent: Number((Number(item.amount) / Number(supply.amount)) * 100)
+      };
+    });
+    const topTenRaw = topAccounts.reduce((sum, item) => sum + BigInt(item.rawAmount), 0n);
+    if (topTenRaw > rawSupply) throw new Error("TOKEN_ACCOUNT_TOTAL_EXCEEDS_SUPPLY");
+    const topTenConcentrationPct = Number((Number(topTenRaw) / Number(rawSupply)) * 100);
+
+    return Object.freeze({
+      ...mintInfo,
+      totalSupplyRaw: String(rawSupply),
+      topTokenAccounts: topAccounts,
+      topTenAccountConcentrationPct: Number(topTenConcentrationPct.toFixed(4)),
+      concentrationWarning: topTenConcentrationPct >= 50
+        ? "Top token accounts hold at least half the reported supply. These are token accounts, not verified beneficial owners; pools and exchange vaults may be included."
+        : null,
+      warning: "This check does not identify beneficial owners, pool vaults, honeypots, transfer restrictions, or future liquidity risk."
+    });
   }
 }
 
