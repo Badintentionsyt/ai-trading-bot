@@ -111,7 +111,13 @@ class RiskManager {
       } catch {
         throw new Error("RISK_STATE_CORRUPT: persisted JSON is unreadable; refusing to reset or trade");
       }
+      const needsLedgerMigration =
+        parsed.trackedRealizedPnlUsd === undefined ||
+        parsed.trackedRealizedPnlBaselineAt === undefined ||
+        parsed.totalClosedTradeCount === undefined ||
+        parsed.closedTrades === undefined;
       this.state = this.validateState(parsed);
+      if (needsLedgerMigration) await this.save();
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
       this.state = {
