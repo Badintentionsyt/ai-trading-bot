@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "timestamp": "2026-12-16T02:14:04.066Z",
+  "mode": "READ_ONLY_OTOCO_HISTORY_RECONCILIATION",
+  "activeHistoryRecords": 0,
+  "pastHistoryRecords": 0,
+  "otocoParentRecords": 0,
+  "possibleUnlinkedOcoCandidates": 0,
+  "verifiedParentChildRelationships": 0,
+  "orders": [],
+  "safety": {
+    "transactionsCreated": false,
+    "transactionsSigned": false,
+    "depositsMade": false,
+    "ordersSubmitted": false,
+    "ordersCancelled": false,
+    "fundsWithdrawn": false
+  },
+  "limitation": "Jupiter's documented order-history response does not expose a parent-to-child order identifier. Candidate matching is not proof of child protection."
+}

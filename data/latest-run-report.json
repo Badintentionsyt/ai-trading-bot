@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "timestamp": "2026-12-16T02:14:21.448Z",
+  "mode": "READ_ONLY_QUOTE_PREFLIGHT",
+  "liveExecution": false,
+  "riskLimits": {
+    "tradeSizeUsd": 20,
+    "maxOpenPositions": 5,
+    "maxDailyLossUsd": 50,
+    "stopLossPercent": 15,
+    "takeProfitPercent": 30
+  },
+  "scan": {
+    "approved": 43,
+    "rejected": 207,
+    "scanned": 250
+  },
+  "preflight": {
+    "mode": "OTOCO_QUOTE_ONLY_PREFLIGHT",
+    "checked": 6,
+    "skipped": 37,
+    "results": [
+      {
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "symbol": "ISO",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "151274817926928",
+        "estimatedUsdcBack": 19.543136,
+        "roundTripLossPercent": 2.28,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+        "symbol": "USELESS",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "241906114",
+        "estimatedUsdcBack": 19.936544,
+        "roundTripLossPercent": 0.32,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+        "symbol": "Pnut ",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "1520112178",
+        "estimatedUsdcBack": 19.960491,
+        "roundTripLossPercent": 0.2,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+        "symbol": "PUMP",
+        "mode": "REJECTED",
+        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook",
+        "estimatedTokenOut": null,
+        "estimatedUsdcBack": null,
+        "roundTripLossPercent": null,
+        "otocoPlanStatus": null,
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+        "symbol": "Punch",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "16197895425",
+        "estimatedUsdcBack": 19.801731,
+        "roundTripLossPercent": 0.99,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "43YakhC3TcSuTgSXnxFgw8uKL8VkuLuFa4M6Bninpump",
+        "symbol": "LC",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "37750072758",
+        "estimatedUsdcBack": 19.841724,
+        "roundTripLossPercent": 0.79,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      }
+    ]
+  },
+  "positions": {
+    "checked": 0,
+    "results": [],
+    "warning": "NO_OPEN_POSITIONS"
+  },
+  "risk": {
+    "day": "2026-12-16",
+    "openPositions": 0,
+    "exposureUsd": 0,
+    "dailyLossUsd": 0,
+    "tradingHalted": false,
+    "config": {
+      "tradeSizeUsd": 20,
+      "maxOpenPositions": 5,
+      "maxPositionExposureUsd": 100,
+      "maxDailyLossUsd": 50
+    }
+  },
+  "safety": {
+    "transactionsSubmitted": false,
+    "depositsMade": false,
+    "liveTradingEnabled": false
+  }
+}
