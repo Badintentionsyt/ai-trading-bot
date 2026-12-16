@@ -2,7 +2,6 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { Connection } = require("@solana/web3.js");
 
 const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
@@ -116,7 +115,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     console.log("Daily loss USD:", state.dailyLossUsd);
     console.log("Trading halted:", state.tradingHalted);
   }
-  console.log("LIVE BUY/SELL: DISABLED — NO TRANSACTIONS SUBMITTED");
+  console.log("Live execution occurs only after quote preflight and exact risk checks.");
   console.log("\nAPPROVED CANDIDATES:");
   console.log(JSON.stringify(approved, null, 2));
   console.log("\nREJECTIONS:");
@@ -163,12 +162,16 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     risk: state || null,
     safety: {
-      transactionsSubmitted: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
+      transactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
         ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
-      ),
-      swapTransactionsSubmitted: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
+      )) || (Array.isArray(positionMonitoring?.results) && positionMonitoring.results.some(item =>
+        ["SWAP_V2_SELL_CONFIRMED", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(item.execution)
+      )),
+      swapTransactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
         ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
-      ),
+      )) || (Array.isArray(positionMonitoring?.results) && positionMonitoring.results.some(item =>
+        ["SWAP_V2_SELL_CONFIRMED", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(item.execution)
+      )),
       liveTradingEnabled: CONFIG.liveTradingEnabled
     }
   };
