@@ -70,9 +70,46 @@ function transactionCashFlow(tx, ownerAddress) {
   }
   let usdcDelta = 0n;
   for (const entry of usdcByAccount.values()) usdcDelta += entry.after - entry.before;
+
+  // Record owner-held SPL / Token-2022 balance changes by mint so wallet
+  // sales can be reconciled to exact transaction signatures.
+  const tokenAccounts = new Map();
+  for (const item of tx.meta.preTokenBalances || []) {
+    if (item.owner !== ownerAddress || typeof item.mint !== "string") continue;
+    const key = item.accountIndex + ":" + item.mint;
+    tokenAccounts.set(key, {
+      mint: item.mint,
+      decimals: item.uiTokenAmount?.decimals,
+      before: BigInt(item.uiTokenAmount?.amount || "0"),
+      after: 0n
+    });
+  }
+  for (const item of tx.meta.postTokenBalances || []) {
+    if (item.owner !== ownerAddress || typeof item.mint !== "string") continue;
+    const key = item.accountIndex + ":" + item.mint;
+    const entry = tokenAccounts.get(key) || {
+      mint: item.mint, decimals: item.uiTokenAmount?.decimals, before: 0n, after: 0n
+    };
+    entry.after = BigInt(item.uiTokenAmount?.amount || "0");
+    if (Number.isInteger(item.uiTokenAmount?.decimals)) entry.decimals = item.uiTokenAmount.decimals;
+    tokenAccounts.set(key, entry);
+  }
+  const byMint = new Map();
+  for (const entry of tokenAccounts.values()) {
+    const prior = byMint.get(entry.mint) || { rawDelta: 0n, decimals: entry.decimals };
+    prior.rawDelta += entry.after - entry.before;
+    if (Number.isInteger(entry.decimals)) prior.decimals = entry.decimals;
+    byMint.set(entry.mint, prior);
+  }
+  const tokenDeltas = [...byMint.entries()].map(([mint, entry]) => ({
+    mint, rawDelta: entry.rawDelta.toString(),
+    decimals: Number.isInteger(entry.decimals) ? entry.decimals : null
+  })).filter(item => item.rawDelta !== "0");
+
   return {
     solDeltaLamports: (postLamports - preLamports).toString(),
     usdcDeltaRaw: usdcDelta.toString(),
+    tokenDeltas,
     feeLamports: String(tx.meta.fee ?? 0),
     transactionError: tx.meta.err ?? null
   };
