@@ -57,6 +57,64 @@ function buildOtocoPreview(plan) {
   });
 }
 
+function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
+  const wallet = requiredString(walletAddress, "WALLET");
+  if (!parentOrder || parentOrder.userPubkey !== wallet ||
+      parentOrder.orderType !== "otoco") {
+    throw new Error("OTOCO_PARENT_IDENTITY_INVALID");
+  }
+  if (!history || !Array.isArray(history.orders)) {
+    throw new Error("ORDER_HISTORY_RESPONSE_INVALID");
+  }
+
+  const parentFilled = parentOrder.orderState === "filled" ||
+    parentOrder.rawState === "fill_success";
+  if (!parentFilled) {
+    return Object.freeze({
+      mode: "READ_ONLY_CHILD_RECONCILIATION",
+      parentOrderId: typeof parentOrder.id === "string" ? parentOrder.id : null,
+      parentFilled: false,
+      candidateCount: 0,
+      candidates: Object.freeze([]),
+      childProtectionStatus: "NOT_ACTIVE_PARENT_NOT_FILLED",
+      relationVerified: false
+    });
+  }
+
+  const candidates = history.orders.filter(order => {
+    if (!order || order.userPubkey !== wallet || order.orderType !== "oco") return false;
+    if (order.inputMint !== parentOrder.outputMint ||
+        order.outputMint !== parentOrder.inputMint) return false;
+    if (parentOrder.privyWalletPubkey && order.privyWalletPubkey &&
+        parentOrder.privyWalletPubkey !== order.privyWalletPubkey) return false;
+    if (Number.isFinite(parentOrder.updatedAt) && Number.isFinite(order.createdAt) &&
+        order.createdAt < parentOrder.updatedAt) return false;
+    return true;
+  }).map(order => Object.freeze({
+    id: typeof order.id === "string" ? order.id : null,
+    orderState: typeof order.orderState === "string" ? order.orderState : "unknown",
+    rawState: typeof order.rawState === "string" ? order.rawState : "unknown",
+    createdAt: Number.isFinite(order.createdAt) ? order.createdAt : null,
+    updatedAt: Number.isFinite(order.updatedAt) ? order.updatedAt : null,
+    relationship: "UNLINKED_CANDIDATE_NOT_PROVEN_CHILD"
+  }));
+
+  return Object.freeze({
+    mode: "READ_ONLY_CHILD_RECONCILIATION",
+    parentOrderId: typeof parentOrder.id === "string" ? parentOrder.id : null,
+    parentFilled: true,
+    candidateCount: candidates.length,
+    candidates: Object.freeze(candidates),
+    childProtectionStatus: candidates.some(candidate => candidate.orderState === "open")
+      ? "POSSIBLE_ACTIVE_OCO_FOUND_RELATION_UNVERIFIED"
+      : candidates.length
+        ? "POSSIBLE_CHILD_RECORDS_FOUND_STATE_UNVERIFIED"
+        : "NO_POTENTIAL_CHILD_RECORD_FOUND",
+    relationVerified: false,
+    note: "Jupiter's documented price-order history does not expose a parent-to-child identifier. Matching wallet, mint direction, vault, and timestamps can identify candidates only; it cannot prove these OCO records belong to this OTOCO parent or that both exit legs are currently active."
+  });
+}
+
 function reconcileOtocoHistory({ history, walletAddress, tokenMint }) {
   const wallet = requiredString(walletAddress, "WALLET");
   const mint = requiredString(tokenMint, "TOKEN_MINT");
@@ -129,4 +187,4 @@ function reconcileOtocoHistory({ history, walletAddress, tokenMint }) {
   });
 }
 
-module.exports = { buildOtocoPreview, reconcileOtocoHistory };
+module.exports = { buildOtocoPreview, reconcileOtocoHistory, reconcileOtocoChildren };
