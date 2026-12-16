@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { buildOtocoPlan } = require("../jupiter-trigger-otoco");
-const { buildOtocoPreview, reconcileOtocoHistory } = require("../jupiter-trigger-reconcile");
+const { buildOtocoPreview, reconcileOtocoHistory, reconcileOtocoChildren } = require("../jupiter-trigger-reconcile");
 
 const wallet = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const mint = "So11111111111111111111111111111111111111112";
@@ -121,4 +121,90 @@ test("reconciliation ignores unrelated wallet and token orders", () => {
     ] }
   });
   assert.equal(result.matchingOrderCount, 0);
+});
+
+
+test("child reconciliation reports a possible OCO candidate but never claims the link is verified", () => {
+  const parent = {
+    id: "parent-otoco", userPubkey: wallet, privyWalletPubkey: "vault-1",
+    orderType: "otoco", orderState: "filled", rawState: "fill_success",
+    inputMint: "USDC_MINT", outputMint: mint, updatedAt: 200
+  };
+  const result = reconcileOtocoChildren({
+    parentOrder: parent,
+    walletAddress: wallet,
+    history: { orders: [
+      {
+        id: "possible-child", userPubkey: wallet, privyWalletPubkey: "vault-1",
+        orderType: "oco", orderState: "open", rawState: "open",
+        inputMint: mint, outputMint: "USDC_MINT", createdAt: 201, updatedAt: 202
+      },
+      {
+        id: "wrong-vault", userPubkey: wallet, privyWalletPubkey: "other-vault",
+        orderType: "oco", orderState: "open",
+        inputMint: mint, outputMint: "USDC_MINT", createdAt: 201
+      },
+      {
+        id: "too-early", userPubkey: wallet, privyWalletPubkey: "vault-1",
+        orderType: "oco", orderState: "open",
+        inputMint: mint, outputMint: "USDC_MINT", createdAt: 100
+      },
+      {
+        id: "wrong-direction", userPubkey: wallet, privyWalletPubkey: "vault-1",
+        orderType: "oco", orderState: "open",
+        inputMint: "USDC_MINT", outputMint: mint, createdAt: 201
+      }
+    ] }
+  });
+  assert.equal(result.candidateCount, 1);
+  assert.equal(result.candidates[0].id, "possible-child");
+  assert.equal(result.candidates[0].relationship, "UNLINKED_CANDIDATE_NOT_PROVEN_CHILD");
+  assert.equal(result.childProtectionStatus, "POSSIBLE_ACTIVE_OCO_FOUND_RELATION_UNVERIFIED");
+  assert.equal(result.relationVerified, false);
+});
+
+test("child reconciliation refuses to claim active protection when parent is not filled", () => {
+  const result = reconcileOtocoChildren({
+    parentOrder: {
+      id: "waiting-parent", userPubkey: wallet, orderType: "otoco",
+      orderState: "open", inputMint: "USDC_MINT", outputMint: mint
+    },
+    walletAddress: wallet,
+    history: { orders: [{
+      id: "candidate", userPubkey: wallet, orderType: "oco",
+      orderState: "open", inputMint: mint, outputMint: "USDC_MINT"
+    }] }
+  });
+  assert.equal(result.parentFilled, false);
+  assert.equal(result.candidateCount, 0);
+  assert.equal(result.childProtectionStatus, "NOT_ACTIVE_PARENT_NOT_FILLED");
+  assert.equal(result.relationVerified, false);
+});
+
+test("child reconciliation does not treat missing timestamps or vault ids as proof", () => {
+  const result = reconcileOtocoChildren({
+    parentOrder: {
+      id: "parent-no-time", userPubkey: wallet, orderType: "otoco",
+      orderState: "filled", inputMint: "USDC_MINT", outputMint: mint
+    },
+    walletAddress: wallet,
+    history: { orders: [{
+      id: "unlinked", userPubkey: wallet, orderType: "oco",
+      orderState: "open", inputMint: mint, outputMint: "USDC_MINT"
+    }] }
+  });
+  assert.equal(result.candidateCount, 1);
+  assert.equal(result.relationVerified, false);
+  assert.equal(result.childProtectionStatus, "POSSIBLE_ACTIVE_OCO_FOUND_RELATION_UNVERIFIED");
+});
+
+test("child reconciliation rejects a parent from a different wallet", () => {
+  assert.throws(() => reconcileOtocoChildren({
+    parentOrder: {
+      id: "foreign-parent", userPubkey: "other-wallet", orderType: "otoco",
+      orderState: "filled", inputMint: "USDC_MINT", outputMint: mint
+    },
+    walletAddress: wallet,
+    history: { orders: [] }
+  }), /OTOCO_PARENT_IDENTITY_INVALID/);
 });
