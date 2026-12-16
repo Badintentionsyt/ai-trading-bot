@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { USDC_MINT, aggregateUsdcBalances, transactionCashFlow } = require("../scripts/phantom-cash-tracker");
+const { USDC_MINT, aggregateUsdcBalances, transactionCashFlow, traceCashMovements } = require("../scripts/phantom-cash-tracker");
 
 function account(owner, mint, amount, decimals = 6) {
   return { account: { data: { parsed: { info: {
@@ -52,4 +52,21 @@ test("ignores transactions that do not include the expected wallet", () => {
     meta: { preBalances: [1], postBalances: [2], preTokenBalances: [], postTokenBalances: [] }
   };
   assert.equal(transactionCashFlow(tx, "wallet"), null);
+});
+
+
+test("supports snapshot-only cash checks without requesting transaction history", async () => {
+  const connection = {
+    getSignaturesForAddress() {
+      throw new Error("history lookup must not run in snapshot-only mode");
+    }
+  };
+  const result = await traceCashMovements(connection, { toBase58: () => "wallet" }, 0);
+  assert.deepEqual(result, {
+    signaturesInspected: 0,
+    historyLimit: 0,
+    historyMayBeIncomplete: false,
+    movements: [],
+    snapshotOnly: true
+  });
 });
