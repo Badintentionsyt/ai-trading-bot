@@ -483,3 +483,47 @@ test("reports a stable cleanup fallback when an unsubmitted quote failure cannot
   assert.equal(f.state.unknown.length, 0);
   assert.equal(f.state.opened.length, 0);
 });
+
+
+test("persists an ambiguous reservation before the executor can submit a transaction", async () => {
+  const f = setup();
+  const events = [];
+  f.riskManager.markPendingEntryUnknown = async (id, orderId) => {
+    events.push({ type: "persist-unknown", id, orderId });
+    f.state.unknown.push({ id, orderId });
+  };
+  f.executor.executeOrder = async () => {
+    events.push({ type: "execute" });
+    assert.equal(f.state.unknown.length, 1);
+    assert.equal(f.state.unknown[0].orderId, null);
+    return {
+      signature: "pre-marked-confirmed-signature",
+      totalInputAmount: "20000000",
+      totalOutputAmount: "1000000",
+      solscanUrl: "https://solscan.io/tx/pre-marked-confirmed-signature"
+    };
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.deepEqual(events.map(event => event.type), ["persist-unknown", "execute"]);
+  assert.equal(f.state.opened.length, 1);
+});
+
+test("does not call the executor when persisting the pre-submission ambiguity state fails", async () => {
+  const f = setup();
+  let executeCalls = 0;
+  f.riskManager.markPendingEntryUnknown = async () => {
+    throw new Error("unable to persist submission guard");
+  };
+  f.executor.executeOrder = async () => {
+    executeCalls += 1;
+    throw new Error("must not execute");
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /unable to persist submission guard/);
+  assert.equal(executeCalls, 0);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.opened.length, 0);
+});

@@ -142,6 +142,7 @@ async function executeLiveSwapCandidates({
     const intentId = "predator-x-swap-" + intentIdFactory();
     let reserved = false;
     let executionAttempted = false;
+    let submissionStatePersisted = false;
     let executionSignature = null;
     let executionQuote = null;
     try {
@@ -170,6 +171,10 @@ async function executeLiveSwapCandidates({
       executionQuote = evaluateExecutionQuote({ preflight: checked, order });
       if (!executionQuote.safe) throw new Error(executionQuote.reason);
 
+      // Persist the ambiguous state before handing control to the network executor.
+      // A process crash after submission can no longer leave a reusable RESERVED entry.
+      await riskManager.markPendingEntryUnknown(intentId, null);
+      submissionStatePersisted = true;
       executionAttempted = true;
       const executed = await executor.executeOrder(order, {
         keypair,
@@ -228,7 +233,11 @@ async function executeLiveSwapCandidates({
           }
         } else if (executionAttempted) {
           try {
-            await riskManager.markPendingEntryUnknown(intentId, executionSignature);
+            // The no-signature ambiguous state is already durable. Persist again
+            // only when a confirmed signature became available before a later failure.
+            if (!submissionStatePersisted || executionSignature) {
+              await riskManager.markPendingEntryUnknown(intentId, executionSignature);
+            }
           } catch (cleanupError) {
             reservationCleanupError = String(cleanupError?.message || "UNKNOWN_RESERVATION_PERSIST_FAILED").slice(0, 180);
           }
