@@ -94,3 +94,40 @@ test("validates amounts, side, and mandatory signal identity", async t => {
     /SIGNAL_ID_REQUIRED/
   );
 });
+
+
+test("fails closed and preserves unreadable order intent history", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-intents-corrupt-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "intents.json");
+  const original = "{ invalid order history";
+  await fs.writeFile(file, original);
+  const ledger = new OrderIntentLedger(file);
+  await assert.rejects(ledger.init(), /ORDER_INTENT_LEDGER_CORRUPT/);
+  assert.equal(await fs.readFile(file, "utf8"), original);
+});
+
+test("fails closed on malformed persisted intent and preserves the record", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-intents-invalid-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "intents.json");
+  const invalid = {
+    version: 1,
+    intents: [{
+      intentId: "not-a-valid-hash",
+      wallet: "wallet-public-key",
+      mint: "token-mint",
+      side: "BUY",
+      amount: "not-an-integer",
+      signalId: "signal-1",
+      status: "PREPARED",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      metadata: {}
+    }]
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const ledger = new OrderIntentLedger(file);
+  await assert.rejects(ledger.init(), /ORDER_INTENT_LEDGER_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
