@@ -1,6 +1,9 @@
 
 "use strict";
 
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+
 const { scoreCandidate, scorePairForSelection, rankCandidates } = require("../trade-selection");
 const bs58 = require("bs58");
 
