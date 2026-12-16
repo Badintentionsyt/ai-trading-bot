@@ -57,6 +57,20 @@ class RiskManager {
     if (state.totalClosedTradeCount === undefined) state.totalClosedTradeCount = 0;
     if (!Number.isInteger(state.totalClosedTradeCount) || state.totalClosedTradeCount < 0) fail();
     if (state.closedTrades === undefined) state.closedTrades = [];
+    if (state.externalClosures === undefined) state.externalClosures = [];
+    if (!Array.isArray(state.externalClosures) || state.externalClosures.length > 1000 ||
+        state.externalClosures.some(closure =>
+          !closure || typeof closure !== "object" || Array.isArray(closure) ||
+          typeof closure.mint !== "string" || !closure.mint ||
+          typeof closure.symbol !== "string" ||
+          !Number.isFinite(closure.costUsd) || closure.costUsd <= 0 ||
+          typeof closure.tokenAmount !== "string" || !/^\\d+$/.test(closure.tokenAmount) ||
+          typeof closure.entryOrderId !== "string" || !closure.entryOrderId ||
+          typeof closure.saleTransactionSignature !== "string" || !closure.saleTransactionSignature ||
+          closure.closureType !== "MANUAL_SALE_PROCEEDS_UNVERIFIED" ||
+          closure.proceedsUsd !== null || closure.realizedPnlUsd !== null ||
+          typeof closure.closedAt !== "string" || !Number.isFinite(Date.parse(closure.closedAt))
+        ) || new Set(state.externalClosures.map(closure => closure.saleTransactionSignature)).size !== state.externalClosures.length) fail();
     if (!Array.isArray(state.closedTrades) || state.closedTrades.length > 1000 ||
         state.totalClosedTradeCount < state.closedTrades.length || state.closedTrades.some(trade =>
       !trade || typeof trade !== "object" || typeof trade.mint !== "string" ||
@@ -143,7 +157,8 @@ class RiskManager {
         parsed.trackedRealizedPnlUsd === undefined ||
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
-        parsed.closedTrades === undefined;
+        parsed.closedTrades === undefined ||
+        parsed.externalClosures === undefined;
       this.state = this.validateState(parsed);
       if (needsLedgerMigration) await this.save();
     } catch (error) {
@@ -156,6 +171,7 @@ class RiskManager {
         trackedRealizedPnlBaselineAt: new Date().toISOString(),
         totalClosedTradeCount: 0,
         closedTrades: [],
+        externalClosures: [],
         openPositions: {},
         pendingEntries: [],
         processedOrderIds: []
@@ -261,6 +277,8 @@ class RiskManager {
       trackedRealizedPnlBaselineAt: this.state.trackedRealizedPnlBaselineAt,
       totalClosedTradeCount: this.state.totalClosedTradeCount,
       recentClosedTrades: this.state.closedTrades.slice(-20),
+      externalClosureCount: this.state.externalClosures.length,
+      recentExternalClosures: this.state.externalClosures.slice(-20),
       openPositions: positions.length,
       pendingEntries: pending.length,
       pendingEntriesByStatus,
@@ -531,6 +549,49 @@ class RiskManager {
       return this.persistMutation(() => {
         delete position.exitPending;
         return { cleared: true };
+      });
+    });
+  }
+
+  // Records an owner-confirmed manual/external sale when exact proceeds are
+  // unavailable. It removes stale exposure without inventing realized P&L
+  // or creating a learning label.
+  async recordExternalClose({ mint, saleTransactionSignature }) {
+    return this.withLock(async () => {
+      if (typeof mint !== "string" || !mint.trim() ||
+          typeof saleTransactionSignature !== "string" || !saleTransactionSignature.trim()) {
+        throw new Error("EXTERNAL_CLOSE_IDENTITY_REQUIRED");
+      }
+      const existing = this.state.externalClosures.find(closure =>
+        closure.saleTransactionSignature === saleTransactionSignature
+      );
+      if (existing) {
+        if (existing.mint !== mint) throw new Error("EXTERNAL_CLOSE_SIGNATURE_CONFLICT");
+        return { ...existing, idempotent: true };
+      }
+      const position = this.state.openPositions[mint];
+      if (!position) throw new Error("POSITION_NOT_FOUND");
+      return this.persistMutation(() => {
+        const closedAt = new Date().toISOString();
+        const closure = {
+          mint,
+          symbol: position.symbol || "UNKNOWN",
+          costUsd: position.costUsd,
+          tokenAmount: position.tokenAmount,
+          entryOrderId: position.entryOrderId,
+          openedAt: position.openedAt,
+          closedAt,
+          closureType: "MANUAL_SALE_PROCEEDS_UNVERIFIED",
+          saleTransactionSignature,
+          proceedsUsd: null,
+          realizedPnlUsd: null
+        };
+        this.state.externalClosures.push(closure);
+        if (this.state.externalClosures.length > 1000) {
+          this.state.externalClosures = this.state.externalClosures.slice(-1000);
+        }
+        delete this.state.openPositions[mint];
+        return { ...closure, idempotent: false };
       });
     });
   }
