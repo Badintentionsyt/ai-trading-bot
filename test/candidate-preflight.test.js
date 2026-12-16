@@ -177,3 +177,35 @@ test("rejects preflight attempt caps outside the safe range", async () => {
     candidates: [{ address: TOKEN, eligible: true }]
   }), /MAX_PREFLIGHT_ATTEMPTS/);
 });
+
+
+test("blocks overheated entries before requesting token audits or quotes", async () => {
+  const deps = dependencies();
+  const result = await runCandidatePreflight({
+    ...deps,
+    candidates: [{
+      address: TOKEN, symbol: "SPIKE", eligible: true,
+      priceChanges: { fiveMinutes: 15, oneHour: 8 }
+    }]
+  });
+  assert.equal(result.results[0].mode, "REJECTED");
+  assert.match(result.results[0].reason, /ENTRY_SPIKE_5M/);
+  assert.equal(deps.calls.length, 0);
+});
+
+test("blocks excessive holder concentration before any live quote", async () => {
+  const deps = dependencies();
+  const result = await runCandidatePreflight({
+    ...deps,
+    mintSafetyChecker: {
+      async checkMints() {},
+      async checkMint() {
+        return { safeForPreflight: true, decimals: 6, topHoldersPercentage: 75 };
+      }
+    },
+    candidates: [{ address: TOKEN, symbol: "WHALE", eligible: true }]
+  });
+  assert.equal(result.results[0].mode, "REJECTED");
+  assert.match(result.results[0].reason, /TOP_HOLDER_CONCENTRATION/);
+  assert.equal(deps.calls.length, 0);
+});
