@@ -140,7 +140,8 @@ class MintSafetyChecker {
          supplyPercent: Number(((BigInt(item.amount) * 1000000n) / rawSupply)) / 10000
       };
     });
-    const topTenRaw = topAccounts.reduce((sum, item) => sum + BigInt(item.rawAmount), 0n);
+    const topTenAccounts = topAccounts.slice(0, 10);
+    const topTenRaw = topTenAccounts.reduce((sum, item) => sum + BigInt(item.rawAmount), 0n);
     if (topTenRaw > rawSupply) throw new Error("TOKEN_ACCOUNT_TOTAL_EXCEEDS_SUPPLY");
     const topTenConcentrationPct = Number((topTenRaw * 1000000n) / rawSupply) / 10000;
 
