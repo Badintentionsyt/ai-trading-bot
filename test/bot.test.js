@@ -1023,6 +1023,7 @@ test("risk-off regime propagates through startup, prevents quote and live entry 
   assert.deepEqual(result.report.readiness.blockers, ["MARKET_REGIME_RISK_OFF"]);
   assert.equal(result.report.pipelineFunnel.scannerEligible, 20);
   assert.equal(result.report.pipelineFunnel.riskApproved, 0);
-  assert.equal(result.report.pipelineFunnel.riskRejected, 20);
+  assert.equal(result.report.pipelineFunnel.riskRejected, 0);
+  assert.equal(result.report.pipelineFunnel.marketRegimeBlocked, 20);
   assert.equal(result.report.safety.transactionsSubmitted, false);
 });

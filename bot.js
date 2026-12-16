@@ -247,8 +247,10 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const scannerRejected = Number.isInteger(selection.rejectedByScanner)
     ? selection.rejectedByScanner : null;
   const riskApproved = Array.isArray(scan.approved) ? scan.approved.length : 0;
+  const marketRegimeBlocked = Array.isArray(scan.rejected)
+    ? scan.rejected.filter(item => item?.reason === "MARKET_REGIME_RISK_OFF").length : 0;
   const riskRejected = scannerEligible === null
-    ? null : Math.max(0, scannerEligible - riskApproved);
+    ? null : Math.max(0, scannerEligible - riskApproved - marketRegimeBlocked);
   const preflightChecked = Number.isInteger(preflight?.checked) && preflight.checked >= 0
     ? preflight.checked : results.length;
   const preflightSkipped = Number.isInteger(preflight?.skipped) && preflight.skipped >= 0
@@ -402,6 +404,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scannerRejected,
       riskApproved,
       riskRejected,
+      marketRegimeBlocked,
       quotePreflightChecked: preflightChecked,
       quotePreflightPassed: preflightPassed,
       quotePreflightRejected: preflightRejected,
