@@ -159,3 +159,33 @@ test("prepares an exit quote without submitting a transaction", async () => {
   assert.equal(plan.estimatedSolOut, "123456789");
   assert.equal(executor.calls.length, 1);
 });
+
+test("rejects quotes with more than five percent estimated round-trip loss", async () => {
+  const executor = {
+    async getOrder(request) {
+      return {
+        request,
+        response: {
+          inAmount: request.amount,
+          outAmount: request.inputMint === SOL_MINT ? "987654321" : "94000000",
+          requestId: "round-trip-test",
+          transaction: "not-submitted"
+        }
+      };
+    }
+  };
+  const coordinator = new TradeCoordinator({
+    executor,
+    mintSafetyChecker: fakeMintSafetyChecker(),
+    riskManager: { canOpen: async () => ({ ok: true }) },
+    walletAddress: WALLET
+  });
+
+  await assert.rejects(
+    coordinator.prepareEntry({
+      token: { address: TOKEN, eligible: true },
+      solUsdPrice: 200
+    }),
+    /ROUND_TRIP_COST_TOO_HIGH/
+  );
+});
