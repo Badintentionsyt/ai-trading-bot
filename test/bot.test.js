@@ -1534,3 +1534,64 @@ test("run report safely accounts for null candidate, rejection and preflight row
   assert.equal(report.preflight.results[1].estimatedUsdcBack, 2);
   assert.equal(report.dataQuality.failedDiscoverySources, 1);
 });
+
+
+test("run report blocks entries when reconciliation reports unresolved orders even if ledger counters lag", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      marketDataCoverage: { complete: true },
+      marketRegime: { status: "CONSTRUCTIVE", entryAllowed: true }
+    },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {
+      tradingHalted: false,
+      pendingEntriesRequiringReconciliation: 0,
+      stalePendingEntryCount: 0
+    },
+    pendingReconciliation: {
+      checked: 2,
+      resolved: 1,
+      unresolved: 1,
+      entryGateBlocked: true,
+      results: [{ status: "UNRESOLVED" }]
+    }
+  });
+
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, ["PENDING_ORDER_RECONCILIATION"]);
+  assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, 0);
+  assert.equal(report.pendingOrderReconciliation.unresolved, 1);
+});
+
+test("run report leaves unavailable funnel counts unknown and clamps inconsistent risk rejection counts", () => {
+  const unknown = buildRunReport({
+    scan: { approved: [], rejected: [] },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {}
+  });
+  assert.equal(unknown.pipelineFunnel.rankedCandidates, null);
+  assert.equal(unknown.pipelineFunnel.scannerEligible, null);
+  assert.equal(unknown.pipelineFunnel.scannerRejected, null);
+  assert.equal(unknown.pipelineFunnel.riskRejected, null);
+
+  const inconsistent = buildRunReport({
+    scan: {
+      approved: [{ address: "approved" }, { address: "also-approved" }],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: 1,
+        eligibleBeforePortfolioRisk: 1,
+        rejectedByScanner: 0
+      },
+      marketDataCoverage: { complete: true }
+    },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {}
+  });
+  assert.equal(inconsistent.pipelineFunnel.riskRejected, 0);
+});
