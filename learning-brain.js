@@ -284,7 +284,9 @@ class PredatorBrain {
 
       // Only confirmed closed-trade P&L is a label. Normalize net return smoothly
       // so one exceptional win/loss cannot dominate the online model.
-      const returnPct = trade.realizedPnlUsd / trade.costUsd;
+      // Bound extreme or corrupted P&L ratios before both training and
+      // cumulative model statistics; actual accounting remains in the risk ledger.
+      const returnPct = clamp(trade.realizedPnlUsd / trade.costUsd, -10, 10);
       const target = Math.tanh(returnPct / 0.10);
       const prediction = this.predict(features);
       const error = clamp(target - prediction, -1.5, 1.5);
