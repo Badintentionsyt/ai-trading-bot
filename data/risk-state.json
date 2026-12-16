@@ -9,10 +9,12 @@
       "costUsd": 19.980019,
       "tokenAmount": "16854009911",
       "entryPrice": 0.0011866612222024816,
-      "unrealizedPnlUsd": -0.1909029999999987,
+      "unrealizedPnlUsd": -0.03925100000000015,
       "openedAt": "2026-12-16T03:41:36.215Z",
       "entryOrderId": "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
-      "lastMarkedAt": "2026-12-16T06:42:49.584Z"
+      "lastMarkedAt": "2026-12-16T07:00:28.447Z",
+      "timeExitReferenceValueUsd": 19.940768,
+      "timeExitReferenceAt": "2026-12-16T07:00:28.143Z"
     },
     "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc": {
       "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
@@ -20,10 +22,12 @@
       "costUsd": 19.980019,
       "tokenAmount": "145780301017456",
       "entryPrice": 0.00013719274730819196,
-      "unrealizedPnlUsd": -1.3773959999999974,
+      "unrealizedPnlUsd": -1.8573629999999994,
       "openedAt": "2026-12-16T03:41:38.423Z",
       "entryOrderId": "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
-      "lastMarkedAt": "2026-12-16T06:42:50.540Z"
+      "lastMarkedAt": "2026-12-16T07:00:29.413Z",
+      "timeExitReferenceValueUsd": 18.122656,
+      "timeExitReferenceAt": "2026-12-16T07:00:28.448Z"
     },
     "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
       "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
@@ -31,10 +35,12 @@
       "costUsd": 19.980019,
       "tokenAmount": "1096450421523",
       "entryPrice": 0.0000018240678837278797,
-      "unrealizedPnlUsd": -0.23705899999999858,
+      "unrealizedPnlUsd": -0.22236099999999936,
       "openedAt": "2026-12-16T03:41:43.086Z",
       "entryOrderId": "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
-      "lastMarkedAt": "2026-12-16T06:42:53.890Z"
+      "lastMarkedAt": "2026-12-16T07:00:30.552Z",
+      "timeExitReferenceValueUsd": 19.757658,
+      "timeExitReferenceAt": "2026-12-16T07:00:29.413Z"
     },
     "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump": {
       "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
@@ -42,10 +48,12 @@
       "costUsd": 19.980019,
       "tokenAmount": "100326391589",
       "entryPrice": 0.00019934934051981634,
-      "unrealizedPnlUsd": -0.18952299999999767,
+      "unrealizedPnlUsd": -0.28678000000000026,
       "openedAt": "2026-12-16T03:41:45.022Z",
       "entryOrderId": "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
-      "lastMarkedAt": "2026-12-16T06:42:54.943Z"
+      "lastMarkedAt": "2026-12-16T07:00:31.614Z",
+      "timeExitReferenceValueUsd": 19.693239,
+      "timeExitReferenceAt": "2026-12-16T07:00:30.552Z"
     }
   },
   "processedOrderIds": [
