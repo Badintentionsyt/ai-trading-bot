@@ -89,7 +89,7 @@ class JupiterTokenSafetyChecker {
         if (!token) {
           result = { safeForPreflight: false, rejectionReason: "TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API" };
         } else if (token.tokenProgram === SPL_TOKEN_PROGRAM_ID) {
-          result = this.validateSplAudit(token);
+          result = await this.validateSplAudit(token);
         } else if (token.tokenProgram === TOKEN_2022_PROGRAM_ID) {
           result = await this.validateToken2022Audit(token);
         } else {
@@ -127,9 +127,31 @@ class JupiterTokenSafetyChecker {
     return audit;
   }
 
-  validateSplAudit(token) {
+  async validateSplAudit(token) {
     try {
       const audit = this.validateJupiterAudit(token);
+      const report = await this.fetchRugCheckReport(token.id);
+      if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
+      if (!Array.isArray(report.risks)) throw new Error("RUGCHECK_RISK_DATA_MISSING");
+      const dangerousRisks = report.risks.filter(risk =>
+        risk && ["danger", "high"].includes(String(risk.level).toLowerCase())
+      );
+      if (dangerousRisks.length) {
+        throw new Error("RUGCHECK_HIGH_RISK_FLAGGED_" +
+          dangerousRisks.map(risk => String(risk.name || risk.description || "UNKNOWN")
+            .replace(/[^a-z0-9]+/gi, "_").slice(0, 40)).join("_").slice(0, 100));
+      }
+      if (!Array.isArray(report.topHolders) || report.topHolders.length === 0) {
+        throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING");
+      }
+      const topTen = report.topHolders.slice(0, 10);
+      if (topTen.some(holder => !Number.isFinite(holder?.pct) || holder.pct < 0 || holder.pct > 100)) {
+        throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID");
+      }
+      const topTenPercentage = topTen.reduce((sum, holder) => sum + holder.pct, 0);
+      if (topTenPercentage >= 60) throw new Error("RUGCHECK_TOP_TEN_CONCENTRATION_AT_OR_ABOVE_60_PERCENT");
+      if (audit.topHoldersPercentage >= 60) throw new Error("JUPITER_TOP_HOLDER_CONCENTRATION_AT_OR_ABOVE_60_PERCENT");
+
       return Object.freeze({
         safeForPreflight: true,
         tokenProgram: token.tokenProgram,
@@ -137,16 +159,19 @@ class JupiterTokenSafetyChecker {
         mintAuthorityDisabled: true,
         freezeAuthorityDisabled: true,
         topHoldersPercentage: audit.topHoldersPercentage,
-        concentrationWarning: audit.topHoldersPercentage >= 50
-          ? "Jupiter reports top holders own at least half the supply."
+        rugCheckTopTenPercentage: Number(topTenPercentage.toFixed(4)),
+        rugCheckScore: Number.isFinite(report.score_normalised) ? report.score_normalised : null,
+        concentrationWarning: Math.max(audit.topHoldersPercentage, topTenPercentage) >= 40
+          ? "Jupiter or RugCheck reports elevated holder concentration."
           : null,
         isVerified: token.isVerified === true,
         organicScore: Number.isFinite(token.organicScore) ? token.organicScore : null,
         holderCount: Number.isFinite(token.holderCount) ? token.holderCount : null,
-        warning: "Jupiter Token API audit is a screening signal, not proof a token is safe, sellable, or free of malicious market behavior."
+        rugCheckRiskCount: report.risks.length,
+        warning: "Jupiter and RugCheck are screening sources, not proof a token is safe, sellable, or free of future malicious behavior."
       });
     } catch (error) {
-      return { safeForPreflight: false, rejectionReason: error.message };
+      return { safeForPreflight: false, rejectionReason: String(error.message || "SPL_TOKEN_AUDIT_FAILED").slice(0, 160) };
     }
   }
 
