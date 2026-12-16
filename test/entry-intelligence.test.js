@@ -46,6 +46,29 @@ test("holder concentration at 70 percent blocks preflight while 50 percent warns
   assert.equal(evaluateRugRisk({ safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED" }).safe, false);
 });
 
+test("execution quote rejects excessive or malformed price impact", () => {
+  const preflight = { estimatedTokenOut: "200000000", tradeSizeUsd: 20 };
+  const high = evaluateExecutionQuote({
+    preflight,
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "0.02" }
+    }
+  });
+  assert.equal(high.safe, false);
+  assert.equal(high.reason, "EXECUTION_PRICE_IMPACT_TOO_HIGH");
+  assert.equal(high.priceImpactPercent, 2);
+
+  const invalid = evaluateExecutionQuote({
+    preflight,
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "1.2" }
+    }
+  });
+  assert.equal(invalid.reason, "EXECUTION_PRICE_IMPACT_INVALID");
+});
+
 test("execution quote check compares output per input and permits fee-adjusted order size", () => {
   const preflight = { estimatedTokenOut: "200000000", tradeSizeUsd: 20 };
   const good = evaluateExecutionQuote({
