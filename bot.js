@@ -293,9 +293,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       rejected: rejectedCandidates.length,
       scanned: approvedCandidates.length + rejectedCandidates.length,
       approvedByTier: scan.tierCounts || {
-        premium: approvedCandidates.filter(token => token.volumeTier === "PREMIUM").length,
-        qualified: approvedCandidates.filter(token => token.volumeTier === "QUALIFIED").length,
-        exploratory: approvedCandidates.filter(token => token.volumeTier === "EXPLORATORY").length
+        premium: approvedCandidates.filter(token => token?.volumeTier === "PREMIUM").length,
+        qualified: approvedCandidates.filter(token => token?.volumeTier === "QUALIFIED").length,
+        exploratory: approvedCandidates.filter(token => token?.volumeTier === "EXPLORATORY").length
       },
       selectionDiagnostics: scan.selectionDiagnostics || null,
       qualifiedTierRules: {
