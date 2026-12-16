@@ -931,3 +931,47 @@ test("rejects identical input and output mints before making a provider request"
   );
   assert.equal(calls, 0);
 });
+
+
+test("forwards the optional block-height execution hint and normalizes absent fill details", async () => {
+  const keypair = Keypair.generate();
+  const transaction = makeOrderTransaction(keypair);
+  let submittedBody;
+  const executor = new JupiterExecutor({
+    fetchImpl: async (_url, options) => {
+      submittedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "Success",
+          code: 0,
+          signature: bs58.encode(Buffer.alloc(64, 9)),
+          totalInputAmount: "20000000",
+          totalOutputAmount: "123456"
+        })
+      };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "20000000",
+      outAmount: "123456",
+      transaction,
+      requestId: "block-height-hint",
+      lastValidBlockHeight: 987654
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION });
+
+  assert.equal(submittedBody.lastValidBlockHeight, 987654);
+  assert.equal(result.status, "Success");
+  assert.equal(result.inputAmountResult, null);
+  assert.equal(result.outputAmountResult, null);
+});

@@ -1415,3 +1415,56 @@ test("mapWithConcurrency handles empty work and propagates mapper failures", asy
     /mapper failed/
   );
 });
+
+
+test("fetchJSON honors HTTP-date Retry-After and falls back for an invalid date header", async () => {
+  await withSettings({ retryAttempts: 2, retryDelayMs: 0 }, async () => {
+    let calls = 0;
+    const retryAt = new Date(Date.now() + 1000).toUTCString();
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) {
+        return {
+          ok: false,
+          status: 503,
+          headers: { get: name => name === "retry-after" ? retryAt : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    }, async () => {
+      assert.deepEqual(await fetchJSON("https://unit.test/retry-date"), { recovered: true });
+      assert.equal(calls, 2);
+    });
+
+    calls = 0;
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) {
+        return {
+          ok: false,
+          status: 503,
+          headers: { get: name => name === "retry-after" ? "not-a-date" : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    }, async () => {
+      assert.deepEqual(await fetchJSON("https://unit.test/retry-invalid-date"), { recovered: true });
+      assert.equal(calls, 2);
+    });
+  });
+});
+
+test("period metrics mark malformed provider numbers invalid while preserving numeric defaults", () => {
+  const metrics = getPeriodMetrics({
+    volume: { h1: "not-a-number" },
+    txns: { h1: { buys: 12, sells: 8 } }
+  }, "h1");
+  assert.deepEqual(metrics, {
+    volume: 0,
+    buys: 12,
+    sells: 8,
+    transactions: 20,
+    valid: false,
+    buyRatio: 0.6
+  });
+});

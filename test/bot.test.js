@@ -1688,3 +1688,44 @@ test("run report aggregates every independent readiness blocker and execution ou
   assert.equal(report.performance.recentClosedTradeValidSampleSize, 2);
   assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
 });
+
+
+test("configuration rejects each independent bankroll, threshold, risk-limit and live-confirmation mismatch", () => {
+  assert.throws(() => validateConfig({ config: { ...CONFIG, bankrollUSD: 0 } }), /Invalid bankroll or trade size/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, tradeSizeUSD: CONFIG.bankrollUSD + 1 } }), /Trade size exceeds bankroll/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, stopLossPercent: 0 } }), /Invalid exit thresholds/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, takeProfitPercent: 0 } }), /Invalid exit thresholds/);
+
+  for (const key of [
+    "minLiquidity", "minVolume24h", "minQualifiedVolume24h",
+    "minQualifiedLiquidity", "minQualifiedTransactions24h",
+    "minExploratoryVolume24h", "minExploratoryLiquidity",
+    "minExploratoryTransactions24h", "minTransactions24h"
+  ]) {
+    assert.throws(() => validateConfig({
+      scannerSettings: { ...SCANNER_SETTINGS, [key]: SCANNER_SETTINGS[key] + 1 }
+    }), /eligibility thresholds do not match/, key);
+  }
+
+  for (const [key, value] of [
+    ["tradeSizeUsd", CONFIG.tradeSizeUSD + 1],
+    ["maxOpenPositions", CONFIG.maxOpenPositions + 1],
+    ["maxDailyLossUsd", CONFIG.maxDailyLossUSD + 1]
+  ]) {
+    assert.throws(() => validateConfig({
+      riskConfig: {
+        tradeSizeUsd: CONFIG.tradeSizeUSD,
+        maxOpenPositions: CONFIG.maxOpenPositions,
+        maxDailyLossUsd: CONFIG.maxDailyLossUSD,
+        [key]: value
+      }
+    }), /persistent risk-manager limits do not match/, key);
+  }
+
+  for (const key of ["liveTradingEnabled", "autoBuy", "autoSell"]) {
+    assert.throws(() => validateConfig({
+      config: { ...CONFIG, [key]: true },
+      env: {}
+    }), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/, key);
+  }
+});

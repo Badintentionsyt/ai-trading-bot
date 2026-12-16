@@ -787,3 +787,72 @@ test("checkMint reuses a cached rejection until an explicit refresh is requested
     /TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API/);
   assert.equal(calls, 2);
 });
+
+
+test("reports elevated Jupiter holder concentration and safely normalizes optional audit metadata", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => {
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_A, {
+          audit: {
+            mintAuthorityDisabled: true,
+            freezeAuthorityDisabled: true,
+            topHoldersPercentage: 40
+          },
+          isVerified: false,
+          organicScore: Number.NaN,
+          holderCount: Number.NaN
+        })]);
+      }
+      const mint = url.split("/v1/tokens/")[1].split("/")[0];
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(mint));
+      return response(splRugCheckReport(mint, { score_normalised: Number.NaN }));
+    },
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+
+  await checker.checkMints([MINT_A]);
+  const result = await checker.checkMint(MINT_A);
+  assert.equal(result.safeForPreflight, true);
+  assert.equal(result.concentrationWarning, "Jupiter reports elevated holder concentration.");
+  assert.equal(result.rugCheckScore, null);
+  assert.equal(result.isVerified, false);
+  assert.equal(result.organicScore, null);
+  assert.equal(result.holderCount, null);
+});
+
+test("reports the Token-2022 concentration warning at its distinct Jupiter threshold", async () => {
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => {
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_B, {
+          tokenProgram: TOKEN_2022,
+          audit: {
+            mintAuthorityDisabled: true,
+            freezeAuthorityDisabled: true,
+            topHoldersPercentage: 50
+          }
+        })]);
+      }
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(MINT_B));
+      return response({
+        mint: MINT_B,
+        tokenProgram: TOKEN_2022,
+        token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
+        token_extensions: {},
+        risks: [],
+        topHolders: [{ address: "holder-account-1", pct: 10 }],
+        score_normalised: null
+      });
+    },
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+
+  await checker.checkMints([MINT_B]);
+  const result = await checker.checkMint(MINT_B);
+  assert.equal(result.safeForPreflight, true);
+  assert.equal(result.concentrationWarning, "Jupiter reports elevated holder concentration.");
+  assert.equal(result.rugCheckScore, null);
+});
