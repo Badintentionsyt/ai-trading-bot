@@ -56,6 +56,57 @@ test("reconciliation distinguishes a filled parent from verified child protectio
   assert.equal(result.noTransactionsSubmitted, true);
 });
 
+test("reconciliation does not confuse a child exit fill with the parent entry fill", () => {
+  const result = reconcileOtocoHistory({
+    walletAddress: wallet,
+    tokenMint: mint,
+    history: { orders: [{
+      id: "parent-tp", userPubkey: wallet, orderType: "otoco",
+      outputMint: mint, orderState: "filled", rawState: "fill_success",
+      events: [{ type: "fill", state: "success", orderContext: "take_profit" }]
+    }] }
+  });
+  const order = result.orders[0];
+  assert.equal(order.entryFillEventObserved, false);
+  assert.equal(order.takeProfitFillObserved, true);
+  assert.equal(order.stopLossFillObserved, false);
+  assert.equal(order.exitFillStatus, "TAKE_PROFIT_FILL_OBSERVED");
+  assert.equal(order.exitProtection, "EXIT_TRIGGERED");
+});
+
+test("reconciliation identifies stop-loss fill events without claiming active protection", () => {
+  const result = reconcileOtocoHistory({
+    walletAddress: wallet,
+    tokenMint: mint,
+    history: { orders: [{
+      id: "parent-sl", userPubkey: wallet, orderType: "otoco",
+      outputMint: mint, orderState: "filled", rawState: "fill_success",
+      events: [{ type: "fill", state: "success", orderContext: "stop_loss" }]
+    }] }
+  });
+  const order = result.orders[0];
+  assert.equal(order.entryFillEventObserved, false);
+  assert.equal(order.takeProfitFillObserved, false);
+  assert.equal(order.stopLossFillObserved, true);
+  assert.equal(order.exitFillStatus, "STOP_LOSS_FILL_OBSERVED");
+  assert.equal(order.exitProtection, "EXIT_TRIGGERED");
+});
+
+test("reconciliation only marks buy contexts as entry fills", () => {
+  const result = reconcileOtocoHistory({
+    walletAddress: wallet,
+    tokenMint: mint,
+    history: { orders: [{
+      id: "parent-buy", userPubkey: wallet, orderType: "otoco",
+      outputMint: mint, orderState: "filled", rawState: "fill_success",
+      events: [{ type: "fill", state: "success", orderContext: "buy_below" }]
+    }] }
+  });
+  assert.equal(result.orders[0].entryFillEventObserved, true);
+  assert.equal(result.orders[0].exitFillStatus, "NO_EXIT_FILL_OBSERVED");
+  assert.equal(result.orders[0].exitProtection, "UNVERIFIED");
+});
+
 test("reconciliation ignores unrelated wallet and token orders", () => {
   const result = reconcileOtocoHistory({
     walletAddress: wallet, tokenMint: mint,
