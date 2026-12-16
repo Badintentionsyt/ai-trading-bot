@@ -250,3 +250,18 @@ test("reconciliation rejects malformed RPC status envelopes and missing balance 
   });
   assert.deepEqual(await malformedBalances(entry), { status: "UNRESOLVED" });
 });
+
+test("treats incomplete transaction metadata as unresolved rather than a confirmed fill", async () => {
+  const lookupFor = meta => createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return { meta }; }
+    }
+  });
+  assert.deepEqual(await lookupFor({}).call(null, entry), { status: "UNRESOLVED" });
+  assert.deepEqual(await lookupFor({ err: null }).call(null, entry), { status: "UNRESOLVED" });
+  assert.deepEqual(await lookupFor({ err: null, preTokenBalances: [], postTokenBalances: {} })(entry),
+    { status: "UNRESOLVED" });
+  assert.deepEqual(await lookupFor({ err: null, preTokenBalances: {} , postTokenBalances: [] })(entry),
+    { status: "UNRESOLVED" });
+});

@@ -36,11 +36,20 @@ function createSolanaPendingOrderLookup({ rpcUrl = process.env.SOLANA_RPC_URL, c
       if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
       if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
       const transaction = await connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
-      if (!transaction || !transaction.meta) return { status: "UNRESOLVED" };
-      if (transaction.meta.err) return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+      if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
+          !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) {
+        return { status: "UNRESOLVED" };
+      }
+      if (transaction.meta.err !== null) {
+        return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+      }
+      if (!Array.isArray(transaction.meta.preTokenBalances) ||
+          !Array.isArray(transaction.meta.postTokenBalances)) {
+        return { status: "UNRESOLVED" };
+      }
       const owner = new PublicKey(entry.walletAddress || "").toBase58();
       const mint = new PublicKey(entry.mint || "").toBase58();
-      const pre = transaction.meta.preTokenBalances || [], post = transaction.meta.postTokenBalances || [];
+      const pre = transaction.meta.preTokenBalances, post = transaction.meta.postTokenBalances;
       const usdcBefore = sumOwnedMintBalances(pre, USDC_MINT, owner).amount;
       const usdcAfter = sumOwnedMintBalances(post, USDC_MINT, owner).amount;
       const tokenBefore = sumOwnedMintBalances(pre, mint, owner), tokenAfter = sumOwnedMintBalances(post, mint, owner);
