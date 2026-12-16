@@ -341,7 +341,9 @@ class RiskManager {
     const now = Date.now();
     const stalePosition = Object.values(this.state.openPositions).some(position => {
       const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
-      return !Number.isFinite(markTimestamp) || now - markTimestamp > 600_000;
+      return !Number.isFinite(markTimestamp) ||
+        markTimestamp > now + 60_000 ||
+        now - markTimestamp > 600_000;
     });
     if (stalePosition) return { ok: false, reason: "STALE_POSITION_MARKS" };
     if ((this.state.pendingEntries || []).some(entry =>
@@ -412,6 +414,15 @@ class RiskManager {
       if (!p || !Number.isFinite(currentValueUsd) || currentValueUsd < 0) {
         throw new Error("POSITION_NOT_FOUND_OR_INVALID_MARK");
       }
+      // Validate every supplied field before mutating the in-memory ledger.
+      // A rejected update must not leave unsaved P&L or drawdown changes behind.
+      if (timeExitReference !== null &&
+          (!timeExitReference || !Number.isFinite(timeExitReference.valueUsd) ||
+           timeExitReference.valueUsd <= 0 ||
+           typeof timeExitReference.at !== "string" ||
+           !Number.isFinite(Date.parse(timeExitReference.at)))) {
+        throw new Error("TIME_EXIT_REFERENCE_INVALID");
+      }
       p.unrealizedPnlUsd = currentValueUsd - p.costUsd;
       p.highWaterValueUsd = Math.max(Number(p.highWaterValueUsd || p.costUsd), currentValueUsd);
       const drawdownPercent = p.highWaterValueUsd > 0
@@ -420,10 +431,6 @@ class RiskManager {
       p.maxDrawdownPercent = Math.max(Number(p.maxDrawdownPercent || 0), drawdownPercent);
       p.lastMarkedAt = new Date().toISOString();
       if (timeExitReference !== null) {
-        if (!Number.isFinite(timeExitReference.valueUsd) || timeExitReference.valueUsd <= 0 ||
-            typeof timeExitReference.at !== "string" || !Number.isFinite(Date.parse(timeExitReference.at))) {
-          throw new Error("TIME_EXIT_REFERENCE_INVALID");
-        }
         p.timeExitReferenceValueUsd = timeExitReference.valueUsd;
         p.timeExitReferenceAt = timeExitReference.at;
       }
