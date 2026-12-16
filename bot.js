@@ -4,6 +4,8 @@ const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
 const { JupiterExecutor } = require("./jupiter-executor");
 const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
+const { MintSafetyChecker } = require("./mint-safety");
+const { runCandidatePreflight } = require("./candidate-preflight");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -120,7 +122,9 @@ async function startBot({
   scanner = scanTokens,
   riskManager = new RiskManager(),
   executor = new JupiterExecutor(),
-  solUsdPriceProvider = fetchSolUsdPrice
+  solUsdPriceProvider = fetchSolUsdPrice,
+  mintSafetyChecker = new MintSafetyChecker(),
+  candidatePreflight = runCandidatePreflight
 } = {}) {
   validateConfig();
   const state = await riskManager.init();
@@ -155,7 +159,16 @@ async function startBot({
   console.log("================================\n");
 
   const scan = await runScanner({ scanner, riskManager });
-  return { ...scan, positionMonitoring };
+  const preflight = await candidatePreflight({
+    candidates: scan.approved,
+    riskManager,
+    executor,
+    mintSafetyChecker,
+    solUsdPriceProvider,
+    walletAddress: process.env.EXPECTED_WALLET
+  });
+  console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
+  return { ...scan, positionMonitoring, preflight };
 }
 
 if (require.main === module) {
