@@ -538,6 +538,21 @@ test("manual watchlist is included in discovery with trimmed valid addresses", a
   });
 });
 
+test("discovery coverage accounts for provider rows rejected before address selection", () => {
+  const raw = tagDiscoveryFeed([
+    { address: validMint }, { address: "malformed" }, { address: secondMint }, { address: "" }
+  ], "UNTRUSTED", "PARTIAL", "invalid provider addresses");
+  const filtered = filterValidDiscoveryQueue(raw);
+  const coverage = buildDiscoveryCoverage([filtered], 10);
+  assert.equal(coverage.rawEntries, 4);
+  assert.equal(coverage.validEntries, 2);
+  assert.equal(coverage.invalidAddressCount, 2);
+  assert.equal(coverage.sources[0].rawEntries, 4);
+  assert.equal(coverage.sources[0].validEntries, 2);
+  assert.equal(coverage.sources[0].invalidAddressCount, 2);
+  assert.equal(coverage.uniqueBeforeCap, 2);
+});
+
 test("discovery coverage measures raw entries, per-source uniqueness, overlap and cap shortfall", () => {
   const queues = [
     tagDiscoveryFeed([{ address: validMint }, { address: validMint }, { address: secondMint }], "FIRST"),

@@ -539,9 +539,14 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
   let rawEntries = 0;
   const sources = queues.map((queue, index) => {
     const items = Array.isArray(queue) ? queue : [];
-    rawEntries += items.length;
+    const rawCount = Number.isInteger(queue?.diagnostic?.rawCount) &&
+      queue.diagnostic.rawCount >= items.length
+      ? queue.diagnostic.rawCount : items.length;
+    const invalidAddressCount = Number.isInteger(queue?.diagnostic?.invalidAddressCount)
+      ? Math.max(0, queue.diagnostic.invalidAddressCount) : 0;
+    rawEntries += rawCount;
     const source = items.find(item => item && typeof item === "object" && item.source)?.source
-      || items.source || "DISCOVERY_QUEUE_" + (index + 1);
+      || items.source || queue?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1);
     const local = new Set();
     for (const item of items) {
       const rawAddress = typeof item === "string" ? item : item?.address;
@@ -556,7 +561,9 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
     }
     return {
       source,
-      rawEntries: items.length,
+      rawEntries: rawCount,
+      validEntries: items.length,
+      invalidAddressCount,
       uniqueWithinSource: local.size,
       newUniqueAddresses,
       overlapsWithEarlierSources: local.size - newUniqueAddresses
@@ -565,9 +572,12 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
 
   const uniqueBeforeCap = seen.size;
   const selectedUnique = Math.min(uniqueBeforeCap, limit);
+  const invalidAddressCount = sources.reduce((sum, source) => sum + source.invalidAddressCount, 0);
   return {
     target: limit,
     rawEntries,
+    validEntries: sources.reduce((sum, source) => sum + source.validEntries, 0),
+    invalidAddressCount,
     uniqueBeforeCap,
     selectedUnique,
     shortfall: Math.max(0, limit - selectedUnique),
