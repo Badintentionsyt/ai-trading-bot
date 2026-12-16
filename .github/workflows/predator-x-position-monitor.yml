@@ -1,0 +1,82 @@
+name: Predator X Position Monitor
+
+'on':
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Share the exact lock with the scanner workflow. This prevents a monitor
+# runner and a scanner runner from mutating the same persisted risk ledger
+# concurrently. GitHub permits one running and one pending run per group.
+concurrency:
+  group: meme-hunter-ai
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Verify Predator X bot wallet (no transaction)
+        env:
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+        run: node wallet-check.js
+
+      - name: Run independent position monitor (buys disabled)
+        env:
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+          PREDATOR_X_LIVE_TRADING_ENABLED: "true"
+          PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+          PREDATOR_X_POSITION_MONITOR_ONLY: "true"
+        run: npm start
+
+      - name: Save monitor state and report
+        run: |
+          set -e
+          git config user.name "Meme Hunter AI"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          snapshot="$(mktemp -d)"
+          mkdir -p "$snapshot/data"
+          cp -a data/. "$snapshot/data/"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p data
+            cp -a "$snapshot/data/." data/
+            git add data/
+            if git diff --cached --quiet; then
+              echo "No position-monitor state changes to save."
+              exit 0
+            fi
+            git commit -m "Update Predator X position monitor state"
+            if git push origin HEAD:main; then
+              echo "Position-monitor state saved."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; refreshing main and retrying."
+            sleep $((attempt * 2))
+          done
+          echo "Unable to save position-monitor state after three attempts."
+          exit 1
