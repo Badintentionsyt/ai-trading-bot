@@ -1010,6 +1010,8 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
   Object.defineProperty(allPairs, "marketDataCoverage", {
     value: Object.freeze({
       requestedTokens: uniqueTokens.length,
+      matchedTokens: matchedMints.size,
+      unresolvedTokens: unresolved.length,
       batchSize: SETTINGS.batchSize,
       totalBatches: batches.length,
       completedBatches,
