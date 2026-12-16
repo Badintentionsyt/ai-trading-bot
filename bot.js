@@ -181,6 +181,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     candidatesRanked: rankedTokens.length,
     eligibleBeforePortfolioRisk: eligibleScores.length,
     rejectedByScanner: rankedTokens.length - eligibleScores.length,
+    invalidMarketMetricCandidates: rankedTokens.filter(token => token?.marketMetricsValid === false).length,
     scoreRange: eligibleScores.length ? {
       min: eligibleScores[0],
       median: medianScore,
@@ -356,6 +357,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           ? market.failedBatchCount : null,
         candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
         regimeEntryGateApplied: scan.marketRegime?.gateApplied === true,
+        invalidMarketMetricCandidates: Number.isInteger(scan.selectionDiagnostics?.invalidMarketMetricCandidates)
+          ? scan.selectionDiagnostics.invalidMarketMetricCandidates : null,
         pendingEntriesByStatus: state?.pendingEntriesByStatus || null,
         pendingEntriesRequiringReconciliation: Number.isInteger(state?.pendingEntriesRequiringReconciliation)
           ? state.pendingEntriesRequiringReconciliation : null,

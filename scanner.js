@@ -842,19 +842,22 @@ function selectBestPair(pairs) {
 // 7. MARKET METRICS
 // =======================================================
 
+function hasInvalidProviderMetric(value) {
+  if (value === null || value === undefined || value === "") return false;
+  const parsed = Number(value);
+  return !Number.isFinite(parsed) || parsed < 0;
+}
+
 function getPeriodMetrics(pair, period) {
-  const volume = number(
-    pair.volume?.[period]
-  );
-
-  const buys = number(
-    pair.txns?.[period]?.buys
-  );
-
-  const sells = number(
-    pair.txns?.[period]?.sells
-  );
-
+  const rawVolume = pair.volume?.[period];
+  const rawBuys = pair.txns?.[period]?.buys;
+  const rawSells = pair.txns?.[period]?.sells;
+  const valid = ![
+    rawVolume, rawBuys, rawSells
+  ].some(hasInvalidProviderMetric);
+  const volume = number(rawVolume);
+  const buys = number(rawBuys);
+  const sells = number(rawSells);
   const transactions = buys + sells;
 
   return {
@@ -862,10 +865,8 @@ function getPeriodMetrics(pair, period) {
     buys,
     sells,
     transactions,
-
-    buyRatio: transactions > 0
-      ? buys / transactions
-      : 0
+    valid,
+    buyRatio: transactions > 0 ? buys / transactions : 0
   };
 }
 
@@ -938,6 +939,7 @@ function getRejectionReasons(token) {
     }
   }
 
+  if (token.marketMetricsValid === false) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
   if (token.pairAgeStatus === "FUTURE") reasons.push("FUTURE_PAIR_CREATED_AT");
@@ -1067,6 +1069,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
       liquidityData.volumeLiquidityRatio,
 
     activity,
+    marketMetricsValid: Object.values(activity).every(metrics => metrics.valid === true),
 
     priceChanges: getPriceChanges(pair),
 
