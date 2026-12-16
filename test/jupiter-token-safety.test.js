@@ -568,5 +568,5 @@ test("checkMint refreshes only on explicit request and reports a missing cached 
   assert.equal(calls, 0);
   checker.cache.set(MINT_A, null);
   await assert.rejects(checker.checkMint(MINT_A), /TOKEN_AUDIT_UNAVAILABLE/);
-  assert.equal(calls, 1);
+  assert.equal(calls, 0);
 });
