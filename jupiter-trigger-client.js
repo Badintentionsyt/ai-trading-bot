@@ -25,14 +25,11 @@ class JupiterTriggerReadOnlyClient {
     if (!privateKey) throw new Error("BS58_PRIVATE_KEY_REQUIRED");
     if (typeof fetchImpl !== "function") throw new Error("FETCH_UNAVAILABLE");
 
-    let secret;
     try {
-      secret = bs58.decode(privateKey);
+      const secret = bs58.decode(privateKey);
       this.wallet = Keypair.fromSecretKey(secret);
     } catch {
       throw new Error("WALLET_PRIVATE_KEY_INVALID");
-    } finally {
-      if (secret) secret.fill(0);
     }
 
     this.walletAddress = this.wallet.publicKey.toBase58();
