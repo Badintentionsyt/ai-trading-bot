@@ -373,3 +373,19 @@ test("live-execution refresh bypasses cached mint audits and fetches current pro
   await checker.checkMint(MINT_A, { refresh: true });
   assert.equal(calls, 6);
 });
+
+
+test("holder concentration includes every reported holder rather than truncating after twenty", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const topHolders = Array.from({ length: 24 }, (_, index) => ({
+    address: "holder-account-" + index,
+    owner: "holder-wallet-" + index,
+    pct: 0.1
+  }));
+  topHolders.push({
+    address: "holder-account-largest",
+    owner: "holder-wallet-largest",
+    pct: 65
+  });
+  assert.throws(() => checker.analyzeHolderRisk({ topHolders }), /TOP_TEN_CONCENTRATION_AT_OR_ABOVE_60_PERCENT/);
+});
