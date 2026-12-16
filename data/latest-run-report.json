@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:42:12.575Z",
+  "timestamp": "2026-12-16T04:27:00.073Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -28,9 +28,9 @@
         "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
         "symbol": "Punch",
         "costUsd": 19.980019,
-        "estimatedValueUsd": 19.7836,
-        "estimatedPnlUsd": -0.1965,
-        "estimatedPnlPercent": -0.98,
+        "estimatedValueUsd": 18.7516,
+        "estimatedPnlUsd": -1.2284,
+        "estimatedPnlPercent": -6.15,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -38,9 +38,9 @@
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "symbol": "ISO",
         "costUsd": 19.980019,
-        "estimatedValueUsd": 19.5339,
-        "estimatedPnlUsd": -0.4461,
-        "estimatedPnlPercent": -2.23,
+        "estimatedValueUsd": 19.6503,
+        "estimatedPnlUsd": -0.3297,
+        "estimatedPnlPercent": -1.65,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -48,9 +48,9 @@
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "costUsd": 19.980019,
-        "estimatedValueUsd": 19.8327,
-        "estimatedPnlUsd": -0.1473,
-        "estimatedPnlPercent": -0.74,
+        "estimatedValueUsd": 20.1798,
+        "estimatedPnlUsd": 0.1998,
+        "estimatedPnlPercent": 1,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -58,9 +58,9 @@
         "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         "symbol": "Bonk",
         "costUsd": 19.980019,
-        "estimatedValueUsd": 19.9226,
-        "estimatedPnlUsd": -0.0574,
-        "estimatedPnlPercent": -0.29,
+        "estimatedValueUsd": 19.9505,
+        "estimatedPnlUsd": -0.0296,
+        "estimatedPnlPercent": -0.15,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -68,9 +68,9 @@
         "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
         "symbol": "Chadmas",
         "costUsd": 19.980019,
-        "estimatedValueUsd": 19.5037,
-        "estimatedPnlUsd": -0.4763,
-        "estimatedPnlPercent": -2.38,
+        "estimatedValueUsd": 20.1281,
+        "estimatedPnlUsd": 0.1481,
+        "estimatedPnlPercent": 0.74,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       }
@@ -90,7 +90,7 @@
     "pendingEntries": 0,
     "reservedExposureUsd": 0,
     "exposureUsd": 99.9,
-    "dailyLossUsd": 1.32,
+    "dailyLossUsd": 1.24,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
