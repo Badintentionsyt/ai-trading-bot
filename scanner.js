@@ -1026,7 +1026,7 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
     enumerable: false
   });
   Object.defineProperty(empty, "nearMisses", { value: [], enumerable: false });
-  Object.defineProperty(empty, "discoveryDiagnostics", { value: [], enumerable: false });
+  Object.defineProperty(empty, "discoveryDiagnostics", { value: Array.isArray(discoveryDiagnostics) ? discoveryDiagnostics : [], enumerable: false });
   Object.defineProperty(empty, "marketDataCoverage", {
     value: { requestedTokens: 0, batchSize: SETTINGS.batchSize, totalBatches: 0,
       completedBatches: 0, failedBatchCount: 0, failedBatches: [], receivedPairs: 0, complete: true },
