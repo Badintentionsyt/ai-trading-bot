@@ -7,6 +7,7 @@ const { MarketMemory } = require("./market-memory");
 const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./market-quality");
 const { evaluateLiquidityTrap } = require("./predator-gadgets");
 const { evaluateFakeVolume, evaluateMicrostructure, evaluateMomentumExhaustion } = require("./predator-elite-intelligence");
+const { evaluateEarlyEntry } = require("./early-entry");
 
 /*
 =========================================================
@@ -1239,7 +1240,10 @@ function getRejectionReasons(token) {
   }
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
-  if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h) reasons.push("LOW_24H_VOLUME");
+  const earlyEntry = evaluateEarlyEntry(token);
+  if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h && !earlyEntry.eligible) {
+    reasons.push("LOW_24H_VOLUME", ...earlyEntry.reasons);
+  }
   if (number(token.transactions24h) < SETTINGS.minTransactions24h) reasons.push("LOW_TRANSACTION_ACTIVITY");
 
   if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
@@ -1405,6 +1409,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
   token.fakeVolumeIntelligence = evaluateFakeVolume(token);
   token.microstructureIntelligence = evaluateMicrostructure(token);
   token.momentumExhaustion = evaluateMomentumExhaustion(token);
+  token.earlyEntry = evaluateEarlyEntry(token);
   // Advisory penalties affect ranking only; they do not relax existing eligibility gates.
   token.eliteIntelligencePenalty = Math.min(12,
     token.fakeVolumeIntelligence.penalty + token.momentumExhaustion.penalty);
@@ -1870,5 +1875,6 @@ module.exports = {
   SETTINGS,
   MarketMemory,
   evaluateActivityQuality,
-  evaluateLiquidityDurability
+  evaluateLiquidityDurability,
+  evaluateEarlyEntry
 };

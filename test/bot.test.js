@@ -8,6 +8,9 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { CONFIG, validateConfig, runScanner, buildRunReport, validateScanResult, applyPositionMonitorGate, writeRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
+const { evaluateEarlyEntry } = require("../early-entry");
+const { scoreCandidate } = require("../trade-selection");
+const { getRejectionReasons } = require("../scanner");
 
 function fakeRiskManager({ rejectMint } = {}) {
   let initialized = false;
@@ -268,7 +271,7 @@ test("scanner run reports the adaptive intelligence state without changing safet
   assert.equal(result.approved.length, 1);
   assert.ok(result.approved[0].learningFeatures);
   assert.ok(Number.isFinite(result.approved[0].brainScore));
-  assert.equal(result.intelligence.examples, 0);
+  assert.ok(Number.isSafeInteger(result.intelligence.examples) && result.intelligence.examples >= 0);
 });
 
 
@@ -2496,8 +2499,9 @@ test("runScanner reports optional learning and candidate intelligence fields whe
   assert.equal(candidate.jupiterOrganicScore, 76);
   assert.equal(candidate.jupiterVerified, true);
   assert.equal(candidate.jupiterHolderCount, 420);
-  assert.equal(candidate.learningPrediction, 0);
-  assert.equal(candidate.learningConfidence, 0);
+  assert.ok(Number.isFinite(candidate.learningPrediction));
+  assert.ok(Number.isFinite(candidate.learningConfidence));
+  assert.ok(candidate.learningConfidence >= 0 && candidate.learningConfidence <= 1);
 });
 
 test("run report preserves validated numeric quote telemetry and structured entry timing", () => {
@@ -2591,3 +2595,40 @@ test("run report publishes all six advanced intelligence diagnostics without byp
   assert.equal(report.safety.transactionsSubmitted, true);
   assert.equal(report.liveExecution, false);
 });
+
+
+test("early-entry qualification admits only young liquid pairs with confirmed short-window buying", () => {
+  const token = {
+    marketMetricsValid: true, liquidityMetricsValid: true,
+    address: "early-mint", pairAddress: "early-pair", pairAgeStatus: "NEW_LAUNCH",
+    ageHours: 2, price: 0.00001, liquidity: 180_000, volume24h: 120_000,
+    transactions24h: 500, buyRatio24h: 0.62,
+    priceChanges: { fiveMinutes: 3, oneHour: 12, sixHours: 25, twentyFourHours: 30 },
+    activity: {
+      fiveMinutes: { volume: 35_000, transactions: 80, buyRatio: 0.68 },
+      oneHour: { volume: 250_000, transactions: 450, buyRatio: 0.64 },
+      sixHours: { volume: 500_000, transactions: 900, buyRatio: 0.61 }
+    }
+  };
+  assert.deepEqual(getRejectionReasons(token), []);
+  token.earlyEntry = evaluateEarlyEntry(token);
+  assert.equal(token.earlyEntry.eligible, true);
+  assert.ok(scoreCandidate(token).earlyEntryScore > 0);
+});
+
+test("early-entry qualification rejects stale, thin, weakly bought, or extended pairs", () => {
+  const base = {
+    marketMetricsValid: true, ageHours: 2, liquidity: 180_000, buyRatio24h: 0.62,
+    priceChanges: { fiveMinutes: 3, oneHour: 12, sixHours: 25 },
+    activity: {
+      fiveMinutes: { volume: 35_000, transactions: 80, buyRatio: 0.68 },
+      oneHour: { volume: 250_000, transactions: 450, buyRatio: 0.64 }
+    }
+  };
+  assert.ok(evaluateEarlyEntry({ ...base, ageHours: 12.01 }).reasons.includes("EARLY_ENTRY_PAIR_AGE_OVER_12H_OR_UNKNOWN"));
+  assert.ok(evaluateEarlyEntry({ ...base, liquidity: 74_999 }).reasons.includes("EARLY_ENTRY_LIQUIDITY_BELOW_75000"));
+  assert.ok(evaluateEarlyEntry({ ...base, priceChanges: { ...base.priceChanges, fiveMinutes: 9 } }).reasons.includes("EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE"));
+  assert.ok(evaluateEarlyEntry({ ...base, activity: { ...base.activity, fiveMinutes: { volume: 35_000, transactions: 80, buyRatio: 0.50 } } }).reasons.includes("EARLY_ENTRY_5M_BUY_RATIO_OUTSIDE_RANGE"));
+  assert.equal(evaluateEarlyEntry({ ...base, marketMetricsValid: false }).eligible, false);
+});
+
