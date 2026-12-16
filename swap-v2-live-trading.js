@@ -13,6 +13,55 @@ function amountString(value, name) {
   return result;
 }
 
+
+async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
+  const budget = BigInt(USDC_RAW);
+  let amount = budget;
+  let order = await executor.getOrder({
+    inputMint: USDC_MINT, outputMint: tokenMint,
+    amount: String(amount), taker: walletAddress
+  });
+  if (!order || !order.response) throw new Error("SWAP_V2_BUY_ORDER_INVALID");
+
+  if (order.response.feeMint === USDC_MINT) {
+    const feeBps = order.response.feeBps;
+    if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10000) {
+      throw new Error("SWAP_V2_INPUT_FEE_RATE_UNVERIFIED");
+    }
+    if (feeBps > 0) {
+      amount = (budget * 10000n) / (10000n + BigInt(feeBps));
+      if (amount <= 0n) throw new Error("SWAP_V2_FEE_LEAVES_NO_TRADE_BUDGET");
+      order = await executor.getOrder({
+        inputMint: USDC_MINT, outputMint: tokenMint,
+        amount: String(amount), taker: walletAddress
+      });
+    }
+  } else if (Number(order.response.feeBps || 0) > 0 && !order.response.feeMint) {
+    throw new Error("SWAP_V2_FEE_MINT_UNVERIFIED");
+  }
+
+  const expectedAmount = String(amount);
+  if (order.request?.taker !== walletAddress ||
+      order.request?.inputMint !== USDC_MINT ||
+      order.request?.outputMint !== tokenMint ||
+      String(order.request?.amount) !== expectedAmount ||
+      String(order.response?.inAmount) !== expectedAmount ||
+      !order.response?.transaction) {
+    throw new Error("SWAP_V2_BUY_ORDER_MISMATCH");
+  }
+  if (order.response.feeMint === USDC_MINT) {
+    const feeBps = order.response.feeBps;
+    if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10000) {
+      throw new Error("SWAP_V2_INPUT_FEE_RATE_UNVERIFIED");
+    }
+    const fee = (amount * BigInt(feeBps) + 9999n) / 10000n;
+    if (amount + fee > budget) throw new Error("SWAP_V2_INPUT_FEE_EXCEEDS_20_USD_BUDGET");
+  } else if (amount > budget) {
+    throw new Error("SWAP_V2_INPUT_EXCEEDS_20_USD_BUDGET");
+  }
+  return order;
+}
+
 async function executeLiveSwapCandidates({
   candidates,
   preflight,
@@ -100,20 +149,10 @@ async function executeLiveSwapCandidates({
         throw new Error("TOKEN_SAFETY_RECHECK_FAILED");
       }
 
-      const order = await executor.getOrder({
-        inputMint: USDC_MINT,
-        outputMint: token.address,
-        amount: USDC_RAW,
-        taker: walletAddress
+      const order = await getBudgetSafeBuyOrder(executor, {
+        walletAddress,
+        tokenMint: token.address
       });
-      if (order.request.taker !== walletAddress ||
-          order.request.inputMint !== USDC_MINT ||
-          order.request.outputMint !== token.address ||
-          order.request.amount !== USDC_RAW ||
-          String(order.response.inAmount) !== USDC_RAW ||
-          !order.response.transaction) {
-        throw new Error("SWAP_V2_BUY_ORDER_MISMATCH");
-      }
 
       executionAttempted = true;
       const executed = await executor.executeOrder(order, {
@@ -183,4 +222,4 @@ async function executeLiveSwapCandidates({
   });
 }
 
-module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString };
+module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString, getBudgetSafeBuyOrder };
