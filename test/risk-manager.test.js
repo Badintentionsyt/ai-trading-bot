@@ -559,3 +559,43 @@ test("future-dated position timestamps are treated as stale for new-entry decisi
   assert.equal(result.ok, false);
   assert.equal(result.reason, "STALE_POSITION_MARKS");
 });
+
+
+test("future-dated position marks fail closed instead of appearing fresh", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "future-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "future-mark-buy"
+  });
+  manager.state.openPositions["future-mark-position"].lastMarkedAt =
+    new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  await manager.save();
+  assert.equal(manager.snapshot().staleMarkCount, 1);
+  const result = await manager.canOpen({ mint: "another-position", costUsd: 20 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "STALE_POSITION_MARKS");
+});
+
+test("invalid time-exit metadata cannot partially mutate a position mark", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "atomic-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "atomic-mark-buy"
+  });
+  await manager.updateMark("atomic-mark-position", 21);
+  const before = { ...manager.state.openPositions["atomic-mark-position"] };
+  await assert.rejects(
+    manager.updateMark("atomic-mark-position", 10, {
+      valueUsd: 0,
+      at: "not-a-date"
+    }),
+    /TIME_EXIT_REFERENCE_INVALID/
+  );
+  assert.deepEqual(manager.state.openPositions["atomic-mark-position"], before);
+});
