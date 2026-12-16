@@ -192,8 +192,12 @@ class RiskManager {
     const unrealizedPnl = positions.reduce((sum, position) => sum + Number(position.unrealizedPnlUsd || 0), 0);
     const openCost = positions.reduce((sum, position) => sum + position.costUsd, 0);
     const now = Date.now();
-    const markAges = positions.map(position => position.lastMarkedAt
-      ? Math.max(0, (now - Date.parse(position.lastMarkedAt)) / 1000) : null);
+    const markAges = positions.map(position => {
+      const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
+      return Number.isFinite(markTimestamp)
+        ? Math.max(0, (now - markTimestamp) / 1000)
+        : null;
+    });
     const validMarkAges = markAges.filter(age => age !== null && Number.isFinite(age));
     const staleMarkCount = markAges.filter(age => age === null || age > 600).length;
     const worstOpenDrawdown = positions.reduce((worst, position) =>
