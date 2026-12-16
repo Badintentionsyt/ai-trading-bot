@@ -160,7 +160,7 @@ async function runCandidatePreflight({
       await mintSafetyChecker.checkMints(selected.map(token => token.address));
     } catch (error) {
       return {
-        mode: "OTOCO_QUOTE_ONLY_PREFLIGHT",
+        mode: "SWAP_V2_QUOTE_PREFLIGHT",
         checked: selected.length,
         skipped: Math.max(0, eligible.length - selected.length),
         results: selected.map(token => ({
@@ -205,7 +205,7 @@ async function runCandidatePreflight({
   }
 
   return {
-    mode: "OTOCO_QUOTE_ONLY_PREFLIGHT",
+    mode: "SWAP_V2_QUOTE_PREFLIGHT",
     checked: results.length,
     skipped: Math.max(0, eligible.length - results.length),
     results,
