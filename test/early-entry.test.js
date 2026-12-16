@@ -83,3 +83,9 @@ test("bad market-metric integrity still fails closed", () => {
   assert.equal(result.eligible, false);
   assert.ok(result.reasons.includes("EARLY_ENTRY_MARKET_METRICS_UNVERIFIED"));
 });
+
+test("scanner preserves twelve-hour data when a provider supplies it and leaves it unknown otherwise", () => {
+  const { getPriceChanges } = require("../scanner");
+  assert.equal(getPriceChanges({ priceChange: { m5: 1, h1: 2, h6: 3, h12: 4, h24: 5 } }).twelveHours, 4);
+  assert.equal(getPriceChanges({ priceChange: { m5: 1, h1: 2, h6: 3, h24: 5 } }).twelveHours, null);
+});
