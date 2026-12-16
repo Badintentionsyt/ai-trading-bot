@@ -173,7 +173,9 @@ class PredatorBrain {
       throw new Error("PREDATOR_BRAIN_TIMESTAMP_INVALID");
     }
     if (state.recentOutcomes.some(item => !item || typeof item !== "object" ||
-        !Number.isFinite(item.returnPct) || !["WIN", "LOSS", "FLAT"].includes(item.outcome))) {
+        !Number.isFinite(item.returnPct) || !["WIN", "LOSS", "FLAT"].includes(item.outcome) ||
+        (item.prediction !== undefined && (!Number.isFinite(item.prediction) || item.prediction < -1 || item.prediction > 1)) ||
+        (item.entryConfidence !== undefined && (!Number.isFinite(item.entryConfidence) || item.entryConfidence < 0 || item.entryConfidence > 1)))) {
       throw new Error("PREDATOR_BRAIN_RECENT_OUTCOMES_INVALID");
     }
     return state;
@@ -206,6 +208,29 @@ class PredatorBrain {
     return Math.tanh(signal / Math.sqrt(FEATURE_KEYS.length));
   }
 
+  validationMetrics() {
+    const evaluated = this.state.recentOutcomes.filter(item =>
+      Number.isFinite(item.prediction) && Math.abs(item.prediction) >= 0.02 &&
+      item.outcome !== "FLAT"
+    );
+    const correct = evaluated.filter(item =>
+      (item.prediction > 0 && item.outcome === "WIN") ||
+      (item.prediction < 0 && item.outcome === "LOSS")
+    ).length;
+    const accuracy = evaluated.length ? correct / evaluated.length : null;
+    // Confidence is earned on predictions recorded at entry, before the
+    // corresponding outcome existed. No re-scoring old trades with today's model.
+    const validationFactor = evaluated.length < 10
+      ? 0.25
+      : clamp((accuracy - 0.45) / 0.25, 0, 1);
+    return {
+      evaluatedPredictions: evaluated.length,
+      correctPredictions: correct,
+      directionalAccuracy: accuracy === null ? null : Number(accuracy.toFixed(3)),
+      validationFactor: Number(validationFactor.toFixed(3))
+    };
+  }
+
   confidence() {
     const sampleConfidence = clamp(
       (this.state.examples - MIN_TRAINING_EXAMPLES + 1) /
@@ -213,11 +238,12 @@ class PredatorBrain {
       0, 1
     );
     const recent = this.state.recentOutcomes;
-    if (recent.length < 10) return sampleConfidence * 0.5;
     const wins = recent.filter(item => item.outcome === "WIN").length;
     const losses = recent.filter(item => item.outcome === "LOSS").length;
     const classCoverage = Math.min(1, Math.min(wins, losses) / 5);
-    return sampleConfidence * (0.5 + classCoverage * 0.5);
+    const validation = this.validationMetrics();
+    const outcomeBalance = 0.5 + classCoverage * 0.5;
+    return sampleConfidence * outcomeBalance * validation.validationFactor;
   }
 
   rankCandidates(candidates) {
@@ -284,9 +310,17 @@ class PredatorBrain {
       else if (outcome === "LOSS") this.state.outcomeStats.losses += 1;
       else this.state.outcomeStats.breakeven += 1;
       this.state.outcomeStats.cumulativeReturnPct += returnPct * 100;
+      const entryPrediction = Number.isFinite(trade.learningPrediction) &&
+        trade.learningPrediction >= -1 && trade.learningPrediction <= 1
+        ? trade.learningPrediction : null;
+      const entryConfidence = Number.isFinite(trade.learningConfidence) &&
+        trade.learningConfidence >= 0 && trade.learningConfidence <= 1
+        ? trade.learningConfidence : null;
       this.state.recentOutcomes.push({
         outcome,
-        returnPct: Number((returnPct * 100).toFixed(4))
+        returnPct: Number((returnPct * 100).toFixed(4)),
+        ...(entryPrediction === null ? {} : { prediction: entryPrediction }),
+        ...(entryConfidence === null ? {} : { entryConfidence })
       });
       if (this.state.recentOutcomes.length > MAX_RECENT_OUTCOMES) {
         this.state.recentOutcomes = this.state.recentOutcomes.slice(-MAX_RECENT_OUTCOMES);
@@ -324,6 +358,7 @@ class PredatorBrain {
         this.state.outcomeStats.breakeven,
       recentOutcomeSamples: recent.length,
       recentWinRate: recent.length ? Number((recentWins / recent.length).toFixed(3)) : null,
+      validation: this.validationMetrics(),
       lastTrainedAt: this.state.lastTrainedAt,
       weights: { ...this.state.weights }
     };
