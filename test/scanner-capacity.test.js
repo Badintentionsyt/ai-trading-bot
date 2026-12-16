@@ -1963,3 +1963,15 @@ test("market period metrics normalize absent nested provider metric groups", () 
   assert.equal(metrics.transactions, 0);
   assert.equal(metrics.valid, true);
 });
+
+test("market period metrics reject malformed sell counts independently", () => {
+  const metrics = getPeriodMetrics({
+    volume: { h1: 100 },
+    txns: { h1: { buys: 10, sells: true } }
+  }, "h1");
+  assert.equal(metrics.valid, false);
+  assert.equal(metrics.volume, 100);
+  assert.equal(metrics.buys, 10);
+  assert.equal(metrics.sells, 0);
+  assert.equal(metrics.transactions, 10);
+});

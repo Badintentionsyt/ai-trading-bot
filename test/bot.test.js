@@ -2375,3 +2375,56 @@ test("duplicate eligible scanner mints are rejected and missing telemetry is zer
   assert.equal(duplicate.liquidity, 0);
   assert.equal(duplicate.transactions24h, 0);
 });
+
+test("runScanner reports optional learning and candidate intelligence fields when available", async () => {
+  const riskManager = {
+    async canOpen() { return { ok: true }; },
+    async init() { return {}; },
+    snapshot() { return { recentClosedTrades: [] }; },
+    async getClosedTradesForLearning() { return []; }
+  };
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [{
+      address: "intelligence-mint",
+      symbol: "INTEL",
+      eligible: true,
+      score: 91,
+      brainScore: 88,
+      brainBonus: 3,
+      jupiterOrganicScore: 76,
+      jupiterVerified: true,
+      jupiterHolderCount: 420,
+      learningPrediction: 0.64,
+      learningConfidence: 0.82
+    }]
+  });
+  const candidate = result.selectionDiagnostics.topCandidates[0];
+  assert.equal(result.approved[0].address, "intelligence-mint");
+  assert.equal(candidate.brainScore, 88);
+  assert.equal(candidate.brainBonus, 3);
+  assert.equal(candidate.jupiterOrganicScore, 76);
+  assert.equal(candidate.jupiterVerified, true);
+  assert.equal(candidate.jupiterHolderCount, 420);
+  assert.equal(candidate.learningPrediction, 0.64);
+  assert.equal(candidate.learningConfidence, 0.82);
+});
+
+test("run report preserves validated numeric quote telemetry and structured entry timing", () => {
+  const entryTiming = { status: "FAVORABLE", confidence: 0.9 };
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: {
+      results: [{
+        estimatedTokenOut: 12345,
+        estimatedUsdcBack: 19.4,
+        roundTripLossPercent: 3,
+        entryTiming
+      }]
+    }
+  });
+  assert.equal(report.preflight.results[0].estimatedTokenOut, 12345);
+  assert.equal(report.preflight.results[0].estimatedUsdcBack, 19.4);
+  assert.equal(report.preflight.results[0].roundTripLossPercent, 3);
+  assert.deepEqual(report.preflight.results[0].entryTiming, entryTiming);
+});
