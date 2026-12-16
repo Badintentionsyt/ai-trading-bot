@@ -171,7 +171,7 @@ async function main() {
   }
 
   const result = {
-    mode: "READ_ONLY_DMR_WALLET_HISTORY_TRACE",
+    mode: "READ_ONLY_DMR_SOL_USDC_WALLET_HISTORY_TRACE",
     expectedWallet: owner.toBase58(),
     mint: DMR_MINT,
     entrySignature,
@@ -192,7 +192,7 @@ async function main() {
     transactionSubmitted: false,
     ledgerModified: false
   };
-  console.log("DMR WALLET HISTORY TRACE:", JSON.stringify(result, null, 2));
+  console.log("DMR SOL/USDC WALLET HISTORY TRACE:", JSON.stringify(result, null, 2));
   if (transactions.some((item) => item.fetchError)) process.exitCode = 2;
 }
 
