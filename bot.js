@@ -779,6 +779,7 @@ async function startBot({
       stopLossPercent: CONFIG.stopLossPercent,
       takeProfitPercent: CONFIG.takeProfitPercent,
       autoSell: CONFIG.liveTradingEnabled,
+      manualExitMints: (process.env.PREDATOR_X_MANUAL_EXIT_MINTS || "").split(",").map(value => value.trim()).filter(Boolean),
       forceExitAll: CONFIG.forceExitAllPositions,
       confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION,
       tokenBalanceProvider: ({ walletAddress: ownerAddress, mint }) =>

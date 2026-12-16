@@ -35,7 +35,8 @@ class SwapV2PositionMonitor {
     trailingStopActivationPercent = 12,
     trailingStopDrawdownPercent = 8,
     forceExitAll = false,
-    tokenBalanceProvider
+    tokenBalanceProvider,
+    manualExitMints = []
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
@@ -66,6 +67,8 @@ class SwapV2PositionMonitor {
       throw new Error("TIME_EXIT_THRESHOLDS_INVALID");
     }
     this.autoSell = autoSell;
+    if (!Array.isArray(manualExitMints) || manualExitMints.some(mint => typeof mint !== "string" || !mint.trim())) throw new Error("MANUAL_EXIT_MINTS_INVALID");
+    this.manualExitMints = new Set(manualExitMints.map(mint => mint.trim()));
     this.forceExitAll = forceExitAll === true;
     this.keypair = keypair;
     this.steadyCheckMs = steadyCheckHours * 60 * 60 * 1000;
@@ -184,6 +187,13 @@ class SwapV2PositionMonitor {
       }
     }
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
+    const highestExecutableValueUsd = highWaterValueUsd;
+    const highestExecutablePnlPercent = ((highestExecutableValueUsd - position.costUsd) / position.costUsd) * 100;
+    const exitAlert = signal !== "HOLD" ? { type: signal, mint: position.mint, symbol: position.symbol, executableValueUsd: Number(valueUsd.toFixed(4)), pnlPercent: Number(pnlPercent.toFixed(2)), highestExecutableValueUsd: Number(highestExecutableValueUsd.toFixed(4)), highestExecutablePnlPercent: Number(highestExecutablePnlPercent.toFixed(2)), requiresManualAuthorization: this.manualExitMints.has(position.mint) } : null;
+    if (exitAlert) console.log("PREDATOR_X_EXIT_ALERT:", JSON.stringify(exitAlert));
+    if (this.manualExitMints.has(position.mint) && signal !== "HOLD") {
+      return { mint: position.mint, symbol: position.symbol, costUsd: position.costUsd, estimatedValueUsd: Number(valueUsd.toFixed(4)), estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)), estimatedPnlPercent: Number(pnlPercent.toFixed(2)), highestExecutableValueUsd: Number(highestExecutableValueUsd.toFixed(4)), highestExecutablePnlPercent: Number(highestExecutablePnlPercent.toFixed(2)), markPriceImpactPercent, liquidityWarning: markLiquidityWarning, signal, execution: "MANUAL_EXIT_REQUIRED", alert: exitAlert };
+    }
 
     if (!this.autoSell || signal === "HOLD") {
       return {
@@ -193,13 +203,16 @@ class SwapV2PositionMonitor {
         estimatedValueUsd: Number(valueUsd.toFixed(4)),
         estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
         estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
+        highestExecutableValueUsd: Number(highestExecutableValueUsd.toFixed(4)),
+        highestExecutablePnlPercent: Number(highestExecutablePnlPercent.toFixed(2)),
         markPriceImpactPercent,
         liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         trailingExit,
         signal,
-        execution: "NOT_EXECUTED"
+        execution: "NOT_EXECUTED",
+        ...(exitAlert ? { alert: exitAlert } : {})
       };
     }
 
