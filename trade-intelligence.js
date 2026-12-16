@@ -162,6 +162,7 @@ function analyzeMarketDataCoverage(coverage = {}) {
   const noPair = count(coverage.noPairTokens);
   const fallbackRequested = count(coverage.fallbackRequested ?? coverage.fallbackCheckedTokens);
   const fallbackResolved = count(coverage.fallbackResolved ?? coverage.fallbackResolvedTokens);
+  const fallbackNoPair = count(coverage.fallbackNoPairTokens);
   const fallbackPending = count(coverage.fallbackPendingCount), fallbackFailed = count(coverage.fallbackFailedCount);
   const failedBatches = count(coverage.failedBatchCount), recoveredBatches = count(coverage.recoveredBatchCount);
   const anomalies = [];
@@ -170,6 +171,10 @@ function analyzeMarketDataCoverage(coverage = {}) {
   if (requested !== null && matched !== null && unresolved !== null && noPair !== null &&
       matched + unresolved + noPair !== requested) anomalies.push("REQUESTED_MINT_ACCOUNTING_MISMATCH");
   if (fallbackRequested !== null && fallbackResolved !== null && fallbackResolved > fallbackRequested) anomalies.push("FALLBACK_RESOLVED_EXCEEDS_REQUESTED");
+  if (fallbackNoPair !== null && noPair !== null && fallbackNoPair > noPair) {
+    anomalies.push("FALLBACK_NO_PAIR_EXCEEDS_GLOBAL_NO_PAIR");
+  }
+  if (coverage.fallbackAccountingConsistent === false) anomalies.push("FALLBACK_ACCOUNTING_INCONSISTENT");
   const ratio = (n, d) => n !== null && d !== null && d > 0 ? Number((n / d).toFixed(4)) : null;
   const complete = coverage.complete === true && anomalies.length === 0 &&
     (unresolved === null || unresolved === 0) && (fallbackPending === null || fallbackPending === 0) &&
@@ -178,7 +183,7 @@ function analyzeMarketDataCoverage(coverage = {}) {
   return {
     status, complete, integrity: anomalies.length ? "ANOMALOUS" : "CONSISTENT",
     requestedTokens: requested, receivedPairs: received, matchedTokens: matched, noPairTokens: noPair, unresolvedTokens: unresolved,
-    failedBatches, recoveredBatches, fallbackRequested, fallbackResolved, fallbackPending, fallbackFailed,
+    failedBatches, recoveredBatches, fallbackRequested, fallbackResolved, fallbackNoPair, fallbackPending, fallbackFailed,
     malformedPairCount: count(coverage.malformedPairCount),
     ratios: { pairRowsPerRequestedToken: ratio(received, requested),
       matchedFromRequested: ratio(matched, requested), fallbackResolution: ratio(fallbackResolved, fallbackRequested) },
@@ -196,7 +201,12 @@ function analyzeLiveExecutionHealth(liveExecution = {}) {
   const confirmed = statuses.filter(status => status === "SWAP_V2_BUY_CONFIRMED" || status === "SWAP_V2_SELL_CONFIRMED").length;
   const failed = statuses.filter(status => /FAILED/.test(status)).length;
   const ambiguous = statuses.filter(status => /UNKNOWN|AMBIGUOUS/.test(status)).length;
-  const pending = statuses.filter(status => /PENDING|SUBMITTED/.test(status)).length;
+  // "BUY_NOT_SUBMITTED" contains "SUBMITTED", but is a pre-submission block.
+  const pending = statuses.filter(status =>
+    status === "PENDING" || status === "SUBMITTED" ||
+    status.endsWith("_PENDING") ||
+    (status.endsWith("_SUBMITTED") && !status.endsWith("_NOT_SUBMITTED"))
+  ).length;
   const slippage = results.map(item => item.executionSlippagePercent)
     .filter(value => Number.isFinite(value) && value >= 0);
   const latency = results.map(item => item.latencyMs ?? item.executionDurationMs ?? item.confirmationLatencyMs)

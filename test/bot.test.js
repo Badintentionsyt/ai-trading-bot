@@ -6,7 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { CONFIG, validateConfig, runScanner, buildRunReport, validateScanResult, writeRunReport, startBot } = require("../bot");
+const { CONFIG, validateConfig, runScanner, buildRunReport, validateScanResult, applyPositionMonitorGate, writeRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
 function fakeRiskManager({ rejectMint } = {}) {
@@ -36,6 +36,17 @@ function fakeRiskManager({ rejectMint } = {}) {
   };
   return manager;
 }
+
+test("an unavailable or ambiguous position monitor blocks new entries", () => {
+  const healthy = { allowNewEntries: true, blockers: [] };
+  assert.equal(applyPositionMonitorGate(healthy, { results: [{ signal: "HOLD", execution: "NOT_EXECUTED" }] }).allowNewEntries, true);
+  const blocked = applyPositionMonitorGate(healthy, {
+    results: [{ signal: "MARK_UNAVAILABLE", execution: "NOT_EXECUTED" }]
+  });
+  assert.equal(blocked.allowNewEntries, false);
+  assert.ok(blocked.blockers.includes("POSITION_MONITOR_UNHEALTHY"));
+  assert.equal(healthy.allowNewEntries, true);
+});
 
 test("configuration matches persistent risk limits and keeps live execution off", () => {
   assert.equal(validateConfig(), true);
@@ -405,7 +416,7 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
     marketCoverageIntelligence: {
       status: "INCOMPLETE", complete: false, integrity: "CONSISTENT",
       requestedTokens: 1000, receivedPairs: 812, matchedTokens: null, noPairTokens: null, unresolvedTokens: null,
-      failedBatches: 2, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null,
+      failedBatches: 2, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null, fallbackNoPair: null,
       fallbackPending: null, fallbackFailed: null, malformedPairCount: null,
       ratios: { pairRowsPerRequestedToken: 0.812, matchedFromRequested: null, fallbackResolution: null },
       anomalies: []
@@ -455,7 +466,7 @@ test("run report surfaces discovery and market-data quality failures explicitly"
     marketCoverageIntelligence: {
       status: "INCOMPLETE", complete: false, integrity: "CONSISTENT",
       requestedTokens: 100, receivedPairs: null, matchedTokens: null, noPairTokens: null, unresolvedTokens: null,
-      failedBatches: 1, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null,
+      failedBatches: 1, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null, fallbackNoPair: null,
       fallbackPending: null, fallbackFailed: null, malformedPairCount: null,
       ratios: { pairRowsPerRequestedToken: null, matchedFromRequested: null, fallbackResolution: null },
       anomalies: []

@@ -1019,7 +1019,7 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
     value: Object.freeze({
       requestedTokens: uniqueTokens.length,
       matchedTokens: finalMatchedMints.size,
-      noPairTokens: fallbackCheckedTokens - fallbackResolvedTokens,
+      noPairTokens: Math.max(0, uniqueTokens.length - finalMatchedMints.size - unresolvedCoverageCount),
       unresolvedTokens: unresolvedCoverageCount,
       batchSize: SETTINGS.batchSize,
       totalBatches: batches.length,
@@ -1031,11 +1031,17 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
       fallbackCheckedTokens,
       fallbackResolvedTokens,
       fallbackNoPairTokens: fallbackCheckedTokens - fallbackResolvedTokens,
+      fallbackAccountingConsistent:
+        fallbackCheckedTokens === fallbackTokens.length &&
+        (fallbackCheckedTokens - fallbackResolvedTokens) <=
+          Math.max(0, uniqueTokens.length - finalMatchedMints.size - unresolvedCoverageCount),
       fallbackFailedCount: fallbackFailures.length,
       fallbackFailures,
       fallbackPendingCount,
       receivedPairs: allPairs.length,
-      complete: failedBatches.length === 0 && fallbackCoverageComplete
+      complete: failedBatches.length === 0 && fallbackCoverageComplete &&
+        (fallbackCheckedTokens - fallbackResolvedTokens) <=
+          Math.max(0, uniqueTokens.length - finalMatchedMints.size - unresolvedCoverageCount)
     }),
     enumerable: false
   });
