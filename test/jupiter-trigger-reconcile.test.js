@@ -52,7 +52,8 @@ test("reconciliation distinguishes a filled parent from verified child protectio
   assert.equal(result.matchingOrderCount, 1);
   assert.equal(result.orders[0].parentStatus, "PARENT_FILLED");
   assert.equal(result.orders[0].entryFillEventObserved, true);
-  assert.equal(result.orders[0].exitProtection, "UNVERIFIED");
+  assert.equal(result.orders[0].exitProtection, "NOT_VERIFIED_FROM_PARENT_HISTORY");
+  assert.equal(result.orders[0].positionState, "ENTRY_FILLED_EXIT_STATUS_UNVERIFIED");
   assert.equal(result.noTransactionsSubmitted, true);
 });
 
@@ -71,7 +72,8 @@ test("reconciliation does not confuse a child exit fill with the parent entry fi
   assert.equal(order.takeProfitFillObserved, true);
   assert.equal(order.stopLossFillObserved, false);
   assert.equal(order.exitFillStatus, "TAKE_PROFIT_FILL_OBSERVED");
-  assert.equal(order.exitProtection, "EXIT_TRIGGERED");
+  assert.equal(order.exitProtection, "NOT_VERIFIED_FROM_PARENT_HISTORY");
+  assert.equal(order.positionState, "EXIT_FILL_OBSERVED");
 });
 
 test("reconciliation identifies stop-loss fill events without claiming active protection", () => {
@@ -104,7 +106,8 @@ test("reconciliation only marks buy contexts as entry fills", () => {
   });
   assert.equal(result.orders[0].entryFillEventObserved, true);
   assert.equal(result.orders[0].exitFillStatus, "NO_EXIT_FILL_OBSERVED");
-  assert.equal(result.orders[0].exitProtection, "UNVERIFIED");
+  assert.equal(result.orders[0].exitProtection, "NOT_VERIFIED_FROM_PARENT_HISTORY");
+  assert.equal(result.orders[0].positionState, "ENTRY_FILLED_EXIT_STATUS_UNVERIFIED");
 });
 
 test("reconciliation ignores unrelated wallet and token orders", () => {
