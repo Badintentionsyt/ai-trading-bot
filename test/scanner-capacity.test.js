@@ -1006,3 +1006,22 @@ test("full scanner rejects a high-volume pair when any required price window is 
     else process.env.WATCHLIST_TOKENS = oldWatchlist;
   }
 });
+
+
+test("Jupiter discovery retains bounded organic score, verification and holder metadata", () => {
+  const { extractJupiterDiscoveryTokens } = require("../scanner");
+  const tokens = extractJupiterDiscoveryTokens([
+    { id: "mint-organic", organicScore: 87.5, isVerified: true, holderCount: 1200 },
+    { id: "mint-bad-score", organicScore: 101, isVerified: false, holderCount: -1 },
+    { id: "", organicScore: 99 }
+  ], "JUPITER_TOP");
+  assert.equal(tokens.length, 2);
+  assert.deepEqual(tokens[0], {
+    address: "mint-organic", source: "JUPITER_TOP",
+    organicScore: 87.5, isVerified: true, holderCount: 1200
+  });
+  assert.deepEqual(tokens[1], {
+    address: "mint-bad-score", source: "JUPITER_TOP",
+    organicScore: null, isVerified: false, holderCount: null
+  });
+});
