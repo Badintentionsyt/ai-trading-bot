@@ -1,0 +1,178 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { RiskManager } = require("../risk-manager");
+
+async function fixture(t) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-risk-edges-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const manager = new RiskManager(path.join(dir, "risk.json"));
+  await manager.init();
+  return manager;
+}
+
+async function open(manager, mint = "edge-mint", orderId = "edge-buy") {
+  return manager.recordOpen({
+    mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2, orderId
+  });
+}
+
+test("checkCanOpen rejects missing, non-string and whitespace-only mints", async t => {
+  const manager = await fixture(t);
+  for (const mint of [undefined, null, 7, "   "]) {
+    assert.equal(manager.checkCanOpen({ mint, costUsd: 20 }).reason, "INVALID_MINT");
+  }
+});
+
+test("checkCanOpen rejects an already-open mint before evaluating capacity", async t => {
+  const manager = await fixture(t);
+  await open(manager, "already-open");
+  assert.deepEqual(manager.checkCanOpen({ mint: "already-open", costUsd: 20 }), {
+    ok: false, reason: "POSITION_ALREADY_OPEN"
+  });
+});
+
+test("checkCanOpen fails closed for invalid, future and older-than-ten-minute marks", async t => {
+  const manager = await fixture(t);
+  await open(manager, "stale-mark");
+  const position = manager.state.openPositions["stale-mark"];
+
+  position.lastMarkedAt = "not-a-date";
+  assert.equal(manager.checkCanOpen({ mint: "candidate-a", costUsd: 20 }).reason, "STALE_POSITION_MARKS");
+
+  position.lastMarkedAt = new Date(Date.now() + 120_000).toISOString();
+  assert.equal(manager.checkCanOpen({ mint: "candidate-b", costUsd: 20 }).reason, "STALE_POSITION_MARKS");
+
+  position.lastMarkedAt = new Date(Date.now() - 601_000).toISOString();
+  assert.equal(manager.checkCanOpen({ mint: "candidate-c", costUsd: 20 }).reason, "STALE_POSITION_MARKS");
+});
+
+test("pending entry for the same mint blocks a second reservation", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({ mint: "pending-edge", costUsd: 20, intentId: "pending-edge-1" });
+  assert.deepEqual(manager.checkCanOpen({ mint: "pending-edge", costUsd: 20 }), {
+    ok: false, reason: "ENTRY_ALREADY_PENDING"
+  });
+});
+
+test("pending reservation can be ignored only by its own intent during fill conversion", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({ mint: "intent-edge", costUsd: 20, intentId: "intent-edge-1" });
+  assert.deepEqual(manager.checkCanOpen({
+    mint: "intent-edge", costUsd: 20, ignorePendingIntentId: "intent-edge-1"
+  }), { ok: true });
+  assert.equal(manager.checkCanOpen({
+    mint: "intent-edge", costUsd: 20, ignorePendingIntentId: "different-intent"
+  }).reason, "ENTRY_ALREADY_PENDING");
+});
+
+test("recordOpen rejects mismatched pending intent, duplicate order id and malformed token amounts", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({ mint: "reserved-edge", costUsd: 20, intentId: "reserved-edge-1" });
+  await assert.rejects(manager.recordOpen({
+    mint: "different-mint", costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+    orderId: "mismatch-order", intentId: "reserved-edge-1"
+  }), /PENDING_ENTRY_POSITION_MISMATCH/);
+
+  await open(manager, "duplicate-order-mint", "unique-order");
+  await assert.rejects(manager.recordOpen({
+    mint: "duplicate-order-mint-2", costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+    orderId: "unique-order"
+  }), /MISSING_OR_DUPLICATE_ORDER_ID/);
+
+  await assert.rejects(manager.recordOpen({
+    mint: "bad-token-amount", costUsd: 20, tokenAmount: "1.5", entryPrice: 0.2,
+    orderId: "bad-token-amount-order"
+  }), /INVALID_TOKEN_AMOUNT/);
+});
+
+test("recordOpen rejects zero token amounts and invalid entry prices", async t => {
+  const manager = await fixture(t);
+  await assert.rejects(manager.recordOpen({
+    mint: "zero-token", costUsd: 20, tokenAmount: "0", entryPrice: 0.2,
+    orderId: "zero-token-order"
+  }), /INVALID_TOKEN_AMOUNT/);
+  for (const entryPrice of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(manager.recordOpen({
+      mint: "bad-price-" + String(entryPrice), costUsd: 20, tokenAmount: "100",
+      entryPrice, orderId: "bad-price-order-" + String(entryPrice)
+    }), /INVALID_POSITION_AMOUNT_OR_PRICE/);
+  }
+});
+
+test("recordOpen persists only bounded optional learning prediction and confidence values", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "learning-bounds", costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+    orderId: "learning-bounds-order", learningFeatures: "not-an-object",
+    learningPrediction: 2, learningConfidence: -1
+  });
+  const position = manager.state.openPositions["learning-bounds"];
+  assert.equal(Object.hasOwn(position, "learningFeatures"), false);
+  assert.equal(Object.hasOwn(position, "learningPrediction"), false);
+  assert.equal(Object.hasOwn(position, "learningConfidence"), false);
+});
+
+test("updateMark rejects malformed time-exit references before mutating marks", async t => {
+  const manager = await fixture(t);
+  await open(manager, "reference-edge");
+  const before = structuredClone(manager.state.openPositions["reference-edge"]);
+  for (const reference of [
+    {},
+    { valueUsd: 0, at: new Date().toISOString() },
+    { valueUsd: 10, at: "invalid-date" },
+    { valueUsd: 10, at: new Date().toISOString().slice(0, 10) }
+  ]) {
+    await assert.rejects(manager.updateMark("reference-edge", 18, reference), /TIME_EXIT_REFERENCE_INVALID/);
+    assert.deepEqual(manager.state.openPositions["reference-edge"], before);
+  }
+});
+
+test("markExitPending is idempotent for the same request and rejects conflicting or blank ids", async t => {
+  const manager = await fixture(t);
+  await open(manager, "exit-reservation-edge");
+  await assert.rejects(manager.markExitPending("missing-position", "request"), /POSITION_NOT_FOUND/);
+  await assert.rejects(manager.markExitPending("exit-reservation-edge", " "), /EXIT_REQUEST_ID_REQUIRED/);
+  const first = await manager.markExitPending("exit-reservation-edge", "request-edge");
+  const repeated = await manager.markExitPending("exit-reservation-edge", "request-edge");
+  assert.equal(first.idempotent, false);
+  assert.equal(repeated.idempotent, true);
+  await assert.rejects(manager.markExitPending("exit-reservation-edge", "different-request"), /EXIT_ALREADY_PENDING/);
+});
+
+test("clearExitPending rejects absent reservations and mismatched request ids", async t => {
+  const manager = await fixture(t);
+  await open(manager, "clear-edge");
+  await assert.rejects(manager.clearExitPending("clear-edge", "request"), /EXIT_NOT_PENDING/);
+  await manager.markExitPending("clear-edge", "correct-request");
+  await assert.rejects(manager.clearExitPending("clear-edge", "wrong-request"), /EXIT_REQUEST_ID_MISMATCH/);
+  assert.equal((await manager.clearExitPending("clear-edge", "correct-request")).cleared, true);
+});
+
+test("recordClose requires an exact exit reservation and valid unique settlement data", async t => {
+  const manager = await fixture(t);
+  await assert.rejects(manager.recordClose({
+    mint: "absent", proceedsUsd: 20, orderId: "absent-close", exitRequestId: "request"
+  }), /POSITION_NOT_FOUND/);
+  await open(manager, "close-edge", "close-edge-buy");
+  await assert.rejects(manager.recordClose({
+    mint: "close-edge", proceedsUsd: 20, orderId: "close-edge-sell", exitRequestId: "wrong"
+  }), /CONFIRMED_EXIT_RESERVATION_REQUIRED/);
+  await manager.markExitPending("close-edge", "close-edge-request");
+  await assert.rejects(manager.recordClose({
+    mint: "close-edge", proceedsUsd: -1, orderId: "close-edge-sell", exitRequestId: "close-edge-request"
+  }), /INVALID_PROCEEDS/);
+  await manager.recordClose({
+    mint: "close-edge", proceedsUsd: 21, orderId: "close-edge-sell", exitRequestId: "close-edge-request"
+  });
+  await open(manager, "close-duplicate-edge", "duplicate-close-buy");
+  await manager.markExitPending("close-duplicate-edge", "duplicate-close-request");
+  await assert.rejects(manager.recordClose({
+    mint: "close-duplicate-edge", proceedsUsd: 21, orderId: "close-edge-sell",
+    exitRequestId: "duplicate-close-request"
+  }), /MISSING_OR_DUPLICATE_ORDER_ID/);
+});
