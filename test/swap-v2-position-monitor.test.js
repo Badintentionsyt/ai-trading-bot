@@ -187,3 +187,18 @@ test("invalid or zero mark quotes never trigger a sell or mutate the position le
   assert.equal(f.state.pending.length, 0);
   assert.equal(f.state.closed.length, 0);
 });
+
+
+test("future-dated openedAt metadata fails closed without submitting a sell", async () => {
+  const f = setup({
+    quoteValue: "17000000",
+    openedAt: new Date(BASE_TIME + 5 * 60 * 1000).toISOString()
+  });
+  await assert.rejects(
+    f.monitor.checkPosition(f.position, BASE_TIME),
+    /POSITION_TIME_METADATA_INVALID/
+  );
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
