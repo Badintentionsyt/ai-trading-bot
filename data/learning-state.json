@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "examples": 0,
   "weights": {
     "liquidity": 0,
@@ -11,5 +11,12 @@
     "transactions24h": 0,
     "pairQuality": 0
   },
-  "processedOrderIds": []
+  "outcomeStats": {
+    "wins": 0,
+    "losses": 0,
+    "breakeven": 0,
+    "cumulativeReturnPct": 0
+  },
+  "processedOrderIds": [],
+  "lastTrainedAt": null
 }
