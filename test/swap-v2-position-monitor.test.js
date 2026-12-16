@@ -352,3 +352,63 @@ test("does not clear an exit lock when clearing a definitive failure itself fail
   await assert.rejects(f.monitor.checkPosition(f.position), /exit lock clear persistence failed/);
   assert.equal(f.state.closed.length, 0);
 });
+
+
+test("initializes a missing steady-exit reference and reports mark price-impact warnings without selling", async () => {
+  const f = setup({ quoteValue: "20000000" });
+  f.monitor.autoSell = false;
+  f.monitor.executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: "20000000",
+      transaction: null,
+      priceImpactPct: "0.035"
+    }
+  });
+  const now = Date.now();
+  const result = await f.monitor.checkPosition({
+    ...f.position,
+    timeExitReferenceValueUsd: undefined,
+    timeExitReferenceAt: undefined
+  }, now);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(result.markPriceImpactPercent, 3.5);
+  assert.equal(result.liquidityWarning, "MARK_QUOTE_PRICE_IMPACT_OVER_2_PERCENT");
+  assert.equal(f.state.marks.length, 1);
+});
+
+test("reports sell quote price-impact warning on confirmed exits", async () => {
+  const f = setup({ quoteValue: "16000000" });
+  f.monitor.executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: request.taker ? "16800000" : "16000000",
+      transaction: request.taker ? "signed-order-placeholder" : null,
+      requestId: request.taker ? "sell-request-impact" : "quote-only",
+      priceImpactPct: request.taker ? "0.04" : "0.005"
+    }
+  });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.markPriceImpactPercent, 0.5);
+  assert.equal(result.sellPriceImpactPercent, 4);
+  assert.equal(result.liquidityWarning, "SELL_QUOTE_PRICE_IMPACT_OVER_2_PERCENT");
+});
+
+test("returns an explicit empty monitoring report when no positions are open", async () => {
+  const f = setup();
+  f.monitor.riskManager.getPositions = async () => [];
+  const report = await f.monitor.monitorAll();
+  assert.deepEqual(report, {
+    checked: 0,
+    results: [],
+    warning: "NO_OPEN_POSITIONS"
+  });
+});
