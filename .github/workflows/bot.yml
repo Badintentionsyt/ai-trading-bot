@@ -50,9 +50,10 @@ jobs:
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: node wallet-check.js
 
-      - name: Run Meme Hunter AI scanner
+      - name: Run Meme Hunter AI scanner and position monitor
         env:
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: npm start
 
       - name: Save trading data
