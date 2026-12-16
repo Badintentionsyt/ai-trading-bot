@@ -7,7 +7,7 @@ const { MarketMemory } = require("./market-memory");
 const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./market-quality");
 const { evaluateLiquidityTrap } = require("./predator-gadgets");
 const { evaluateFakeVolume, evaluateMicrostructure, evaluateMomentumExhaustion } = require("./predator-elite-intelligence");
-const { evaluateEarlyEntry } = require("./early-entry");
+const { evaluateEarlyEntry, EARLY_ENTRY_LIMITS } = require("./early-entry");
 
 /*
 =========================================================
@@ -1220,7 +1220,8 @@ async function fetchGeckoTerminalMarketMetrics(pairs) {
           number(pair.liquidity?.usd) < SETTINGS.minQualifiedLiquidity ||
           !hasMissingShortWindowMetrics(pair)) return false;
       const age = getTokenAgeDetails(pair.pairCreatedAt);
-      return age.status === "NEW_LAUNCH" || age.status === "UNKNOWN";
+      return (age.status === "NEW_LAUNCH" && age.ageHours <= EARLY_ENTRY_LIMITS.maxPairAgeHours) ||
+        age.status === "UNKNOWN";
     }).sort((a, b) =>
       getPairQuality(b) - getPairQuality(a) ||
       number(b.liquidity?.usd) - number(a.liquidity?.usd) ||
