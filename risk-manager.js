@@ -72,7 +72,7 @@ class RiskManager {
       if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
           typeof entry.intentId !== "string" || !entry.intentId ||
           typeof entry.mint !== "string" || !entry.mint ||
-          !Number.isFinite(entry.costUsd) || entry.costUsd !== CONFIG.tradeSizeUsd ||
+          !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 || entry.costUsd > CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
           typeof entry.createdAt !== "string" || !Number.isFinite(Date.parse(entry.createdAt)) ||
           (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId)) ||
