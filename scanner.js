@@ -304,7 +304,15 @@ function extractSolanaMetaTokens(metaResponse, slug) {
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
     if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
-    tokens.push({ address, source });
+    tokens.push({
+      address,
+      source,
+      organicScore: Number.isFinite(item?.organicScore) &&
+        item.organicScore >= 0 && item.organicScore <= 100 ? item.organicScore : null,
+      isVerified: typeof item?.isVerified === "boolean" ? item.isVerified : null,
+      holderCount: Number.isFinite(item?.holderCount) && item.holderCount >= 0
+        ? item.holderCount : null
+    });
   }
   return tokens;
 }
@@ -574,6 +582,16 @@ async function discoverTokens() {
     existing.push(item.source);
     sourceMap.set(item.address, unique(existing));
   }
+  const jupiterMetadataMap = new Map();
+  for (const item of jupiterFeeds.flat()) {
+    if (!item?.address) continue;
+    const existing = jupiterMetadataMap.get(item.address) || {};
+    jupiterMetadataMap.set(item.address, {
+      organicScore: Number.isFinite(item.organicScore) ? item.organicScore : existing.organicScore ?? null,
+      isVerified: typeof item.isVerified === "boolean" ? item.isVerified : existing.isVerified ?? null,
+      holderCount: Number.isFinite(item.holderCount) ? item.holderCount : existing.holderCount ?? null
+    });
+  }
 
   const coverage = buildDiscoveryCoverage(queues, SETTINGS.maxTokensToCheck);
   console.log("DISCOVERY COVERAGE:", JSON.stringify(coverage));
@@ -593,7 +611,8 @@ async function discoverTokens() {
 
   const discovered = addresses.map(address => ({
     address,
-    discoverySources: sourceMap.get(address) || []
+    discoverySources: sourceMap.get(address) || [],
+    jupiterMetadata: jupiterMetadataMap.get(address) || null
   }));
   Object.defineProperty(discovered, "discoveryCoverage", {
     value: coverage, enumerable: false
@@ -890,7 +909,7 @@ function getRejectionReasons(token) {
 // 10. BUILD TOKEN OBJECT
 // =======================================================
 
-function buildToken(pair, discoverySources) {
+function buildToken(pair, discoverySources, jupiterMetadata = null) {
   const activity = {
     fiveMinutes: getPeriodMetrics(pair, "m5"),
     oneHour: getPeriodMetrics(pair, "h1"),
@@ -964,6 +983,12 @@ function buildToken(pair, discoverySources) {
     pairQuality: getPairQuality(pair),
 
     discoverySources,
+    jupiterOrganicScore: Number.isFinite(jupiterMetadata?.organicScore)
+      ? jupiterMetadata.organicScore : null,
+    jupiterVerified: typeof jupiterMetadata?.isVerified === "boolean"
+      ? jupiterMetadata.isVerified : null,
+    jupiterHolderCount: Number.isFinite(jupiterMetadata?.holderCount)
+      ? jupiterMetadata.holderCount : null,
 
     url: pair.url || null,
 
@@ -1103,7 +1128,8 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
 
     const token = buildToken(
       bestPair,
-      sourceLookup.get(item.address) || []
+      sourceLookup.get(item.address) || [],
+      item.jupiterMetadata || null
     );
 
     candidates.push(token);
