@@ -250,6 +250,34 @@ test("scanner run reports the adaptive intelligence state without changing safet
 });
 
 
+test("run report exposes bounded candidate-memory and acceleration diagnostics", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{
+        marketAcceleration: {
+          sampleAgeSeconds: 60,
+          volumeGrowthPercent: 25,
+          transactionGrowthPercent: 50,
+          liquidityGrowthPercent: 10
+        }
+      }],
+      rejected: [],
+      memoryDiagnostics: { observed: 20, compared: 8, unchangedRejected: 4, retainedTokens: 20 }
+    },
+    preflight: { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, skipped: 0, results: [] },
+    state: { openPositions: 0 }
+  });
+  assert.deepEqual(report.scan.candidateMemory, {
+    observed: 20, compared: 8, unchangedRejected: 4, retainedTokens: 20
+  });
+  assert.deepEqual(report.scan.marketAcceleration, {
+    candidatesWithHistory: 1,
+    averageVolumeGrowthPercent: 25,
+    averageTransactionGrowthPercent: 50,
+    averageLiquidityGrowthPercent: 10
+  });
+});
+
 test("run report persists a bounded near-miss diagnostic without changing approvals", () => {
   const { buildRunReport } = require("../bot");
   const nearMisses = [{

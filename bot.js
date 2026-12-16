@@ -267,6 +267,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
     discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
+    memoryDiagnostics: tokens?.memoryDiagnostics || null,
     marketDataCoverage: tokens?.marketDataCoverage || null,
     nearMisses: tokens?.nearMisses || []
   };
@@ -397,6 +398,21 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       marketRegime: scan.marketRegime || null,
       discoveryCoverage: scan.discoveryCoverage || null,
       discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
+      candidateMemory: isRecord(scan.memoryDiagnostics) ? scan.memoryDiagnostics : null,
+      marketAcceleration: (() => {
+        const values = approvedCandidates.map(token => token?.marketAcceleration).filter(isRecord);
+        const measurable = key => values.map(item => item[key]).filter(value => Number.isFinite(value));
+        const average = key => {
+          const samples = measurable(key);
+          return samples.length ? Number((samples.reduce((sum, value) => sum + value, 0) / samples.length).toFixed(3)) : null;
+        };
+        return {
+          candidatesWithHistory: values.filter(item => Number.isFinite(item.sampleAgeSeconds)).length,
+          averageVolumeGrowthPercent: average("volumeGrowthPercent"),
+          averageTransactionGrowthPercent: average("transactionGrowthPercent"),
+          averageLiquidityGrowthPercent: average("liquidityGrowthPercent")
+        };
+      })(),
       marketDataCoverage: scan.marketDataCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       rejectionReasonCounts: Object.entries(
