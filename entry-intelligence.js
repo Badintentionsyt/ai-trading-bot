@@ -87,7 +87,7 @@ function evaluateExecutionQuote({ preflight, order }) {
   const priceImpactDecimal = hasPriceImpact && validPriceImpactType
     ? finite(rawPriceImpact) : null;
   if ((hasPriceImpact && (!validPriceImpactType || priceImpactDecimal === null)) ||
-      (priceImpactDecimal !== null && (priceImpactDecimal < 0 || priceImpactDecimal > 1))) {
+      (priceImpactDecimal !== null && (priceImpactDecimal < -1 || priceImpactDecimal > 1))) {
     return {
       safe: false,
       reason: "EXECUTION_PRICE_IMPACT_INVALID",
