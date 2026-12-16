@@ -83,6 +83,10 @@ class RiskManager {
       if (typeof p.symbol !== "string" || !Number.isFinite(p.costUsd) || p.costUsd <= 0 || p.costUsd > CONFIG.tradeSizeUsd) fail();
       if (typeof p.tokenAmount !== "string" || !/^\d+$/.test(p.tokenAmount) || BigInt(p.tokenAmount) <= 0n) fail();
       if (!Number.isFinite(p.entryPrice) || p.entryPrice <= 0) fail();
+      if (p.learningPrediction !== undefined &&
+          (!Number.isFinite(p.learningPrediction) || p.learningPrediction < -1 || p.learningPrediction > 1)) fail();
+      if (p.learningConfidence !== undefined &&
+          (!Number.isFinite(p.learningConfidence) || p.learningConfidence < 0 || p.learningConfidence > 1)) fail();
       if (!Number.isFinite(p.unrealizedPnlUsd)) fail();
       if (typeof p.openedAt !== "string" || !Number.isFinite(Date.parse(p.openedAt))) fail();
       if (typeof p.entryOrderId !== "string" || !p.entryOrderId) fail();
@@ -347,7 +351,7 @@ class RiskManager {
     return { ok: true };
   }
 
-  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures }) {
+  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures, learningPrediction, learningConfidence }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
       const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
@@ -376,7 +380,11 @@ class RiskManager {
         tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
         highWaterValueUsd: costUsd, maxDrawdownPercent: 0,
         openedAt: new Date().toISOString(), entryOrderId: orderId,
-        ...(learningFeatures && typeof learningFeatures === "object" ? { learningFeatures } : {})
+        ...(learningFeatures && typeof learningFeatures === "object" ? { learningFeatures } : {}),
+        ...(Number.isFinite(learningPrediction) && learningPrediction >= -1 && learningPrediction <= 1
+          ? { learningPrediction } : {}),
+        ...(Number.isFinite(learningConfidence) && learningConfidence >= 0 && learningConfidence <= 1
+          ? { learningConfidence } : {})
       };
       if (intentId) this.state.pendingEntries = this.state.pendingEntries.filter(entry => entry.intentId !== intentId);
       await this.save();
@@ -463,7 +471,9 @@ class RiskManager {
         orderId,
         openedAt: p.openedAt,
         closedAt,
-        ...(p.learningFeatures ? { learningFeatures: p.learningFeatures } : {})
+        ...(p.learningFeatures ? { learningFeatures: p.learningFeatures } : {}),
+        ...(Number.isFinite(p.learningPrediction) ? { learningPrediction: p.learningPrediction } : {}),
+        ...(Number.isFinite(p.learningConfidence) ? { learningConfidence: p.learningConfidence } : {})
       });
       // Keep a bounded audit trail; aggregate totals/count remain cumulative.
       if (this.state.closedTrades.length > 1000) {
