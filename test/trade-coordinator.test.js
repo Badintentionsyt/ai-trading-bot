@@ -11,6 +11,10 @@ const {
 const TOKEN = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 
+function fakeMintSafetyChecker() {
+  return { checkMint: async () => ({ safeForPreflight: true, decimals: 6 }) };
+}
+
 function fakeExecutor({ failReverse = false } = {}) {
   const calls = [];
   return {
@@ -50,7 +54,7 @@ test("prepares buy and reverse-sell quotes without executing", async () => {
     }
   };
   const coordinator = new TradeCoordinator({
-    executor, riskManager, walletAddress: WALLET
+    executor, riskManager, mintSafetyChecker: fakeMintSafetyChecker(), walletAddress: WALLET
   });
 
   const plan = await coordinator.prepareEntry({
@@ -64,6 +68,7 @@ test("prepares buy and reverse-sell quotes without executing", async () => {
   assert.equal(plan.inputLamports, "100000000");
   assert.equal(plan.estimatedTokenOut, "987654321");
   assert.equal(plan.estimatedSolBack, "123456789");
+  assert.equal(plan.mintSafety.safeForPreflight, true);
   assert.equal(executor.calls.length, 2);
   assert.equal(executor.calls[0].inputMint, SOL_MINT);
   assert.equal(executor.calls[1].outputMint, SOL_MINT);
@@ -73,6 +78,7 @@ test("does not quote a token rejected by risk controls", async () => {
   const executor = fakeExecutor();
   const coordinator = new TradeCoordinator({
     executor,
+    mintSafetyChecker: fakeMintSafetyChecker(),
     riskManager: { canOpen: async () => ({ ok: false, reason: "MAX_OPEN_POSITIONS" }) },
     walletAddress: WALLET
   });
@@ -91,6 +97,7 @@ test("rejects ineligible tokens and missing reverse sell routes", async () => {
   const executor = fakeExecutor({ failReverse: true });
   const coordinator = new TradeCoordinator({
     executor,
+    mintSafetyChecker: fakeMintSafetyChecker(),
     riskManager: { canOpen: async () => ({ ok: true }) },
     walletAddress: WALLET
   });
@@ -115,6 +122,7 @@ test("prepares an exit quote without submitting a transaction", async () => {
   const executor = fakeExecutor();
   const coordinator = new TradeCoordinator({
     executor,
+    mintSafetyChecker: fakeMintSafetyChecker(),
     riskManager: { canOpen: async () => ({ ok: true }) },
     walletAddress: WALLET
   });
