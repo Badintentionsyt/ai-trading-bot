@@ -1,0 +1,35 @@
+name: Pull Request Validation
+
+on:
+  push:
+    branches: [feature/predator-x-six-intelligence-systems-mainline]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run test suite
+        run: npm test
+      - name: Syntax-check changed intelligence modules
+        run: |
+          node --check advanced-intelligence.js
+          node --check bot.js
