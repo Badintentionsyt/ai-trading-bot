@@ -10,6 +10,14 @@ function positiveRaw(value, name) {
   return raw;
 }
 
+function quotePriceImpactPercent(response) {
+  const raw = response?.priceImpactPct;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const decimal = Number(raw);
+  if (!Number.isFinite(decimal) || decimal < 0 || decimal > 1) return null;
+  return Number((decimal * 100).toFixed(3));
+}
+
 class SwapV2PositionMonitor {
   constructor({
     riskManager,
@@ -90,6 +98,9 @@ class SwapV2PositionMonitor {
     }
     const outputRaw = positiveRaw(quote.response.outAmount, "POSITION_MARK_USDC_OUTPUT");
     const valueUsd = Number(BigInt(outputRaw)) / Number(USDC_DECIMALS);
+    const markPriceImpactPercent = quotePriceImpactPercent(quote.response);
+    const markLiquidityWarning = markPriceImpactPercent !== null && markPriceImpactPercent > 2
+      ? "MARK_QUOTE_PRICE_IMPACT_OVER_2_PERCENT" : null;
     if (!Number.isFinite(valueUsd) || valueUsd <= 0) throw new Error("POSITION_MARK_VALUE_INVALID");
 
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
@@ -134,6 +145,8 @@ class SwapV2PositionMonitor {
         estimatedValueUsd: Number(valueUsd.toFixed(4)),
         estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
         estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
+        markPriceImpactPercent,
+        liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         signal,
@@ -157,6 +170,9 @@ class SwapV2PositionMonitor {
       throw new Error("SWAP_V2_SELL_ORDER_MISMATCH");
     }
 
+    const sellPriceImpactPercent = quotePriceImpactPercent(sellOrder.response);
+    const sellLiquidityWarning = sellPriceImpactPercent !== null && sellPriceImpactPercent > 2
+      ? "SELL_QUOTE_PRICE_IMPACT_OVER_2_PERCENT" : null;
     await this.riskManager.markExitPending(position.mint, sellOrder.response.requestId);
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
@@ -177,6 +193,9 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         execution: "SWAP_V2_SELL_CONFIRMED",
+        markPriceImpactPercent,
+        sellPriceImpactPercent,
+        liquidityWarning: sellLiquidityWarning || markLiquidityWarning,
         proceedsUsd: Number(proceedsUsd.toFixed(4)),
         signature: sold.signature,
         solscanUrl: sold.solscanUrl
@@ -228,4 +247,4 @@ class SwapV2PositionMonitor {
   }
 }
 
-module.exports = { SwapV2PositionMonitor, USDC_DECIMALS, positiveRaw };
+module.exports = { SwapV2PositionMonitor, USDC_DECIMALS, positiveRaw, quotePriceImpactPercent };

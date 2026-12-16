@@ -32,23 +32,88 @@ function response(payload, ok = true, status = 200) {
   return { ok, status, json: async () => payload };
 }
 
+function splRugCheckSummary(mint, overrides = {}) {
+  return { mint, lpLockedPct: 85, risks: [], score_normalised: 10, ...overrides };
+}
+
+function splRugCheckReport(mint, overrides = {}) {
+  return {
+    mint,
+    risks: [],
+    topHolders: [{ pct: 12 }, { pct: 8 }, { pct: 5 }],
+    score_normalised: 15,
+    ...overrides
+  };
+}
+
+test("aggregates repeated owner wallets to detect concentration across token accounts", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const report = {
+    topHolders: [
+      { address: "account-1", owner: "wallet-a", pct: 22, insider: false },
+      { address: "account-2", owner: "wallet-a", pct: 21, insider: false },
+      { address: "account-3", owner: "wallet-b", pct: 5, insider: false }
+    ]
+  };
+  assert.throws(() => checker.analyzeHolderRisk(report),
+    /RUGCHECK_AGGREGATED_OWNER_CONCENTRATION_AT_OR_ABOVE_40_PERCENT/);
+});
+
+test("rejects excessive creator and RugCheck insider holdings", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.analyzeHolderRisk({
+    creator: "creator-wallet",
+    topHolders: [
+      { owner: "creator-wallet", pct: 21, insider: false },
+      { owner: "wallet-b", pct: 5, insider: false }
+    ]
+  }), /RUGCHECK_CREATOR_HOLDING_AT_OR_ABOVE_20_PERCENT/);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { owner: "wallet-a", pct: 14, insider: true },
+      { owner: "wallet-b", pct: 12, insider: true },
+      { owner: "wallet-c", pct: 4, insider: false }
+    ]
+  }), /RUGCHECK_INSIDER_HOLDINGS_AT_OR_ABOVE_25_PERCENT/);
+});
+
+test("exposes creator and insider metrics without inventing missing ownership links", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const result = checker.analyzeHolderRisk({
+    creator: "creator-wallet",
+    topHolders: [
+      { owner: "creator-wallet", pct: 8, insider: true },
+      { owner: "wallet-b", pct: 6, insider: false }
+    ]
+  });
+  assert.equal(result.creatorPercentage, 8);
+  assert.equal(result.insiderPercentage, 8);
+  assert.equal(result.largestOwnerPercentage, 8);
+  assert.equal(result.concentrationWarning, null);
+});
+
 test("batches known mints into one Jupiter Token API request and caches audits", async () => {
   const calls = [];
   const checker = new JupiterTokenSafetyChecker({
     apiKey: "test-key",
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
-      return response([token(MINT_A), token(MINT_B, { decimals: 9 })]);
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_A), token(MINT_B, { decimals: 9 })]);
+      }
+      const mint = url.split("/v1/tokens/")[1].split("/")[0];
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(mint));
+      return response(splRugCheckReport(mint));
     }
   });
 
   const batch = await checker.checkMints([MINT_A, MINT_B, MINT_A]);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 5);
   assert.match(calls[0].url, /\/tokens\/v2\/search\?query=/);
   assert.equal(calls[0].options.headers["x-api-key"], "test-key");
   assert.equal(Object.keys(batch).length, 2);
   assert.equal((await checker.checkMint(MINT_A)).safeForPreflight, true);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 5);
 });
 
 test("fails closed when Jupiter does not return a mint or its audit fields", async () => {
@@ -111,6 +176,7 @@ test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted
       if (url.includes("/tokens/v2/search?")) {
         return response([token(MINT_B, { tokenProgram: TOKEN_2022 })]);
       }
+      if (url.endsWith("/report/summary")) return response(splRugCheckSummary(MINT_B));
       return response({
         mint: MINT_B,
         tokenProgram: TOKEN_2022,
@@ -138,14 +204,16 @@ test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted
   assert.equal(result.safeForPreflight, true);
   assert.deepEqual(result.token2022Extensions, ["metadataPointer", "tokenMetadata"]);
   assert.equal(result.rugCheckTopTenPercentage, 20);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 
 test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level RugCheck risks", async () => {
   const makeChecker = report => new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response(report),
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response(report),
     rugCheckMinIntervalMs: 0,
     waitImpl: async () => {}
   });
@@ -169,7 +237,7 @@ test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level Ru
 
   const dangerChecker = makeChecker({ ...base, risks: [{ level: "danger", name: "Malicious risk" }] });
   await dangerChecker.checkMints([MINT_B]);
-  await assert.rejects(dangerChecker.checkMint(MINT_B), /RUGCHECK_DANGER_RISK_FLAGGED/);
+  await assert.rejects(dangerChecker.checkMint(MINT_B), /RUGCHECK_HIGH_RISK_FLAGGED/);
 });
 
 
@@ -186,7 +254,9 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
   const checker = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response(base),
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response(base),
     rugCheckMinIntervalMs: 0,
     waitImpl: async () => {}
   });
@@ -197,8 +267,66 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
   const missingExtensions = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response({ ...withoutExtensions, token: { ...base.token, mintAuthority: null } })
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response({ ...withoutExtensions, token: { ...base.token, mintAuthority: null } })
   });
   await missingExtensions.checkMints([MINT_B]);
   await assert.rejects(missingExtensions.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_MISSING/);
+});
+
+
+test("SPL audit also requires a matching clean RugCheck report and holder distribution", async () => {
+  const makeChecker = report => new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A)])
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_A))
+        : response(report),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  const good = makeChecker(splRugCheckReport(MINT_A));
+  await good.checkMints([MINT_A]);
+  assert.equal((await good.checkMint(MINT_A)).safeForPreflight, true);
+
+  const highRisk = makeChecker(splRugCheckReport(MINT_A, {
+    risks: [{ level: "high", name: "Suspicious deployer activity" }]
+  }));
+  await highRisk.checkMints([MINT_A]);
+  await assert.rejects(highRisk.checkMint(MINT_A), /RUGCHECK_HIGH_RISK_FLAGGED/);
+
+  const concentrated = makeChecker(splRugCheckReport(MINT_A, {
+    topHolders: [{ pct: 25 }, { pct: 20 }, { pct: 18 }]
+  }));
+  await concentrated.checkMints([MINT_A]);
+  await assert.rejects(concentrated.checkMint(MINT_A), /RUGCHECK_TOP_TEN_CONCENTRATION/);
+
+  const missingLp = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A)])
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_A, { lpLockedPct: 35 }))
+        : response(splRugCheckReport(MINT_A)),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await missingLp.checkMints([MINT_A]);
+  await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_80_PERCENT/);
+
+  const noLpData = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A)])
+      : url.endsWith("/report/summary")
+        ? response({ mint: MINT_A, risks: [] })
+        : response(splRugCheckReport(MINT_A)),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await noLpData.checkMints([MINT_A]);
+  await assert.rejects(noLpData.checkMint(MINT_A), /RUGCHECK_LP_LOCK_DATA_MISSING_OR_INVALID/);
+
+  const missing = makeChecker({ mint: MINT_A, risks: [] });
+  await missing.checkMints([MINT_A]);
+  await assert.rejects(missing.checkMint(MINT_A), /RUGCHECK_TOP_HOLDER_DATA_MISSING/);
 });

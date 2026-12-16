@@ -49,6 +49,25 @@ test("halts new entries when marked-to-market daily loss reaches $50", async t =
   });
 });
 
+test("tracks high-water marks, maximum drawdown, and stale quote coverage", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "drawdown-token", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "drawdown-buy"
+  });
+  await manager.updateMark("drawdown-token", 24);
+  await manager.updateMark("drawdown-token", 21);
+  const snapshot = manager.snapshot();
+  assert.equal(snapshot.openCostUsd, 20);
+  assert.equal(snapshot.unrealizedPnlUsd, 1);
+  assert.equal(snapshot.dailyRealizedPlusUnrealizedPnlUsd, 1);
+  assert.equal(snapshot.worstOpenPositionDrawdownPercent, 12.5);
+  assert.equal(snapshot.staleMarkCount, 0);
+  const [position] = await manager.getPositions();
+  assert.equal(position.highWaterValueUsd, 24);
+  assert.equal(position.maxDrawdownPercent, 12.5);
+});
+
 test("persists positions across manager restarts", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-restart-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -356,6 +375,24 @@ test("records every confirmed close and keeps tracked realized P&L across UTC da
   assert.equal(snapshot.dailyRealizedPnlUsd, 0);
   assert.equal(snapshot.trackedRealizedPnlUsd, 3.5);
   assert.equal(snapshot.totalClosedTradeCount, 1);
+});
+
+test("learning export includes the full bounded close ledger beyond the 20-trade display window", async t => {
+  const manager = await fixture(t);
+  for (let i = 0; i < 25; i++) {
+    const mint = "learning-history-" + i;
+    await manager.recordOpen({
+      mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+      orderId: "learning-history-buy-" + i
+    });
+    await manager.recordClose({
+      mint, proceedsUsd: 21, orderId: "learning-history-sell-" + i
+    });
+  }
+  assert.equal(manager.snapshot().recentClosedTrades.length, 20);
+  const trades = await manager.getClosedTradesForLearning();
+  assert.equal(trades.length, 25);
+  assert.equal(trades[0].orderId, "learning-history-sell-0");
 });
 
 test("migrates an older risk ledger without inventing historical closed trades", async t => {

@@ -49,6 +49,31 @@ test("risk-adjusted score rewards aligned momentum, buying pressure and liquidit
   assert.ok(getSelectionBreakdown(weak).downsidePenalty > 0);
 });
 
+test("score penalizes extreme turnover and confirmed selling pressure across windows", () => {
+  const healthy = candidate({ address: "healthy" });
+  const suspicious = candidate({
+    address: "suspicious",
+    volumeLiquidityRatio: 25,
+    activity: {
+      oneHour: { buyRatio: 0.4, transactions: 100 },
+      sixHours: { buyRatio: 0.4, transactions: 500 }
+    }
+  });
+  const healthyBreakdown = getSelectionBreakdown(healthy);
+  const suspiciousBreakdown = getSelectionBreakdown(suspicious);
+  assert.equal(healthyBreakdown.volumeQualityPenalty, 0);
+  assert.equal(suspiciousBreakdown.volumeQualityPenalty, 8);
+  assert.equal(suspiciousBreakdown.intradaySellPressurePenalty, 11);
+  assert.ok(calculateScore(healthy) > calculateScore(suspicious));
+});
+
+test("score penalizes short-term momentum that conflicts with the hourly trend", () => {
+  const reversal = candidate({
+    priceChanges: { fiveMinutes: 7, oneHour: -6 }
+  });
+  assert.equal(getSelectionBreakdown(reversal).trendConflictPenalty, 6);
+});
+
 test("candidate ranking prioritizes risk-adjusted quality over raw volume", () => {
   const highVolumeWeak = candidate({
     address: "weak",

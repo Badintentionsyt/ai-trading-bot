@@ -81,7 +81,10 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   const brain = new PredatorBrain();
   await brain.init();
   const ledger = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : null;
-  const learning = await brain.learnFromClosedTrades(ledger?.recentClosedTrades || []);
+  const learningTrades = typeof riskManager.getClosedTradesForLearning === "function"
+    ? await riskManager.getClosedTradesForLearning()
+    : (ledger?.recentClosedTrades || []);
+  const learning = await brain.learnFromClosedTrades(learningTrades);
   const rankedTokens = brain.rankCandidates(tokens);
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
@@ -223,6 +226,27 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
+    performance: (() => {
+      const closed = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades : [];
+      const wins = closed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
+      const recentPnl = closed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd || 0), 0);
+      return {
+        trackedRealizedPnlUsd: Number.isFinite(state?.trackedRealizedPnlUsd) ? state.trackedRealizedPnlUsd : null,
+        trackedPnlBaselineAt: state?.trackedRealizedPnlBaselineAt || null,
+        totalClosedTradeCount: Number.isInteger(state?.totalClosedTradeCount) ? state.totalClosedTradeCount : 0,
+        recentClosedTradeSampleSize: closed.length,
+        recentClosedTradeWinRate: closed.length ? Number((wins / closed.length).toFixed(3)) : null,
+        recentClosedTradeRealizedPnlUsd: Number(recentPnl.toFixed(6)),
+        openCostUsd: Number.isFinite(state?.openCostUsd) ? state.openCostUsd : null,
+        unrealizedPnlUsd: Number.isFinite(state?.unrealizedPnlUsd) ? state.unrealizedPnlUsd : null,
+        dailyRealizedPlusUnrealizedPnlUsd: Number.isFinite(state?.dailyRealizedPlusUnrealizedPnlUsd)
+          ? state.dailyRealizedPlusUnrealizedPnlUsd : null,
+        staleMarkCount: Number.isInteger(state?.staleMarkCount) ? state.staleMarkCount : null,
+        oldestMarkAgeSeconds: Number.isFinite(state?.oldestMarkAgeSeconds) ? state.oldestMarkAgeSeconds : null,
+        worstOpenPositionDrawdownPercent: Number.isFinite(state?.worstOpenPositionDrawdownPercent)
+          ? state.worstOpenPositionDrawdownPercent : null
+      };
+    })(),
     risk: state || null,
     safety: {
       transactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>

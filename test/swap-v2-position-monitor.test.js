@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { SwapV2PositionMonitor } = require("../swap-v2-position-monitor");
+const { SwapV2PositionMonitor, quotePriceImpactPercent } = require("../swap-v2-position-monitor");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
@@ -55,6 +55,14 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
   });
   return { monitor, position, calls, state };
 }
+
+test("parses Jupiter decimal price impact into percentage units defensively", () => {
+  assert.equal(quotePriceImpactPercent({ priceImpactPct: "0.025" }), 2.5);
+  assert.equal(quotePriceImpactPercent({ priceImpactPct: "0" }), 0);
+  assert.equal(quotePriceImpactPercent({}), null);
+  assert.equal(quotePriceImpactPercent({ priceImpactPct: "1.5" }), null);
+  assert.equal(quotePriceImpactPercent({ priceImpactPct: "not-a-number" }), null);
+});
 
 test("automatically sells a position when the Swap V2 quote reaches the stop-loss threshold", async () => {
   const f = setup();
