@@ -740,3 +740,20 @@ test("fails closed on unknown RugCheck risk severities but accepts recognized no
     { risks: [{ level: "warning" }, { level: "medium" }] }
   ));
 });
+
+
+test("holder analysis normalizes blank owner and creator fields without losing concentration warnings", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const result = checker.analyzeHolderRisk({
+    creator: "   ",
+    topHolders: [
+      { address: "  wallet-fallback  ", owner: "   ", pct: 16, insider: false },
+      { address: "wallet-b", owner: "", pct: 3 }
+    ]
+  });
+
+  assert.equal(result.largestOwnerPercentage, 16);
+  assert.equal(result.creatorPercentage, null);
+  assert.equal(result.insiderPercentage, 0);
+  assert.equal(result.concentrationWarning, "ELEVATED_CREATOR_OWNER_OR_INSIDER_CONCENTRATION");
+});
