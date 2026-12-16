@@ -1188,3 +1188,46 @@ test("token age parser rejects non-string objects and invalid clocks without coe
   assert.equal(getTokenAgeDetails("946684799999", now).status, "INVALID");
   assert.equal(getTokenAgeDetails("946684800000", now).status, "ESTABLISHED");
 });
+
+
+test("fetchJSON classifies invalid Retry-After headers and propagates terminal fetch failures", async () => {
+  await withSettings({ retryAttempts: 2, retryDelayMs: 0 }, async () => {
+    let calls = 0;
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) {
+        return {
+          ok: false, status: 429,
+          headers: { get: name => name === "retry-after" ? "not-a-date" : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    }, async () => {
+      assert.deepEqual(await fetchJSON("https://unit.test/retry-invalid-header"), { recovered: true });
+      assert.equal(calls, 2);
+    });
+
+    await withFetch(async () => { throw new TypeError("offline"); }, async () => {
+      await assert.rejects(fetchJSON("https://unit.test/offline"), /offline/);
+    });
+  });
+});
+
+test("fetchJSON treats an invalid retry-after date as a bounded nonnegative delay", async () => {
+  await withSettings({ retryAttempts: 2, retryDelayMs: 0 }, async () => {
+    let calls = 0;
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) {
+        return {
+          ok: false, status: 503,
+          headers: { get: name => name === "retry-after" ? new Date(Date.now() + 1000).toUTCString() : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ["ok"] };
+    }, async () => {
+      assert.deepEqual(await fetchJSON("https://unit.test/retry-date"), ["ok"]);
+      assert.equal(calls, 2);
+    });
+  });
+});
