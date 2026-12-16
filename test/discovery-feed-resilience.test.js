@@ -412,3 +412,29 @@ test("discovery task runner rejects malformed task lists and records invalid tas
   assert.equal(results[1].length, 1);
   assert.equal(results[1][0].address, "valid");
 });
+
+
+test("discovery diagnostics survive provider errors with hostile message accessors", async () => {
+  const { fetchDiscoveryFeed } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const hostileError = new Proxy({}, {
+    get(_target, property) {
+      if (property === "message" || property === "retryable") {
+        throw new Error("hostile provider error accessor");
+      }
+      return undefined;
+    }
+  });
+  try {
+    SETTINGS.retryAttempts = 1;
+    global.fetch = async () => { throw hostileError; };
+    const feed = await fetchDiscoveryFeed("HOSTILE_ERROR_FEED", true, "https://example.invalid/hostile");
+    assert.deepEqual(feed, []);
+    assert.equal(feed.diagnostic.status, "FAILED");
+    assert.equal(feed.diagnostic.error, "UNKNOWN_PROVIDER_ERROR");
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});

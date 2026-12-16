@@ -2290,3 +2290,25 @@ test("writeRunReport rejects malformed report inputs and invalid paths before fi
   await assert.rejects(writeRunReport({ safe: true }, ""), /RUN_REPORT_PATH_INVALID/);
 });
 
+
+
+test("startup rejects malformed risk-manager and dependency contracts before initialization", async () => {
+  await assert.rejects(startBot({ riskManager: null }), /PERSISTENT_RISK_MANAGER_INVALID/);
+  const riskManager = fakeRiskManager();
+  await assert.rejects(startBot({ riskManager, scanner: null }), /BOT_DEPENDENCY_INVALID/);
+  await assert.rejects(startBot({ riskManager, candidatePreflight: null }), /BOT_DEPENDENCY_INVALID/);
+  await assert.rejects(startBot({ riskManager, liveCandidateExecutor: null }), /BOT_DEPENDENCY_INVALID/);
+});
+
+test("startup rejects malformed scanner results before preflight or execution", async () => {
+  let preflightCalled = false;
+  await assert.rejects(startBot({
+    riskManager: fakeRiskManager(),
+    scanner: async () => null,
+    candidatePreflight: async () => {
+      preflightCalled = true;
+      return { results: [] };
+    }
+  }), /BOT_SCAN_RESULT_INVALID/);
+  assert.equal(preflightCalled, false);
+});
