@@ -43,7 +43,7 @@ function scoreCandidate(token) {
     (n(sixHours.transactions) >= 50 && sixHourBuy < 0.45 ? 5 : 0) +
     (dailyBuy < 0.45 ? 5 : 0);
   const turnoverPenalty = turnover > 20 ? 8 : turnover > 12 ? 4 : 0;
-  const trendConflictPenalty = m5 > 5 && h1 < -5 ? 7 :
+  const trendConflictPenalty = m5 > 5 && h1 < -5 ? 6 :
     m5 < -5 && h1 > 15 ? 3 : 0;
 
   const components = {
