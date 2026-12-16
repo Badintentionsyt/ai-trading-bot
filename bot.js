@@ -207,8 +207,12 @@ async function reconcilePendingTriggerEntries({ riskManager, triggerClient, wait
   const active = await client.getAllOrderHistory({ state: "active", pageSize: 100, maxPages: 10 });
   await waitImpl(1100);
   const past = await client.getAllOrderHistory({ state: "past", pageSize: 100, maxPages: 10 });
+  const historyById = new Map();
+  for (const order of [...active.orders, ...past.orders]) {
+    if (order && typeof order.id === "string") historyById.set(order.id, order);
+  }
   const history = {
-    orders: [...active.orders, ...past.orders],
+    orders: [...historyById.values()],
     complete: active.complete === true && past.complete === true
   };
   const entries = pending.length
