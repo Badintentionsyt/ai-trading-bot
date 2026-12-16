@@ -285,3 +285,28 @@ test("submitted pending entries are idempotent and cannot be released as no-orde
   );
   assert.equal((await manager.getPendingEntries())[0].orderId, "jupiter-order-1");
 });
+
+test("persists an ambiguous exit lock and reloads it without permitting another automatic exit", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-exit-lock-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const first = new RiskManager(file);
+  await first.init();
+  await first.recordOpen({
+    mint: "exit-lock-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "exit-lock-buy"
+  });
+  await first.markExitPending("exit-lock-mint", "swap-request-1");
+
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  const [position] = await restarted.getPositions();
+  assert.equal(position.exitPending.requestId, "swap-request-1");
+  await assert.rejects(
+    restarted.markExitPending("exit-lock-mint", "different-request"),
+    /EXIT_ALREADY_PENDING/
+  );
+  await restarted.clearExitPending("exit-lock-mint", "swap-request-1");
+  const [cleared] = await restarted.getPositions();
+  assert.equal(cleared.exitPending, undefined);
+});
