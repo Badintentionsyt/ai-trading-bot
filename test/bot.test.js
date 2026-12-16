@@ -94,6 +94,29 @@ test("scanner only approves eligible tokens that pass persistent risk checks", a
   assert.match(result.rejected[1].reason, /LOW_LIQUIDITY/);
 });
 
+
+
+test("early-entry handoff fails closed when qualification metadata is missing", async () => {
+  const riskManager = fakeRiskManager();
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      { address: "mint-no-metadata", symbol: "UNKNOWN", eligible: true, score: 99 },
+      { address: "mint-qualified", symbol: "QUALIFIED", eligible: true, score: 90,
+        earlyEntry: { eligible: true, reasons: [] } },
+      { address: "mint-rejected", symbol: "REJECTED", eligible: true, score: 80,
+        earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_24H_OR_UNKNOWN"] } }
+    ]
+  });
+
+  assert.deepEqual(result.entryCandidates.map(token => token.address), ["mint-qualified"]);
+  assert.deepEqual(result.entryGateRejected.map(item => item.reason), [
+    "EARLY_ENTRY_METADATA_MISSING",
+    "EARLY_ENTRY_NOT_QUALIFIED"
+  ]);
+  assert.deepEqual(result.entryGateRejected[0].earlyEntryRejectionReasons, []);
+});
+
 test("startup safely uses initialized state when optional risk-manager APIs are absent", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-minimal-risk-manager-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -161,7 +184,8 @@ test("startup sends risk-approved scanner candidates through the quote preflight
     riskManager,
     scanner: async () => {
       const tokens = [
-        { address: "mint-ready", symbol: "READY", eligible: true, score: 91 }
+        { address: "mint-ready", symbol: "READY", eligible: true, score: 91,
+          earlyEntry: { eligible: true, reasons: [] } }
       ];
       Object.defineProperty(tokens, "marketDataCoverage", {
         value: { complete: true, requestedTokens: 1, totalBatches: 1,
@@ -1115,6 +1139,9 @@ test("run report builds a stage-by-stage candidate funnel without inventing miss
     scannerRejected: 80,
     riskApproved: 3,
     riskRejected: 17,
+    earlyEntryQualified: null,
+    earlyEntryRejected: null,
+    earlyEntryMetadataMissing: null,
     marketRegimeBlocked: 0,
     quotePreflightChecked: 3,
     quotePreflightPassed: 2,
