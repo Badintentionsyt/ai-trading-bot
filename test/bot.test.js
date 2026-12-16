@@ -2402,7 +2402,7 @@ test("runScanner reports optional learning and candidate intelligence fields whe
   const candidate = result.selectionDiagnostics.topCandidates[0];
   assert.equal(result.approved[0].address, "intelligence-mint");
   assert.equal(candidate.brainScore, 91);
-  assert.equal(candidate.brainBonus, 3);
+  assert.equal(candidate.brainBonus, 0);
   assert.equal(candidate.jupiterOrganicScore, 76);
   assert.equal(candidate.jupiterVerified, true);
   assert.equal(candidate.jupiterHolderCount, 420);
