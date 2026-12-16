@@ -46,6 +46,13 @@ function pricesAtTrigger({ triggerPriceUsd, stopLossPercent = DEFAULT_STOP_LOSS_
   });
 }
 
+function validateSlippage(value, name) {
+  if (!Number.isInteger(value) || value < 0 || value > 10000) {
+    throw new Error(name + "_MUST_BE_INTEGER_0_TO_10000");
+  }
+  return value;
+}
+
 function buildOtocoPlan({
   walletAddress,
   tokenMint,
@@ -54,7 +61,10 @@ function buildOtocoPlan({
   stopLossPercent = DEFAULT_STOP_LOSS_PERCENT,
   takeProfitPercent = DEFAULT_TAKE_PROFIT_PERCENT,
   expiresAt,
-  estimatedOrderValueUsd
+  estimatedOrderValueUsd,
+  slippageBps,
+  tpSlippageBps,
+  slSlippageBps
 }) {
   const wallet = validMint(walletAddress, "WALLET");
   const mint = validMint(tokenMint, "TOKEN_MINT");
@@ -77,6 +87,9 @@ function buildOtocoPlan({
     throw new Error("EXPIRY_MUST_BE_A_FUTURE_TIMESTAMP");
   }
 
+  const slippage = validateSlippage(slippageBps, "PARENT_SLIPPAGE_BPS");
+  const tpSlippage = validateSlippage(tpSlippageBps, "TP_SLIPPAGE_BPS");
+  const slSlippage = validateSlippage(slSlippageBps, "SL_SLIPPAGE_BPS");
   const prices = pricesAtTrigger({ triggerPriceUsd, stopLossPercent, takeProfitPercent });
   const deposit = Object.freeze({
     inputMint: USDC_MINT,
@@ -97,6 +110,9 @@ function buildOtocoPlan({
     triggerPriceUsd: prices.referenceEntryPriceUsd,
     tpPriceUsd: prices.tpPriceUsd,
     slPriceUsd: prices.slPriceUsd,
+    slippageBps: slippage,
+    tpSlippageBps: tpSlippage,
+    slSlippageBps: slSlippage,
     expiresAt: expiry
   });
 
@@ -121,4 +137,4 @@ function buildOtocoPlan({
 
 module.exports = { USDC_MINT, DEFAULT_STOP_LOSS_PERCENT,
   DEFAULT_TAKE_PROFIT_PERCENT, MIN_ORDER_USD, MAX_TRADE_USD,
-  pricesAtTrigger, buildOtocoPlan };
+  pricesAtTrigger, validateSlippage, buildOtocoPlan };
