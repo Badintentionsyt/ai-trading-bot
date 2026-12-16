@@ -7,6 +7,8 @@ const {
   Keypair,
   PublicKey,
   SystemProgram,
+  TransactionInstruction,
+  ComputeBudgetProgram,
   TransactionMessage,
   VersionedTransaction
 } = require("@solana/web3.js");
@@ -17,6 +19,7 @@ const {
   LIVE_CONFIRMATION
 } = require("../jupiter-trigger-otoco-executor");
 const { USDC_MINT } = require("../jupiter-trigger-otoco");
+const { SPL_TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID, associatedTokenAddress } = require("../jupiter-trigger-deposit");
 
 const ENV = {
   PREDATOR_X_LIVE_TRADING_ENABLED: "true",
@@ -36,15 +39,54 @@ function makePlan(walletAddress) {
   });
 }
 
-function makeUnsignedDepositTx(wallet) {
+function makeUnsignedDepositTx(wallet, vaultPubkey, inputTokenAccount, outputTokenAccount) {
+  const vault = new PublicKey(vaultPubkey);
+  const input = new PublicKey(inputTokenAccount);
+  const output = new PublicKey(outputTokenAccount);
+  const vaultUsdc = new PublicKey(associatedTokenAddress(vaultPubkey, USDC_MINT, SPL_TOKEN_PROGRAM_ID));
+  const outputMint = new PublicKey(TOKEN_MINT);
+  const transferData = Buffer.alloc(10);
+  transferData[0] = 12;
+  transferData.writeBigUInt64LE(20000000n, 1);
+  transferData[9] = 6;
   const message = new TransactionMessage({
     payerKey: wallet.publicKey,
     recentBlockhash: Keypair.generate().publicKey.toBase58(),
     instructions: [
-      SystemProgram.transfer({
-        fromPubkey: wallet.publicKey,
-        toPubkey: Keypair.generate().publicKey,
-        lamports: 1
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 200000 }),
+      new TransactionInstruction({
+        programId: new PublicKey(ASSOCIATED_TOKEN_PROGRAM_ID),
+        keys: [
+          { pubkey: wallet.publicKey, isSigner: true, isWritable: true },
+          { pubkey: output, isSigner: false, isWritable: true },
+          { pubkey: vault, isSigner: false, isWritable: false },
+          { pubkey: outputMint, isSigner: false, isWritable: false },
+          { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+          { pubkey: new PublicKey(SPL_TOKEN_PROGRAM_ID), isSigner: false, isWritable: false }
+        ],
+        data: Buffer.from([1])
+      }),
+      new TransactionInstruction({
+        programId: new PublicKey(ASSOCIATED_TOKEN_PROGRAM_ID),
+        keys: [
+          { pubkey: wallet.publicKey, isSigner: true, isWritable: true },
+          { pubkey: vaultUsdc, isSigner: false, isWritable: true },
+          { pubkey: vault, isSigner: false, isWritable: false },
+          { pubkey: new PublicKey(USDC_MINT), isSigner: false, isWritable: false },
+          { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+          { pubkey: new PublicKey(SPL_TOKEN_PROGRAM_ID), isSigner: false, isWritable: false }
+        ],
+        data: Buffer.from([1])
+      }),
+      new TransactionInstruction({
+        programId: new PublicKey(SPL_TOKEN_PROGRAM_ID),
+        keys: [
+          { pubkey: input, isSigner: false, isWritable: true },
+          { pubkey: new PublicKey(USDC_MINT), isSigner: false, isWritable: false },
+          { pubkey: vaultUsdc, isSigner: false, isWritable: true },
+          { pubkey: wallet.publicKey, isSigner: true, isWritable: false }
+        ],
+        data: transferData
       })
     ]
   }).compileToV0Message();
@@ -56,15 +98,17 @@ function fakeClient({ wallet, vaultUser, depositOverrides = {}, createResult, cr
   const walletAddress = actualWallet.publicKey.toBase58();
   const vaultPubkey = Keypair.generate().publicKey.toBase58();
   const requests = [];
+  const inputTokenAccount = Keypair.generate().publicKey.toBase58();
+  const outputTokenAccount = associatedTokenAddress(vaultPubkey, TOKEN_MINT, SPL_TOKEN_PROGRAM_ID);
   const deposit = {
-    transaction: makeUnsignedDepositTx(actualWallet),
+    transaction: makeUnsignedDepositTx(actualWallet, vaultPubkey, inputTokenAccount, outputTokenAccount),
     requestId: "deposit-request-123",
     receiverAddress: vaultPubkey,
     mint: USDC_MINT,
     amount: "20000000",
     tokenDecimals: 6,
-    inputTokenAccount: Keypair.generate().publicKey.toBase58(),
-    outputTokenAccount: Keypair.generate().publicKey.toBase58(),
+    inputTokenAccount,
+    outputTokenAccount,
     ...depositOverrides
   };
   const client = {
@@ -158,7 +202,7 @@ test("rejects deposit transactions containing a program outside the allowlist", 
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
     confirmation: LIVE_CONFIRMATION
-  }), /OTOCO_DEPOSIT_PROGRAM_NOT_ALLOWLISTED/);
+  }), /DEPOSIT_INSTRUCTION_PROGRAM_UNSUPPORTED/);
   assert.deepEqual(fake.requests.map(item => item.path), ["/deposit/craft"]);
 });
 
