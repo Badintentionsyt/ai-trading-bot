@@ -64,7 +64,10 @@ class MintSafetyChecker {
   constructor({
     rpcUrl = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
     fetchImpl = global.fetch,
-    timeoutMs = 10000
+    timeoutMs = 10000,
+    minIntervalMs = 1100,
+    waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
+    now = () => Date.now()
   } = {}) {
     if (typeof rpcUrl !== "string" || !/^https:\/\//.test(rpcUrl)) {
       throw new Error("A valid HTTPS Solana RPC URL is required.");
@@ -74,10 +77,32 @@ class MintSafetyChecker {
     }
     this.rpcUrl = rpcUrl;
     this.fetchImpl = fetchImpl;
+    if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0 ||
+        typeof waitImpl !== "function" || typeof now !== "function") {
+      throw new Error("INVALID_RPC_RATE_LIMIT_SETTINGS");
+    }
     this.timeoutMs = timeoutMs;
+    this.minIntervalMs = minIntervalMs;
+    this.waitImpl = waitImpl;
+    this.now = now;
+    this.lastRpcAt = null;
+    this.rpcQueue = Promise.resolve();
   }
 
-  async rpc(method, params) {
+  rpc(method, params) {
+    const operation = this.rpcQueue.then(async () => {
+      if (this.lastRpcAt !== null) {
+        const remaining = this.minIntervalMs - (this.now() - this.lastRpcAt);
+        if (remaining > 0) await this.waitImpl(remaining);
+      }
+      this.lastRpcAt = this.now();
+      return this.performRpc(method, params);
+    });
+    this.rpcQueue = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  async performRpc(method, params) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
