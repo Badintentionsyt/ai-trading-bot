@@ -1953,3 +1953,13 @@ test("mapWithConcurrency rejects unsafe integer limits", async () => {
     /CONCURRENCY_LIMIT_INVALID/);
 });
 
+
+
+test("market period metrics safely handle absent nested provider metric groups", () => {
+  const metrics = getPeriodMetrics({ volume: null, txns: null }, "h1");
+  assert.equal(metrics.volume, 0);
+  assert.equal(metrics.buys, 0);
+  assert.equal(metrics.sells, 0);
+  assert.equal(metrics.transactions, 0);
+  assert.equal(metrics.valid, false);
+});

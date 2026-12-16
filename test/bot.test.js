@@ -2351,3 +2351,27 @@ test("scan result validation fails closed on malformed shapes and preserves vali
   const valid = { approved: [], rejected: [] };
   assert.equal(validateScanResult(valid), valid);
 });
+
+
+test("scanner rejects a non-array provider result before ranking candidates", async () => {
+  await assert.rejects(
+    runScanner({ riskManager: fakeRiskManager(), scanner: async () => null }),
+    /SCANNER_TOKEN_COLLECTION_INVALID/
+  );
+});
+
+test("duplicate eligible scanner mints are rejected and missing telemetry is zero-normalized", async () => {
+  const result = await runScanner({
+    riskManager: fakeRiskManager(),
+    scanner: async () => [
+      { address: "duplicate-mint", eligible: true },
+      { address: "duplicate-mint", eligible: true }
+    ]
+  });
+  const duplicate = result.rejected.find(item => item.reason === "DUPLICATE_MINT_IN_SCANNER_OUTPUT");
+  assert.ok(duplicate);
+  assert.equal(duplicate.symbol, "UNKNOWN");
+  assert.equal(duplicate.volume24h, 0);
+  assert.equal(duplicate.liquidity, 0);
+  assert.equal(duplicate.transactions24h, 0);
+});
