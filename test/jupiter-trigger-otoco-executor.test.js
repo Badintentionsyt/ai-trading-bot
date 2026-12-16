@@ -3,7 +3,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const nacl = require("tweetnacl");
-const nacl = require("tweetnacl");
 const {
   Keypair,
   PublicKey,
