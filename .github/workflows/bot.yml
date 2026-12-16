@@ -13,6 +13,11 @@ name: Meme Hunter AI
         required: false
         default: false
         type: boolean
+      verify_balances:
+        description: "Read wallet and Jupiter vault SOL/USDC balances only"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: '*/5 * * * *'
 
@@ -71,6 +76,15 @@ jobs:
           BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: node trigger-register-vault.js
+
+      - name: Read wallet and Jupiter vault balances (manual, read-only)
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_balances
+        env:
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+        run: node trigger-balance-check.js
 
       - name: Run Meme Hunter AI scanner and position monitor
         env:
