@@ -1090,6 +1090,7 @@ test("scanTokens advances the top 100 eligible candidates and marks only later c
     discoverySources: []
   }));
   const pairs = discovered.map((token, index) => makePair(token.address, {
+    pairAddress: bs58.encode(Buffer.alloc(32, index + 102)),
     volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 12_000_000 + index }
   }));
   await withSettings({ maxCandidatesToReturn: 100 }, async () => withConsoleLog(async () => {
