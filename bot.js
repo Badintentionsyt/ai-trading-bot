@@ -209,12 +209,29 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
   approved.sort((a, b) => (b.brainScore || b.score || 0) - (a.brainScore || a.score || 0));
 
+  // Separate broad scanner/risk approval from the dedicated early-entry gate.
+  // Production scanner results always carry earlyEntry metadata.
+  const entryCandidates = approved.filter(token =>
+    !isRecord(token.earlyEntry) || token.earlyEntry.eligible === true
+  );
+  const entryGateRejected = approved
+    .filter(token => isRecord(token.earlyEntry) && token.earlyEntry.eligible !== true)
+    .map(token => ({
+      symbol: token.symbol || "UNKNOWN",
+      mint: token.address,
+      reason: "EARLY_ENTRY_NOT_QUALIFIED",
+      earlyEntryRejectionReasons: Array.isArray(token.earlyEntry.reasons)
+        ? token.earlyEntry.reasons : []
+    }));
+
   const state = typeof riskManager.snapshot === "function"
     ? riskManager.snapshot()
     : null;
 
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);
+  console.log("Early-entry-qualified candidates:", entryCandidates.length);
+  console.log("Rejected by early-entry gate:", entryGateRejected.length);
   console.log("Rejected:", rejected.length);
   if (state) {
     console.log("Persistent open positions:", state.openPositions);
@@ -302,6 +319,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   return {
     approved,
     rejected,
+    entryCandidates,
+    entryGateRejected,
     tierCounts: {
       premium: approved.filter(token => token.volumeTier === "PREMIUM").length,
       qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length,
@@ -876,7 +895,7 @@ async function startBot({
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
-        skipped: scan.approved.length,
+        skipped: (scan.entryCandidates || scan.approved).length,
         results: [],
         warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
       }
@@ -884,7 +903,7 @@ async function startBot({
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
-        skipped: scan.approved.length,
+        skipped: (scan.entryCandidates || scan.approved).length,
         results: [],
         warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
       }
@@ -892,13 +911,13 @@ async function startBot({
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
-        skipped: scan.approved.length,
+        skipped: (scan.entryCandidates || scan.approved).length,
         results: [],
         warning: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
         blockers: emergencyShield.blockers
       }
     : await candidatePreflight({
-        candidates: scan.approved,
+        candidates: scan.entryCandidates || scan.approved,
         riskManager,
         executor,
         mintSafetyChecker,
@@ -925,7 +944,7 @@ async function startBot({
         blockers: emergencyShield.blockers
       }
     : await liveCandidateExecutor({
-    candidates: scan.approved,
+    candidates: scan.entryCandidates || scan.approved,
     preflight,
     riskManager,
     mintSafetyChecker,
