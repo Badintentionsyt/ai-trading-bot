@@ -702,7 +702,7 @@ test("full scanner returns a diagnostic empty result when every discovery source
     const result = await scanTokens();
     assert.deepEqual(result, []);
     assert.ok(Array.isArray(result.discoveryDiagnostics));
-    assert.equal(result.discoveryDiagnostics.length, 9);
+    assert.equal(result.discoveryDiagnostics.length, 21);
     assert.ok(result.discoveryDiagnostics.every(item =>
       item.status === "DISABLED" || item.status === "OK"
     ));
