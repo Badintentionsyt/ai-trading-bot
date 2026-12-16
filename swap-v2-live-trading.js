@@ -1,7 +1,7 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
-const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
+const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 
 const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
 
