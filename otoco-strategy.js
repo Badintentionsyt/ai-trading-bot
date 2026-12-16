@@ -9,7 +9,11 @@ function readIntegerSetting(env, name) {
   const raw = env[name];
   if (raw == null || raw === "") throw new Error(name + "_REQUIRED");
   if (!/^\d+$/.test(String(raw))) throw new Error(name + "_MUST_BE_INTEGER");
-  return Number(raw);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 500) {
+    throw new Error(name + "_MUST_BE_1_TO_500_BPS");
+  }
+  return value;
 }
 
 function buildCandidateOtocoPlan({
