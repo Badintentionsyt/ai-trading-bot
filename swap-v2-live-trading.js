@@ -282,6 +282,7 @@ async function executeLiveSwapCandidates({
           : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
         phase: executionPhase,
         quoteTelemetry,
+        ...(executionQuote ? { executionQuote } : {}),
         executionAttempted,
         retryPolicy: executionAttempted ? "NO_AUTOMATIC_RETRY_AMBIGUOUS_SUBMISSION_REQUIRES_RECONCILIATION" : "NOT_RETRIED",
         reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300),
