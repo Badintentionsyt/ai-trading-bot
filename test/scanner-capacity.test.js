@@ -900,6 +900,21 @@ test("scanTokens builds candidates, ranks eligible pairs and retains coverage me
   }));
 });
 
+test("selectBestPair safely ignores malformed provider collections and rows", () => {
+  const { selectBestPair } = require("../scanner");
+  assert.equal(selectBestPair(null), null);
+  assert.equal(selectBestPair({ pairs: [] }), null);
+  assert.equal(selectBestPair([null, undefined, 7, "bad", {}, {
+    chainId: "solana",
+    priceUsd: "not-a-price",
+    baseToken: { address: validMint },
+    pairAddress: "bad-price"
+  }]), null);
+
+  const valid = makePair(validMint);
+  assert.equal(selectBestPair([null, {}, valid]), valid);
+});
+
 test("scanTokens records candidates with no valid Solana pair and reports near misses", async () => {
   const discovered = [
     { address: validMint, discoverySources: ["PROFILE"] },

@@ -808,15 +808,19 @@ function getPairQuality(pair) {
 }
 
 function selectBestPair(pairs) {
+  // Malformed provider collections and rows are not executable markets.
+  // Ignore them safely so one bad row cannot abort the entire token scan.
+  if (!Array.isArray(pairs)) return null;
+
   // First identify real, priceable Solana pairs without applying the liquidity
   // gate. Applying that gate here incorrectly labels low-liquidity markets as
   // "no pair", hiding the actual rejection reason from scanner diagnostics.
   const validPairs = pairs.filter(pair =>
-    pair.chainId === "solana" &&
-    number(pair.priceUsd) > 0 &&
-    typeof pair.baseToken?.address === "string" &&
+    pair?.chainId === "solana" &&
+    number(pair?.priceUsd) > 0 &&
+    typeof pair?.baseToken?.address === "string" &&
     pair.baseToken.address.length > 0 &&
-    typeof pair.pairAddress === "string" &&
+    typeof pair?.pairAddress === "string" &&
     pair.pairAddress.length > 0
   );
 
