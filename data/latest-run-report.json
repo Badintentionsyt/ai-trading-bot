@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T02:32:41.751Z",
-  "mode": "READ_ONLY_QUOTE_PREFLIGHT",
-  "liveExecution": false,
+  "timestamp": "2026-12-16T02:39:14.462Z",
+  "mode": "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION",
+  "liveExecution": true,
   "riskLimits": {
     "tradeSizeUsd": 20,
     "maxOpenPositions": 5,
@@ -17,41 +17,41 @@
   },
   "preflight": {
     "mode": "OTOCO_QUOTE_ONLY_PREFLIGHT",
-    "checked": 7,
-    "skipped": 37,
+    "checked": 6,
+    "skipped": 38,
     "results": [
       {
-        "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
-        "symbol": "PUMP",
-        "mode": "REJECTED",
-        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook",
-        "estimatedTokenOut": null,
-        "estimatedUsdcBack": null,
-        "roundTripLossPercent": null,
-        "otocoPlanStatus": null,
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "3QX2tBDRVPBTFpiLKXU41KAKJSk3hWArgVBsKjg7pump",
-        "symbol": "Zach",
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "129478228722",
-        "estimatedUsdcBack": 19.50048,
-        "roundTripLossPercent": 2.5,
+        "estimatedTokenOut": "148684455394826",
+        "estimatedUsdcBack": 19.55043,
+        "roundTripLossPercent": 2.25,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
-        "symbol": "PENGUIN",
+        "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+        "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "28704428834",
-        "estimatedUsdcBack": 19.5804,
-        "roundTripLossPercent": 2.1,
+        "estimatedTokenOut": "1481361777",
+        "estimatedUsdcBack": 19.910701,
+        "roundTripLossPercent": 0.45,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "43YakhC3TcSuTgSXnxFgw8uKL8VkuLuFa4M6Bninpump",
+        "symbol": "LC",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "36989790333",
+        "estimatedUsdcBack": 19.841167,
+        "roundTripLossPercent": 0.79,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -73,9 +73,9 @@
         "symbol": "Bonk",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1117091790000",
-        "estimatedUsdcBack": 19.957065,
-        "roundTripLossPercent": 0.21,
+        "estimatedTokenOut": "1108450397176",
+        "estimatedUsdcBack": 19.947333,
+        "roundTripLossPercent": 0.26,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -85,21 +85,9 @@
         "symbol": "Chadmas",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "101590704301",
-        "estimatedUsdcBack": 19.472032,
+        "estimatedTokenOut": "100863210256",
+        "estimatedUsdcBack": 19.472736,
         "roundTripLossPercent": 2.64,
-        "otocoPlanStatus": "PLAN_ONLY_READY",
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-        "symbol": "ISO",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "149628915625594",
-        "estimatedUsdcBack": 19.55043,
-        "roundTripLossPercent": 2.25,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -110,6 +98,13 @@
     "checked": 0,
     "results": [],
     "warning": "NO_OPEN_POSITIONS"
+  },
+  "liveOrders": {
+    "mode": "LIVE_EXECUTION_BLOCKED_MISSING_SIGNING_SECRET",
+    "submitted": 0,
+    "results": [],
+    "noTransactionsSubmitted": true,
+    "reason": "BS58_PRIVATE_KEY_NOT_PASSED_TO_LIVE_WORKFLOW_STEP"
   },
   "risk": {
     "day": "2026-12-16",
@@ -129,6 +124,6 @@
   "safety": {
     "transactionsSubmitted": false,
     "depositsMade": false,
-    "liveTradingEnabled": false
+    "liveTradingEnabled": true
   }
 }
