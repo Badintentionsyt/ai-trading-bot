@@ -48,6 +48,7 @@ const SETTINGS = {
   maxTokensToCheck: 250,
   batchSize: 30,
   maxTrendingMetasToFetch: 10,
+  searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump"],
 
   requestTimeoutMs: 15_000,
   retryAttempts: 3,
@@ -228,6 +229,35 @@ function extractSolanaMetaTokens(metaResponse, slug) {
   return tokens;
 }
 
+function extractSolanaSearchTokens(searchResponse, query) {
+  if (!searchResponse || !Array.isArray(searchResponse.pairs)) return [];
+  const source = "PAIR_SEARCH:" + String(query || "UNKNOWN").slice(0, 40);
+  const seen = new Set();
+  const tokens = [];
+  for (const pair of searchResponse.pairs) {
+    const address = pair?.baseToken?.address;
+    if (pair?.chainId !== "solana" || typeof address !== "string" || !address || seen.has(address)) continue;
+    seen.add(address);
+    tokens.push({ address, source });
+  }
+  return tokens;
+}
+
+async function fetchSearchDiscoveryFeeds() {
+  const results = await Promise.all(SETTINGS.searchDiscoveryQueries.map(async query => {
+    try {
+      const payload = await fetchJSON(
+        `${API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`
+      );
+      return extractSolanaSearchTokens(payload, query);
+    } catch (error) {
+      console.error("Pair search discovery failed:", query, error.message);
+      return [];
+    }
+  }));
+  return results;
+}
+
 async function fetchTrendingMetaFeed() {
   try {
     const metas = await fetchJSON(`${API_BASE}/metas/trending/v1`);
@@ -296,45 +326,45 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
 async function discoverTokens() {
   console.log("\nDISCOVERING SOLANA TOKENS...");
 
-  const feeds = await Promise.all([
-    fetchDiscoveryFeed(
-      "LATEST_PROFILES",
-      SETTINGS.useLatestProfiles,
-      `${API_BASE}/token-profiles/latest/v1`
-    ),
-
-    fetchDiscoveryFeed(
-      "LATEST_BOOSTS",
-      SETTINGS.useLatestBoosts,
-      `${API_BASE}/token-boosts/latest/v1`
-    ),
-
-    fetchDiscoveryFeed(
-      "TOP_BOOSTS",
-      SETTINGS.useTopBoosts,
-      `${API_BASE}/token-boosts/top/v1`
-    ),
-
-    fetchDiscoveryFeed(
-      "COMMUNITY_TAKEOVERS",
-      SETTINGS.useCommunityTakeovers,
-      `${API_BASE}/community-takeovers/latest/v1`
-    ),
-    fetchDiscoveryFeed(
-      "RECENT_PROFILE_UPDATES",
-      SETTINGS.useRecentProfileUpdates,
-      `${API_BASE}/token-profiles/recent-updates/v1`
-    ),
-    fetchDiscoveryFeed(
-      "LATEST_ADS",
-      SETTINGS.useLatestAds,
-      `${API_BASE}/ads/latest/v1`
-    ),
-    fetchTrendingMetaFeed()
+  const [feeds, searchFeeds] = await Promise.all([
+    Promise.all([
+      fetchDiscoveryFeed(
+        "LATEST_PROFILES",
+        SETTINGS.useLatestProfiles,
+        `${API_BASE}/token-profiles/latest/v1`
+      ),
+      fetchDiscoveryFeed(
+        "LATEST_BOOSTS",
+        SETTINGS.useLatestBoosts,
+        `${API_BASE}/token-boosts/latest/v1`
+      ),
+      fetchDiscoveryFeed(
+        "TOP_BOOSTS",
+        SETTINGS.useTopBoosts,
+        `${API_BASE}/token-boosts/top/v1`
+      ),
+      fetchDiscoveryFeed(
+        "COMMUNITY_TAKEOVERS",
+        SETTINGS.useCommunityTakeovers,
+        `${API_BASE}/community-takeovers/latest/v1`
+      ),
+      fetchDiscoveryFeed(
+        "RECENT_PROFILE_UPDATES",
+        SETTINGS.useRecentProfileUpdates,
+        `${API_BASE}/token-profiles/recent-updates/v1`
+      ),
+      fetchDiscoveryFeed(
+        "LATEST_ADS",
+        SETTINGS.useLatestAds,
+        `${API_BASE}/ads/latest/v1`
+      ),
+      fetchTrendingMetaFeed()
+    ]),
+    fetchSearchDiscoveryFeeds()
   ]);
 
   const watchlist = getManualWatchlist();
-  const all = [...feeds.flat(), ...watchlist];
+  const all = [...feeds.flat(), ...searchFeeds.flat(), ...watchlist];
 
   const sourceMap = new Map();
   for (const item of all) {
@@ -346,7 +376,7 @@ async function discoverTokens() {
   // Round-robin across discovery feeds so a large first feed cannot crowd
   // out boosts, community takeovers, or the user's own watchlist.
   const addresses = selectBalancedAddresses(
-    [...feeds, watchlist],
+    [...feeds, ...searchFeeds, watchlist],
     SETTINGS.maxTokensToCheck
   );
 
@@ -908,6 +938,7 @@ module.exports = {
   discoverTokens,
   selectBalancedAddresses,
   extractSolanaMetaTokens,
+  extractSolanaSearchTokens,
   fetchAllMarketPairs,
   calculateScore,
   getRejectionReasons,
