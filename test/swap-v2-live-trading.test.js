@@ -468,3 +468,18 @@ test("rejects non-finite token-unit conversion before persisting a confirmed ent
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.opened.length, 0);
 });
+
+
+test("reports a stable cleanup fallback when an unsubmitted quote failure cannot release its reservation", async () => {
+  const f = setup();
+  f.executor.getOrder = async () => { throw new Error("quote provider unavailable"); };
+  f.riskManager.releasePendingEntry = async () => { throw "cleanup unavailable"; };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
