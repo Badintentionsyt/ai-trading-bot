@@ -8,6 +8,7 @@ function candidate(overrides = {}) {
   return {
     address: "MintAddress",
     pairAddress: "PairAddress",
+    pairAgeStatus: "ESTABLISHED",
     price: 0.00001,
     liquidity: 80_000,
     volume24h: 4_000_000,

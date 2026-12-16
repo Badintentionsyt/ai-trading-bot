@@ -274,7 +274,7 @@ test("missing or malformed price-change windows are unknown and block scanner el
     fiveMinutes: 1, oneHour: 2, sixHours: 3, twentyFourHours: null
   });
   const candidate = {
-    address: "mint-complete", pairAddress: "pair-complete", price: 1,
+    address: "mint-complete", pairAddress: "pair-complete", pairAgeStatus: "ESTABLISHED", price: 1,
     liquidity: 100000, volume24h: 12000000, transactions24h: 500,
     buyRatio24h: 0.6,
     activity: {
