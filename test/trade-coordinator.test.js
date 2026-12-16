@@ -118,6 +118,28 @@ test("rejects ineligible tokens and missing reverse sell routes", async () => {
   );
 });
 
+
+test("rejects mint safety failures before risk checks or quotes", async () => {
+  const executor = fakeExecutor();
+  let riskCalled = false;
+  const coordinator = new TradeCoordinator({
+    executor,
+    mintSafetyChecker: { checkMint: async () => ({ safeForPreflight: false }) },
+    riskManager: { canOpen: async () => { riskCalled = true; return { ok: true }; } },
+    walletAddress: WALLET
+  });
+
+  await assert.rejects(
+    coordinator.prepareEntry({
+      token: { address: TOKEN, eligible: true },
+      solUsdPrice: 200
+    }),
+    /MINT_SAFETY_CHECK_FAILED/
+  );
+  assert.equal(riskCalled, false);
+  assert.equal(executor.calls.length, 0);
+});
+
 test("prepares an exit quote without submitting a transaction", async () => {
   const executor = fakeExecutor();
   const coordinator = new TradeCoordinator({
