@@ -67,6 +67,15 @@ test("execution quote rejects excessive or malformed price impact", () => {
     }
   });
   assert.equal(invalid.reason, "EXECUTION_PRICE_IMPACT_INVALID");
+
+  const malformed = evaluateExecutionQuote({
+    preflight,
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "unknown" }
+    }
+  });
+  assert.equal(malformed.reason, "EXECUTION_PRICE_IMPACT_INVALID");
 });
 
 test("execution quote check compares output per input and permits fee-adjusted order size", () => {
