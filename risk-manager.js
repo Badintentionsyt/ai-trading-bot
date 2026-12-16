@@ -39,6 +39,22 @@ class RiskManager {
     if (!Array.isArray(state.processedOrderIds) ||
         state.processedOrderIds.some(id => typeof id !== "string" || !id) ||
         new Set(state.processedOrderIds).size !== state.processedOrderIds.length) fail();
+    if (state.pendingEntries === undefined) state.pendingEntries = [];
+    if (!Array.isArray(state.pendingEntries)) fail();
+    const pendingIds = new Set();
+    const pendingMints = new Set();
+    for (const entry of state.pendingEntries) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
+          typeof entry.intentId !== "string" || !entry.intentId ||
+          typeof entry.mint !== "string" || !entry.mint ||
+          !Number.isFinite(entry.costUsd) || entry.costUsd !== CONFIG.tradeSizeUsd ||
+          !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
+          typeof entry.createdAt !== "string" || !Number.isFinite(Date.parse(entry.createdAt)) ||
+          pendingIds.has(entry.intentId) || pendingMints.has(entry.mint) ||
+          state.openPositions[entry.mint]) fail();
+      pendingIds.add(entry.intentId);
+      pendingMints.add(entry.mint);
+    }
 
     for (const [mint, p] of Object.entries(state.openPositions)) {
       if (!mint || !p || typeof p !== "object" || Array.isArray(p) || p.mint !== mint) fail();
@@ -71,6 +87,7 @@ class RiskManager {
         day: this.utcDay(),
         dailyRealizedPnlUsd: 0,
         openPositions: {},
+        pendingEntries: [],
         processedOrderIds: []
       };
       await this.save();
@@ -109,11 +126,15 @@ class RiskManager {
 
   snapshot() {
     const positions = Object.values(this.state.openPositions);
-    const exposure = positions.reduce((sum, p) => sum + p.costUsd, 0);
+    const pending = this.state.pendingEntries || [];
+    const exposure = positions.reduce((sum, p) => sum + p.costUsd, 0) +
+      pending.reduce((sum, entry) => sum + entry.costUsd, 0);
     const loss = this.markToMarketLossUsd();
     return {
       day: this.state.day,
       openPositions: positions.length,
+      pendingEntries: pending.length,
+      reservedExposureUsd: Number(pending.reduce((sum, entry) => sum + entry.costUsd, 0).toFixed(2)),
       exposureUsd: Number(exposure.toFixed(2)),
       dailyLossUsd: Number(loss.toFixed(2)),
       tradingHalted: loss >= CONFIG.maxDailyLossUsd,
@@ -136,34 +157,98 @@ class RiskManager {
     });
   }
 
-  checkCanOpen({ mint, costUsd }) {
+  async getPendingEntries() {
+    return this.withLock(async () => (this.state.pendingEntries || []).map(entry => ({ ...entry })));
+  }
+
+  async reservePendingEntry({ mint, costUsd, intentId }) {
+    return this.withLock(async () => {
+      if (this.rollDay()) await this.save();
+      if (typeof intentId !== "string" || !intentId.trim()) throw new Error("PENDING_INTENT_ID_REQUIRED");
+      const existing = (this.state.pendingEntries || []).find(entry => entry.intentId === intentId);
+      if (existing) {
+        if (existing.mint !== mint || existing.costUsd !== costUsd) throw new Error("PENDING_INTENT_ID_CONFLICT");
+        return { ...existing, idempotent: true };
+      }
+      const check = this.checkCanOpen({ mint, costUsd });
+      if (!check.ok) throw new Error(check.reason);
+      const entry = { intentId, mint, costUsd, status: "RESERVED", createdAt: new Date().toISOString() };
+      this.state.pendingEntries.push(entry);
+      await this.save();
+      return { ...entry, idempotent: false };
+    });
+  }
+
+  async markPendingEntryUnknown(intentId) {
+    return this.withLock(async () => {
+      const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
+      if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      entry.status = "SUBMISSION_UNKNOWN";
+      await this.save();
+      return { ...entry };
+    });
+  }
+
+  async markPendingEntrySubmitted(intentId, orderId) {
+    return this.withLock(async () => {
+      if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+      const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
+      if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      if (entry.status === "SUBMISSION_UNKNOWN") throw new Error("UNKNOWN_SUBMISSION_REQUIRES_RECONCILIATION");
+      entry.status = "SUBMITTED";
+      entry.orderId = orderId;
+      await this.save();
+      return { ...entry };
+    });
+  }
+
+  async releasePendingEntry({ intentId, reconciliationStatus }) {
+    return this.withLock(async () => {
+      if (reconciliationStatus !== "CONFIRMED_NO_ORDER") {
+        throw new Error("PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER");
+      }
+      const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
+      if (index < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      const [removed] = this.state.pendingEntries.splice(index, 1);
+      await this.save();
+      return { ...removed, released: true };
+    });
+  }
+
+  checkCanOpen({ mint, costUsd, ignorePendingIntentId }) {
     if (!mint || typeof mint !== "string" || !mint.trim()) {
       return { ok: false, reason: "INVALID_MINT" };
     }
-    if (this.state.openPositions[mint]) {
-      return { ok: false, reason: "POSITION_ALREADY_OPEN" };
-    }
+    if (this.state.openPositions[mint]) return { ok: false, reason: "POSITION_ALREADY_OPEN" };
+    if ((this.state.pendingEntries || []).some(entry =>
+      entry.mint === mint && entry.intentId !== ignorePendingIntentId
+    )) return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
     if (this.markToMarketLossUsd() >= CONFIG.maxDailyLossUsd) {
       return { ok: false, reason: "DAILY_LOSS_LIMIT" };
     }
-    if (Object.keys(this.state.openPositions).length >= CONFIG.maxOpenPositions) {
+    const pending = (this.state.pendingEntries || []).filter(entry => entry.intentId !== ignorePendingIntentId);
+    if (Object.keys(this.state.openPositions).length + pending.length >= CONFIG.maxOpenPositions) {
       return { ok: false, reason: "MAX_OPEN_POSITIONS" };
     }
     if (!Number.isFinite(costUsd) || Math.abs(costUsd - CONFIG.tradeSizeUsd) > 0.01) {
       return { ok: false, reason: "TRADE_SIZE_MUST_BE_20_USD" };
     }
-    const exposure = Object.values(this.state.openPositions)
-      .reduce((sum, p) => sum + p.costUsd, 0);
+    const exposure = Object.values(this.state.openPositions).reduce((sum, p) => sum + p.costUsd, 0) +
+      pending.reduce((sum, entry) => sum + entry.costUsd, 0);
     if (exposure + costUsd > CONFIG.maxPositionExposureUsd) {
       return { ok: false, reason: "MAX_EXPOSURE" };
     }
     return { ok: true };
   }
 
-  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId }) {
+  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
-      const check = this.checkCanOpen({ mint, costUsd });
+      const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
+      if (intentId && (!pending || pending.mint !== mint || pending.costUsd !== costUsd)) {
+        throw new Error("PENDING_ENTRY_POSITION_MISMATCH");
+      }
+      const check = this.checkCanOpen({ mint, costUsd, ignorePendingIntentId: intentId });
       if (!check.ok) throw new Error(check.reason);
       if (!orderId || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
@@ -185,6 +270,7 @@ class RiskManager {
         tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
         openedAt: new Date().toISOString(), entryOrderId: orderId
       };
+      if (intentId) this.state.pendingEntries = this.state.pendingEntries.filter(entry => entry.intentId !== intentId);
       await this.save();
       return this.snapshot();
     });
