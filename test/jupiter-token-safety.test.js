@@ -184,10 +184,11 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
   await checker.checkMints([MINT_B]);
   await assert.rejects(checker.checkMint(MINT_B), /RUGCHECK_TOKEN_AUTHORITY_OR_MINT_STATE_UNSAFE/);
 
+  const { token_extensions, ...withoutExtensions } = base;
   const missingExtensions = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
-      : response({ ...base, token: { ...base.token, mintAuthority: null }, token_extensions: undefined })
+      : response({ ...withoutExtensions, token: { ...base.token, mintAuthority: null } })
   });
   await missingExtensions.checkMints([MINT_B]);
   await assert.rejects(missingExtensions.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_MISSING/);
