@@ -50,6 +50,17 @@ test("configuration matches persistent risk limits and keeps live execution off"
   assert.equal(CONFIG.autoSell, false);
 });
 
+test("mixed regime ranking applies a penalty but does not veto an otherwise eligible candidate", async () => {
+  const riskManager=fakeRiskManager();
+  const tokens=Array.from({length:24},(_,i)=>({address:"mint-"+i,symbol:"T"+i,eligible:true,score:80,
+    liquidity:i===0?50000:500000,volumeLiquidityRatio:i===0?10:2,buyRatio24h:.5,
+    priceChanges:{oneHour:-1,sixHours:1}}));
+  const result=await runScanner({riskManager,scanner:async()=>tokens});
+  const weak=result.approved.find(token=>token.address==="mint-0");
+  assert.ok(weak);
+  assert.equal(weak.regimeRankingPenalty,6);
+});
+
 test("scanner only approves eligible tokens that pass persistent risk checks", async () => {
   const riskManager = fakeRiskManager({ rejectMint: "mint-blocked" });
   const result = await runScanner({
@@ -455,7 +466,7 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
     }
   });
   let preflightCalled = false;
-  let executionInput = null;
+  let liveExecutorCalled = false;
   const result = await startBot({
     riskManager,
     scanner: async () => tokens,
@@ -463,16 +474,18 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
       preflightCalled = true;
       throw new Error("preflight must not run");
     },
-    liveCandidateExecutor: async input => {
-      executionInput = input;
+    liveCandidateExecutor: async () => {
+      liveExecutorCalled = true;
       return { mode: "BLOCKED", submitted: 0, results: [], noTransactionsSubmitted: true };
     }
   });
   assert.equal(preflightCalled, false);
+  assert.equal(liveExecutorCalled, false);
   assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
   assert.equal(result.preflight.warning, "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES");
-  assert.equal(executionInput.preflight.results.length, 0);
+  assert.equal(result.liveExecution.mode, "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD");
   assert.equal(result.liveExecution.submitted, 0);
+  assert.equal(result.liveExecution.noTransactionsSubmitted, true);
 });
 
 
@@ -968,6 +981,7 @@ test("run report builds a stage-by-stage candidate funnel without inventing miss
         rejectedByScanner: 80
       },
       marketDataCoverage: { complete: true },
+      scannerHealth: { durationMs: 100, discoveredTokens: 20, marketDataComplete: true },
       marketRegime: { status: "CONSTRUCTIVE", entryAllowed: true }
     },
     preflight: {
@@ -2476,4 +2490,35 @@ test("run report preserves validated numeric quote telemetry and structured entr
   assert.equal(report.preflight.results[0].estimatedUsdcBack, 19.4);
   assert.equal(report.preflight.results[0].roundTripLossPercent, 3);
   assert.deepEqual(report.preflight.results[0].entryTiming, entryTiming);
+});
+
+
+test("emergency shield blocks new preflight and live-entry attempts when discovery feeds degrade", async () => {
+  const riskManager = fakeRiskManager();
+  let preflightCalled = false;
+  let liveExecutorCalled = false;
+  const tokens = [];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: { complete: true, requestedTokens: 0, totalBatches: 0, completedBatches: 0 }
+  });
+  Object.defineProperty(tokens, "scannerHealth", {
+    value: { marketDataComplete: true, durationMs: 1000, discoveryFeedCount: 4, discoveryFeedFailures: 3 }
+  });
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    candidatePreflight: async () => {
+      preflightCalled = true;
+      return { mode: "QUOTE_ONLY_PREFLIGHT", checked: 0, results: [] };
+    },
+    liveCandidateExecutor: async () => {
+      liveExecutorCalled = true;
+      return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] };
+    }
+  });
+  assert.equal(preflightCalled, false);
+  assert.equal(liveExecutorCalled, false);
+  assert.equal(result.preflight.warning, "PREDATOR_EMERGENCY_SHIELD_BLOCKED");
+  assert.equal(result.emergencyShield.allowNewEntries, false);
+  assert.ok(result.emergencyShield.blockers.includes("DISCOVERY_FEEDS_DEGRADED"));
 });

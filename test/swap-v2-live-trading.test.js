@@ -44,13 +44,33 @@ function setup({ executeError } = {}) {
           outAmount: "200000000",
           transaction: "base64-swap-v2-transaction",
           requestId: "swap-request-1"
+        },
+        telemetry: {
+          requestType: "QUOTE",
+          attemptCount: 1,
+          durationMs: 24,
+          httpStatus: 200
         }
       };
     },
     async executeOrder(order, options) {
       calls.push({ method: "execute", requestId: order.response.requestId, options });
       if (executeError) throw executeError;
-      return { status: "Success", signature: "confirmed-signature", totalInputAmount: "20000000", totalOutputAmount: "200000000", solscanUrl: "https://solscan.io/tx/confirmed-signature" };
+      return {
+        status: "Success",
+        signature: "confirmed-signature",
+        requestId: "swap-request-1",
+        executionTelemetry: {
+          requestType: "EXECUTE",
+          attemptCount: 1,
+          durationMs: 180,
+          httpStatus: 200,
+          retryPolicy: "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION"
+        },
+        totalInputAmount: "20000000",
+        totalOutputAmount: "200000000",
+        solscanUrl: "https://solscan.io/tx/confirmed-signature"
+      };
     }
   };
   return { calls, state, riskManager, executor };
@@ -88,6 +108,14 @@ test("executes only the preflight-approved $20 Swap V2 buy and records the confi
   assert.equal(f.state.opened[0].costUsd, 20);
   assert.equal(f.state.opened[0].entryPrice, 0.1);
   assert.equal(f.state.opened[0].orderId, "confirmed-signature");
+  assert.deepEqual(result.results[0].quoteTelemetry, {
+    requestType: "QUOTE", attemptCount: 1, durationMs: 24, httpStatus: 200
+  });
+  assert.deepEqual(result.results[0].executionTelemetry, {
+    requestType: "EXECUTE", attemptCount: 1, durationMs: 180, httpStatus: 200,
+    retryPolicy: "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION"
+  });
+  assert.equal(result.results[0].requestId, "swap-request-1");
   assert.equal(f.state.released.length, 0);
 });
 
@@ -98,6 +126,13 @@ test("holds the pending reservation when the Swap V2 execution outcome is ambigu
   assert.equal(f.state.unknown.length, 1);
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.opened.length, 0);
+  assert.equal(result.results[0].phase, "EXECUTE_SUBMITTED");
+  assert.equal(result.results[0].executionAttempted, true);
+  assert.equal(result.results[0].retryPolicy,
+    "NO_AUTOMATIC_RETRY_AMBIGUOUS_SUBMISSION_REQUIRES_RECONCILIATION");
+  assert.deepEqual(result.results[0].quoteTelemetry, {
+    requestType: "QUOTE", attemptCount: 1, durationMs: 24, httpStatus: 200
+  });
 });
 
 test("does not sign or reserve funds when live trading is disabled", async () => {
@@ -139,6 +174,15 @@ test("reduces the requested USDC amount when Jupiter charges the input mint so t
   const input = BigInt(order.request.amount);
   const fee = (input * 50n + 9999n) / 10000n;
   assert.ok(input + fee <= 20000000n);
+});
+
+test("records confirmed execution slippage against the quoted output amount", async () => {
+  const f=setup();
+  f.executor.executeOrder=async()=>({status:"Success",signature:"slippage-check",totalInputAmount:"20000000",totalOutputAmount:"198000000",solscanUrl:"https://solscan.io/tx/slippage-check"});
+  const result=await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted,1);
+  assert.equal(result.results[0].quotedTokenAmount,"200000000");
+  assert.equal(result.results[0].executionSlippagePercent,1);
 });
 
 test("does not sign a live buy when the executable quote is over 2 percent worse", async () => {

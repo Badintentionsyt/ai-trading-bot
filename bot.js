@@ -13,8 +13,10 @@ const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidat
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
-const { analyzeMarketRegime } = require("./market-regime");
+const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
+const { buildConversionFunnel } = require("./trade-intelligence");
+const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
 const CONFIG = Object.freeze({
@@ -116,10 +118,16 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
   const marketRegime = analyzeMarketRegime(tokens);
-  const rankedTokens = brain.rankCandidates(tokens);
-  if (!Array.isArray(rankedTokens)) {
+  const rawRankedTokens = brain.rankCandidates(tokens);
+  if (!Array.isArray(rawRankedTokens)) {
     throw new Error("RANKED_TOKEN_COLLECTION_INVALID");
   }
+  const rankedTokens = rawRankedTokens.map(token => {
+    const regimeRankingPenalty = getRegimeRankingPenalty(token, marketRegime);
+    return { ...token, regimeRankingPenalty,
+      brainScore: Number((Number(token.brainScore || 0) - regimeRankingPenalty).toFixed(2)) };
+  }).sort((a, b) => b.brainScore - a.brainScore ||
+    Number(b.liquidity || 0) - Number(a.liquidity || 0));
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
@@ -268,6 +276,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     discoveryCoverage: tokens?.discoveryCoverage || null,
     discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
     memoryDiagnostics: tokens?.memoryDiagnostics || null,
+    scannerHealth: tokens?.scannerHealth || null,
     marketDataCoverage: tokens?.marketDataCoverage || null,
     nearMisses: tokens?.nearMisses || []
   };
@@ -326,6 +335,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   if ((nonNegativeInteger(state?.staleMarkCount) ?? 0) > 0) {
     blockers.push("STALE_POSITION_MARKS");
   }
+  if (Array.isArray(scan.emergencyShield?.blockers)) blockers.push(...scan.emergencyShield.blockers);
   if (pendingReconciliation?.entryGateBlocked === true ||
       (nonNegativeInteger(state?.pendingEntriesRequiringReconciliation) ?? 0) > 0 ||
       (nonNegativeInteger(pendingReconciliation?.unresolved) ?? 0) > 0) {
@@ -398,6 +408,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       marketRegime: scan.marketRegime || null,
       discoveryCoverage: scan.discoveryCoverage || null,
       discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
+      scannerHealth: isRecord(scan.scannerHealth) ? scan.scannerHealth : null,
+      emergencyShield: isRecord(scan.emergencyShield) ? scan.emergencyShield : null,
       candidateMemory: isRecord(scan.memoryDiagnostics) ? scan.memoryDiagnostics : null,
       marketAcceleration: (() => {
         const values = approvedCandidates.map(token => token?.marketAcceleration).filter(isRecord);
@@ -424,6 +436,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         }, {})
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
+    conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
       checked: nonNegativeInteger(preflight?.checked) ?? results.length,
@@ -458,6 +471,27 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    executionQuality: (() => {
+      const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED");
+      const slippage = confirmed.map(item => item?.executionSlippagePercent)
+        .filter(value => Number.isFinite(value));
+      const quoteMetrics = liveResults.map(item => item?.executionQuote).filter(isRecord);
+      const average = values => values.length
+        ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4)) : null;
+      const deterioration = quoteMetrics.map(item => item.deteriorationPercent)
+        .filter(value => Number.isFinite(value));
+      const impact = quoteMetrics.map(item => item.priceImpactPercent)
+        .filter(value => Number.isFinite(value));
+      return {
+        confirmedFills: confirmed.length,
+        measuredFillSlippageSamples: slippage.length,
+        averageFillSlippagePercent: average(slippage),
+        worstFillSlippagePercent: slippage.length ? Number(Math.max(...slippage).toFixed(4)) : null,
+        executionQuoteSamples: quoteMetrics.length,
+        averageQuoteDeteriorationPercent: average(deterioration),
+        averagePriceImpactPercent: average(impact)
+      };
+    })(),
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     pendingOrderReconciliation: pendingReconciliation || { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
     dataQuality: (() => {
@@ -678,6 +712,14 @@ async function startBot({
   console.log("================================\n");
 
   const scan = validateScanResult(await runScanner({ scanner, riskManager }));
+  const emergencyShield = evaluateEmergencyShield({
+    scannerHealth: scan.scannerHealth,
+    marketDataCoverage: scan.marketDataCoverage,
+    riskState: state,
+    pendingReconciliation
+  });
+  scan.emergencyShield = emergencyShield;
+  console.log("PREDATOR EMERGENCY SHIELD:", JSON.stringify(emergencyShield));
   const preflightNow = Date.now();
   // A partial market-data scan cannot prove that the top-ranked shortlist is
   // complete. Keep position exits running, but fail closed on new entries.
@@ -698,6 +740,15 @@ async function startBot({
         results: [],
         warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
       }
+    : !emergencyShield.allowNewEntries
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
+        blockers: emergencyShield.blockers
+      }
     : await candidatePreflight({
         candidates: scan.approved,
         riskManager,
@@ -715,6 +766,15 @@ async function startBot({
         results: [],
         noTransactionsSubmitted: true,
         reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : !emergencyShield.allowNewEntries
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
+        blockers: emergencyShield.blockers
       }
     : await liveCandidateExecutor({
     candidates: scan.approved,

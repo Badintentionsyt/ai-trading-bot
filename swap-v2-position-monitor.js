@@ -1,6 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
+const { evaluateTrailingExit } = require("./trade-intelligence");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -31,6 +32,8 @@ class SwapV2PositionMonitor {
     steadyCheckHours = 6,
     maxHoldHours = 12,
     steadyBandPercent = 2,
+    trailingStopActivationPercent = 12,
+    trailingStopDrawdownPercent = 8,
     forceExitAll = false
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
@@ -67,6 +70,13 @@ class SwapV2PositionMonitor {
     this.steadyCheckMs = steadyCheckHours * 60 * 60 * 1000;
     this.maxHoldMs = maxHoldHours * 60 * 60 * 1000;
     this.steadyBandPercent = steadyBandPercent;
+    if (!Number.isFinite(trailingStopActivationPercent) || trailingStopActivationPercent <= 0 ||
+        !Number.isFinite(trailingStopDrawdownPercent) || trailingStopDrawdownPercent <= 0 ||
+        trailingStopDrawdownPercent >= 100) {
+      throw new Error("TRAILING_EXIT_THRESHOLDS_INVALID");
+    }
+    this.trailingStopActivationPercent = trailingStopActivationPercent;
+    this.trailingStopDrawdownPercent = trailingStopDrawdownPercent;
     this.confirmation = confirmation;
   }
 
@@ -121,10 +131,22 @@ class SwapV2PositionMonitor {
       timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
     }
 
+    const priorHighWaterValueUsd = Number.isFinite(position.highWaterValueUsd) &&
+      position.highWaterValueUsd >= position.costUsd ? position.highWaterValueUsd : position.costUsd;
+    const highWaterValueUsd = Math.max(priorHighWaterValueUsd, valueUsd);
+    const trailingExit = evaluateTrailingExit({
+      costUsd: position.costUsd,
+      currentValueUsd: valueUsd,
+      highWaterValueUsd,
+      activationPercent: this.trailingStopActivationPercent,
+      drawdownPercent: this.trailingStopDrawdownPercent
+    });
+
     let signal = "HOLD";
     if (this.forceExitAll) signal = "MANUAL_EXIT_ALL";
     else if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
     else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
+    else if (trailingExit.triggered) signal = "TRAILING_PROFIT_EXIT";
     else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
     else if (nowMs - referenceAtMs >= this.steadyCheckMs) {
       steadyDriftPercent = ((valueUsd - referenceValueUsd) / referenceValueUsd) * 100;
@@ -150,6 +172,7 @@ class SwapV2PositionMonitor {
         liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
+        trailingExit,
         signal,
         execution: "NOT_EXECUTED"
       };
@@ -199,6 +222,7 @@ class SwapV2PositionMonitor {
         mint: position.mint,
         symbol: position.symbol,
         signal,
+        trailingExit,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         execution: "SWAP_V2_SELL_CONFIRMED",

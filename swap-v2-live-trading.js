@@ -145,6 +145,8 @@ async function executeLiveSwapCandidates({
     let submissionStatePersisted = false;
     let executionSignature = null;
     let executionQuote = null;
+    let executionPhase = "RESERVATION";
+    let quoteTelemetry = null;
     try {
       const reservation = await riskManager.reservePendingEntry({
         mint: token.address,
@@ -158,30 +160,43 @@ async function executeLiveSwapCandidates({
         continue;
       }
 
+      executionPhase = "TOKEN_SAFETY_RECHECK";
       const safety = await mintSafetyChecker.checkMint(token.address, { refresh: true });
       if (!safety || safety.safeForPreflight !== true ||
           !Number.isInteger(safety.decimals) || safety.decimals < 0 || safety.decimals > 18) {
         throw new Error("TOKEN_SAFETY_RECHECK_FAILED");
       }
 
+      executionPhase = "QUOTE_REQUEST";
       const order = await getBudgetSafeBuyOrder(executor, {
         walletAddress,
         tokenMint: token.address
       });
+      quoteTelemetry = order.telemetry || null;
       executionQuote = evaluateExecutionQuote({ preflight: checked, order });
       if (!executionQuote.safe) throw new Error(executionQuote.reason);
 
       // Persist the ambiguous state before handing control to the network executor.
       // A process crash after submission can no longer leave a reusable RESERVED entry.
+      executionPhase = "PERSIST_SUBMISSION_INTENT";
       await riskManager.markPendingEntryUnknown(intentId, null);
       submissionStatePersisted = true;
       executionAttempted = true;
+      executionPhase = "EXECUTE_SUBMITTED";
       const executed = await executor.executeOrder(order, {
         keypair,
         confirmation: env.PREDATOR_X_LIVE_CONFIRMATION
       });
       executionSignature = executed.signature || null;
+      executionPhase = "FILL_VALIDATION";
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
+      const quotedTokenAmount = /^\d+$/.test(String(order.response?.outAmount || "")) &&
+        BigInt(String(order.response.outAmount)) > 0n ? String(order.response.outAmount) : null;
+      const actualOutputRaw = BigInt(tokenAmount);
+      const quotedOutputRaw = quotedTokenAmount === null ? null : BigInt(quotedTokenAmount);
+      const executionSlippagePercent = quotedOutputRaw !== null
+        ? Number(((quotedOutputRaw - actualOutputRaw) * 10_000n) / quotedOutputRaw) / 100
+        : null;
       const actualInputRaw = amountString(executed.totalInputAmount, "SWAP_V2_BUY_INPUT");
       const actualCostUsd = Number(BigInt(actualInputRaw)) / 1_000_000;
       if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 ||
@@ -194,6 +209,7 @@ async function executeLiveSwapCandidates({
         throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
       }
 
+      executionPhase = "RECORD_CONFIRMED_FILL";
       await riskManager.recordOpen({
         mint: token.address,
         symbol: token.symbol || "UNKNOWN",
@@ -213,6 +229,12 @@ async function executeLiveSwapCandidates({
         status: "SWAP_V2_BUY_CONFIRMED",
         signature: executed.signature,
         tokenAmount,
+        quotedTokenAmount,
+        executionSlippagePercent: Number.isFinite(executionSlippagePercent)
+          ? Number(executionSlippagePercent.toFixed(4)) : null,
+        quoteTelemetry,
+        executionTelemetry: executed.executionTelemetry || null,
+        requestId: executed.requestId || order.response.requestId,
         costUsd: actualCostUsd,
         executionQuote,
         solscanUrl: executed.solscanUrl
@@ -258,6 +280,10 @@ async function executeLiveSwapCandidates({
         status: definitiveFailure
           ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
           : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
+        phase: executionPhase,
+        quoteTelemetry,
+        executionAttempted,
+        retryPolicy: executionAttempted ? "NO_AUTOMATIC_RETRY_AMBIGUOUS_SUBMISSION_REQUIRES_RECONCILIATION" : "NOT_RETRIED",
         reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300),
         ...(reservationCleanupError ? { reservationCleanupError } : {})
       });

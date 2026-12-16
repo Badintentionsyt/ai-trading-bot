@@ -64,6 +64,8 @@ test("rug-risk output preserves LP, creator, owner and insider screening metrics
   assert.equal(result.creatorPercentage, 8);
   assert.equal(result.insiderPercentage, 14);
   assert.equal(result.warning, "ELEVATED_CREATOR_OWNER_OR_INSIDER_CONCENTRATION");
+  assert.equal(result.walletIntelligence.status, "DISTRIBUTION_WITHIN_CONFIGURED_RANGE");
+  assert.equal(result.walletIntelligence.observedMetrics, 5);
 });
 
 test("execution quote rejects excessive or malformed price impact", () => {

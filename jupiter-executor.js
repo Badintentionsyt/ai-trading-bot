@@ -104,6 +104,7 @@ class JupiterExecutor {
   }
 
   async fetchJsonWithTimeout(url, options = {}) {
+    const startedAt = Date.now();
     const controller = new AbortController();
     let timeout;
     const timedOut = new Promise((resolve, reject) => {
@@ -123,7 +124,7 @@ class JupiterExecutor {
         if (typeof response.json !== "function") {
           throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
         }
-        return { response, payload: await response.json() };
+        return { response, payload: await response.json(), durationMs: Math.max(0, Date.now() - startedAt) };
       }
       let payload = "";
       if (typeof response.text === "function") {
@@ -133,7 +134,7 @@ class JupiterExecutor {
           payload = "";
         }
       }
-      return { response, payload };
+      return { response, payload, durationMs: Math.max(0, Date.now() - startedAt) };
     })();
     try {
       return await Promise.race([request, timedOut]);
@@ -166,10 +167,11 @@ class JupiterExecutor {
     });
     if (wallet) params.set("taker", wallet);
 
-    const { response, payload: order } = await this.fetchJsonWithTimeout(
+    const quoteRequest = await this.fetchJsonWithTimeout(
       this.baseUrl + "/order?" + params.toString(),
       { method: "GET", headers: this.headers() }
     );
+    const { response, payload: order } = quoteRequest;
 
     if (!response.ok) {
       const detail = typeof order === "string" ? order : "";
@@ -210,7 +212,13 @@ class JupiterExecutor {
         amount: rawAmount,
         taker: wallet
       }),
-      response: Object.freeze(order)
+      response: Object.freeze(order),
+      telemetry: Object.freeze({
+        requestType: "QUOTE",
+        attemptCount: 1,
+        durationMs: quoteRequest.durationMs,
+        httpStatus: response.status ?? null
+      })
     });
   }
 
@@ -268,7 +276,7 @@ class JupiterExecutor {
     transaction.sign([keypair]);
 
     const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
-    const { response, payload: result } = await this.fetchJsonWithTimeout(this.baseUrl + "/execute", {
+    const executionRequest = await this.fetchJsonWithTimeout(this.baseUrl + "/execute", {
       method: "POST",
       headers: this.headers(true),
       body: JSON.stringify({
@@ -280,6 +288,7 @@ class JupiterExecutor {
       })
     });
 
+    const { response, payload: result } = executionRequest;
     if (!response.ok) {
       const detail = typeof result === "string" ? result : "";
       throw new Error("Jupiter /execute failed (" + response.status + "): " + detail.slice(0, 300));
@@ -304,6 +313,14 @@ class JupiterExecutor {
     return {
       status: "Success",
       signature,
+      requestId: order.requestId,
+      executionTelemetry: Object.freeze({
+        requestType: "EXECUTE",
+        attemptCount: 1,
+        durationMs: executionRequest.durationMs,
+        httpStatus: response.status ?? null,
+        retryPolicy: "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION"
+      }),
       totalInputAmount,
       inputAmountResult: result.inputAmountResult || null,
       outputAmountResult: result.outputAmountResult || null,
