@@ -137,12 +137,12 @@ class MintSafetyChecker {
       return {
         address: item.address,
         rawAmount: String(item.amount),
-        supplyPercent: Number((Number(item.amount) / Number(supply.amount)) * 100)
+         supplyPercent: Number(((BigInt(item.amount) * 1000000n) / rawSupply)) / 10000
       };
     });
     const topTenRaw = topAccounts.reduce((sum, item) => sum + BigInt(item.rawAmount), 0n);
     if (topTenRaw > rawSupply) throw new Error("TOKEN_ACCOUNT_TOTAL_EXCEEDS_SUPPLY");
-    const topTenConcentrationPct = Number((Number(topTenRaw) / Number(rawSupply)) * 100);
+    const topTenConcentrationPct = Number((topTenRaw * 1000000n) / rawSupply) / 10000;
 
     return Object.freeze({
       ...mintInfo,
