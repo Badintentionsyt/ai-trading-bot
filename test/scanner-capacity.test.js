@@ -566,3 +566,88 @@ test("discovery feed diagnostics distinguish healthy, failed and skipped sources
   assert.equal(failed.diagnostic.error, "HTTP 503");
   assert.equal(skipped.diagnostic.status, "SKIPPED_NO_API_KEY");
 });
+
+
+test("full scanner integrates discovery, market data, pair selection, eligibility and coverage", async () => {
+  const { scanTokens } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
+  const oldEnv = process.env.WATCHLIST_TOKENS;
+  const saved = {
+    useLatestProfiles: SETTINGS.useLatestProfiles,
+    useLatestBoosts: SETTINGS.useLatestBoosts,
+    useTopBoosts: SETTINGS.useTopBoosts,
+    useCommunityTakeovers: SETTINGS.useCommunityTakeovers,
+    useRecentProfileUpdates: SETTINGS.useRecentProfileUpdates,
+    useLatestAds: SETTINGS.useLatestAds,
+    useJupiterTokenDiscovery: SETTINGS.useJupiterTokenDiscovery,
+    searchDiscoveryQueries: SETTINGS.searchDiscoveryQueries,
+    maxTrendingMetasToFetch: SETTINGS.maxTrendingMetasToFetch,
+    retryAttempts: SETTINGS.retryAttempts
+  };
+  const mint = "So11111111111111111111111111111111111111112";
+  const pair = {
+    chainId: "solana",
+    pairAddress: "pair-full-scan",
+    dexId: "raydium",
+    baseToken: { address: mint, name: "Test Token", symbol: "TEST" },
+    quoteToken: { address: SETTINGS.preferredQuoteTokens[0], symbol: "SOL" },
+    priceUsd: "0.01",
+    liquidity: { usd: 150000 },
+    volume: { h24: 12000000, h1: 600000, h6: 3000000, m5: 50000 },
+    txns: {
+      h24: { buys: 400, sells: 100 },
+      h1: { buys: 40, sells: 10 },
+      h6: { buys: 200, sells: 50 },
+      m5: { buys: 10, sells: 2 }
+    },
+    priceChange: { m5: 1, h1: 5, h6: 10, h24: 20 },
+    pairCreatedAt: Date.now() - 60 * 60 * 1000,
+    fdv: 1000000,
+    marketCap: 900000,
+    url: "https://example.invalid/pair"
+  };
+  try {
+    SETTINGS.useLatestProfiles = true;
+    SETTINGS.useLatestBoosts = false;
+    SETTINGS.useTopBoosts = false;
+    SETTINGS.useCommunityTakeovers = false;
+    SETTINGS.useRecentProfileUpdates = false;
+    SETTINGS.useLatestAds = false;
+    SETTINGS.useJupiterTokenDiscovery = false;
+    SETTINGS.searchDiscoveryQueries = ["test-token"];
+    SETTINGS.maxTrendingMetasToFetch = 1;
+    SETTINGS.retryAttempts = 1;
+    delete process.env.WATCHLIST_TOKENS;
+    global.setTimeout = (callback, ms) => oldSetTimeout(callback, 0);
+    global.fetch = async url => {
+      let payload = [];
+      if (url.includes("/token-profiles/latest/v1")) {
+        payload = [{ chainId: "solana", tokenAddress: mint }];
+      } else if (url.includes("/latest/dex/search")) {
+        payload = { pairs: [pair] };
+      } else if (url.includes("/metas/trending/v1")) {
+        payload = [];
+      } else if (url.includes("/tokens/v1/solana/")) {
+        payload = [pair];
+      }
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => payload };
+    };
+    const result = await scanTokens();
+    assert.equal(result.length, 1);
+    assert.equal(result[0].address, mint);
+    assert.equal(result[0].eligible, true);
+    assert.equal(result[0].volumeTier, "PREMIUM");
+    assert.ok(result[0].score >= 0 && result[0].score <= 100);
+    assert.ok(result.discoveryCoverage.uniqueBeforeCap >= 1);
+    assert.ok(result.discoveryDiagnostics.some(item => item.source === "LATEST_PROFILES" && item.status === "OK"));
+    assert.equal(result.marketDataCoverage.complete, true);
+    assert.deepEqual(result.nearMisses, []);
+  } finally {
+    global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    if (oldEnv === undefined) delete process.env.WATCHLIST_TOKENS;
+    else process.env.WATCHLIST_TOKENS = oldEnv;
+    Object.assign(SETTINGS, saved);
+  }
+});
