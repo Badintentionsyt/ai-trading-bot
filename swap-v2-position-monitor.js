@@ -105,7 +105,8 @@ class SwapV2PositionMonitor {
 
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
     const openedAtMs = Date.parse(position.openedAt);
-    if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs)) {
+    if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs) ||
+        openedAtMs > nowMs + 60_000) {
       throw new Error("POSITION_TIME_METADATA_INVALID");
     }
     const heldMs = Math.max(0, nowMs - openedAtMs);
