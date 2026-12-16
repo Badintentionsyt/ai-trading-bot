@@ -106,11 +106,22 @@ async function executeLiveSwapCandidates({
     throw new Error("MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5");
   }
 
-  const candidateByMint = new Map(candidates.map(token => [token.address, token]));
-  const eligible = preflight.results.filter(result =>
-    result && result.mode === "QUOTE_ONLY" && candidateByMint.has(result.mint) &&
-    Number.isFinite(result.roundTripLossPercent) && result.roundTripLossPercent <= 5
-  ).slice(0, maxOrdersPerRun);
+  // Only a currently scanner-eligible candidate may reach signing. Bind each
+  // preflight result to one unique mint to prevent duplicate execution attempts.
+  const candidateByMint = new Map(candidates
+    .filter(token => token && token.eligible === true &&
+      typeof token.address === "string" && token.address.trim())
+    .map(token => [token.address, token]));
+  const seenPreflightMints = new Set();
+  const eligible = preflight.results.filter(result => {
+    if (!result || result.mode !== "QUOTE_ONLY" ||
+        typeof result.mint !== "string" || !candidateByMint.has(result.mint) ||
+        seenPreflightMints.has(result.mint) ||
+        !Number.isFinite(result.roundTripLossPercent) ||
+        result.roundTripLossPercent > 5) return false;
+    seenPreflightMints.add(result.mint);
+    return true;
+  }).slice(0, maxOrdersPerRun);
   if (!eligible.length) {
     return {
       mode: "JUPITER_SWAP_V2_AUTOMATION",
@@ -171,7 +182,7 @@ async function executeLiveSwapCandidates({
         throw new Error("SWAP_V2_ACTUAL_INPUT_EXCEEDED_20_USD_OR_UNVERIFIED");
       }
       const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
-      const entryPrice = MAX_TRADE_USD / tokenUnits;
+      const entryPrice = actualCostUsd / tokenUnits;
       if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
         throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
       }
