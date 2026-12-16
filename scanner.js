@@ -358,7 +358,10 @@ async function fetchDiscoveryFeed(name, enabled, url) {
       `Discovery feed ${name} failed:`,
       error.message
     );
-    return tagDiscoveryFeed([], name, "FAILED", error.message);
+    const message = error && typeof error === "object" && typeof error.message === "string"
+      ? error.message
+      : String(error);
+    return tagDiscoveryFeed([], name, "FAILED", message);
   }
 }
 
