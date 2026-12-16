@@ -1115,3 +1115,65 @@ test("startup releases a pre-submission reservation before continuing the normal
   assert.equal(result.report.pendingOrderReconciliation.resolved, 1);
   assert.equal(result.report.pendingOrderReconciliation.entryGateBlocked, false);
 });
+
+
+test("run report classifies reconciliation, invalid ledger samples, and sell-side outcomes", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: 0,
+        eligibleBeforePortfolioRisk: 0,
+        rejectedByScanner: 0
+      },
+      marketDataCoverage: { complete: true },
+      marketRegime: { status: "CONSTRUCTIVE", entryAllowed: true }
+    },
+    preflight: { checked: 0, skipped: 0, results: [] },
+    liveExecution: {
+      results: [
+        { status: "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" }
+      ]
+    },
+    positionMonitoring: {
+      checked: 0,
+      results: [
+        { execution: "SELL_CONFIRMED_FAILED" },
+        { execution: "SELL_OUTCOME_UNKNOWN_HOLD" }
+      ]
+    },
+    state: {
+      tradingHalted: false,
+      staleMarkCount: 0,
+      pendingEntriesRequiringReconciliation: 0,
+      stalePendingEntryCount: 0,
+      recentClosedTrades: [
+        { realizedPnlUsd: "not-a-number" },
+        { realizedPnlUsd: 0 },
+        { realizedPnlUsd: 2 }
+      ]
+    },
+    pendingReconciliation: {
+      checked: 1,
+      resolved: 0,
+      unresolved: 1,
+      entryGateBlocked: true,
+      results: []
+    }
+  });
+
+  assert.deepEqual(report.readiness.blockers, ["PENDING_ORDER_RECONCILIATION"]);
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.equal(report.performance.recentClosedTradeSampleSize, 3);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
+  assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 2);
+  assert.equal(report.pipelineFunnel.liveBuyFailed, 1);
+  assert.equal(report.pipelineFunnel.liveBuyAmbiguous, 1);
+  assert.equal(report.safety.failedTransactions, 2);
+  assert.equal(report.safety.ambiguousTransactions, 2);
+  assert.equal(report.safety.transactionsSubmitted, true);
+});
