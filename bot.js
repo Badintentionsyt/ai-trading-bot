@@ -142,7 +142,15 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     scan: {
       approved: scan.approved.length,
       rejected: scan.rejected.length,
-      scanned: scan.approved.length + scan.rejected.length
+      scanned: scan.approved.length + scan.rejected.length,
+      rejectionReasonCounts: Object.entries(
+        scan.rejected.reduce((counts, item) => {
+          const reasons = String(item.reason || "UNKNOWN_REJECTION")
+            .split(",").map(reason => reason.trim()).filter(Boolean);
+          for (const reason of reasons) counts[reason] = (counts[reason] || 0) + 1;
+          return counts;
+        }, {})
+      ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
