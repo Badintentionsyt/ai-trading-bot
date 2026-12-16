@@ -113,7 +113,7 @@ function migrateState(state) {
   const oldWeights = state.weights && typeof state.weights === "object" ? state.weights : {};
   const weights = Object.fromEntries(FEATURE_KEYS.map(key => [
     key,
-    LEGACY_FEATURE_KEYS.includes(key) && Number.isFinite(oldWeights[key]) ? oldWeights[key] : 0
+    LEGACY_FEATURE_KEYS.includes(key) && Number.isFinite(oldWeights[key]) ? clamp(oldWeights[key], -MAX_WEIGHT, MAX_WEIGHT) : 0
   ]));
   return {
     version: STATE_VERSION,
