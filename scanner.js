@@ -83,7 +83,7 @@ const SETTINGS = {
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
   maxTokensToCheck: 2_000,
-  maxCandidatesToReturn: 50,
+  maxCandidatesToReturn: 100,
   batchSize: 30,
   // Bounded per-token fallback recovers pools omitted by the 30-mint batch endpoint.
   // The 80-request cap stays below DexScreener's 300 RPM tier alongside batch calls.
