@@ -176,10 +176,11 @@ class JupiterTokenSafetyChecker {
   }
 
   analyzeHolderRisk(report) {
-    if (!Array.isArray(report.topHolders) || report.topHolders.length === 0) {
-      throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING");
+    if (!Array.isArray(report.topHolders) || report.topHolders.length === 0 ||
+        report.topHolders.length > 10_000) {
+      throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING_OR_OVERSIZED");
     }
-    const holders = report.topHolders.slice(0, 20);
+    const holders = report.topHolders;
     if (holders.some(holder => !Number.isFinite(holder?.pct) ||
         holder.pct < 0 || holder.pct > 100 ||
         !(typeof holder.owner === "string" && holder.owner.trim()) &&
