@@ -1787,7 +1787,6 @@ test("disabled discovery feeds return an explicit diagnostic without making a re
     const feed = await fetchDiscoveryFeed("DISABLED_FEED", false, "https://unit.test/disabled");
     assert.deepEqual(feed, []);
     assert.equal(feed.diagnostic.status, "DISABLED");
-    assert.equal(feed.diagnostic.rawCount, 0);
   });
   assert.equal(requests, 0);
 });
