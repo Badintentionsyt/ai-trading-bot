@@ -105,3 +105,185 @@ test("ranking never promotes ineligible candidates or changes scanner gates", ()
   assert.equal(SETTINGS.minTransactions24h, 50);
   assert.equal(SETTINGS.maxCandidatesToReturn, 50);
 });
+
+test("quality-first pair choice prefers deeper balanced liquidity over raw volume", () => {
+  const { selectBestPair } = require("../scanner");
+  const deepBalanced = {
+    chainId: "solana", pairAddress: "11111111111111111111111111111111", baseToken: { address: "So11111111111111111111111111111111111111112" },
+    priceUsd: "1", quoteToken: { address: SETTINGS.preferredQuoteTokens[0] },
+    liquidity: { usd: 300_000 }, volume: { h24: 20_000_000 },
+    txns: {
+      h24: { buys: 1240, sells: 760 },
+      h1: { buys: 90, sells: 45 },
+      h6: { buys: 450, sells: 250 }
+    }
+  };
+  const shallowHighVolume = {
+    chainId: "solana", pairAddress: "SysvarRent111111111111111111111111111111111", baseToken: { address: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
+    priceUsd: "1", quoteToken: { address: "unknown" },
+    liquidity: { usd: 15_000 }, volume: { h24: 90_000_000 },
+    txns: {
+      h24: { buys: 150, sells: 150 },
+      h1: { buys: 8, sells: 12 },
+      h6: { buys: 40, sells: 60 }
+    }
+  };
+  assert.equal(selectBestPair([shallowHighVolume, deepBalanced]), deepBalanced);
+});
+
+test("new selection model penalizes chase entries, downside and inconsistent buying", () => {
+  const healthy = candidate();
+  const risky = candidate({
+    volumeLiquidityRatio: 30,
+    buyRatio24h: 0.46,
+    priceChanges: { fiveMinutes: 18, oneHour: -14, sixHours: -25 },
+    activity: {
+      oneHour: { buyRatio: 0.40, transactions: 100 },
+      sixHours: { buyRatio: 0.42, transactions: 400 }
+    }
+  });
+  const healthyBreakdown = getSelectionBreakdown(healthy);
+  const riskyBreakdown = getSelectionBreakdown(risky);
+  assert.ok(healthyBreakdown.total > riskyBreakdown.total);
+  assert.ok(riskyBreakdown.downsidePenalty > 0);
+  assert.ok(riskyBreakdown.chasePenalty > 0);
+  assert.ok(riskyBreakdown.sellPressurePenalty > 0);
+});
+
+test("selection ranking recalculates quality but never admits an ineligible token", () => {
+  const { rankEligibleCandidates } = require("../scanner");
+  const valid = candidate({ address: "valid" });
+  const rejected = candidate({ address: "rejected", eligible: false, score: 100 });
+  const ranked = rankEligibleCandidates([rejected, valid], 5);
+  assert.deepEqual(ranked.map(token => token.address), ["valid"]);
+  assert.ok(ranked[0].selectionBreakdown.total >= 0);
+});
+
+
+test("candidate scores stay finite and bounded across extreme market values", () => {
+  const extremes = [
+    candidate({
+      liquidity: Number.MAX_VALUE,
+      volume24h: Number.MAX_VALUE,
+      transactions24h: Number.MAX_VALUE,
+      buyRatio24h: 1,
+      volumeLiquidityRatio: Number.MAX_VALUE,
+      pairQuality: Number.MAX_VALUE,
+      priceChanges: { fiveMinutes: Number.MAX_VALUE, oneHour: Number.MAX_VALUE, sixHours: Number.MAX_VALUE },
+      activity: {
+        oneHour: { buyRatio: 1, transactions: Number.MAX_VALUE },
+        sixHours: { buyRatio: 1, transactions: Number.MAX_VALUE }
+      }
+    }),
+    candidate({
+      liquidity: 0, volume24h: 0, transactions24h: 0,
+      buyRatio24h: 0, volumeLiquidityRatio: 0, pairQuality: 0,
+      priceChanges: { fiveMinutes: -Number.MAX_VALUE, oneHour: -Number.MAX_VALUE, sixHours: -Number.MAX_VALUE },
+      activity: {
+        oneHour: { buyRatio: 0, transactions: 0 },
+        sixHours: { buyRatio: 0, transactions: 0 }
+      }
+    })
+  ];
+  for (const token of extremes) {
+    const score = calculateScore(token);
+    assert.ok(Number.isFinite(score));
+    assert.ok(score >= 0 && score <= 100);
+  }
+});
+
+test("candidate ranking is deterministic on exact score and liquidity ties", () => {
+  const a = candidate({ address: "mint-b" });
+  const b = candidate({ address: "mint-a" });
+  const first = rankEligibleCandidates([a, b], 2).map(token => token.address);
+  const second = rankEligibleCandidates([b, a], 2).map(token => token.address);
+  assert.deepEqual(first, ["mint-a", "mint-b"]);
+  assert.deepEqual(second, ["mint-a", "mint-b"]);
+});
+
+test("candidate ranking rejects malformed collection and limit inputs", () => {
+  assert.throws(() => rankEligibleCandidates(null), /CANDIDATE_RANKING_INPUT_INVALID/);
+  assert.throws(() => rankEligibleCandidates([candidate()], 0), /CANDIDATE_RANKING_INPUT_INVALID/);
+});
+
+
+test("Jupiter organic score breaks otherwise equal candidate scores without changing eligibility", () => {
+  const organic = candidate({
+    address: "mint-organic",
+    jupiterOrganicScore: 92
+  });
+  const unknown = candidate({
+    address: "mint-unknown",
+    jupiterOrganicScore: null
+  });
+  const ranked = rankEligibleCandidates([unknown, organic], 2);
+  assert.deepEqual(ranked.map(token => token.address), ["mint-organic", "mint-unknown"]);
+  assert.equal(ranked.every(token => token.eligible === true), true);
+  assert.equal(ranked[0].score, ranked[1].score);
+});
+
+
+test("selection score covers turnover bands, inferred turnover, and opposing trend conflicts", () => {
+  const { scoreCandidate } = require("../trade-selection");
+  const cases = [
+    { liquidity: 100_000, volume24h: 30_000, volumeLiquidityRatio: 0, expected: 5 },
+    { liquidity: 100_000, volume24h: 1_000_000, volumeLiquidityRatio: 10, expected: 5 },
+    { liquidity: 100_000, volume24h: 1_500_000, volumeLiquidityRatio: 15, expected: 2 },
+    { liquidity: 100_000, volume24h: 2_500_000, volumeLiquidityRatio: 25, expected: 0 }
+  ];
+  for (const item of cases) {
+    const breakdown = scoreCandidate(candidate({
+      liquidity: item.liquidity,
+      volume24h: item.volume24h,
+      volumeLiquidityRatio: item.volumeLiquidityRatio
+    }));
+    assert.equal(breakdown.turnoverQuality, item.expected);
+  }
+  const inferred = scoreCandidate(candidate({
+    liquidity: 100_000, volume24h: 100_000, volumeLiquidityRatio: 0
+  }));
+  assert.equal(inferred.turnoverQuality, 8);
+  const oppositeConflict = scoreCandidate(candidate({
+    priceChanges: { fiveMinutes: -7, oneHour: 20, sixHours: 1 }
+  }));
+  assert.equal(oppositeConflict.trendConflictPenalty, 3);
+});
+
+test("pair-selection scoring handles absent activity, weak pressure, quote preference and turnover bands", () => {
+  const { scorePairForSelection } = require("../trade-selection");
+  const preferred = SETTINGS.preferredQuoteTokens[0];
+  const base = {
+    liquidity: { usd: 100_000 },
+    volume: { h24: 1_000_000 },
+    quoteToken: { address: preferred },
+    txns: {
+      h24: { buys: 10, sells: 30 },
+      h1: { buys: 0, sells: 0 },
+      h6: { buys: 0, sells: 0 }
+    }
+  };
+  const preferredScore = scorePairForSelection(base, [preferred]);
+  const unpreferredScore = scorePairForSelection({
+    ...base, quoteToken: { address: "unpreferred" }
+  }, [preferred]);
+  assert.equal(preferredScore - unpreferredScore, 4);
+
+  const noActivity = scorePairForSelection({
+    liquidity: { usd: 0 }, volume: { h24: 0 }, txns: {}
+  });
+  assert.equal(Number.isFinite(noActivity), true);
+
+  const extremeTurnover = scorePairForSelection({
+    ...base,
+    liquidity: { usd: 10_000 },
+    volume: { h24: 300_000 },
+    txns: { h24: { buys: 10, sells: 30 } }
+  });
+  const moderateTurnover = scorePairForSelection({
+    ...base,
+    liquidity: { usd: 10_000 },
+    volume: { h24: 200_000 },
+    txns: { h24: { buys: 10, sells: 30 } }
+  });
+  assert.ok(extremeTurnover < moderateTurnover);
+});

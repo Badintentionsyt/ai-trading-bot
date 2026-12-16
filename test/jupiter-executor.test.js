@@ -2,7 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { JupiterExecutor, validateAmount, validateMint } = require("../jupiter-executor");
+const { JupiterExecutor, validateAmount, validateMint, validateSignature, createKeypairFromEnvironment, LIVE_CONFIRMATION } = require("../jupiter-executor");
+const { Keypair, TransactionMessage, VersionedTransaction } = require("@solana/web3.js");
+const bs58 = require("bs58");
 
 const SOL = "So11111111111111111111111111111111111111112";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -203,4 +205,826 @@ test("quote-only Jupiter results cannot be executed", async () => {
     ),
     /Quote-only orders cannot be executed/
   );
+});
+
+
+test("refuses a forged or internally inconsistent order envelope before transaction signing", async () => {
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("Network must not be called"); }
+  });
+  await assert.rejects(
+    executor.executeOrder({
+      request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: WALLET },
+      response: {
+        inputMint: USDC,
+        outputMint: SOL,
+        inAmount: "20000000",
+        outAmount: "123456",
+        transaction: "AAAA",
+        requestId: "forged-request"
+      }
+    }, {
+      keypair: { publicKey: { toBase58: () => WALLET } },
+      confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+    }),
+    /JUPITER_ORDER_ENVELOPE_MISMATCH/
+  );
+  assert.equal(called, false);
+});
+
+test("rejects malformed base64 transaction data before deserialization", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("Network must not be called"); }
+  });
+  await assert.rejects(
+    executor.executeOrder({
+      request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: WALLET },
+      response: {
+        inputMint: SOL,
+        outputMint: USDC,
+        inAmount: "20000000",
+        outAmount: "123456",
+        transaction: "not base64!",
+        requestId: "malformed-request"
+      }
+    }, {
+      keypair: { publicKey: { toBase58: () => WALLET } },
+      confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+    }),
+    /JUPITER_TRANSACTION_BASE64_INVALID/
+  );
+});
+
+
+function makeOrderTransaction(feePayer) {
+  const transaction = new VersionedTransaction(new TransactionMessage({
+    payerKey: feePayer.publicKey,
+    recentBlockhash: feePayer.publicKey.toBase58(),
+    instructions: []
+  }).compileToV0Message());
+  return Buffer.from(transaction.serialize()).toString("base64");
+}
+
+test("signs and executes a structurally valid order whose transaction fee payer matches the wallet", async () => {
+  const keypair = Keypair.generate();
+  const transaction = makeOrderTransaction(keypair);
+  let submittedBody = null;
+  const signature = bs58.encode(Buffer.alloc(64, 7));
+  const executor = new JupiterExecutor({
+    fetchImpl: async (url, options) => {
+      assert.match(url, /\/execute$/);
+      submittedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "Success",
+          code: 0,
+          signature,
+          totalInputAmount: "20000000",
+          totalOutputAmount: "123456"
+        })
+      };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "20000000",
+      outAmount: "123456",
+      transaction,
+      requestId: "valid-order-1"
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION });
+
+  assert.equal(result.status, "Success");
+  assert.equal(result.signature, signature);
+  assert.equal(submittedBody.requestId, "valid-order-1");
+  const signed = VersionedTransaction.deserialize(Buffer.from(submittedBody.signedTransaction, "base64"));
+  assert.ok(signed.signatures[0].some(byte => byte !== 0));
+});
+
+test("refuses a validly encoded transaction whose fee payer differs from the requested wallet", async () => {
+  const wallet = Keypair.generate();
+  const otherFeePayer = Keypair.generate();
+  const transaction = makeOrderTransaction(otherFeePayer);
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("Execution endpoint must not be called"); }
+  });
+  await assert.rejects(executor.executeOrder({
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "20000000",
+      taker: wallet.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "20000000",
+      outAmount: "123456",
+      transaction,
+      requestId: "wrong-fee-payer"
+    }
+  }, { keypair: wallet, confirmation: LIVE_CONFIRMATION }),
+  /JUPITER_TRANSACTION_FEE_PAYER_MISMATCH/);
+  assert.equal(called, false);
+});
+
+
+test("accepts only canonical 64-byte base58 Solana transaction signatures", () => {
+  const bs58 = require("bs58");
+  const signature = bs58.encode(Buffer.alloc(64, 7));
+  assert.equal(validateSignature(signature), signature);
+  for (const invalid of ["", "not-a-signature", bs58.encode(Buffer.alloc(63, 7))]) {
+    assert.throws(() => validateSignature(invalid), /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+  }
+});
+
+test("rejects missing, zero or malformed actual swap amounts", () => {
+  assert.throws(() => validateAmount(undefined), /positive integer/);
+  assert.throws(() => validateAmount("0"), /positive integer/);
+  assert.throws(() => validateAmount("12.5"), /positive integer/);
+});
+
+
+test("does not report execution success without a canonical signature and actual fill amounts", async () => {
+  const keypair = Keypair.generate();
+  const transaction = makeOrderTransaction(keypair);
+  const base = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction, requestId: "fill-validation"
+    }
+  };
+  const invalidSignatureExecutor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        status: "Success", code: 0, signature: "not-a-signature",
+        totalInputAmount: "20000000", totalOutputAmount: "123456"
+      })
+    })
+  });
+  await assert.rejects(invalidSignatureExecutor.executeOrder(base, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+
+  const missingAmountsExecutor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        status: "Success", code: 0,
+        signature: bs58.encode(Buffer.alloc(64, 8))
+      })
+    })
+  });
+  await assert.rejects(missingAmountsExecutor.executeOrder(base, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /positive integer/);
+});
+
+
+test("Jupiter order requests abort after the configured network timeout", async () => {
+  const executor = new JupiterExecutor({
+    timeoutMs: 5,
+    fetchImpl: async (url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("request aborted");
+        error.name = "AbortError";
+        reject(error);
+      }, { once: true });
+    })
+  });
+  await assert.rejects(executor.getOrder({
+    inputMint: SOL,
+    outputMint: USDC,
+    amount: "20000000"
+  }), error => error.name === "AbortError");
+  assert.throws(() => new JupiterExecutor({
+    timeoutMs: 0,
+    fetchImpl: async () => ({})
+  }), /JUPITER_HTTP_TIMEOUT_INVALID/);
+});
+
+
+test("Jupiter HTTP timeout remains active while the response body is being parsed", async () => {
+  const executor = new JupiterExecutor({
+    timeoutMs: 5,
+    fetchImpl: async (url, options) => ({
+      ok: true,
+      json: async () => new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("body aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      })
+    })
+  });
+  await assert.rejects(executor.getOrder({
+    inputMint: SOL,
+    outputMint: USDC,
+    amount: "20000000"
+  }), error => error.name === "AbortError");
+});
+
+
+test("loads only a 64-byte secret key matching the configured wallet", () => {
+  const keypair = Keypair.generate();
+  const env = {
+    BS58_PRIVATE_KEY: bs58.encode(keypair.secretKey),
+    EXPECTED_WALLET: keypair.publicKey.toBase58()
+  };
+  const loaded = createKeypairFromEnvironment(env);
+  assert.equal(loaded.publicKey.toBase58(), env.EXPECTED_WALLET);
+  assert.throws(() => createKeypairFromEnvironment({
+    ...env,
+    EXPECTED_WALLET: Keypair.generate().publicKey.toBase58()
+  }), /does not match EXPECTED_WALLET/);
+  assert.throws(() => createKeypairFromEnvironment({
+    BS58_PRIVATE_KEY: bs58.encode(Buffer.alloc(32, 1)),
+    EXPECTED_WALLET: env.EXPECTED_WALLET
+  }), /64-byte Solana secret key/);
+  assert.throws(() => createKeypairFromEnvironment({}), /BS58_PRIVATE_KEY/);
+});
+
+test("rejects executor construction without a fetch implementation", () => {
+  assert.throws(() => new JupiterExecutor({ fetchImpl: null }), /fetch implementation is required/);
+});
+
+
+test("covers non-success HTTP responses with throwing and absent text readers", async () => {
+  const throwingText = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false, status: 503,
+      text: async () => { throw new Error("body stream failed"); }
+    })
+  });
+  await assert.rejects(
+    throwingText.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /Jupiter \/order failed \(503\)/
+  );
+
+  const absentText = new JupiterExecutor({
+    fetchImpl: async () => ({ ok: false, status: 502 })
+  });
+  await assert.rejects(
+    absentText.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /Jupiter \/order failed \(502\)/
+  );
+});
+
+test("rejects provider errorCode and errorMessage variants before accepting an order", async () => {
+  for (const payload of [
+    { errorCode: "ROUTE_NOT_FOUND" },
+    { errorMessage: "No route available" }
+  ]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => payload })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+      /Jupiter order rejected/
+    );
+  }
+});
+
+test("rejects taker orders without transactions and quote-only responses containing transactions", async () => {
+  const missingTransaction = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        requestId: "missing-transaction", inputMint: SOL, outputMint: USDC,
+        inAmount: "1", outAmount: "2", transaction: null
+      })
+    })
+  });
+  await assert.rejects(
+    missingTransaction.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET }),
+    /without a signable transaction/
+  );
+
+  const unexpectedTransaction = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        requestId: "unexpected-transaction", inputMint: SOL, outputMint: USDC,
+        inAmount: "1", outAmount: "2", transaction: "unexpected"
+      })
+    })
+  });
+  await assert.rejects(
+    unexpectedTransaction.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /unexpectedly included a transaction/
+  );
+});
+
+test("rejects malformed and zero Jupiter output amounts", async () => {
+  for (const outAmount of ["not-an-integer", "0", "-1"]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          requestId: "bad-output-" + outAmount, inputMint: SOL, outputMint: USDC,
+          inAmount: "1", outAmount, transaction: null
+        })
+      })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+      /invalid output amount/
+    );
+  }
+});
+
+test("rejects incomplete execution envelopes and signing-wallet mismatches before network access", async () => {
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("network must not be called"); }
+  });
+  const opts = { confirmation: LIVE_CONFIRMATION, keypair: { publicKey: { toBase58: () => WALLET } } };
+  await assert.rejects(executor.executeOrder(null, opts), /valid order returned by getOrder/);
+  await assert.rejects(executor.executeOrder({ request: "not-an-object", response: {} }, opts), /JUPITER_ORDER_ENVELOPE_INVALID/);
+  await assert.rejects(executor.executeOrder({
+    request: { inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET },
+    response: { inputMint: SOL, outputMint: USDC, inAmount: "1", outAmount: "2", requestId: "x", transaction: "AAAA" }
+  }, { ...opts, keypair: {} }), /Signing wallet does not match/);
+  assert.equal(called, false);
+});
+
+
+test("rejects null, array, and primitive successful order payloads", async () => {
+  for (const payload of [null, [], "unexpected", 7]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => payload })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+      /invalid order response/
+    );
+  }
+});
+
+test("classifies definitive Jupiter execution failures without confusing them with unknown outcomes", async () => {
+  const keypair = Keypair.generate();
+  const base = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "failure-classification"
+    }
+  };
+  const definitive = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ status: "Failed", code: 6001, signature: "provider-failure" })
+    })
+  });
+  await assert.rejects(definitive.executeOrder(base, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), error => error.code === "JUPITER_EXECUTION_FAILED" &&
+    error.definitive === true && error.signature === "provider-failure");
+
+  for (const payload of [
+    null,
+    {},
+    { status: "Failed", code: 0 },
+    { status: "Success", code: 1 },
+    { status: "Success" }
+  ]) {
+    const ambiguous = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => payload })
+    });
+    await assert.rejects(ambiguous.executeOrder(base, {
+      keypair, confirmation: LIVE_CONFIRMATION
+    }), error => error.code === "JUPITER_EXECUTION_OUTCOME_UNKNOWN" &&
+      error.requestId === "failure-classification");
+  }
+});
+
+test("handles non-success execution HTTP responses and malformed execution JSON as unconfirmed outcomes", async () => {
+  const keypair = Keypair.generate();
+  const envelope = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "http-execution-failure"
+    }
+  };
+  const httpFailure = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false, status: 503,
+      text: async () => "provider temporarily unavailable"
+    })
+  });
+  await assert.rejects(httpFailure.executeOrder(envelope, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /Jupiter \/execute failed \(503\): provider temporarily unavailable/);
+
+  const malformedJson = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => { throw new SyntaxError("invalid JSON"); }
+    })
+  });
+  await assert.rejects(malformedJson.executeOrder(envelope, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /invalid JSON/);
+});
+
+test("rejects valid base64 that is oversized or cannot deserialize as a Solana transaction", async () => {
+  const keypair = Keypair.generate();
+  const base = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", requestId: "malformed-transaction"
+    }
+  };
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("execute must not be called"); }
+  });
+  await assert.rejects(executor.executeOrder({
+    ...base,
+    response: { ...base.response, transaction: Buffer.alloc(1233).toString("base64") }
+  }, { keypair, confirmation: LIVE_CONFIRMATION }),
+  /JUPITER_TRANSACTION_SIZE_OR_ENCODING_INVALID/);
+  await assert.rejects(executor.executeOrder({
+    ...base,
+    response: { ...base.response, transaction: Buffer.from("not a transaction").toString("base64") }
+  }, { keypair, confirmation: LIVE_CONFIRMATION }));
+});
+
+
+test("forwards optional block-height and actual amount-result metadata on confirmed execution", async () => {
+  const keypair = Keypair.generate();
+  let submittedBody;
+  const signature = bs58.encode(Buffer.alloc(64, 9));
+  const executor = new JupiterExecutor({
+    fetchImpl: async (_url, options) => {
+      submittedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "Success",
+          code: 0,
+          signature,
+          totalInputAmount: "20000000",
+          totalOutputAmount: "123456",
+          inputAmountResult: "20000000",
+          outputAmountResult: "123456"
+        })
+      };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "block-height-order", lastValidBlockHeight: 987654
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION });
+  assert.equal(submittedBody.lastValidBlockHeight, 987654);
+  assert.equal(result.inputAmountResult, "20000000");
+  assert.equal(result.outputAmountResult, "123456");
+});
+
+test("rejects malformed encoded private keys and accepts an empty taker as quote-only", async () => {
+  assert.throws(() => createKeypairFromEnvironment({
+    BS58_PRIVATE_KEY: "0OIl-invalid-base58",
+    EXPECTED_WALLET: WALLET
+  }));
+  let requestedUrl;
+  const executor = new JupiterExecutor({
+    fetchImpl: async url => {
+      requestedUrl = url;
+      return {
+        ok: true,
+        json: async () => ({
+          requestId: "empty-taker-quote",
+          inputMint: SOL, outputMint: USDC,
+          inAmount: "1", outAmount: "2",
+          transaction: undefined
+        })
+      };
+    }
+  });
+  const quote = await executor.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1", taker: ""
+  });
+  assert.equal(quote.request.taker, null);
+  assert.equal(new URL(requestedUrl).searchParams.has("taker"), false);
+});
+
+
+test("Jupiter executor rejects invalid timeout and missing fetch implementations", () => {
+  assert.throws(() => new JupiterExecutor({ fetchImpl: null }), /fetch implementation/);
+  for (const timeoutMs of [0, -1, 120001, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => new JupiterExecutor({ timeoutMs }), /JUPITER_HTTP_TIMEOUT_INVALID/);
+  }
+});
+
+test("Jupiter order validation rejects malformed provider payload variants", async () => {
+  const cases = [
+    { payload: null, error: /invalid order response/ },
+    { payload: [], error: /invalid order response/ },
+    { payload: { errorCode: "NO_ROUTE" }, error: /Jupiter order rejected/ },
+    { payload: { errorMessage: "No route" }, error: /Jupiter order rejected/ },
+    { payload: { requestId: "x", inputMint: SOL, outputMint: USDC,
+      inAmount: "20000000", outAmount: "1", transaction: "signed?" },
+      taker: undefined, error: /unexpectedly included a transaction/ },
+    { payload: { requestId: "x", inputMint: SOL, outputMint: USDC,
+      inAmount: "20000000", outAmount: "0", transaction: null },
+      taker: undefined, error: /invalid output amount/ }
+  ];
+  for (const item of cases) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => item.payload })
+    });
+    await assert.rejects(executor.getOrder({
+      inputMint: SOL, outputMint: USDC, amount: "20000000", taker: item.taker
+    }), item.error);
+  }
+});
+
+test("Jupiter HTTP errors preserve bounded text and tolerate a response without text()", async () => {
+  const withText = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false, status: 503, text: async () => "provider unavailable"
+    })
+  });
+  await assert.rejects(withText.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /503.*provider unavailable/);
+
+  const withoutText = new JupiterExecutor({
+    fetchImpl: async () => ({ ok: false, status: 429 })
+  });
+  await assert.rejects(withoutText.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /429/);
+});
+
+test("Jupiter order timeout propagates abort and response JSON parsing errors", async () => {
+  const timeout = new JupiterExecutor({
+    timeoutMs: 1,
+    fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    })
+  });
+  await assert.rejects(timeout.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /aborted/);
+
+  const malformedJson = new JupiterExecutor({
+    fetchImpl: async () => ({ ok: true, json: async () => { throw new Error("invalid json"); } })
+  });
+  await assert.rejects(malformedJson.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /invalid json/);
+});
+
+
+test("covers Jupiter request validation and quote response boundary cases", async () => {
+  assert.throws(() => new JupiterExecutor({ timeoutMs: 120_001, fetchImpl: async () => ({}) }),
+    /JUPITER_HTTP_TIMEOUT_INVALID/);
+  assert.throws(() => new JupiterExecutor({ fetchImpl: null }),
+    /fetch implementation is required/);
+
+  let optionsSeen;
+  const executor = new JupiterExecutor({
+    apiKey: "",
+    baseUrl: "https://example.test/swap/v2///",
+    fetchImpl: async (url, options) => {
+      optionsSeen = { url, options };
+      return {
+        ok: true,
+        json: async () => ({
+          requestId: "boundary-quote",
+          inputMint: SOL,
+          outputMint: USDC,
+          inAmount: "1",
+          outAmount: "2",
+          transaction: null
+        })
+      };
+    }
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: SOL, amount: "1" }),
+    /must differ/
+  );
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1", taker: " " }),
+    /taker is required/
+  );
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "0" }),
+    /positive integer/
+  );
+  await executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" });
+  assert.equal(optionsSeen.url.startsWith("https://example.test/swap/v2/order?"), true);
+  assert.equal(Object.hasOwn(optionsSeen.options.headers, "x-api-key"), false);
+  assert.equal(optionsSeen.options.headers.accept, "application/json");
+});
+
+test("rejects each malformed Jupiter execution-envelope field before signing", async () => {
+  const keypair = Keypair.generate();
+  const base = {
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "1",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "1",
+      outAmount: "2",
+      requestId: "valid-envelope",
+      transaction: makeOrderTransaction(keypair)
+    }
+  };
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("network must not be reached"); }
+  });
+  const options = { keypair, confirmation: LIVE_CONFIRMATION };
+  const invalidEnvelopes = [
+    { ...base, request: { ...base.request, inputMint: USDC } },
+    { ...base, request: { ...base.request, amount: "0" } },
+    { ...base, response: { ...base.response, outAmount: "0" } },
+    { ...base, response: { ...base.response, requestId: " " } },
+    { ...base, response: { ...base.response, transaction: " " } }
+  ];
+  for (const envelope of invalidEnvelopes) {
+    await assert.rejects(
+      executor.executeOrder(envelope, options),
+      error => /JUPITER_ORDER_ENVELOPE_MISMATCH|positive integer/.test(error.message)
+    );
+  }
+});
+
+
+test("signature validation rejects non-canonical and incorrectly sized base58 signatures", () => {
+  const valid = bs58.encode(Buffer.alloc(64, 7));
+  assert.equal(validateSignature(valid), valid);
+  assert.throws(() => validateSignature(bs58.encode(Buffer.alloc(63, 7))),
+    /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+  assert.throws(() => validateSignature("0OIl-not-base58"),
+    /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+  assert.throws(() => validateSignature("   "),
+    /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+});
+
+
+test("order endpoint errors remain bounded when reading an unavailable error body", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false,
+      status: 503,
+      text: async () => { throw new Error("body stream unavailable"); }
+    })
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /Jupiter \/order failed \(503\)/
+  );
+});
+
+test("rejects identical input and output mints before making a provider request", async () => {
+  let calls = 0;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { calls++; throw new Error("must not fetch"); }
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: SOL, amount: "1" }),
+    /Input and output mints must differ/
+  );
+  assert.equal(calls, 0);
+});
+
+
+test("forwards the optional block-height execution hint and normalizes absent fill details", async () => {
+  const keypair = Keypair.generate();
+  const transaction = makeOrderTransaction(keypair);
+  let submittedBody;
+  const executor = new JupiterExecutor({
+    fetchImpl: async (_url, options) => {
+      submittedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "Success",
+          code: 0,
+          signature: bs58.encode(Buffer.alloc(64, 9)),
+          totalInputAmount: "20000000",
+          totalOutputAmount: "123456"
+        })
+      };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "20000000",
+      outAmount: "123456",
+      transaction,
+      requestId: "block-height-hint",
+      lastValidBlockHeight: 987654
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION });
+
+  assert.equal(submittedBody.lastValidBlockHeight, 987654);
+  assert.equal(result.status, "Success");
+  assert.equal(result.inputAmountResult, null);
+  assert.equal(result.outputAmountResult, null);
+});
+
+
+test("rejects signing keypairs with absent or non-callable public-key encoders", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("network must not be called"); }
+  });
+  const envelope = {
+    request: { inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "1", outAmount: "2",
+      requestId: "keypair-shape", transaction: "AAAA"
+    }
+  };
+  for (const keypair of [null, {}, { publicKey: {} }, { publicKey: { toBase58: "not-callable" } }]) {
+    await assert.rejects(
+      executor.executeOrder(envelope, { keypair, confirmation: LIVE_CONFIRMATION }),
+      /Signing wallet does not match/
+    );
+  }
+});
+
+
+test("executor rejects insecure or malformed Jupiter base URLs", () => {
+  for (const baseUrl of ["http://api.example.test/swap/v2", "not a URL", "https://user:pass@example.test"]) {
+    assert.throws(() => new JupiterExecutor({ baseUrl, fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }),
+      /JUPITER_BASE_URL_INVALID/);
+  }
+});
+
+test("executor HTTP timeout bounds a fetch implementation that ignores abort", async () => {
+  const executor = new JupiterExecutor({
+    timeoutMs: 5,
+    fetchImpl: async () => new Promise(() => {})
+  });
+  await assert.rejects(executor.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_TIMEOUT/);
+});
+
+test("executor rejects malformed fetch response envelopes and missing JSON readers", async () => {
+  const malformed = new JupiterExecutor({ fetchImpl: async () => null });
+  await assert.rejects(malformed.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_RESPONSE_INVALID/);
+  const missingJson = new JupiterExecutor({ fetchImpl: async () => ({ ok: true }) });
+  await assert.rejects(missingJson.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_RESPONSE_BODY_INVALID/);
+});
+
+
+test("executor rejects blank Jupiter base URLs before parsing", () => {
+  for (const baseUrl of ["", "   ", null, 42]) {
+    assert.throws(
+      () => new JupiterExecutor({ baseUrl, fetchImpl: async () => ({ ok: true }) }),
+      /JUPITER_BASE_URL_INVALID/
+    );
+  }
 });

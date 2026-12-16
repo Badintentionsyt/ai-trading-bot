@@ -15,9 +15,22 @@ function setup({ executeError } = {}) {
   const state = { reserved: [], unknown: [], released: [], opened: [] };
   const riskManager = {
     async reservePendingEntry(value) { state.reserved.push(value); return { ...value, status: "RESERVED", idempotent: false }; },
-    async markPendingEntryUnknown(id, orderId) { state.unknown.push({ id, orderId }); },
-    async releasePendingEntry(value) { state.released.push(value); },
-    async recordOpen(value) { state.opened.push(value); }
+    async markPendingEntryUnknown(id, orderId) {
+      const existing = state.unknown.find(item => item.id === id);
+      if (existing) {
+        if (orderId) existing.orderId = orderId;
+      } else {
+        state.unknown.push({ id, orderId });
+      }
+    },
+    async releasePendingEntry(value) {
+      state.released.push(value);
+      state.unknown = state.unknown.filter(item => item.id !== value.intentId);
+    },
+    async recordOpen(value) {
+      state.opened.push(value);
+      state.unknown = state.unknown.filter(item => item.id !== value.intentId);
+    }
   };
   const executor = {
     async getOrder(request) {
@@ -46,7 +59,12 @@ function setup({ executeError } = {}) {
 function input(f) {
   return {
     candidates: [{ address: MINT, symbol: "TEST", eligible: true }],
-    preflight: { results: [{ mint: MINT, mode: "QUOTE_ONLY", roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20 }] },
+    preflight: { results: [{
+      mint: MINT, mode: "QUOTE_ONLY", liveExecution: false,
+      mintSafety: "PASSED_PREFLIGHT_ONLY",
+      entryTiming: { safe: true }, rugRisk: { safe: true },
+      roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20
+    }] },
     riskManager: f.riskManager,
     mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, decimals: 6 }; } },
     walletAddress: WALLET,
@@ -68,6 +86,7 @@ test("executes only the preflight-approved $20 Swap V2 buy and records the confi
   assert.equal(f.calls[1].method, "execute");
   assert.equal(f.state.opened[0].tokenAmount, "200000000");
   assert.equal(f.state.opened[0].costUsd, 20);
+  assert.equal(f.state.opened[0].entryPrice, 0.1);
   assert.equal(f.state.opened[0].orderId, "confirmed-signature");
   assert.equal(f.state.released.length, 0);
 });
@@ -135,6 +154,391 @@ test("does not sign a live buy when the executable quote is over 2 percent worse
   assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
   assert.match(result.results[0].reason, /DETERIORATED_MORE_THAN_2_PERCENT/);
   assert.equal(f.calls.some(call => call.method === "execute"), false);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.opened.length, 0);
+});
+
+
+test("does not execute a candidate that is no longer scanner-eligible", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].eligible = false;
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
+
+test("deduplicates repeated preflight results for the same mint", async () => {
+  const f = setup();
+  const args = input(f);
+  args.preflight.results.push({ ...args.preflight.results[0] });
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 1);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.calls.filter(call => call.method === "execute").length, 1);
+});
+
+
+test("rejects forged or incomplete preflight attestations before reserving or signing", async () => {
+  for (const patch of [
+    { entryTiming: { safe: false } },
+    { rugRisk: { safe: false } },
+    { mintSafety: "UNKNOWN" },
+    { liveExecution: true },
+    { roundTripLossPercent: -1 }
+  ]) {
+    const f = setup();
+    const args = input(f);
+    args.preflight.results[0] = { ...args.preflight.results[0], ...patch };
+    const result = await executeLiveSwapCandidates(args);
+    assert.equal(result.submitted, 0);
+    assert.equal(f.state.reserved.length, 0);
+    assert.equal(f.calls.length, 0);
+  }
+});
+
+
+test("live execution validates every required dependency and hard limit before proceeding", async () => {
+  const f = setup();
+  const args = input(f);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, env: {
+    PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+    PREDATOR_X_LIVE_CONFIRMATION: "wrong"
+  }}), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, candidates: null }), /LIVE_CANDIDATE_PREFLIGHT_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, preflight: null }), /LIVE_CANDIDATE_PREFLIGHT_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, riskManager: null }), /PERSISTENT_RISK_LEDGER_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, mintSafetyChecker: null }), /TOKEN_SAFETY_CHECKER_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, walletAddress: "" }), /EXPECTED_WALLET_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, maxOrdersPerRun: 0 }), /MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5/);
+  await assert.rejects(executeLiveSwapCandidates({
+    ...args,
+    keypairFactory: () => ({ publicKey: { toBase58: () => "different-wallet" } })
+  }), /SWAP_SIGNER_WALLET_MISMATCH/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
+
+test("fresh token-audit failure releases its reservation without requesting an order", async () => {
+  const f = setup();
+  const args = input(f);
+  args.mintSafetyChecker = {
+    async checkMint() {
+      return { safeForPreflight: false, rejectionReason: "fresh audit rejected" };
+    }
+  };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /TOKEN_SAFETY_RECHECK_FAILED/);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+test("an existing idempotent pending reservation is held without a duplicate order", async () => {
+  const f = setup();
+  f.riskManager.reservePendingEntry = async value => ({
+    ...value, status: "RESERVED", idempotent: true
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "EXISTING_RESERVATION_HOLD");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.released.length, 0);
+});
+
+
+test("releases a pending reservation when order creation fails before submission", async () => {
+  const f = setup();
+  f.executor.getOrder = async () => { throw new Error("order endpoint unavailable"); };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.calls.some(call => call.method === "execute"), false);
+});
+
+test("releases a reservation only for a definitive Jupiter execution failure", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED");
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("keeps an ambiguous reservation when a confirmed response reports an over-budget input", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "confirmed-over-budget",
+    totalInputAmount: "20000001",
+    totalOutputAmount: "200000000"
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /ACTUAL_INPUT_EXCEEDED/);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("rejects invalid Jupiter input-fee metadata and missing fee mint before signing", async () => {
+  const executor = {
+    async getOrder(request) {
+      return {
+        request,
+        response: {
+          inputMint: USDC_MINT, outputMint: MINT,
+          inAmount: request.amount, outAmount: "1000000",
+          feeBps: 25, transaction: "unsigned", requestId: "bad-fee"
+        }
+      };
+    }
+  };
+  await assert.rejects(
+    getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT }),
+    /SWAP_V2_FEE_MINT_UNVERIFIED/
+  );
+  executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: USDC_MINT, outputMint: MINT,
+      inAmount: request.amount, outAmount: "1000000",
+      feeMint: USDC_MINT, feeBps: 10001,
+      transaction: "unsigned", requestId: "invalid-fee-rate"
+    }
+  });
+  await assert.rejects(
+    getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT }),
+    /SWAP_V2_INPUT_FEE_RATE_UNVERIFIED/
+  );
+});
+
+
+test("reports reconciliation when a definitive failed buy cannot release its reservation", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  f.riskManager.releasePendingEntry = async () => {
+    throw new Error("risk ledger write unavailable");
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].reservationCleanupError, "risk ledger write unavailable");
+  // The pre-submit unknown marker remains durable when definitive-failure cleanup fails.
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.opened.length, 0);
+});
+
+
+test("amountString rejects missing, nonnumeric, and zero execution amounts", () => {
+  const { amountString } = require("../swap-v2-live-trading");
+  assert.equal(amountString("42", "TOKEN"), "42");
+  for (const value of [undefined, null, "", 0, "0", "-1", "1.5", "abc"]) {
+    assert.throws(() => amountString(value, "TOKEN"), /TOKEN_INVALID/);
+  }
+});
+
+test("budget-safe order rejects missing envelopes and every mismatched request binding", async () => {
+  const valid = request => ({
+    request,
+    response: {
+      inAmount: request.amount,
+      transaction: "unsigned",
+      feeBps: 0
+    }
+  });
+  const request = {
+    inputMint: USDC_MINT,
+    outputMint: MINT,
+    amount: USDC_RAW,
+    taker: WALLET
+  };
+  await assert.rejects(getBudgetSafeBuyOrder({ async getOrder() { return null; } },
+    { walletAddress: WALLET, tokenMint: MINT }), /SWAP_V2_BUY_ORDER_INVALID/);
+  const mutations = [
+    order => { order.request.taker = "wrong"; },
+    order => { order.request.inputMint = "wrong"; },
+    order => { order.request.outputMint = "wrong"; },
+    order => { order.request.amount = "1"; },
+    order => { order.response.inAmount = "1"; },
+    order => { order.response.transaction = ""; }
+  ];
+  for (const mutate of mutations) {
+    await assert.rejects(getBudgetSafeBuyOrder({
+      async getOrder() {
+        const order = valid({ ...request });
+        mutate(order);
+        return order;
+      }
+    }, { walletAddress: WALLET, tokenMint: MINT }), /SWAP_V2_BUY_ORDER_MISMATCH/);
+  }
+});
+
+test("live candidate selection rejects malformed records and caps orders to the configured maximum", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates = [
+    null,
+    { eligible: true, address: "" },
+    { eligible: false, address: "not-eligible" },
+    ...Array.from({ length: 7 }, (_, i) => ({
+      address: MINT + "-" + i,
+      symbol: "T" + i,
+      eligible: true
+    }))
+  ];
+  args.preflight.results = args.candidates.slice(3).map(token => ({
+    ...input(f).preflight.results[0],
+    mint: token.address
+  }));
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.results.length, 5);
+  assert.equal(f.state.reserved.length, 5);
+  assert.equal(f.calls.filter(call => call.method === "execute").length, 5);
+});
+
+test("holds an existing non-reserved ledger result without requesting a quote", async () => {
+  const f = setup();
+  f.riskManager.reservePendingEntry = async () => ({
+    status: "PENDING_RECONCILIATION",
+    idempotent: false
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "EXISTING_RESERVATION_HOLD");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.released.length, 0);
+});
+
+test("blocks submission when the pre-submit uncertainty state cannot be persisted", async () => {
+  const f = setup();
+  f.riskManager.markPendingEntryUnknown = async () => {
+    throw new Error("ledger unavailable");
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /ledger unavailable/);
+  assert.equal(f.calls.some(call => call.method === "execute"), false);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.opened.length, 0);
+});
+
+
+test("rejects a zero-output confirmed buy without recording an invalid entry price", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "zero-output-signature",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "0"
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /SWAP_V2_BUY_OUTPUT_INVALID/);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("records a stable fallback when reservation cleanup rejects with a primitive value", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
+  assert.equal(f.state.opened.length, 0);
+});
+
+
+test("rejects non-finite token-unit conversion before persisting a confirmed entry", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "unrepresentable-token-fill",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "9".repeat(400)
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /SWAP_V2_ENTRY_PRICE_INVALID/);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+
+test("reports a stable cleanup fallback when an unsubmitted quote failure cannot release its reservation", async () => {
+  const f = setup();
+  f.executor.getOrder = async () => { throw new Error("quote provider unavailable"); };
+  f.riskManager.releasePendingEntry = async () => { throw "cleanup unavailable"; };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+
+test("persists an ambiguous reservation before the executor can submit a transaction", async () => {
+  const f = setup();
+  const events = [];
+  f.riskManager.markPendingEntryUnknown = async (id, orderId) => {
+    events.push({ type: "persist-unknown", id, orderId });
+    f.state.unknown.push({ id, orderId });
+  };
+  f.executor.executeOrder = async () => {
+    events.push({ type: "execute" });
+    assert.equal(f.state.unknown.length, 1);
+    assert.equal(f.state.unknown[0].orderId, null);
+    return {
+      signature: "pre-marked-confirmed-signature",
+      totalInputAmount: "20000000",
+      totalOutputAmount: "1000000",
+      solscanUrl: "https://solscan.io/tx/pre-marked-confirmed-signature"
+    };
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.deepEqual(events.map(event => event.type), ["persist-unknown", "execute"]);
+  assert.equal(f.state.opened.length, 1);
+});
+
+test("does not call the executor when persisting the pre-submission ambiguity state fails", async () => {
+  const f = setup();
+  let executeCalls = 0;
+  f.riskManager.markPendingEntryUnknown = async () => {
+    throw new Error("unable to persist submission guard");
+  };
+  f.executor.executeOrder = async () => {
+    executeCalls += 1;
+    throw new Error("must not execute");
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /unable to persist submission guard/);
+  assert.equal(executeCalls, 0);
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.opened.length, 0);
 });

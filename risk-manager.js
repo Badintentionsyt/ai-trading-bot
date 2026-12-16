@@ -3,6 +3,7 @@
 // Predator X risk ledger. Durable risk state only; no transaction signing.
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 
 const CONFIG = Object.freeze({
   tradeSizeUsd: 20,
@@ -33,7 +34,8 @@ class RiskManager {
     if (!state || typeof state !== "object" || Array.isArray(state)) fail();
     if (state.version !== 1) fail();
     if (typeof state.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(state.day) ||
-        !Number.isFinite(Date.parse(state.day + "T00:00:00.000Z"))) fail();
+        !Number.isFinite(Date.parse(state.day + "T00:00:00.000Z")) ||
+        new Date(state.day + "T00:00:00.000Z").toISOString().slice(0, 10) !== state.day) fail();
     if (!Number.isFinite(state.dailyRealizedPnlUsd)) fail();
     if (!state.openPositions || typeof state.openPositions !== "object" || Array.isArray(state.openPositions)) fail();
     if (!Array.isArray(state.processedOrderIds) ||
@@ -55,27 +57,38 @@ class RiskManager {
     if (state.totalClosedTradeCount === undefined) state.totalClosedTradeCount = 0;
     if (!Number.isInteger(state.totalClosedTradeCount) || state.totalClosedTradeCount < 0) fail();
     if (state.closedTrades === undefined) state.closedTrades = [];
-    if (!Array.isArray(state.closedTrades) || state.closedTrades.some(trade =>
+    if (!Array.isArray(state.closedTrades) || state.closedTrades.length > 1000 ||
+        state.totalClosedTradeCount < state.closedTrades.length || state.closedTrades.some(trade =>
       !trade || typeof trade !== "object" || typeof trade.mint !== "string" ||
       typeof trade.symbol !== "string" || !Number.isFinite(trade.costUsd) ||
       !Number.isFinite(trade.proceedsUsd) || !Number.isFinite(trade.realizedPnlUsd) ||
       typeof trade.orderId !== "string" || typeof trade.closedAt !== "string" ||
-      !Number.isFinite(Date.parse(trade.closedAt))
+      !Number.isFinite(Date.parse(trade.closedAt)) ||
+      (trade.learningPrediction !== undefined &&
+        (!Number.isFinite(trade.learningPrediction) || trade.learningPrediction < -1 || trade.learningPrediction > 1)) ||
+      (trade.learningConfidence !== undefined &&
+        (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1))
     )) fail();
     const pendingIds = new Set();
     const pendingMints = new Set();
+    const reservedOrderIds = new Set();
+    const openEntryOrderIds = new Set();
     for (const entry of state.pendingEntries) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
           typeof entry.intentId !== "string" || !entry.intentId ||
           typeof entry.mint !== "string" || !entry.mint ||
-          !Number.isFinite(entry.costUsd) || entry.costUsd !== CONFIG.tradeSizeUsd ||
+          !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 || entry.costUsd > CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
           typeof entry.createdAt !== "string" || !Number.isFinite(Date.parse(entry.createdAt)) ||
-          (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId)) ||
+          (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId.trim())) ||
+          (entry.orderId !== undefined &&
+            (typeof entry.orderId !== "string" || !entry.orderId.trim() ||
+             reservedOrderIds.has(entry.orderId) || state.processedOrderIds.includes(entry.orderId))) ||
           pendingIds.has(entry.intentId) || pendingMints.has(entry.mint) ||
           state.openPositions[entry.mint]) fail();
       pendingIds.add(entry.intentId);
       pendingMints.add(entry.mint);
+      if (entry.orderId) reservedOrderIds.add(entry.orderId);
     }
 
     for (const [mint, p] of Object.entries(state.openPositions)) {
@@ -85,8 +98,10 @@ class RiskManager {
       if (!Number.isFinite(p.entryPrice) || p.entryPrice <= 0) fail();
       if (!Number.isFinite(p.unrealizedPnlUsd)) fail();
       if (typeof p.openedAt !== "string" || !Number.isFinite(Date.parse(p.openedAt))) fail();
-      if (typeof p.entryOrderId !== "string" || !p.entryOrderId) fail();
-      if (!state.processedOrderIds.includes(p.entryOrderId)) fail();
+      if (typeof p.entryOrderId !== "string" || !p.entryOrderId ||
+          !state.processedOrderIds.includes(p.entryOrderId) ||
+          openEntryOrderIds.has(p.entryOrderId) || reservedOrderIds.has(p.entryOrderId)) fail();
+      openEntryOrderIds.add(p.entryOrderId);
       if (p.exitPending !== undefined &&
           (!p.exitPending || typeof p.exitPending !== "object" ||
            typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
@@ -103,6 +118,10 @@ class RiskManager {
       if (!Number.isFinite(p.maxDrawdownPercent) || p.maxDrawdownPercent < 0 || p.maxDrawdownPercent > 100) fail();
       if (p.lastMarkedAt !== undefined &&
           (typeof p.lastMarkedAt !== "string" || !Number.isFinite(Date.parse(p.lastMarkedAt)))) fail();
+      if (p.learningPrediction !== undefined &&
+          (!Number.isFinite(p.learningPrediction) || p.learningPrediction < -1 || p.learningPrediction > 1)) fail();
+      if (p.learningConfidence !== undefined &&
+          (!Number.isFinite(p.learningConfidence) || p.learningConfidence < 0 || p.learningConfidence > 1)) fail();
     }
     return state;
   }
@@ -155,10 +174,37 @@ class RiskManager {
     return true;
   }
 
+  async persistMutation(operation) {
+    const previous = structuredClone(this.state);
+    try {
+      const result = operation();
+      await this.save();
+      return result;
+    } catch (error) {
+      this.state = previous;
+      throw error;
+    }
+  }
+
+  async persistDayRoll() {
+    if (this.state.day !== this.utcDay()) {
+      await this.persistMutation(() => this.rollDay());
+    }
+  }
+
   async save() {
-    const temp = this.filePath + ".tmp";
-    await fs.writeFile(temp, JSON.stringify(this.state, null, 2), { mode: 0o600 });
-    await fs.rename(temp, this.filePath);
+    // Separate processes and manager instances must not share a temporary file.
+    const temp = `${this.filePath}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(temp, JSON.stringify(this.state, null, 2), {
+        flag: "wx",
+        mode: 0o600
+      });
+      await fs.rename(temp, this.filePath);
+    } catch (error) {
+      await fs.rm(temp, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 
   pruneProcessedOrderIds() {
@@ -178,14 +224,32 @@ class RiskManager {
   snapshot() {
     const positions = Object.values(this.state.openPositions);
     const pending = this.state.pendingEntries || [];
+    const pendingEntriesByStatus = {
+      reserved: pending.filter(entry => entry.status === "RESERVED").length,
+      submissionUnknown: pending.filter(entry => entry.status === "SUBMISSION_UNKNOWN").length,
+      submitted: pending.filter(entry => entry.status === "SUBMITTED").length
+    };
+    const pendingAges = pending.map(entry => {
+      const createdAt = Date.parse(entry.createdAt);
+      const now = Date.now();
+      return Number.isFinite(createdAt) && createdAt <= now + 60_000
+        ? Math.max(0, (now - createdAt) / 1000)
+        : null;
+    });
+    const validPendingAges = pendingAges.filter(age => age !== null && Number.isFinite(age));
+    const stalePendingEntryCount = pendingAges.filter(age => age === null || age > 600).length;
     const exposure = positions.reduce((sum, p) => sum + p.costUsd, 0) +
       pending.reduce((sum, entry) => sum + entry.costUsd, 0);
     const loss = this.markToMarketLossUsd();
     const unrealizedPnl = positions.reduce((sum, position) => sum + Number(position.unrealizedPnlUsd || 0), 0);
     const openCost = positions.reduce((sum, position) => sum + position.costUsd, 0);
     const now = Date.now();
-    const markAges = positions.map(position => position.lastMarkedAt
-      ? Math.max(0, (now - Date.parse(position.lastMarkedAt)) / 1000) : null);
+    const markAges = positions.map(position => {
+      const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
+      return Number.isFinite(markTimestamp) && markTimestamp <= now + 60_000
+        ? Math.max(0, (now - markTimestamp) / 1000)
+        : null;
+    });
     const validMarkAges = markAges.filter(age => age !== null && Number.isFinite(age));
     const staleMarkCount = markAges.filter(age => age === null || age > 600).length;
     const worstOpenDrawdown = positions.reduce((worst, position) =>
@@ -199,6 +263,11 @@ class RiskManager {
       recentClosedTrades: this.state.closedTrades.slice(-20),
       openPositions: positions.length,
       pendingEntries: pending.length,
+      pendingEntriesByStatus,
+      pendingEntriesRequiringReconciliation: pendingEntriesByStatus.submissionUnknown + pendingEntriesByStatus.submitted,
+      stalePendingEntryCount,
+      oldestPendingEntryAgeSeconds: validPendingAges.length
+        ? Math.round(Math.max(...validPendingAges)) : null,
       openCostUsd: Number(openCost.toFixed(6)),
       unrealizedPnlUsd: Number(unrealizedPnl.toFixed(6)),
       dailyRealizedPlusUnrealizedPnlUsd: Number((this.state.dailyRealizedPnlUsd + unrealizedPnl).toFixed(6)),
@@ -227,7 +296,7 @@ class RiskManager {
 
   async canOpen({ mint, costUsd }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       return this.checkCanOpen({ mint, costUsd });
     });
   }
@@ -238,7 +307,7 @@ class RiskManager {
 
   async reservePendingEntry({ mint, symbol, costUsd, intentId }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       if (typeof intentId !== "string" || !intentId.trim()) throw new Error("PENDING_INTENT_ID_REQUIRED");
       const existing = (this.state.pendingEntries || []).find(entry => entry.intentId === intentId);
       if (existing) {
@@ -248,9 +317,10 @@ class RiskManager {
       const check = this.checkCanOpen({ mint, costUsd });
       if (!check.ok) throw new Error(check.reason);
       const entry = { intentId, mint, symbol: symbol || "UNKNOWN", costUsd, status: "RESERVED", createdAt: new Date().toISOString() };
-      this.state.pendingEntries.push(entry);
-      await this.save();
-      return { ...entry, idempotent: false };
+      return this.persistMutation(() => {
+        this.state.pendingEntries.push(entry);
+        return { ...entry, idempotent: false };
+      });
     });
   }
 
@@ -258,10 +328,12 @@ class RiskManager {
     return this.withLock(async () => {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
-      entry.status = "SUBMISSION_UNKNOWN";
-      if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
-      await this.save();
-      return { ...entry };
+      if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
+      return this.persistMutation(() => {
+        entry.status = "SUBMISSION_UNKNOWN";
+        if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
+        return { ...entry };
+      });
     });
   }
 
@@ -272,10 +344,11 @@ class RiskManager {
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
       if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
-      entry.orderId = orderId;
-      entry.status = "SUBMITTED";
-      await this.save();
-      return { ...entry };
+      return this.persistMutation(() => {
+        entry.orderId = orderId;
+        entry.status = "SUBMITTED";
+        return { ...entry };
+      });
     });
   }
 
@@ -289,11 +362,11 @@ class RiskManager {
         if (entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
         return { ...entry, idempotent: true };
       }
-      entry.status = "SUBMITTED";
-      entry.orderId = orderId;
-      await this.save();
-      return { ...entry, idempotent: false };
-      return { ...entry };
+      return this.persistMutation(() => {
+        entry.status = "SUBMITTED";
+        entry.orderId = orderId;
+        return { ...entry, idempotent: false };
+      });
     });
   }
 
@@ -315,9 +388,10 @@ class RiskManager {
             (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" && orderId && pending.orderId === orderId))) {
         throw new Error("UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND");
       }
-      const [removed] = this.state.pendingEntries.splice(index, 1);
-      await this.save();
-      return { ...removed, released: true };
+      return this.persistMutation(() => {
+        const [removed] = this.state.pendingEntries.splice(index, 1);
+        return { ...removed, released: true };
+      });
     });
   }
 
@@ -326,13 +400,24 @@ class RiskManager {
       return { ok: false, reason: "INVALID_MINT" };
     }
     if (this.state.openPositions[mint]) return { ok: false, reason: "POSITION_ALREADY_OPEN" };
-    if ((this.state.pendingEntries || []).some(entry =>
-      entry.mint === mint && entry.intentId !== ignorePendingIntentId
-    )) return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
+    const now = Date.now();
+    const stalePosition = Object.values(this.state.openPositions).some(position => {
+      const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
+      return !Number.isFinite(markTimestamp) ||
+        markTimestamp > now + 60_000 ||
+        now - markTimestamp > 600_000;
+    });
+    if (stalePosition) return { ok: false, reason: "STALE_POSITION_MARKS" };
+    const pending = (this.state.pendingEntries || []).filter(entry => entry.intentId !== ignorePendingIntentId);
+    if (pending.some(entry => entry.mint === mint)) {
+      return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
+    }
+    if (pending.some(entry =>
+      entry.status === "SUBMISSION_UNKNOWN" || entry.status === "SUBMITTED"
+    )) return { ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED" };
     if (this.markToMarketLossUsd() >= CONFIG.maxDailyLossUsd) {
       return { ok: false, reason: "DAILY_LOSS_LIMIT" };
     }
-    const pending = (this.state.pendingEntries || []).filter(entry => entry.intentId !== ignorePendingIntentId);
     if (Object.keys(this.state.openPositions).length + pending.length >= CONFIG.maxOpenPositions) {
       return { ok: false, reason: "MAX_OPEN_POSITIONS" };
     }
@@ -347,9 +432,9 @@ class RiskManager {
     return { ok: true };
   }
 
-  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures }) {
+  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures, learningPrediction, learningConfidence }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
       if (intentId && (!pending || pending.mint !== mint || costUsd > pending.costUsd + 0.000001)) {
         throw new Error("PENDING_ENTRY_POSITION_MISMATCH");
@@ -365,22 +450,28 @@ class RiskManager {
       } catch {
         throw new Error("INVALID_TOKEN_AMOUNT");
       }
-      if (amount <= 0n || !Number.isFinite(entryPrice) || entryPrice <= 0) {
+      if (amount <= 0n) throw new Error("INVALID_TOKEN_AMOUNT");
+      if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
         throw new Error("INVALID_POSITION_AMOUNT_OR_PRICE");
       }
 
-      this.state.processedOrderIds.push(orderId);
-      this.pruneProcessedOrderIds();
-      this.state.openPositions[mint] = {
-        mint, symbol: symbol || "UNKNOWN", costUsd,
-        tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
-        highWaterValueUsd: costUsd, maxDrawdownPercent: 0,
-        openedAt: new Date().toISOString(), entryOrderId: orderId,
-        ...(learningFeatures && typeof learningFeatures === "object" ? { learningFeatures } : {})
-      };
-      if (intentId) this.state.pendingEntries = this.state.pendingEntries.filter(entry => entry.intentId !== intentId);
-      await this.save();
-      return this.snapshot();
+      return this.persistMutation(() => {
+        this.state.processedOrderIds.push(orderId);
+        this.pruneProcessedOrderIds();
+        this.state.openPositions[mint] = {
+          mint, symbol: symbol || "UNKNOWN", costUsd,
+          tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
+          highWaterValueUsd: costUsd, maxDrawdownPercent: 0,
+          openedAt: new Date().toISOString(), entryOrderId: orderId,
+          ...(learningFeatures && typeof learningFeatures === "object" ? { learningFeatures } : {}),
+          ...(Number.isFinite(learningPrediction) && learningPrediction >= -1 && learningPrediction <= 1
+            ? { learningPrediction } : {}),
+          ...(Number.isFinite(learningConfidence) && learningConfidence >= 0 && learningConfidence <= 1
+            ? { learningConfidence } : {})
+        };
+        if (intentId) this.state.pendingEntries = this.state.pendingEntries.filter(entry => entry.intentId !== intentId);
+        return this.snapshot();
+      });
     });
   }
 
@@ -390,23 +481,29 @@ class RiskManager {
       if (!p || !Number.isFinite(currentValueUsd) || currentValueUsd < 0) {
         throw new Error("POSITION_NOT_FOUND_OR_INVALID_MARK");
       }
-      p.unrealizedPnlUsd = currentValueUsd - p.costUsd;
-      p.highWaterValueUsd = Math.max(Number(p.highWaterValueUsd || p.costUsd), currentValueUsd);
-      const drawdownPercent = p.highWaterValueUsd > 0
-        ? Math.max(0, (p.highWaterValueUsd - currentValueUsd) / p.highWaterValueUsd * 100)
-        : 0;
-      p.maxDrawdownPercent = Math.max(Number(p.maxDrawdownPercent || 0), drawdownPercent);
-      p.lastMarkedAt = new Date().toISOString();
-      if (timeExitReference !== null) {
-        if (!Number.isFinite(timeExitReference.valueUsd) || timeExitReference.valueUsd <= 0 ||
-            typeof timeExitReference.at !== "string" || !Number.isFinite(Date.parse(timeExitReference.at))) {
-          throw new Error("TIME_EXIT_REFERENCE_INVALID");
-        }
-        p.timeExitReferenceValueUsd = timeExitReference.valueUsd;
-        p.timeExitReferenceAt = timeExitReference.at;
+      // Validate every supplied field before mutating the in-memory ledger.
+      // A rejected update must not leave unsaved P&L or drawdown changes behind.
+      if (timeExitReference !== null &&
+          (!timeExitReference || !Number.isFinite(timeExitReference.valueUsd) ||
+           timeExitReference.valueUsd <= 0 ||
+           typeof timeExitReference.at !== "string" ||
+           !Number.isFinite(Date.parse(timeExitReference.at)))) {
+        throw new Error("TIME_EXIT_REFERENCE_INVALID");
       }
-      await this.save();
-      return this.snapshot();
+      return this.persistMutation(() => {
+        p.unrealizedPnlUsd = currentValueUsd - p.costUsd;
+        p.highWaterValueUsd = Math.max(Number(p.highWaterValueUsd || p.costUsd), currentValueUsd);
+        const drawdownPercent = p.highWaterValueUsd > 0
+          ? Math.max(0, (p.highWaterValueUsd - currentValueUsd) / p.highWaterValueUsd * 100)
+          : 0;
+        p.maxDrawdownPercent = Math.max(Number(p.maxDrawdownPercent || 0), drawdownPercent);
+        p.lastMarkedAt = new Date().toISOString();
+        if (timeExitReference !== null) {
+          p.timeExitReferenceValueUsd = timeExitReference.valueUsd;
+          p.timeExitReferenceAt = timeExitReference.at;
+        }
+        return this.snapshot();
+      });
     });
   }
 
@@ -419,9 +516,10 @@ class RiskManager {
         return { ...position.exitPending, idempotent: true };
       }
       if (typeof requestId !== "string" || !requestId.trim()) throw new Error("EXIT_REQUEST_ID_REQUIRED");
-      position.exitPending = { requestId, createdAt: new Date().toISOString() };
-      await this.save();
-      return { ...position.exitPending, idempotent: false };
+      return this.persistMutation(() => {
+        position.exitPending = { requestId, createdAt: new Date().toISOString() };
+        return { ...position.exitPending, idempotent: false };
+      });
     });
   }
 
@@ -430,49 +528,57 @@ class RiskManager {
       const position = this.state.openPositions[mint];
       if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
       if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
-      delete position.exitPending;
-      await this.save();
-      return { cleared: true };
+      return this.persistMutation(() => {
+        delete position.exitPending;
+        return { cleared: true };
+      });
     });
   }
 
-  async recordClose({ mint, proceedsUsd, orderId }) {
+  async recordClose({ mint, proceedsUsd, orderId, exitRequestId }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       const p = this.state.openPositions[mint];
       if (!p) throw new Error("POSITION_NOT_FOUND");
+      if (!p.exitPending || typeof exitRequestId !== "string" ||
+          p.exitPending.requestId !== exitRequestId) {
+        throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
+      }
       if (!orderId || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       }
       if (!Number.isFinite(proceedsUsd) || proceedsUsd < 0) {
         throw new Error("INVALID_PROCEEDS");
       }
-      this.state.processedOrderIds.push(orderId);
-      const realizedPnlUsd = proceedsUsd - p.costUsd;
-      const closedAt = new Date().toISOString();
-      this.state.dailyRealizedPnlUsd += realizedPnlUsd;
-      this.state.trackedRealizedPnlUsd += realizedPnlUsd;
-      this.state.totalClosedTradeCount += 1;
-      this.state.closedTrades.push({
-        mint,
-        symbol: p.symbol || "UNKNOWN",
-        costUsd: p.costUsd,
-        proceedsUsd,
-        realizedPnlUsd,
-        entryOrderId: p.entryOrderId,
-        orderId,
-        openedAt: p.openedAt,
-        closedAt,
-        ...(p.learningFeatures ? { learningFeatures: p.learningFeatures } : {})
+      return this.persistMutation(() => {
+        this.state.processedOrderIds.push(orderId);
+        const realizedPnlUsd = proceedsUsd - p.costUsd;
+        const closedAt = new Date().toISOString();
+        this.state.dailyRealizedPnlUsd += realizedPnlUsd;
+        this.state.trackedRealizedPnlUsd += realizedPnlUsd;
+        this.state.totalClosedTradeCount += 1;
+        this.state.closedTrades.push({
+          mint,
+          symbol: p.symbol || "UNKNOWN",
+          costUsd: p.costUsd,
+          proceedsUsd,
+          realizedPnlUsd,
+          entryOrderId: p.entryOrderId,
+          orderId,
+          openedAt: p.openedAt,
+          closedAt,
+          ...(p.learningFeatures ? { learningFeatures: p.learningFeatures } : {}),
+          ...(Number.isFinite(p.learningPrediction) ? { learningPrediction: p.learningPrediction } : {}),
+          ...(Number.isFinite(p.learningConfidence) ? { learningConfidence: p.learningConfidence } : {})
+        });
+        // Keep a bounded audit trail; aggregate totals/count remain cumulative.
+        if (this.state.closedTrades.length > 1000) {
+          this.state.closedTrades = this.state.closedTrades.slice(-1000);
+        }
+        delete this.state.openPositions[mint];
+        this.pruneProcessedOrderIds();
+        return this.snapshot();
       });
-      // Keep a bounded audit trail; aggregate totals/count remain cumulative.
-      if (this.state.closedTrades.length > 1000) {
-        this.state.closedTrades = this.state.closedTrades.slice(-1000);
-      }
-      delete this.state.openPositions[mint];
-      this.pruneProcessedOrderIds();
-      await this.save();
-      return this.snapshot();
     });
   }
 }

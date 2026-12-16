@@ -8,12 +8,13 @@ function candidate(overrides = {}) {
   return {
     address: "MintAddress",
     pairAddress: "PairAddress",
+    pairAgeStatus: "ESTABLISHED",
     price: 0.00001,
     liquidity: 80_000,
     volume24h: 4_000_000,
     transactions24h: 500,
     buyRatio24h: 0.65,
-    priceChanges: { fiveMinutes: 2 },
+    priceChanges: { fiveMinutes: 2, oneHour: 3, sixHours: 4, twentyFourHours: 5 },
     activity: {
       oneHour: { transactions: 40, buyRatio: 0.62 },
       sixHours: { transactions: 150, buyRatio: 0.55 }
@@ -78,4 +79,60 @@ test("below $1M remains rejected and premium tier keeps original eligibility gat
     }
   });
   assert.deepEqual(getRejectionReasons(premium), []);
+});
+
+
+test("scanner rejects negative or malformed provider market metrics instead of treating them as valid activity", () => {
+  const { buildToken } = require("../scanner");
+  const pair = {
+    baseToken: { name: "Metric Token", symbol: "METRIC", address: "MintAddress" },
+    pairAddress: "PairAddress",
+    priceUsd: "0.00001",
+    liquidity: { usd: 80000 },
+    volume: { m5: 1000, h1: 10000, h6: 50000, h24: 4000000 },
+    txns: {
+      m5: { buys: 10, sells: 5 },
+      h1: { buys: 20, sells: 20 },
+      h6: { buys: 80, sells: 70 },
+      h24: { buys: 325, sells: 175 }
+    },
+    priceChange: { m5: 2, h1: 3, h6: 4, h24: 5 },
+    pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+  };
+  const valid = buildToken(pair, ["TEST_SOURCE"]);
+  assert.equal(valid.marketMetricsValid, true);
+  assert.equal(valid.rejectionReasons.includes("INVALID_MARKET_ACTIVITY_DATA"), false);
+
+  const negative = buildToken({
+    ...pair,
+    txns: { ...pair.txns, h1: { buys: -1, sells: 21 } }
+  }, ["TEST_SOURCE"]);
+  assert.equal(negative.marketMetricsValid, false);
+  assert.ok(negative.rejectionReasons.includes("INVALID_MARKET_ACTIVITY_DATA"));
+  assert.equal(negative.eligible, false);
+
+  const malformed = buildToken({
+    ...pair,
+    volume: { ...pair.volume, h6: "not-a-number" }
+  }, ["TEST_SOURCE"]);
+  assert.equal(malformed.marketMetricsValid, false);
+  assert.ok(malformed.rejectionReasons.includes("INVALID_MARKET_ACTIVITY_DATA"));
+  assert.equal(malformed.eligible, false);
+});
+
+test("missing optional activity windows are not mislabeled as malformed provider values", () => {
+  const { buildToken } = require("../scanner");
+  const pair = {
+    baseToken: { name: "Partial Token", symbol: "PART", address: "MintAddress" },
+    pairAddress: "PairAddress",
+    priceUsd: "0.00001",
+    liquidity: { usd: 80000 },
+    volume: { h24: 4000000 },
+    txns: { h24: { buys: 325, sells: 175 } },
+    priceChange: { m5: 2, h1: 3, h6: 4, h24: 5 },
+    pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+  };
+  const token = buildToken(pair, ["TEST_SOURCE"]);
+  assert.equal(token.marketMetricsValid, true);
+  assert.equal(token.rejectionReasons.includes("INVALID_MARKET_ACTIVITY_DATA"), false);
 });

@@ -45,7 +45,7 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
     },
     async executeOrder(order) {
       if (executeError) throw executeError;
-      return { status: "Success", signature: "sell-signature", totalOutputAmount: "16800000" };
+      return { status: "Success", signature: "sell-signature", totalInputAmount: "1000000", totalOutputAmount: "16800000" };
     }
   };
   const monitor = new SwapV2PositionMonitor({
@@ -159,4 +159,256 @@ test("force-exit-all sells a position regardless of its current PnL signal", asy
   assert.equal(result.signal, "MANUAL_EXIT_ALL");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
+});
+
+
+test("does not close the full position when a confirmed sell consumes only part of its tokens", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "partial-sell-signature",
+    totalInputAmount: "500000",
+    totalOutputAmount: "8400000"
+  });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.match(result.reason, /PARTIAL_INPUT_REQUIRES_RECONCILIATION/);
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.pending.length, 1);
+});
+
+
+test("invalid or zero mark quotes never trigger a sell or mutate the position ledger", async () => {
+  const f = setup({ quoteValue: "0" });
+  const report = await f.monitor.monitorAll();
+  assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
+  assert.equal(report.results[0].execution, "NOT_EXECUTED");
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+
+test("future-dated openedAt metadata fails closed without submitting a sell", async () => {
+  const f = setup({
+    quoteValue: "17000000",
+    openedAt: new Date(BASE_TIME + 5 * 60 * 1000).toISOString()
+  });
+  await assert.rejects(
+    f.monitor.checkPosition(f.position, BASE_TIME),
+    /POSITION_TIME_METADATA_INVALID/
+  );
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+
+test("position monitor constructor rejects incomplete dependencies and unsafe threshold combinations", () => {
+  const validRisk = {
+    getPositions() {}, updateMark() {}, markExitPending() {},
+    clearExitPending() {}, recordClose() {}
+  };
+  const validExecutor = { getOrder() {}, executeOrder() {} };
+  const base = { riskManager: validRisk, executor: validExecutor, walletAddress: WALLET };
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: null }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: { ...validRisk, recordClose: null } }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({
+    ...base, executor: { getOrder() {} }, autoSell: true
+  }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, walletAddress: " " }), /EXPECTED_WALLET_REQUIRED/);
+  for (const value of [0, -1, 100, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => new SwapV2PositionMonitor({ ...base, stopLossPercent: value }), /EXIT_THRESHOLDS_INVALID/);
+  }
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, takeProfitPercent: 0 }), /EXIT_THRESHOLDS_INVALID/);
+  for (const settings of [
+    { steadyCheckHours: 0 },
+    { steadyCheckHours: Number.NaN },
+    { steadyCheckHours: 6, maxHoldHours: 5 },
+    { steadyCheckHours: 6, maxHoldHours: Number.POSITIVE_INFINITY },
+    { steadyBandPercent: -1 },
+    { steadyBandPercent: Number.NaN }
+  ]) {
+    assert.throws(() => new SwapV2PositionMonitor({ ...base, ...settings }), /TIME_EXIT_THRESHOLDS_INVALID/);
+  }
+  const monitor = new SwapV2PositionMonitor({
+    ...base, executor: { getOrder() {} }, autoSell: false, forceExitAll: "true"
+  });
+  assert.equal(monitor.forceExitAll, false);
+});
+
+test("position monitor fails closed on malformed quote bindings and invalid position amounts", async () => {
+  const f = setup();
+  await assert.rejects(
+    f.monitor.checkPosition({ ...f.position, tokenAmount: "1.5" }),
+    /POSITION_TOKEN_AMOUNT_INVALID/
+  );
+  f.monitor.executor.getOrder = async request => ({
+    request: { ...request, amount: "different-amount" },
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: "17000000",
+      transaction: null
+    }
+  });
+  await assert.rejects(f.monitor.checkPosition(f.position), /POSITION_MARK_QUOTE_MISMATCH/);
+});
+
+
+test("does not submit a sell when the sell quote has a missing or malformed request ID", async () => {
+  for (const requestId of [undefined, "", 7]) {
+    const f = setup({ quoteValue: "16000000" });
+    f.monitor.executor.getOrder = async request => ({
+      request,
+      response: {
+        inputMint: request.inputMint,
+        outputMint: request.outputMint,
+        inAmount: request.amount,
+        outAmount: "17000000",
+        transaction: request.taker ? "unsigned-placeholder" : null,
+        ...(requestId === undefined ? {} : { requestId })
+      }
+    });
+    await assert.rejects(f.monitor.checkPosition(f.position), /SWAP_V2_SELL_ORDER_MISMATCH/);
+    assert.equal(f.state.pending.length, 0);
+    assert.equal(f.state.closed.length, 0);
+  }
+});
+
+test("does not execute a sell when persisting the exit-pending reservation fails", async () => {
+  const f = setup();
+  let executeCalls = 0;
+  f.monitor.executor.executeOrder = async () => {
+    executeCalls += 1;
+    throw new Error("must not execute");
+  };
+  f.monitor.riskManager.markExitPending = async () => {
+    throw new Error("reservation persistence failed");
+  };
+  await assert.rejects(f.monitor.checkPosition(f.position), /reservation persistence failed/);
+  assert.equal(executeCalls, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("keeps an ambiguous exit locked when ledger close persistence fails after a confirmed fill", async () => {
+  const f = setup();
+  f.monitor.riskManager.recordClose = async () => {
+    throw new Error("close ledger write failed");
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.requestId, "sell-request-1");
+  assert.match(result.reason, /close ledger write failed/);
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("continues monitoring other positions when one position mark is stale or unavailable", async () => {
+  const f = setup({ quoteValue: "16000000" });
+  const second = {
+    ...f.position,
+    mint: "So11111111111111111111111111111111111111112",
+    symbol: "SECOND"
+  };
+  f.monitor.riskManager.getPositions = async () => [f.position, second];
+  let count = 0;
+  f.monitor.executor.getOrder = async request => {
+    count += 1;
+    if (count === 1) throw new Error("stale mark quote");
+    return {
+      request,
+      response: {
+        inputMint: request.inputMint,
+        outputMint: request.outputMint,
+        inAmount: request.amount,
+        outAmount: "27000000",
+        transaction: null,
+        requestId: "second-mark"
+      }
+    };
+  };
+  const report = await f.monitor.monitorAll();
+  assert.equal(report.checked, 2);
+  assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
+  // The second position needs one mark quote and one separate exit quote.
+  assert.equal(count, 3);
+  assert.equal(f.state.marks.length, 1);
+  assert.equal(report.results[1].execution, "NOT_EXECUTED");
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("does not clear an exit lock when clearing a definitive failure itself fails", async () => {
+  const error = new Error("definitive failure");
+  error.code = "JUPITER_EXECUTION_FAILED";
+  error.definitive = true;
+  const f = setup({ executeError: error });
+  f.monitor.riskManager.clearExitPending = async () => {
+    throw new Error("exit lock clear persistence failed");
+  };
+  await assert.rejects(f.monitor.checkPosition(f.position), /exit lock clear persistence failed/);
+  assert.equal(f.state.closed.length, 0);
+});
+
+
+test("initializes a missing steady-exit reference and reports mark price-impact warnings without selling", async () => {
+  const f = setup({ quoteValue: "20000000" });
+  f.monitor.autoSell = false;
+  f.monitor.executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: "20000000",
+      transaction: null,
+      priceImpactPct: "0.035"
+    }
+  });
+  const now = Date.now();
+  const result = await f.monitor.checkPosition({
+    ...f.position,
+    timeExitReferenceValueUsd: undefined,
+    timeExitReferenceAt: undefined
+  }, now);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(result.markPriceImpactPercent, 3.5);
+  assert.equal(result.liquidityWarning, "MARK_QUOTE_PRICE_IMPACT_OVER_2_PERCENT");
+  assert.equal(f.state.marks.length, 1);
+});
+
+test("reports sell quote price-impact warning on confirmed exits", async () => {
+  const f = setup({ quoteValue: "16000000" });
+  f.monitor.executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: request.taker ? "16800000" : "16000000",
+      transaction: request.taker ? "signed-order-placeholder" : null,
+      requestId: request.taker ? "sell-request-impact" : "quote-only",
+      priceImpactPct: request.taker ? "0.04" : "0.005"
+    }
+  });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.markPriceImpactPercent, 0.5);
+  assert.equal(result.sellPriceImpactPercent, 4);
+  assert.equal(result.liquidityWarning, "SELL_QUOTE_PRICE_IMPACT_OVER_2_PERCENT");
+});
+
+test("returns an explicit empty monitoring report when no positions are open", async () => {
+  const f = setup();
+  f.monitor.riskManager.getPositions = async () => [];
+  const report = await f.monitor.monitorAll();
+  assert.deepEqual(report, {
+    checked: 0,
+    results: [],
+    warning: "NO_OPEN_POSITIONS"
+  });
 });

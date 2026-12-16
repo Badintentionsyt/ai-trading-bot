@@ -32,6 +32,39 @@ jobs:
       - name: Run complete automated test suite
         run: npm test
 
+      - name: Measure critical-path test coverage
+        run: |
+          node --experimental-test-coverage --test \
+            --test-coverage-lines=90 \
+            --test-coverage-branches=78 \
+            --test-coverage-functions=90 \
+            --test-coverage-include=bot.js \
+            --test-coverage-include=scanner.js \
+            --test-coverage-include=trade-selection.js \
+            --test-coverage-include=learning-brain.js \
+            --test-coverage-include=entry-intelligence.js \
+            --test-coverage-include=market-regime.js \
+            --test-coverage-include=jupiter-token-safety.js \
+            --test-coverage-include=jupiter-executor.js \
+            --test-coverage-include=risk-manager.js \
+            --test-coverage-include=swap-v2-live-trading.js \
+            --test-coverage-include=swap-v2-position-monitor.js \
+            --test-coverage-include=pending-order-reconciler.js \
+            --test-coverage-include=solana-pending-order-lookup.js
+
+      - name: Collect branch-level diagnostics for bot and scanner
+        run: |
+          npx --yes c8@10.1.3 --clean --all --include=bot.js --include=scanner.js --reporter=json node --test
+          node scripts/report-uncovered-branches.js coverage/coverage-final.json
+
+      - name: Upload bot and scanner branch coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-scanner-branch-coverage
+          path: coverage/coverage-final.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Check JavaScript syntax
         run: |
           while IFS= read -r file; do

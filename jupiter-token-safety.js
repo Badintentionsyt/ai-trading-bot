@@ -31,6 +31,9 @@ class JupiterTokenSafetyChecker {
     now = () => Date.now()
   } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("TOKEN_API_FETCH_UNAVAILABLE");
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+      throw new Error("TOKEN_AUDIT_HTTP_TIMEOUT_INVALID");
+    }
     if (!Number.isFinite(rugCheckMinIntervalMs) || rugCheckMinIntervalMs < 0 ||
         typeof waitImpl !== "function" || typeof now !== "function") {
       throw new Error("TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID");
@@ -78,15 +81,19 @@ class JupiterTokenSafetyChecker {
       if (!Array.isArray(payload)) throw new Error("JUPITER_TOKEN_API_RESPONSE_INVALID");
 
       const tokens = new Map();
+      const duplicateAddresses = new Set();
       for (const token of payload) {
         if (!token || typeof token.id !== "string" || !addresses.includes(token.id)) continue;
-        tokens.set(token.id, token);
+        if (tokens.has(token.id)) duplicateAddresses.add(token.id);
+        else tokens.set(token.id, token);
       }
 
       for (const address of addresses) {
         const token = tokens.get(address);
         let result;
-        if (!token) {
+        if (duplicateAddresses.has(address)) {
+          result = { safeForPreflight: false, rejectionReason: "JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD" };
+        } else if (!token) {
           result = { safeForPreflight: false, rejectionReason: "TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API" };
         } else if (token.tokenProgram === SPL_TOKEN_PROGRAM_ID) {
           result = await this.validateSplAudit(token);
@@ -133,6 +140,7 @@ class JupiterTokenSafetyChecker {
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
       const liquidity = await this.fetchRugCheckSummary(token.id);
+      if (liquidity.mint !== token.id) throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
       const lpLockedPct = this.validateLiquidityLock(liquidity);
       this.validateReportRisks(report, liquidity);
       const holderRisk = this.analyzeHolderRisk(report);
@@ -176,28 +184,50 @@ class JupiterTokenSafetyChecker {
   }
 
   analyzeHolderRisk(report) {
-    if (!Array.isArray(report.topHolders) || report.topHolders.length === 0) {
-      throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING");
+    if (!report || typeof report !== "object" || Array.isArray(report)) {
+      throw new Error("RUGCHECK_TOP_HOLDER_REPORT_INVALID");
     }
-    const holders = report.topHolders.slice(0, 20);
+    if (!Array.isArray(report.topHolders) || report.topHolders.length === 0 ||
+        report.topHolders.length > 10_000) {
+      throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING_OR_OVERSIZED");
+    }
+    const holders = report.topHolders;
     if (holders.some(holder => !Number.isFinite(holder?.pct) ||
-        holder.pct < 0 || holder.pct > 100)) {
-      throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID");
+        holder.pct < 0 || holder.pct > 100 ||
+        !(typeof holder.owner === "string" && holder.owner.trim()) &&
+        !(typeof holder.address === "string" && holder.address.trim()))) {
+      throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID_OR_IDENTITY_MISSING");
     }
-    const topTenPercentage = holders.slice(0, 10).reduce((sum, holder) => sum + holder.pct, 0);
+    // The reported account percentages are shares of one mint's total supply.
+    // A combined value above 100% is internally contradictory and must not
+    // be used to approve a token, even if each individual record looks valid.
+    const reportedHolderPercentage = holders.reduce((sum, holder) => sum + holder.pct, 0);
+    if (!Number.isFinite(reportedHolderPercentage) || reportedHolderPercentage > 100.0001) {
+      throw new Error("RUGCHECK_TOP_HOLDER_PERCENTAGES_EXCEED_TOTAL_SUPPLY");
+    }
+    const accountAddresses = holders
+      .map(holder => typeof holder.address === "string" && holder.address.trim() ? holder.address.trim() : null)
+      .filter(Boolean);
+    if (new Set(accountAddresses).size !== accountAddresses.length) {
+      throw new Error("RUGCHECK_DUPLICATE_HOLDER_ACCOUNT");
+    }
+    // Do not assume the provider's array is perfectly sorted: compute the
+    // top-ten concentration from the ten largest reported holder accounts.
+    const rankedHolders = [...holders].sort((a, b) => b.pct - a.pct);
+    const topTenPercentage = rankedHolders.slice(0, 10).reduce((sum, holder) => sum + holder.pct, 0);
     const ownerTotals = new Map();
     let insiderPercentage = 0;
     for (const holder of holders) {
-      const owner = typeof holder.owner === "string" && holder.owner
-        ? holder.owner
-        : typeof holder.address === "string" && holder.address ? holder.address : null;
-      if (owner) ownerTotals.set(owner, (ownerTotals.get(owner) || 0) + holder.pct);
+      const owner = typeof holder.owner === "string" && holder.owner.trim()
+        ? holder.owner.trim()
+        : holder.address.trim();
+      ownerTotals.set(owner, (ownerTotals.get(owner) || 0) + holder.pct);
       if (holder.insider === true) insiderPercentage += holder.pct;
     }
     const largestOwnerPercentage = ownerTotals.size
       ? Math.max(...ownerTotals.values()) : null;
-    const creator = typeof report.creator === "string" && report.creator
-      ? report.creator : null;
+    const creator = typeof report.creator === "string" && report.creator.trim()
+      ? report.creator.trim() : null;
     const creatorPercentage = creator
       ? (ownerTotals.get(creator) || 0) : null;
 
@@ -229,8 +259,16 @@ class JupiterTokenSafetyChecker {
   validateReportRisks(report, summary) {
     for (const source of [report, summary]) {
       if (!Array.isArray(source?.risks)) throw new Error("RUGCHECK_RISK_DATA_MISSING");
+      if (source.risks.some(risk => !risk || typeof risk !== "object" ||
+          typeof risk.level !== "string" || !risk.level.trim())) {
+        throw new Error("RUGCHECK_RISK_RECORD_INVALID");
+      }
+      const recognizedLevels = new Set(["danger", "high", "medium", "warn", "warning", "low", "info"]);
+      if (source.risks.some(risk => !recognizedLevels.has(risk.level.trim().toLowerCase()))) {
+        throw new Error("RUGCHECK_RISK_LEVEL_UNKNOWN");
+      }
       const dangerous = source.risks.filter(risk =>
-        risk && ["danger", "high"].includes(String(risk.level).toLowerCase())
+        ["danger", "high"].includes(risk.level.trim().toLowerCase())
       );
       if (dangerous.length) throw new Error("RUGCHECK_HIGH_RISK_FLAGGED");
     }
@@ -278,6 +316,7 @@ class JupiterTokenSafetyChecker {
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
       const liquidity = await this.fetchRugCheckSummary(token.id);
+      if (liquidity.mint !== token.id) throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
       const lpLockedPct = this.validateLiquidityLock(liquidity);
       if (![TOKEN_2022_PROGRAM_ID, "Token-2022"].includes(report.tokenProgram)) {
         throw new Error("RUGCHECK_TOKEN_PROGRAM_MISMATCH");
@@ -337,9 +376,9 @@ class JupiterTokenSafetyChecker {
     }
   }
 
-  async checkMint(mint) {
+  async checkMint(mint, { refresh = false } = {}) {
     const address = this.validateMint(mint);
-    if (!this.cache.has(address)) await this.checkMints([address]);
+    if (refresh === true || !this.cache.has(address)) await this.checkMints([address]);
     const result = this.cache.get(address);
     if (!result || result.safeForPreflight !== true) {
       throw new Error(result?.rejectionReason || "TOKEN_AUDIT_UNAVAILABLE");

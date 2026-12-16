@@ -1,6 +1,9 @@
 
 "use strict";
 
+const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./trade-selection");
+const bs58 = require("bs58");
+
 /*
 =========================================================
  PREDATOR X — ADVANCED SOLANA MARKET SCANNER
@@ -33,6 +36,16 @@ true real-time transaction stream.
 */
 
 const API_BASE = "https://api.dexscreener.com";
+const JUPITER_TOKENS_API_BASE = "https://api.jup.ag/tokens/v2";
+const JUPITER_DISCOVERY_ENDPOINTS = Object.freeze([
+  { source: "JUPITER_RECENT", path: "/recent" },
+  ...["toptraded", "toptrending", "toporganicscore"].flatMap(category =>
+    ["5m", "1h", "6h", "24h"].map(interval => ({
+      source: "JUPITER_" + category.toUpperCase() + "_" + interval.toUpperCase(),
+      path: "/" + category + "/" + interval + "?limit=100"
+    }))
+  )
+]);
 
 // =======================================================
 // 1. SETTINGS
@@ -105,7 +118,8 @@ const SETTINGS = {
   useTopBoosts: true,
   useCommunityTakeovers: true,
   useRecentProfileUpdates: true,
-  useLatestAds: true
+  useLatestAds: true,
+  useJupiterTokenDiscovery: true
 };
 
 // =======================================================
@@ -115,33 +129,128 @@ const SETTINGS = {
 const wait = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
 
-function number(value, fallback = 0) {
-  const parsed = Number(value);
-
-  return Number.isFinite(parsed)
-    ? parsed
-    : fallback;
+function getErrorMessage(error, fallback = "UNKNOWN_PROVIDER_ERROR") {
+  try {
+    const message = error && typeof error === "object" && typeof error.message === "string"
+      ? error.message
+      : typeof error === "string" ? error
+        : error === null || error === undefined ? fallback : String(error);
+    return String(message || fallback).slice(0, 180);
+  } catch {
+    return String(fallback || "UNKNOWN_PROVIDER_ERROR").slice(0, 180);
+  }
 }
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+function number(value, fallback = 0) {
+  if (typeof value !== "number" && typeof value !== "string") return fallback;
+  if (typeof value === "string" && value.trim() === "") return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function optionalNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
-function getTokenAgeHours(createdAt) {
-  if (!createdAt) return null;
+function isValidSolanaAddress(address) {
+  if (typeof address !== "string" || !address || address.trim() !== address) return false;
+  try {
+    const decoded = bs58.decode(address);
+    return decoded.length === 32 && bs58.encode(decoded) === address;
+  } catch {
+    return false;
+  }
+}
 
-  const timestamp = Number(createdAt);
-
-  if (!Number.isFinite(timestamp)) return null;
-
-  return Math.max(
-    0,
-    (Date.now() - timestamp) / 3_600_000
+function filterValidDiscoveryQueue(queue) {
+  const items = Array.isArray(queue) ? queue : [];
+  const valid = items.filter(item => isValidSolanaAddress(item?.address));
+  const source = queue?.source || "UNKNOWN";
+  const original = queue?.diagnostic || {};
+  const filtered = tagDiscoveryFeed(
+    valid,
+    source,
+    original.status || "UNKNOWN",
+    original.error || null
   );
+  Object.defineProperty(filtered, "diagnostic", {
+    value: Object.freeze({
+      ...filtered.diagnostic,
+      rawCount: items.length,
+      invalidAddressCount: items.length - valid.length
+    }),
+    enumerable: false,
+    configurable: true
+  });
+  return filtered;
+}
+
+function tagDiscoveryFeed(items, source, status = "OK", error = null) {
+  const feed = Array.isArray(items) ? items : [];
+  Object.defineProperty(feed, "source", {
+    value: source, enumerable: false, configurable: true
+  });
+  Object.defineProperty(feed, "diagnostic", {
+    value: Object.freeze({
+      source, status, count: feed.length,
+      error: error === null ? null : String(error).slice(0, 180)
+    }),
+    enumerable: false, configurable: true
+  });
+  return feed;
+}
+
+function getTokenAgeDetails(createdAt, now = Date.now()) {
+  if (createdAt === null || createdAt === undefined || createdAt === "") {
+    return { status: "UNKNOWN", ageHours: null, timestamp: null };
+  }
+
+  let timestamp;
+  if (typeof createdAt === "number") {
+    timestamp = createdAt;
+  } else if (typeof createdAt === "string" && createdAt.trim()) {
+    const numeric = Number(createdAt);
+    timestamp = Number.isFinite(numeric) ? numeric : Date.parse(createdAt);
+  } else {
+    timestamp = NaN;
+  }
+
+  if (!Number.isFinite(timestamp) || timestamp <= 0) {
+    return { status: "INVALID", ageHours: null, timestamp: null };
+  }
+
+  // Some providers encode Unix seconds; DexScreener normally uses milliseconds.
+  if (timestamp >= 1_000_000_000 && timestamp < 100_000_000_000) {
+    timestamp *= 1000;
+  }
+  if (timestamp < 946_684_800_000) {
+    return { status: "INVALID", ageHours: null, timestamp: null };
+  }
+  if (!Number.isFinite(now) || now <= 0) {
+    return { status: "INVALID", ageHours: null, timestamp: null };
+  }
+  if (timestamp > now + 60_000) {
+    return { status: "FUTURE", ageHours: null, timestamp };
+  }
+
+  const ageHours = Math.max(0, (now - timestamp) / 3_600_000);
+  return {
+    status: ageHours <= SETTINGS.newTokenHours ? "NEW_LAUNCH" : "ESTABLISHED",
+    ageHours,
+    timestamp
+  };
+}
+
+function getTokenAgeHours(createdAt, now = Date.now()) {
+  return getTokenAgeDetails(createdAt, now).ageHours;
 }
 
 function classifyToken(ageHours) {
@@ -158,7 +267,7 @@ function classifyToken(ageHours) {
 // 3. HTTP ENGINE WITH RETRIES
 // =======================================================
 
-async function fetchJSON(url) {
+async function fetchJSON(url, extraHeaders = {}) {
   let lastError;
 
   for (
@@ -176,18 +285,34 @@ async function fetchJSON(url) {
     try {
       const response = await fetch(url, {
         signal: controller.signal,
+        cache: "no-store",
         headers: {
           accept: "application/json",
-          "user-agent": "PredatorX/1.0"
+          "cache-control": "no-cache",
+          pragma: "no-cache",
+          "user-agent": "PredatorX/1.0",
+          ...extraHeaders
         }
       });
 
-      if (response.status === 429) {
-        throw new Error("Rate limited by API (429)");
-      }
-
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        const error = new Error(response.status === 429
+          ? "Rate limited by API (429)"
+          : "HTTP " + response.status);
+        error.retryable = response.status === 429 || response.status >= 500;
+        const retryAfter = response.headers?.get?.("retry-after");
+        if (retryAfter !== null && retryAfter !== undefined) {
+          const seconds = Number(retryAfter);
+          if (Number.isFinite(seconds) && seconds >= 0) {
+            error.retryAfterMs = Math.min(30_000, seconds * 1000);
+          } else {
+            const dateDelay = Date.parse(retryAfter) - Date.now();
+            if (Number.isFinite(dateDelay) && dateDelay > 0) {
+              error.retryAfterMs = Math.min(30_000, dateDelay);
+            }
+          }
+        }
+        throw error;
       }
 
       return await response.json();
@@ -197,14 +322,17 @@ async function fetchJSON(url) {
 
       console.error(
         `API request attempt ${attempt}/${SETTINGS.retryAttempts}:`,
-        error.message
+        getErrorMessage(error)
       );
 
-      if (attempt < SETTINGS.retryAttempts) {
-        await wait(
-          SETTINGS.retryDelayMs * attempt
-        );
+      if (error?.retryable === false || attempt >= SETTINGS.retryAttempts) {
+        throw error;
       }
+      await wait(
+        Number.isFinite(error?.retryAfterMs)
+          ? error.retryAfterMs
+          : SETTINGS.retryDelayMs * attempt
+      );
 
     } finally {
       clearTimeout(timeout);
@@ -219,32 +347,29 @@ async function fetchJSON(url) {
 // =======================================================
 
 async function fetchDiscoveryFeed(name, enabled, url) {
-  if (!enabled) return [];
+  if (!enabled) return tagDiscoveryFeed([], name, "DISABLED");
 
   try {
     const result = await fetchJSON(url);
+    if (!Array.isArray(result)) return tagDiscoveryFeed([], name, "INVALID_RESPONSE", "DISCOVERY_FEED_RESPONSE_NOT_ARRAY");
 
-    if (!Array.isArray(result)) {
-      return [];
-    }
-
-    return result
+    const tokens = result
       .filter(item =>
-        item.chainId === "solana" &&
-        typeof item.tokenAddress === "string"
+        item?.chainId === "solana" &&
+        typeof item.tokenAddress === "string" && item.tokenAddress.trim().length > 0
       )
       .map(item => ({
-        address: item.tokenAddress,
+        address: item.tokenAddress.trim(),
         source: name
       }));
-
+    return tagDiscoveryFeed(tokens, name, "OK");
   } catch (error) {
     console.error(
       `Discovery feed ${name} failed:`,
-      error.message
+      getErrorMessage(error)
     );
-
-    return [];
+    const message = getErrorMessage(error);
+    return tagDiscoveryFeed([], name, "FAILED", message);
   }
 }
 
@@ -254,8 +379,9 @@ function extractSolanaMetaTokens(metaResponse, slug) {
   const seen = new Set();
   const tokens = [];
   for (const pair of metaResponse.pairs) {
-    const address = pair?.baseToken?.address;
-    if (pair?.chainId !== "solana" || typeof address !== "string" || !address || seen.has(address)) continue;
+    const rawAddress = pair?.baseToken?.address;
+    const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
+    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -268,8 +394,9 @@ function extractSolanaSearchTokens(searchResponse, query) {
   const seen = new Set();
   const tokens = [];
   for (const pair of searchResponse.pairs) {
-    const address = pair?.baseToken?.address;
-    if (pair?.chainId !== "solana" || typeof address !== "string" || !address || seen.has(address)) continue;
+    const rawAddress = pair?.baseToken?.address;
+    const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
+    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -277,6 +404,9 @@ function extractSolanaSearchTokens(searchResponse, query) {
 }
 
 async function mapWithConcurrency(items, limit, mapper) {
+  if (!Array.isArray(items)) throw new Error("CONCURRENCY_ITEMS_INVALID");
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("CONCURRENCY_LIMIT_INVALID");
+  if (typeof mapper !== "function") throw new Error("CONCURRENCY_MAPPER_INVALID");
   const results = new Array(items.length);
   let cursor = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -290,16 +420,75 @@ async function mapWithConcurrency(items, limit, mapper) {
   return results;
 }
 
+
+function extractJupiterDiscoveryTokens(payload, source) {
+  if (!Array.isArray(payload)) return [];
+  const seen = new Set();
+  const tokens = [];
+  for (const item of payload) {
+    const address = typeof item?.id === "string" ? item.id.trim() : "";
+    if (!address || seen.has(address)) continue;
+    seen.add(address);
+    tokens.push({
+      address,
+      source,
+      organicScore: Number.isFinite(item?.organicScore) &&
+        item.organicScore >= 0 && item.organicScore <= 100 ? item.organicScore : null,
+      isVerified: typeof item?.isVerified === "boolean" ? item.isVerified : null,
+      holderCount: Number.isSafeInteger(item?.holderCount) && item.holderCount >= 0
+        ? item.holderCount : null
+    });
+  }
+  return tokens;
+}
+
+async function fetchJupiterDiscoveryFeeds() {
+  if (!SETTINGS.useJupiterTokenDiscovery) {
+    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source, "DISABLED"));
+  }
+  const apiKey = process.env.JUPITER_API_KEY;
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    console.log("Jupiter Token API discovery skipped: JUPITER_API_KEY is not configured.");
+    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source, "SKIPPED_NO_API_KEY"));
+  }
+
+  const feeds = [];
+  // Jupiter's free production tier starts at 1 request/second. Keep this
+  // provider serial and paced so discovery does not burst past the free limit.
+  for (let index = 0; index < JUPITER_DISCOVERY_ENDPOINTS.length; index++) {
+    if (index > 0) await wait(1_000);
+    const endpoint = JUPITER_DISCOVERY_ENDPOINTS[index];
+    try {
+      const payload = await fetchJSON(
+        JUPITER_TOKENS_API_BASE + endpoint.path,
+        { "x-api-key": apiKey.trim() }
+      );
+      const items = extractJupiterDiscoveryTokens(payload, endpoint.source);
+      feeds.push(tagDiscoveryFeed(items, endpoint.source, Array.isArray(payload) ? "OK" : "INVALID_RESPONSE",
+        Array.isArray(payload) ? null : "JUPITER_DISCOVERY_RESPONSE_NOT_ARRAY"));
+    } catch (error) {
+      const message = getErrorMessage(error);
+      console.error("Jupiter discovery feed failed:", endpoint.source, message);
+      feeds.push(tagDiscoveryFeed([], endpoint.source, "FAILED", message));
+    }
+  }
+  return feeds;
+}
+
 async function fetchSearchDiscoveryFeeds() {
   const results = await mapWithConcurrency(SETTINGS.searchDiscoveryQueries, 3, async query => {
     try {
       const payload = await fetchJSON(
         `${API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`
       );
-      return extractSolanaSearchTokens(payload, query);
+      const items = extractSolanaSearchTokens(payload, query);
+      return tagDiscoveryFeed(items, "PAIR_SEARCH:" + query,
+        Array.isArray(payload?.pairs) ? "OK" : "INVALID_RESPONSE",
+        Array.isArray(payload?.pairs) ? null : "PAIR_SEARCH_RESPONSE_INVALID");
     } catch (error) {
-      console.error("Pair search discovery failed:", query, error.message);
-      return [];
+      const message = getErrorMessage(error);
+      console.error("Pair search discovery failed:", query, message);
+      return tagDiscoveryFeed([], "PAIR_SEARCH:" + query, "FAILED", message);
     }
   });
   return results;
@@ -308,10 +497,11 @@ async function fetchSearchDiscoveryFeeds() {
 async function fetchTrendingMetaFeed() {
   try {
     const metas = await fetchJSON(`${API_BASE}/metas/trending/v1`);
-    if (!Array.isArray(metas)) return [];
+    if (!Array.isArray(metas)) return tagDiscoveryFeed([], "TRENDING_META", "INVALID_RESPONSE", "TRENDING_META_RESPONSE_NOT_ARRAY");
     const selected = metas
       .filter(meta => meta && typeof meta.slug === "string" && meta.slug)
       .slice(0, SETTINGS.maxTrendingMetasToFetch);
+    let failedDetails = 0;
     const results = await mapWithConcurrency(selected, 3, async meta => {
       try {
         const detail = await fetchJSON(
@@ -319,28 +509,32 @@ async function fetchTrendingMetaFeed() {
         );
         return extractSolanaMetaTokens(detail, meta.slug);
       } catch (error) {
-        console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), error.message);
+        failedDetails++;
+        console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), getErrorMessage(error));
         return [];
       }
     });
-    return results.flat();
+    return tagDiscoveryFeed(results.flat(), "TRENDING_META",
+      failedDetails ? "PARTIAL" : "OK",
+      failedDetails ? failedDetails + " meta detail request(s) failed" : null);
   } catch (error) {
-    console.error("Trending meta discovery failed:", error.message);
-    return [];
+    const message = getErrorMessage(error);
+    console.error("Trending meta discovery failed:", message);
+    return tagDiscoveryFeed([], "TRENDING_META", "FAILED", message);
   }
 }
 
 function getManualWatchlist() {
   const raw = process.env.WATCHLIST_TOKENS || "";
 
-  return raw
+  return tagDiscoveryFeed(raw
     .split(",")
     .map(address => address.trim())
     .filter(Boolean)
     .map(address => ({
       address,
       source: "MANUAL_WATCHLIST"
-    }));
+    })), "MANUAL_WATCHLIST");
 }
 
 function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
@@ -352,12 +546,22 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
   let rawEntries = 0;
   const sources = queues.map((queue, index) => {
     const items = Array.isArray(queue) ? queue : [];
-    rawEntries += items.length;
+    const rawCount = Number.isSafeInteger(queue?.diagnostic?.rawCount) &&
+      queue.diagnostic.rawCount >= items.length
+      ? queue.diagnostic.rawCount : items.length;
+    // Invalid rows are a subset of raw rows omitted from the filtered queue.
+    // Clamp provider diagnostics so inconsistent counters cannot inflate coverage.
+    const rejectedCapacity = Math.max(0, rawCount - items.length);
+    const reportedInvalidCount = Number.isSafeInteger(queue?.diagnostic?.invalidAddressCount)
+      ? Math.max(0, queue.diagnostic.invalidAddressCount) : 0;
+    const invalidAddressCount = Math.min(rejectedCapacity, reportedInvalidCount);
+    rawEntries += rawCount;
     const source = items.find(item => item && typeof item === "object" && item.source)?.source
-      || "DISCOVERY_QUEUE_" + (index + 1);
+      || items.source || queue?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1);
     const local = new Set();
     for (const item of items) {
-      const address = typeof item === "string" ? item : item?.address;
+      const rawAddress = typeof item === "string" ? item : item?.address;
+      const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
       if (address) local.add(address);
     }
     let newUniqueAddresses = 0;
@@ -368,7 +572,9 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
     }
     return {
       source,
-      rawEntries: items.length,
+      rawEntries: rawCount,
+      validEntries: items.length,
+      invalidAddressCount,
       uniqueWithinSource: local.size,
       newUniqueAddresses,
       overlapsWithEarlierSources: local.size - newUniqueAddresses
@@ -377,9 +583,12 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
 
   const uniqueBeforeCap = seen.size;
   const selectedUnique = Math.min(uniqueBeforeCap, limit);
+  const invalidAddressCount = sources.reduce((sum, source) => sum + source.invalidAddressCount, 0);
   return {
     target: limit,
     rawEntries,
+    validEntries: sources.reduce((sum, source) => sum + source.validEntries, 0),
+    invalidAddressCount,
     uniqueBeforeCap,
     selectedUnique,
     shortfall: Math.max(0, limit - selectedUnique),
@@ -392,19 +601,25 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1) {
     throw new Error("DISCOVERY_QUEUE_OR_LIMIT_INVALID");
   }
-  const cursors = queues.map(() => 0);
+  // Treat malformed individual provider queues as empty. A null or string
+  // feed must never crash selection or be interpreted as a list of addresses.
+  const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : []);
+  const cursors = normalizedQueues.map(() => 0);
   const seen = new Set();
   const addresses = [];
+  const selectedByQueue = normalizedQueues.map(() => 0);
   while (addresses.length < limit) {
     let addedThisRound = false;
-    for (let feedIndex = 0; feedIndex < queues.length; feedIndex++) {
-      const queue = queues[feedIndex];
+    for (let feedIndex = 0; feedIndex < normalizedQueues.length; feedIndex++) {
+      const queue = normalizedQueues[feedIndex];
       while (cursors[feedIndex] < queue.length) {
         const item = queue[cursors[feedIndex]++];
-        const address = typeof item === "string" ? item : item?.address;
+        const rawAddress = typeof item === "string" ? item : item?.address;
+        const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
         if (!address || seen.has(address)) continue;
         seen.add(address);
         addresses.push(address);
+        selectedByQueue[feedIndex]++;
         addedThisRound = true;
         break;
       }
@@ -412,53 +627,90 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
     }
     if (!addedThisRound) break;
   }
+  Object.defineProperty(addresses, "sourceCounts", {
+    value: Object.freeze(normalizedQueues.map((queue, index) => Object.freeze({
+      source: queues[index]?.source || queues[index]?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1),
+      selectedCount: selectedByQueue[index]
+    }))),
+    enumerable: false
+  });
   return addresses;
+}
+
+async function runDiscoveryTasks(tasks) {
+  if (!Array.isArray(tasks)) throw new Error("DISCOVERY_TASK_LIST_INVALID");
+  const settled = await Promise.allSettled(tasks.map(task =>
+    Promise.resolve().then(() => task.run())
+  ));
+  return settled.map((result, index) => {
+    if (result.status === "fulfilled" && Array.isArray(result.value)) return result.value;
+    const source = tasks[index]?.source || "DISCOVERY_TASK_" + (index + 1);
+    const error = result.status === "rejected"
+      ? result.reason
+      : new Error("DISCOVERY_TASK_RESPONSE_NOT_ARRAY");
+    const message = getErrorMessage(error, "DISCOVERY_TASK_FAILED").slice(0, 180);
+    console.error("Discovery task failed:", source, message);
+    return tagDiscoveryFeed([], source, result.status === "rejected" ? "FAILED" : "INVALID_RESPONSE", message);
+  });
+}
+async function runDiscoveryGroup(source, task) {
+  try {
+    const result = await task();
+    if (!Array.isArray(result)) {
+      return [tagDiscoveryFeed([], source, "INVALID_RESPONSE", "DISCOVERY_GROUP_RESPONSE_NOT_ARRAY")];
+    }
+    return result;
+  } catch (error) {
+    const message = getErrorMessage(error, "DISCOVERY_GROUP_FAILED").slice(0, 180);
+    console.error("Discovery group failed:", source, message);
+    return [tagDiscoveryFeed([], source, "FAILED", message)];
+  }
+}
+
+function normalizeDiscoverySources(sources) {
+  if (!Array.isArray(sources)) return [];
+  return [...new Set(sources
+    .filter(source => typeof source === "string")
+    .map(source => source.trim())
+    .filter(Boolean))];
+}
+
+function normalizeJupiterMetadata(metadata) {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  return {
+    organicScore: Number.isFinite(metadata.organicScore) && metadata.organicScore >= 0 && metadata.organicScore <= 100
+      ? metadata.organicScore : null,
+    isVerified: typeof metadata.isVerified === "boolean" ? metadata.isVerified : null,
+    holderCount: Number.isSafeInteger(metadata.holderCount) && metadata.holderCount >= 0
+      ? metadata.holderCount : null
+  };
 }
 
 async function discoverTokens() {
   console.log("\nDISCOVERING SOLANA TOKENS...");
 
-  const [feeds, searchFeeds] = await Promise.all([
-    Promise.all([
-      fetchDiscoveryFeed(
-        "LATEST_PROFILES",
-        SETTINGS.useLatestProfiles,
-        `${API_BASE}/token-profiles/latest/v1`
-      ),
-      fetchDiscoveryFeed(
-        "LATEST_BOOSTS",
-        SETTINGS.useLatestBoosts,
-        `${API_BASE}/token-boosts/latest/v1`
-      ),
-      fetchDiscoveryFeed(
-        "TOP_BOOSTS",
-        SETTINGS.useTopBoosts,
-        `${API_BASE}/token-boosts/top/v1`
-      ),
-      fetchDiscoveryFeed(
-        "COMMUNITY_TAKEOVERS",
-        SETTINGS.useCommunityTakeovers,
-        `${API_BASE}/community-takeovers/latest/v1`
-      ),
-      fetchDiscoveryFeed(
-        "RECENT_PROFILE_UPDATES",
-        SETTINGS.useRecentProfileUpdates,
-        `${API_BASE}/token-profiles/recent-updates/v1`
-      ),
-      fetchDiscoveryFeed(
-        "LATEST_ADS",
-        SETTINGS.useLatestAds,
-        `${API_BASE}/ads/latest/v1`
-      ),
-      fetchTrendingMetaFeed()
+  // Isolate provider families so one unexpected rejection cannot discard
+  // valid discovery results returned by the other providers.
+  const [feeds, searchFeeds, jupiterFeeds] = await Promise.all([
+    runDiscoveryTasks([
+      { source: "LATEST_PROFILES", run: () => fetchDiscoveryFeed("LATEST_PROFILES", SETTINGS.useLatestProfiles, `${API_BASE}/token-profiles/latest/v1`) },
+      { source: "LATEST_BOOSTS", run: () => fetchDiscoveryFeed("LATEST_BOOSTS", SETTINGS.useLatestBoosts, `${API_BASE}/token-boosts/latest/v1`) },
+      { source: "TOP_BOOSTS", run: () => fetchDiscoveryFeed("TOP_BOOSTS", SETTINGS.useTopBoosts, `${API_BASE}/token-boosts/top/v1`) },
+      { source: "COMMUNITY_TAKEOVERS", run: () => fetchDiscoveryFeed("COMMUNITY_TAKEOVERS", SETTINGS.useCommunityTakeovers, `${API_BASE}/community-takeovers/latest/v1`) },
+      { source: "RECENT_PROFILE_UPDATES", run: () => fetchDiscoveryFeed("RECENT_PROFILE_UPDATES", SETTINGS.useRecentProfileUpdates, `${API_BASE}/token-profiles/recent-updates/v1`) },
+      { source: "LATEST_ADS", run: () => fetchDiscoveryFeed("LATEST_ADS", SETTINGS.useLatestAds, `${API_BASE}/ads/latest/v1`) },
+      { source: "TRENDING_META", run: fetchTrendingMetaFeed }
     ]),
-    fetchSearchDiscoveryFeeds()
+    runDiscoveryGroup("DEXSCREENER_SEARCH", fetchSearchDiscoveryFeeds),
+    runDiscoveryGroup("JUPITER_DISCOVERY", fetchJupiterDiscoveryFeeds)
   ]);
 
-  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })) }));
+  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
-  const queues = [...feeds, ...searchFeeds, watchlist];
+  const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
+  // Reject malformed public keys before they consume discovery capacity or trigger market-data requests.
+  const queues = rawQueues.map(filterValidDiscoveryQueue);
   const all = queues.flat();
 
   const sourceMap = new Map();
@@ -467,6 +719,19 @@ async function discoverTokens() {
     existing.push(item.source);
     sourceMap.set(item.address, unique(existing));
   }
+  const jupiterMetadataMap = new Map();
+  for (const item of jupiterFeeds.flat()) {
+    if (!item?.address) continue;
+    const existing = jupiterMetadataMap.get(item.address) || {
+      organicScore: null, isVerified: null, holderCount: null
+    };
+    const incoming = normalizeJupiterMetadata(item);
+    jupiterMetadataMap.set(item.address, {
+      organicScore: incoming.organicScore ?? existing.organicScore,
+      isVerified: incoming.isVerified ?? existing.isVerified,
+      holderCount: incoming.holderCount ?? existing.holderCount
+    });
+  }
 
   const coverage = buildDiscoveryCoverage(queues, SETTINGS.maxTokensToCheck);
   console.log("DISCOVERY COVERAGE:", JSON.stringify(coverage));
@@ -474,11 +739,16 @@ async function discoverTokens() {
   // DexScreener's search endpoint does not expose a page/cursor parameter.
   // Deeper coverage is therefore collected through additional targeted
   // search queries plus more individual trending-meta detail requests.
-  // Round-robin prevents any one source from consuming the entire 500-token cap.
+  // Round-robin prevents any one source from consuming the entire 1,000-token cap.
   const addresses = selectBalancedAddresses(
     queues,
     SETTINGS.maxTokensToCheck
   );
+  const selectedBySource = addresses.sourceCounts || [];
+  const discoveryDiagnostics = queues.map((queue, index) => ({
+    ...queue.diagnostic,
+    selectedCount: selectedBySource[index]?.selectedCount || 0
+  }));
 
   console.log(
     `Discovered ${addresses.length} unique token addresses.`
@@ -486,11 +756,14 @@ async function discoverTokens() {
 
   const discovered = addresses.map(address => ({
     address,
-    discoverySources: sourceMap.get(address) || []
+    discoverySources: sourceMap.get(address) || [],
+    jupiterMetadata: jupiterMetadataMap.get(address) || null
   }));
   Object.defineProperty(discovered, "discoveryCoverage", {
-    value: coverage,
-    enumerable: false
+    value: coverage, enumerable: false
+  });
+  Object.defineProperty(discovered, "discoveryDiagnostics", {
+    value: Object.freeze(discoveryDiagnostics), enumerable: false
   });
   return discovered;
 }
@@ -507,52 +780,63 @@ async function fetchTokenBatch(addresses) {
     addresses.join(",");
 
   const data = await fetchJSON(url);
-
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) throw new Error("MARKET_DATA_RESPONSE_NOT_ARRAY");
+  return data;
 }
 
 async function fetchAllMarketPairs(tokens) {
+  if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
+  if (tokens.some(token => !token || typeof token !== "object" || Array.isArray(token))) {
+    throw new Error("MARKET_DATA_TOKEN_ENTRY_INVALID");
+  }
+  if (tokens.some(token => !isValidSolanaAddress(token.address))) {
+    throw new Error("MARKET_DATA_TOKEN_ADDRESS_INVALID");
+  }
+  if (!Number.isInteger(SETTINGS.batchSize) || SETTINGS.batchSize < 1) {
+    throw new Error("MARKET_DATA_BATCH_SIZE_INVALID");
+  }
+  const uniqueTokens = [...new Map(tokens.map(token => [token.address, token])).values()];
   const batches = [];
-
-  for (
-    let i = 0;
-    i < tokens.length;
-    i += SETTINGS.batchSize
-  ) {
-    batches.push(
-      tokens.slice(i, i + SETTINGS.batchSize)
-    );
+  for (let i = 0; i < uniqueTokens.length; i += SETTINGS.batchSize) {
+    batches.push(uniqueTokens.slice(i, i + SETTINGS.batchSize));
   }
 
   const allPairs = [];
-
+  const failedBatches = [];
+  let completedBatches = 0;
   for (let i = 0; i < batches.length; i++) {
     const batch = batches[i];
-
-    console.log(
-      `Fetching market batch ${i + 1}/${batches.length}...`
-    );
-
+    console.log(`Fetching market batch ${i + 1}/${batches.length}...`);
     try {
-      const pairs = await fetchTokenBatch(
-        batch.map(token => token.address)
-      );
-
+      const pairs = await fetchTokenBatch(batch.map(token => token.address));
+      if (!Array.isArray(pairs)) throw new Error("MARKET_DATA_RESPONSE_NOT_ARRAY");
       allPairs.push(...pairs);
-
+      completedBatches++;
     } catch (error) {
-      console.error(
-        `Batch ${i + 1} failed:`,
-        error.message
-      );
+      const message = getErrorMessage(error, "MARKET_DATA_BATCH_FAILED");
+      console.error(`Batch ${i + 1} failed:`, message);
+      failedBatches.push({
+        batch: i + 1,
+        requestedTokens: batch.length,
+        reason: message
+      });
     }
-
-    // Small delay between batches.
-    if (i < batches.length - 1) {
-      await wait(300);
-    }
+    if (i < batches.length - 1) await wait(300);
   }
 
+  Object.defineProperty(allPairs, "marketDataCoverage", {
+    value: Object.freeze({
+      requestedTokens: uniqueTokens.length,
+      batchSize: SETTINGS.batchSize,
+      totalBatches: batches.length,
+      completedBatches,
+      failedBatchCount: failedBatches.length,
+      failedBatches,
+      receivedPairs: allPairs.length,
+      complete: failedBatches.length === 0
+    }),
+    enumerable: false
+  });
   return allPairs;
 }
 
@@ -560,63 +844,23 @@ async function fetchAllMarketPairs(tokens) {
 // 6. PAIR QUALITY
 // =======================================================
 
-function getQuotePreference(pair) {
-  const quoteAddress = pair.quoteToken?.address || "";
-
-  const index = SETTINGS.preferredQuoteTokens.indexOf(
-    quoteAddress
-  );
-
-  return index === -1 ? 0 : 1;
-}
-
 function getPairQuality(pair) {
-  const liquidity = number(pair.liquidity?.usd);
-  const volume24h = number(pair.volume?.h24);
-
-  const txns = pair.txns?.h24 || {};
-
-  const buys = number(txns.buys);
-  const sells = number(txns.sells);
-
-  const transactions = buys + sells;
-
-  const quoteBonus = getQuotePreference(pair) * 5;
-
-  const liquidityScore = Math.min(
-    40,
-    Math.log10(Math.max(1, liquidity)) * 8
-  );
-
-  const volumeScore = Math.min(
-    30,
-    Math.log10(Math.max(1, volume24h)) * 6
-  );
-
-  const activityScore = Math.min(
-    20,
-    Math.log10(Math.max(1, transactions)) * 5
-  );
-
-  return (
-    liquidityScore +
-    volumeScore +
-    activityScore +
-    quoteBonus
-  );
+  return scorePairForSelection(pair, SETTINGS.preferredQuoteTokens);
 }
 
 function selectBestPair(pairs) {
+  // Malformed provider collections and rows are not executable markets.
+  // Ignore them safely so one bad row cannot abort the entire token scan.
+  if (!Array.isArray(pairs)) return null;
+
   // First identify real, priceable Solana pairs without applying the liquidity
   // gate. Applying that gate here incorrectly labels low-liquidity markets as
   // "no pair", hiding the actual rejection reason from scanner diagnostics.
   const validPairs = pairs.filter(pair =>
-    pair.chainId === "solana" &&
-    number(pair.priceUsd) > 0 &&
-    typeof pair.baseToken?.address === "string" &&
-    pair.baseToken.address.length > 0 &&
-    typeof pair.pairAddress === "string" &&
-    pair.pairAddress.length > 0
+    pair?.chainId === "solana" &&
+    number(pair?.priceUsd) > 0 &&
+    isValidSolanaAddress(pair?.baseToken?.address) &&
+    isValidSolanaAddress(pair?.pairAddress)
   );
 
   if (!validPairs.length) return null;
@@ -629,10 +873,14 @@ function selectBestPair(pairs) {
   );
   const pool = liquidPairs.length ? liquidPairs : validPairs;
 
-  pool.sort((a, b) => {
-    const volumeDifference = number(b.volume?.h24) - number(a.volume?.h24);
-    return volumeDifference || getPairQuality(b) - getPairQuality(a);
-  });
+  // Select the healthiest executable market, not simply the pool with the
+  // highest raw turnover. Depth, sustained buyer activity and abnormal
+  // volume/liquidity are considered before the pair is chosen.
+  pool.sort((a, b) =>
+    getPairQuality(b) - getPairQuality(a) ||
+    number(b.liquidity?.usd) - number(a.liquidity?.usd) ||
+    number(b.volume?.h24) - number(a.volume?.h24)
+  );
 
   return pool[0];
 }
@@ -641,56 +889,66 @@ function selectBestPair(pairs) {
 // 7. MARKET METRICS
 // =======================================================
 
+function hasInvalidProviderMetric(value) {
+  if (value === null || value === undefined || value === "") return false;
+  if (typeof value !== "number" && typeof value !== "string") return true;
+  if (typeof value === "string" && value.trim() === "") return false;
+  const parsed = Number(value);
+  return !Number.isFinite(parsed) || parsed < 0;
+}
+
 function getPeriodMetrics(pair, period) {
-  const volume = number(
-    pair.volume?.[period]
-  );
-
-  const buys = number(
-    pair.txns?.[period]?.buys
-  );
-
-  const sells = number(
-    pair.txns?.[period]?.sells
-  );
-
+  const rawVolume = pair.volume?.[period];
+  const rawBuys = pair.txns?.[period]?.buys;
+  const rawSells = pair.txns?.[period]?.sells;
+  const valid = ![
+    rawVolume, rawBuys, rawSells
+  ].some(hasInvalidProviderMetric);
+  // Invalid provider values must not leak through JavaScript coercion
+  // (for example, Number(true) === 1). Keep the metrics fail-closed.
+  const volume = hasInvalidProviderMetric(rawVolume) ? 0 : number(rawVolume);
+  const buys = hasInvalidProviderMetric(rawBuys) ? 0 : number(rawBuys);
+  const sells = hasInvalidProviderMetric(rawSells) ? 0 : number(rawSells);
   const transactions = buys + sells;
+  const totalsValid = Number.isSafeInteger(transactions) && transactions >= 0;
 
   return {
     volume,
     buys,
     sells,
     transactions,
-
-    buyRatio: transactions > 0
-      ? buys / transactions
-      : 0
+    valid: valid && totalsValid,
+    buyRatio: transactions > 0 && totalsValid ? buys / transactions : 0
   };
 }
 
 function getPriceChanges(pair) {
-  const changes = pair.priceChange || {};
+  const changes = pair?.priceChange || {};
 
+  // Missing market windows are unknown, not a neutral zero-movement signal.
   return {
-    fiveMinutes: number(changes.m5),
-    oneHour: number(changes.h1),
-    sixHours: number(changes.h6),
-    twentyFourHours: number(changes.h24)
+    fiveMinutes: optionalNumber(changes.m5),
+    oneHour: optionalNumber(changes.h1),
+    sixHours: optionalNumber(changes.h6),
+    twentyFourHours: optionalNumber(changes.h24)
   };
 }
 
 function getLiquidityMetrics(pair) {
-  const liquidity = number(pair.liquidity?.usd);
+  const rawLiquidity = pair?.liquidity?.usd;
+  const rawVolume24h = pair?.volume?.h24;
+  const valid = rawLiquidity !== null && rawLiquidity !== undefined && rawLiquidity !== "" &&
+    rawVolume24h !== null && rawVolume24h !== undefined && rawVolume24h !== "" &&
+    !hasInvalidProviderMetric(rawLiquidity) && !hasInvalidProviderMetric(rawVolume24h);
+  const liquidity = valid ? number(rawLiquidity) : 0;
+  const volume24h = valid ? number(rawVolume24h) : 0;
 
-  const volume24h = number(pair.volume?.h24);
-
-  return {
+  const metrics = {
     usd: liquidity,
-
-    volumeLiquidityRatio: liquidity > 0
-      ? volume24h / liquidity
-      : 0
+    volumeLiquidityRatio: liquidity > 0 ? volume24h / liquidity : 0
   };
+  Object.defineProperty(metrics, "valid", { value: valid, enumerable: false });
+  return metrics;
 }
 
 // =======================================================
@@ -698,80 +956,7 @@ function getLiquidityMetrics(pair) {
 // =======================================================
 
 function getSelectionBreakdown(token) {
-  const liquidity = number(token.liquidity);
-  const volume = number(token.volume24h);
-  const transactions = number(token.transactions24h);
-  const buyRatio = number(token.buyRatio24h);
-  const m5 = number(token.priceChanges?.fiveMinutes);
-  const h1 = number(token.priceChanges?.oneHour);
-  const oneHour = token.activity?.oneHour || {};
-  const sixHours = token.activity?.sixHours || {};
-  const volumeLiquidityRatio = number(token.volumeLiquidityRatio);
-
-  const liquidityScore = liquidity >= 100_000 ? 15 : liquidity >= 50_000 ? 12 :
-    liquidity >= 25_000 ? 8 : liquidity >= SETTINGS.minLiquidity ? 5 : 0;
-  const volumeScore = volume >= 100_000_000 ? 10 : volume >= 50_000_000 ? 9 :
-    volume >= 20_000_000 ? 7 : volume >= SETTINGS.minVolume24h ? 5 : 0;
-  const activityScore = transactions >= 5_000 ? 10 : transactions >= 1_000 ? 8 :
-    transactions >= 250 ? 5 : transactions >= SETTINGS.minTransactions24h ? 2 : 0;
-
-  const buyPressureScore = buyRatio >= 0.55 && buyRatio <= 0.68 ? 15 :
-    buyRatio >= 0.50 && buyRatio <= 0.75 ? 12 :
-    buyRatio >= 0.42 && buyRatio <= 0.82 ? 8 :
-    buyRatio >= 0.35 && buyRatio <= 0.88 ? 4 : 0;
-
-  const fiveMinuteMomentumScore = m5 > 0 && m5 <= 3 ? 10 :
-    m5 > 3 && m5 <= 6 ? 7 : m5 >= -3 && m5 <= 0 ? 3 : 0;
-  const oneHourMomentumScore = h1 > 0 && h1 <= 12 ? 10 :
-    h1 > 12 && h1 <= 25 ? 7 : h1 >= -5 && h1 <= 0 ? 2 : 0;
-
-  const oneHourBuyPressureScore = number(oneHour.buyRatio) > 0.58 && number(oneHour.transactions) >= 10 ? 10 :
-    number(oneHour.buyRatio) > 0.54 && number(oneHour.transactions) >= 5 ? 7 :
-    number(oneHour.buyRatio) > 0.50 && number(oneHour.transactions) >= 5 ? 4 : 0;
-  const sixHourConfirmationScore = number(sixHours.buyRatio) > 0.52 && number(sixHours.transactions) >= 20 ? 5 :
-    number(sixHours.buyRatio) > 0.50 && number(sixHours.transactions) >= 10 ? 3 : 0;
-  const volumeLiquidityScore = volumeLiquidityRatio >= 0.5 && volumeLiquidityRatio <= 5 ? 5 :
-    volumeLiquidityRatio >= 0.25 && volumeLiquidityRatio <= 10 ? 3 : 0;
-  const pairQualityScore = Math.round(clamp(number(token.pairQuality) / 10, 0, 10));
-
-  // Penalize sharp dumps and near-vertical pumps; both can produce poor entries.
-  const downsidePenalty = (m5 < -5 ? 6 : 0) + (h1 < -10 ? 6 : 0);
-  const chasePenalty = (m5 > 12 ? 5 : 0) + (h1 > 40 ? 5 : 0);
-  const volumeQualityPenalty = volumeLiquidityRatio > 20 ? 8 :
-    volumeLiquidityRatio > 10 ? 5 : 0;
-  const intradaySellPressurePenalty =
-    (number(oneHour.transactions) >= 20 && number(oneHour.buyRatio) < 0.45 ? 6 : 0) +
-    (number(sixHours.transactions) >= 50 && number(sixHours.buyRatio) < 0.45 ? 5 : 0);
-  const trendConflictPenalty = m5 > 5 && h1 < -5 ? 6 :
-    m5 < -3 && h1 > 10 ? 3 : 0;
-  const trendAlignmentBonus = m5 > 0 && h1 > 0 ? 5 :
-    m5 >= 0 && h1 > 0 ? 3 : 0;
-
-  const raw = liquidityScore + volumeScore + activityScore + buyPressureScore +
-    fiveMinuteMomentumScore + oneHourMomentumScore + oneHourBuyPressureScore +
-    sixHourConfirmationScore + volumeLiquidityScore + pairQualityScore +
-    trendAlignmentBonus - downsidePenalty - chasePenalty - volumeQualityPenalty -
-    intradaySellPressurePenalty - trendConflictPenalty;
-
-  return {
-    liquidity: liquidityScore,
-    volume: volumeScore,
-    activity: activityScore,
-    buyPressure: buyPressureScore,
-    fiveMinuteMomentum: fiveMinuteMomentumScore,
-    oneHourMomentum: oneHourMomentumScore,
-    oneHourBuyPressure: oneHourBuyPressureScore,
-    sixHourConfirmation: sixHourConfirmationScore,
-    volumeLiquidity: volumeLiquidityScore,
-    pairQuality: pairQualityScore,
-    trendAlignmentBonus,
-    downsidePenalty,
-    chasePenalty,
-    volumeQualityPenalty,
-    intradaySellPressurePenalty,
-    trendConflictPenalty,
-    total: clamp(Math.round(raw), 0, 100)
-  };
+  return scoreCandidate(token);
 }
 
 function calculateScore(token) {
@@ -779,19 +964,7 @@ function calculateScore(token) {
 }
 
 function rankEligibleCandidates(candidates, limit = SETTINGS.maxCandidatesToReturn) {
-  if (!Array.isArray(candidates) || !Number.isInteger(limit) || limit < 1) {
-    throw new Error("CANDIDATE_RANKING_INPUT_INVALID");
-  }
-  return candidates
-    .filter(token => token && token.eligible === true && token.address)
-    .slice()
-    .sort((a, b) =>
-      number(b.score) - number(a.score) ||
-      number(b.pairQuality) - number(a.pairQuality) ||
-      number(b.liquidity) - number(a.liquidity) ||
-      number(b.volume24h) - number(a.volume24h)
-    )
-    .slice(0, limit);
+  return rankCandidates(candidates, limit);
 }
 
 // =======================================================
@@ -811,9 +984,26 @@ function getRejectionReasons(token) {
   const volumeTier = getVolumeTier(token.volume24h);
   const oneHour = token.activity?.oneHour || {};
   const sixHours = token.activity?.sixHours || {};
+  const changes = token.priceChanges || {};
+  for (const [field, label] of [
+    ["fiveMinutes", "5M"], ["oneHour", "1H"],
+    ["sixHours", "6H"], ["twentyFourHours", "24H"]
+  ]) {
+    if (optionalNumber(changes[field]) === null) {
+      reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
+    }
+  }
 
+  if (token.marketMetricsValid === false) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
+  if (token.liquidityMetricsValid === false) reasons.push("INVALID_LIQUIDITY_DATA");
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
+  if (token.pairAgeStatus === "FUTURE") reasons.push("FUTURE_PAIR_CREATED_AT");
+  else if (token.pairAgeStatus === "INVALID") reasons.push("INVALID_PAIR_CREATED_AT");
+  else if (!["NEW_LAUNCH", "ESTABLISHED"].includes(token.pairAgeStatus)) {
+    // Missing or unrecognized age state must never bypass the freshness gate.
+    reasons.push("UNKNOWN_PAIR_AGE");
+  }
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
   if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h) reasons.push("LOW_24H_VOLUME");
@@ -883,7 +1073,7 @@ function getRejectionReasons(token) {
 // 10. BUILD TOKEN OBJECT
 // =======================================================
 
-function buildToken(pair, discoverySources) {
+function buildToken(pair, discoverySources, jupiterMetadata = null) {
   const activity = {
     fiveMinutes: getPeriodMetrics(pair, "m5"),
     oneHour: getPeriodMetrics(pair, "h1"),
@@ -892,10 +1082,8 @@ function buildToken(pair, discoverySources) {
   };
 
   const liquidityData = getLiquidityMetrics(pair);
-
-  const ageHours = getTokenAgeHours(
-    pair.pairCreatedAt
-  );
+  const pairAge = getTokenAgeDetails(pair.pairCreatedAt);
+  const ageHours = pairAge.ageHours;
 
   const token = {
     name: pair.baseToken?.name || "Unknown",
@@ -936,6 +1124,9 @@ function buildToken(pair, discoverySources) {
       liquidityData.volumeLiquidityRatio,
 
     activity,
+    liquidityMetricsValid: liquidityData.valid,
+    marketMetricsValid: Object.values(activity).every(metrics => metrics.valid === true) &&
+      liquidityData.valid,
 
     priceChanges: getPriceChanges(pair),
 
@@ -947,6 +1138,7 @@ function buildToken(pair, discoverySources) {
       pair.pairCreatedAt || null,
 
     ageHours,
+    pairAgeStatus: pairAge.status,
 
     category: classifyToken(ageHours),
 
@@ -956,11 +1148,18 @@ function buildToken(pair, discoverySources) {
 
     pairQuality: getPairQuality(pair),
 
-    discoverySources,
+    discoverySources: normalizeDiscoverySources(discoverySources),
+    jupiterOrganicScore: Number.isFinite(jupiterMetadata?.organicScore) &&
+      jupiterMetadata.organicScore >= 0 && jupiterMetadata.organicScore <= 100
+      ? jupiterMetadata.organicScore : null,
+    jupiterVerified: typeof jupiterMetadata?.isVerified === "boolean"
+      ? jupiterMetadata.isVerified : null,
+    jupiterHolderCount: Number.isSafeInteger(jupiterMetadata?.holderCount) && jupiterMetadata.holderCount >= 0
+      ? jupiterMetadata.holderCount : null,
 
     url: pair.url || null,
 
-    scannerVersion: "PREDATOR_X_2.0"
+    scannerVersion: "PREDATOR_X_3.0"
   };
 
   token.selectionBreakdown = getSelectionBreakdown(token);
@@ -1012,44 +1211,122 @@ function buildNearMissReport(candidates, limit = 20) {
     .slice(0, limit);
 }
 
-async function scanTokens() {
+function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
+  const empty = [];
+  Object.defineProperty(empty, "discoveryCoverage", {
+    value: discoveryCoverage,
+    enumerable: false
+  });
+  Object.defineProperty(empty, "nearMisses", { value: [], enumerable: false });
+  Object.defineProperty(empty, "discoveryDiagnostics", { value: Array.isArray(discoveryDiagnostics) ? discoveryDiagnostics : [], enumerable: false });
+  Object.defineProperty(empty, "marketDataCoverage", {
+    value: { requestedTokens: 0, batchSize: SETTINGS.batchSize, totalBatches: 0,
+      completedBatches: 0, failedBatchCount: 0, failedBatches: [], receivedPairs: 0, complete: true },
+    enumerable: false
+  });
+  return empty;
+}
+
+async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs } = {}) {
   console.log("\n========================================");
-  console.log("          PREDATOR X 2.0");
+  console.log("          PREDATOR X 10.0");
   console.log("       SOLANA MARKET SCANNER");
   console.log("========================================");
 
-  const discovered = await discoverTokens();
+  const rawDiscovered = await discover();
+  if (!Array.isArray(rawDiscovered)) {
+    throw new Error("DISCOVERY_TOKEN_COLLECTION_INVALID");
+  }
+  const discovered = [];
+  const discoveredByAddress = new Map();
+  for (const item of rawDiscovered) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        !isValidSolanaAddress(item.address)) {
+      throw new Error("DISCOVERY_TOKEN_ENTRY_INVALID");
+    }
+    const sources = normalizeDiscoverySources(item.discoverySources);
+    const metadata = normalizeJupiterMetadata(item.jupiterMetadata);
+    const existing = discoveredByAddress.get(item.address);
+    if (!existing) {
+      const normalized = {
+        ...item,
+        discoverySources: [...new Set(sources)],
+        ...(metadata ? { jupiterMetadata: { ...metadata } } : {})
+      };
+      discoveredByAddress.set(item.address, normalized);
+      discovered.push(normalized);
+      continue;
+    }
+    existing.discoverySources = normalizeDiscoverySources([...existing.discoverySources, ...sources]);
+    if (metadata) {
+      const normalizedPrior = normalizeJupiterMetadata(existing.jupiterMetadata) || {
+        organicScore: null,
+        isVerified: null,
+        holderCount: null
+      };
+      existing.jupiterMetadata = {
+        organicScore: normalizedPrior.organicScore ?? metadata.organicScore,
+        isVerified: normalizedPrior.isVerified ?? metadata.isVerified,
+        holderCount: normalizedPrior.holderCount ?? metadata.holderCount
+      };
+    }
+  }
+
+  Object.defineProperties(discovered, {
+    discoveryCoverage: { value: rawDiscovered.discoveryCoverage || null, enumerable: false },
+    discoveryDiagnostics: {
+      value: Array.isArray(rawDiscovered.discoveryDiagnostics) ? rawDiscovered.discoveryDiagnostics : [],
+      enumerable: false
+    }
+  });
 
   if (!discovered.length) {
     console.log("No tokens discovered.");
-    return [];
+    return emptyScanResult(
+      discovered.discoveryCoverage || null,
+      discovered.discoveryDiagnostics || []
+    );
   }
 
   const sourceLookup = new Map(
-    discovered.map(token => [
-      token.address,
-      token.discoverySources
-    ])
+    discovered.map(token => [token.address, token.discoverySources])
   );
 
-  const pairs = await fetchAllMarketPairs(discovered);
+  const pairs = await fetchMarketPairs(discovered);
 
+  // Validate the collection before reading length or attached coverage metadata.
+  // A malformed provider adapter response must fail with a stable, actionable
+  // error rather than an incidental TypeError.
+  if (!Array.isArray(pairs)) {
+    throw new Error("MARKET_DATA_PAIR_COLLECTION_INVALID");
+  }
   console.log(`Received ${pairs.length} market pairs.`);
+  console.log("MARKET DATA COVERAGE:", JSON.stringify(pairs.marketDataCoverage));
 
-  // Group all returned pairs by token address.
-  const pairsByToken = new Map();
-
-  for (const pair of pairs) {
-    if (pair.chainId !== "solana") continue;
-
+  // Validate provider rows before dereferencing them. A malformed row makes
+  // market coverage incomplete even when the HTTP request itself succeeded;
+  // the bot must not open new positions from a potentially truncated shortlist.
+  const malformedMarketPairCount = pairs.reduce((count, pair) => {
+    if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
+        typeof pair.chainId !== "string") return count + 1;
+    if (pair.chainId !== "solana") return count;
     const address = pair.baseToken?.address;
+    const validSolanaPair = isValidSolanaAddress(address) &&
+      isValidSolanaAddress(pair.pairAddress) && number(pair.priceUsd) > 0;
+    return count + (validSolanaPair ? 0 : 1);
+  }, 0);
 
-    if (!address) continue;
-
+  // Group only structurally valid Solana rows by token address.
+  const pairsByToken = new Map();
+  for (const pair of pairs) {
+    if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
+        pair.chainId !== "solana") continue;
+    const address = pair.baseToken?.address;
+    if (!isValidSolanaAddress(address) ||
+        !isValidSolanaAddress(pair.pairAddress) ||
+        number(pair.priceUsd) <= 0) continue;
     const existing = pairsByToken.get(address) || [];
-
     existing.push(pair);
-
     pairsByToken.set(address, existing);
   }
 
@@ -1076,7 +1353,8 @@ async function scanTokens() {
 
     const token = buildToken(
       bestPair,
-      sourceLookup.get(item.address) || []
+      sourceLookup.get(item.address) || [],
+      item.jupiterMetadata || null
     );
 
     candidates.push(token);
@@ -1153,7 +1431,20 @@ async function scanTokens() {
   // so the intelligence engine can study both groups. Preserve discovery
   // diagnostics so the persisted run report shows where coverage came from.
   Object.defineProperty(candidates, "discoveryCoverage", {
-    value: discovered.discoveryCoverage || null,
+    value: discovered.discoveryCoverage || null, enumerable: false
+  });
+  Object.defineProperty(candidates, "discoveryDiagnostics", {
+    value: discovered.discoveryDiagnostics || [], enumerable: false
+  });
+  const marketDataCoverage = malformedMarketPairCount > 0
+    ? {
+        ...(pairs.marketDataCoverage || {}),
+        malformedPairCount: malformedMarketPairCount,
+        complete: false
+      }
+    : pairs.marketDataCoverage || null;
+  Object.defineProperty(candidates, "marketDataCoverage", {
+    value: marketDataCoverage,
     enumerable: false
   });
   return candidates;
@@ -1165,8 +1456,23 @@ async function scanTokens() {
 
 module.exports = {
   scanTokens,
+  emptyScanResult,
   discoverTokens,
+  runDiscoveryGroup,
+  runDiscoveryTasks,
+  fetchJSON,
+  getErrorMessage,
+  tagDiscoveryFeed,
+  fetchJupiterDiscoveryFeeds,
+  extractJupiterDiscoveryTokens,
+  fetchDiscoveryFeed,
+  fetchSearchDiscoveryFeeds,
+  fetchTrendingMetaFeed,
+  mapWithConcurrency,
+  JUPITER_DISCOVERY_ENDPOINTS,
   selectBalancedAddresses,
+  isValidSolanaAddress,
+  filterValidDiscoveryQueue,
   buildDiscoveryCoverage,
   extractSolanaMetaTokens,
   extractSolanaSearchTokens,
@@ -1176,6 +1482,13 @@ module.exports = {
   rankEligibleCandidates,
   getRejectionReasons,
   getVolumeTier,
+  getPriceChanges,
+  getPeriodMetrics,
+  getLiquidityMetrics,
+  buildToken,
+  getTokenAgeHours,
+  getTokenAgeDetails,
+  classifyToken,
   buildNearMissReport,
   selectBestPair,
   SETTINGS

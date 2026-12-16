@@ -1,5 +1,6 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
@@ -12,6 +13,9 @@ const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidat
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
+const { analyzeMarketRegime } = require("./market-regime");
+const { reconcilePendingOrders } = require("./pending-order-reconciler");
+const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -27,6 +31,9 @@ const CONFIG = Object.freeze({
   minQualifiedVolume24h: 2_000_000,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
+  minExploratoryVolume24h: 1_000_000,
+  minExploratoryLiquidity: 75_000,
+  minExploratoryTransactions24h: 200,
   minTransactions24h: 50,
   autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
   autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
@@ -34,35 +41,55 @@ const CONFIG = Object.freeze({
   forceExitAllPositions: process.env.PREDATOR_X_FORCE_EXIT_ALL === "true"
 });
 
-function validateConfig() {
-  if (CONFIG.bankrollUSD <= 0 || CONFIG.tradeSizeUSD <= 0) {
-    throw new Error("Invalid bankroll or trade size.");
+function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, riskConfig = RISK_CONFIG, env = process.env } = {}) {
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+      !scannerSettings || typeof scannerSettings !== "object" ||
+      !riskConfig || typeof riskConfig !== "object" ||
+      !env || typeof env !== "object") {
+    throw new Error("Invalid bot configuration shape.");
   }
-  if (CONFIG.tradeSizeUSD > CONFIG.bankrollUSD) {
-    throw new Error("Trade size exceeds bankroll.");
+  if (!Number.isFinite(config.bankrollUSD) || config.bankrollUSD <= 0 ||
+      !Number.isFinite(config.tradeSizeUSD) || config.tradeSizeUSD <= 0) {
+    throw new Error("Invalid bankroll or trade size: positive finite values are required.");
   }
-  if (CONFIG.stopLossPercent <= 0 || CONFIG.takeProfitPercent <= 0) {
+  if (!Number.isFinite(config.stopLossPercent) || config.stopLossPercent <= 0 ||
+      !Number.isFinite(config.takeProfitPercent) || config.takeProfitPercent <= 0) {
     throw new Error("Invalid exit thresholds.");
   }
+  const positiveLimits = ["maxOpenPositions", "maxDailyLossUSD"];
+  for (const key of positiveLimits) {
+    if (!Number.isFinite(config[key]) || config[key] <= 0) {
+      throw new Error("Invalid positive bot limit: " + key);
+    }
+  }
+  if (!Number.isInteger(config.maxOpenPositions)) {
+    throw new Error("Invalid positive bot limit: maxOpenPositions");
+  }
+  if (config.tradeSizeUSD > config.bankrollUSD) {
+    throw new Error("Trade size exceeds bankroll.");
+  }
   if (
-    CONFIG.minLiquidity !== SCANNER_SETTINGS.minLiquidity ||
-    CONFIG.minVolume24h !== SCANNER_SETTINGS.minVolume24h ||
-    CONFIG.minQualifiedVolume24h !== SCANNER_SETTINGS.minQualifiedVolume24h ||
-    CONFIG.minQualifiedLiquidity !== SCANNER_SETTINGS.minQualifiedLiquidity ||
-    CONFIG.minQualifiedTransactions24h !== SCANNER_SETTINGS.minQualifiedTransactions24h ||
-    CONFIG.minTransactions24h !== SCANNER_SETTINGS.minTransactions24h
+    config.minLiquidity !== scannerSettings.minLiquidity ||
+    config.minVolume24h !== scannerSettings.minVolume24h ||
+    config.minQualifiedVolume24h !== scannerSettings.minQualifiedVolume24h ||
+    config.minQualifiedLiquidity !== scannerSettings.minQualifiedLiquidity ||
+    config.minQualifiedTransactions24h !== scannerSettings.minQualifiedTransactions24h ||
+    config.minExploratoryVolume24h !== scannerSettings.minExploratoryVolume24h ||
+    config.minExploratoryLiquidity !== scannerSettings.minExploratoryLiquidity ||
+    config.minExploratoryTransactions24h !== scannerSettings.minExploratoryTransactions24h ||
+    config.minTransactions24h !== scannerSettings.minTransactions24h
   ) {
     throw new Error("Bot and scanner eligibility thresholds do not match.");
   }
   if (
-    CONFIG.tradeSizeUSD !== RISK_CONFIG.tradeSizeUsd ||
-    CONFIG.maxOpenPositions !== RISK_CONFIG.maxOpenPositions ||
-    CONFIG.maxDailyLossUSD !== RISK_CONFIG.maxDailyLossUsd
+    config.tradeSizeUSD !== riskConfig.tradeSizeUsd ||
+    config.maxOpenPositions !== riskConfig.maxOpenPositions ||
+    config.maxDailyLossUSD !== riskConfig.maxDailyLossUsd
   ) {
     throw new Error("Bot and persistent risk-manager limits do not match.");
   }
-  if ((CONFIG.liveTradingEnabled || CONFIG.autoBuy || CONFIG.autoSell) &&
-      process.env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
+  if ((config.liveTradingEnabled || config.autoBuy || config.autoSell) &&
+      env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
     throw new Error("LIVE_AUTOMATION_CONFIRMATION_REQUIRED");
   }
   return true;
@@ -78,6 +105,9 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("================================\n");
 
   const tokens = await scanner();
+  if (!Array.isArray(tokens)) {
+    throw new Error("SCANNER_TOKEN_COLLECTION_INVALID");
+  }
   const brain = new PredatorBrain();
   await brain.init();
   const ledger = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : null;
@@ -85,16 +115,23 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     ? await riskManager.getClosedTradesForLearning()
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
+  const marketRegime = analyzeMarketRegime(tokens);
   const rankedTokens = brain.rankCandidates(tokens);
+  if (!Array.isArray(rankedTokens)) {
+    throw new Error("RANKED_TOKEN_COLLECTION_INVALID");
+  }
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
+  const seenEligibleMints = new Set();
 
   for (const token of rankedTokens) {
-    if (!token || token.eligible !== true || !token.address) {
+    if (!token || token.eligible !== true || typeof token.address !== "string" || !token.address.trim()) {
       rejected.push({
         symbol: token?.symbol || "UNKNOWN",
-        reason: (token?.rejectionReasons || ["SCANNER_REJECTED"]).join(", "),
+        reason: Array.isArray(token?.rejectionReasons) && token.rejectionReasons.length > 0
+          ? token.rejectionReasons.join(", ")
+          : "SCANNER_REJECTED",
         volumeTier: token?.volumeTier || "UNKNOWN",
         volume24h: Number(token?.volume24h) || 0,
         liquidity: Number(token?.liquidity) || 0,
@@ -103,8 +140,37 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       continue;
     }
 
+    const mint = token.address.trim();
+    if (seenEligibleMints.has(mint)) {
+      rejected.push({
+        symbol: token.symbol || "UNKNOWN",
+        reason: "DUPLICATE_MINT_IN_SCANNER_OUTPUT",
+        volumeTier: token.volumeTier || "UNKNOWN",
+        volume24h: Number(token.volume24h) || 0,
+        liquidity: Number(token.liquidity) || 0,
+        transactions24h: Number(token.transactions24h) || 0
+      });
+      continue;
+    }
+    seenEligibleMints.add(mint);
+
+    if (!marketRegime.entryAllowed) {
+      rejected.push({
+        symbol: token.symbol || "UNKNOWN",
+        reason: "MARKET_REGIME_RISK_OFF",
+        marketRegime: marketRegime.status,
+        volumeTier: token.volumeTier || "UNKNOWN",
+        volume24h: Number(token.volume24h) || 0,
+        liquidity: Number(token.liquidity) || 0,
+        transactions24h: Number(token.transactions24h) || 0
+      });
+      continue;
+    }
+
+    // Use the same canonical mint identity for deduplication, risk checks,
+    // and downstream approval. Whitespace must never create a second ledger key.
     const risk = await riskManager.canOpen({
-      mint: token.address,
+      mint,
       costUsd: CONFIG.tradeSizeUSD
     });
 
@@ -122,6 +188,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
     approved.push({
       ...token,
+      address: mint,
       suggestedPositionSize: CONFIG.tradeSizeUSD,
       executionStatus: "NOT_EXECUTED"
     });
@@ -148,22 +215,140 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("\nREJECTIONS:");
   console.log(JSON.stringify(rejected, null, 2));
 
+  const eligibleScores = rankedTokens
+    .filter(token => token?.eligible === true)
+    .map(token => Number(token.score))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const medianScore = eligibleScores.length
+    ? eligibleScores[Math.floor(eligibleScores.length / 2)] : null;
+  const selectionDiagnostics = {
+    candidatesRanked: rankedTokens.length,
+    eligibleBeforePortfolioRisk: eligibleScores.length,
+    rejectedByScanner: rankedTokens.length - eligibleScores.length,
+    invalidMarketMetricCandidates: rankedTokens.filter(token => token?.marketMetricsValid === false).length,
+    scoreRange: eligibleScores.length ? {
+      min: eligibleScores[0],
+      median: medianScore,
+      max: eligibleScores[eligibleScores.length - 1]
+    } : null,
+    topCandidates: rankedTokens.slice(0, 10).map(token => ({
+      mint: token.address || null,
+      symbol: token.symbol || "UNKNOWN",
+      eligible: token.eligible === true,
+      volumeTier: token.volumeTier || "UNKNOWN",
+      score: Number.isFinite(token.score) ? token.score : null,
+      brainScore: Number.isFinite(token.brainScore) ? token.brainScore : null,
+      brainBonus: Number.isFinite(token.brainBonus) ? token.brainBonus : 0,
+      jupiterOrganicScore: Number.isFinite(token.jupiterOrganicScore) ? token.jupiterOrganicScore : null,
+      jupiterVerified: typeof token.jupiterVerified === "boolean" ? token.jupiterVerified : null,
+      jupiterHolderCount: Number.isFinite(token.jupiterHolderCount) ? token.jupiterHolderCount : null,
+      liquidityUsd: Number.isFinite(token.liquidity) ? token.liquidity : null,
+      volume24hUsd: Number.isFinite(token.volume24h) ? token.volume24h : null,
+      transactions24h: Number.isFinite(token.transactions24h) ? token.transactions24h : null,
+      selectionBreakdown: token.selectionBreakdown || null,
+      learningPrediction: Number.isFinite(token.learningPrediction) ? token.learningPrediction : null,
+      learningConfidence: Number.isFinite(token.learningConfidence) ? token.learningConfidence : null,
+      rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : []
+    }))
+  };
+
   return {
     approved,
     rejected,
     tierCounts: {
       premium: approved.filter(token => token.volumeTier === "PREMIUM").length,
-      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length
+      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length,
+      exploratory: approved.filter(token => token.volumeTier === "EXPLORATORY").length
     },
+    selectionDiagnostics,
     state,
     intelligence: brain.snapshot(),
+    marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
+    discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
+    marketDataCoverage: tokens?.marketDataCoverage || null,
     nearMisses: tokens?.nearMisses || []
   };
 }
 
-function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
+function validateScanResult(scan) {
+  if (!isRecord(scan) || !Array.isArray(scan.approved) || !Array.isArray(scan.rejected)) {
+    throw new Error("BOT_SCAN_RESULT_INVALID");
+  }
+  return scan;
+}
+
+function nonNegativeInteger(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function reportText(value, fallback = null, maxLength = 180) {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.trim();
+  return normalized ? normalized.slice(0, maxLength) : fallback;
+}
+
+function reportScalar(value, maxLength = 180) {
+  if (typeof value === "string") return reportText(value, null, maxLength);
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
+  scan = isRecord(scan) ? scan : {};
+  preflight = isRecord(preflight) ? preflight : {};
+  positionMonitoring = isRecord(positionMonitoring) ? positionMonitoring : null;
+  liveExecution = isRecord(liveExecution) ? liveExecution : null;
+  state = isRecord(state) ? state : null;
+  pendingReconciliation = isRecord(pendingReconciliation) ? pendingReconciliation : null;
+  timestamp = reportText(timestamp, new Date().toISOString(), 80);
+  const approvedCandidates = Array.isArray(scan.approved) ? scan.approved : [];
+  const rejectedCandidates = Array.isArray(scan.rejected) ? scan.rejected : [];
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
+  const selection = isRecord(scan.selectionDiagnostics) ? scan.selectionDiagnostics : {};
+  const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
+  const liveStatuses = liveResults
+    .map(item => reportText(item?.status, null, 80))
+    .filter(Boolean);
+  const reportedTierCounts = isRecord(scan.tierCounts) ? scan.tierCounts : {};
+  const tierCount = (key, tier) => nonNegativeInteger(reportedTierCounts[key]) ??
+    approvedCandidates.filter(token => token?.volumeTier === tier).length;
+  const marketDataComplete = scan.marketDataCoverage?.complete === true;
+  const blockers = [];
+  if (!marketDataComplete) blockers.push("MARKET_DATA_INCOMPLETE");
+  if (scan.marketRegime?.entryAllowed === false) blockers.push("MARKET_REGIME_RISK_OFF");
+  if (state?.tradingHalted === true) blockers.push("RISK_MANAGER_HALTED");
+  if ((nonNegativeInteger(state?.staleMarkCount) ?? 0) > 0) {
+    blockers.push("STALE_POSITION_MARKS");
+  }
+  if (pendingReconciliation?.entryGateBlocked === true ||
+      (nonNegativeInteger(state?.pendingEntriesRequiringReconciliation) ?? 0) > 0 ||
+      (nonNegativeInteger(pendingReconciliation?.unresolved) ?? 0) > 0) {
+    blockers.push("PENDING_ORDER_RECONCILIATION");
+  }
+  if ((nonNegativeInteger(state?.stalePendingEntryCount) ?? 0) > 0) {
+    blockers.push("STALE_PENDING_ENTRY");
+  }
+  const rankedCandidates = nonNegativeInteger(selection.candidatesRanked);
+  const scannerEligible = nonNegativeInteger(selection.eligibleBeforePortfolioRisk);
+  const scannerRejected = nonNegativeInteger(selection.rejectedByScanner);
+  const riskApproved = approvedCandidates.length;
+  const marketRegimeBlocked = rejectedCandidates.filter(item => item?.reason === "MARKET_REGIME_RISK_OFF").length;
+  const riskRejected = scannerEligible === null
+    ? null : Math.max(0, scannerEligible - riskApproved - marketRegimeBlocked);
+  const preflightChecked = nonNegativeInteger(preflight?.checked) ?? results.length;
+  const preflightSkipped = nonNegativeInteger(preflight?.skipped) ?? 0;
+  const preflightPassed = results.filter(result => result?.mode === "QUOTE_ONLY").length;
+  const preflightRejected = results.filter(result => result?.mode === "REJECTED").length;
+  const liveConfirmed = liveStatuses.filter(value => value === "SWAP_V2_BUY_CONFIRMED").length;
+  const liveFailed = liveStatuses.filter(value =>
+    ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED"].includes(value)
+  ).length;
+  const liveAmbiguous = liveStatuses.filter(value => value === "BUY_SUBMISSION_UNKNOWN_HOLD").length;
   return {
     version: 1,
     timestamp,
@@ -177,13 +362,15 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       takeProfitPercent: CONFIG.takeProfitPercent
     },
     scan: {
-      approved: scan.approved.length,
-      rejected: scan.rejected.length,
-      scanned: scan.approved.length + scan.rejected.length,
-      approvedByTier: scan.tierCounts || {
-        premium: scan.approved.filter(token => token.volumeTier === "PREMIUM").length,
-        qualified: scan.approved.filter(token => token.volumeTier === "QUALIFIED").length
+      approved: approvedCandidates.length,
+      rejected: rejectedCandidates.length,
+      scanned: approvedCandidates.length + rejectedCandidates.length,
+      approvedByTier: {
+        premium: tierCount("premium", "PREMIUM"),
+        qualified: tierCount("qualified", "QUALIFIED"),
+        exploratory: tierCount("exploratory", "EXPLORATORY")
       },
+      selectionDiagnostics: isRecord(scan.selectionDiagnostics) ? scan.selectionDiagnostics : null,
       qualifiedTierRules: {
         minVolume24h: SCANNER_SETTINGS.minQualifiedVolume24h,
         maxVolume24hExclusive: SCANNER_SETTINGS.minVolume24h,
@@ -195,12 +382,26 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
         minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
       },
+      exploratoryTierRules: {
+        minVolume24h: SCANNER_SETTINGS.minExploratoryVolume24h,
+        maxVolume24hExclusive: SCANNER_SETTINGS.minQualifiedVolume24h,
+        minLiquidity: SCANNER_SETTINGS.minExploratoryLiquidity,
+        minTransactions24h: SCANNER_SETTINGS.minExploratoryTransactions24h,
+        minBuyRatio24h: SCANNER_SETTINGS.minExploratoryBuyRatio24h,
+        minOneHourTransactions: SCANNER_SETTINGS.minExploratoryOneHourTransactions,
+        minOneHourBuyRatio: SCANNER_SETTINGS.minExploratoryOneHourBuyRatio,
+        minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
+        minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
+      },
       intelligence: scan.intelligence || null,
+      marketRegime: scan.marketRegime || null,
       discoveryCoverage: scan.discoveryCoverage || null,
+      discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
+      marketDataCoverage: scan.marketDataCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       rejectionReasonCounts: Object.entries(
-        scan.rejected.reduce((counts, item) => {
-          const reasons = String(item.reason || "UNKNOWN_REJECTION")
+        rejectedCandidates.reduce((counts, item) => {
+          const reasons = String(item?.reason || "UNKNOWN_REJECTION")
             .split(",").map(reason => reason.trim()).filter(Boolean);
           for (const reason of reasons) counts[reason] = (counts[reason] || 0) + 1;
           return counts;
@@ -209,67 +410,163 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
-      checked: Number.isInteger(preflight?.checked) ? preflight.checked : results.length,
-      skipped: Number.isInteger(preflight?.skipped) ? preflight.skipped : 0,
+      checked: nonNegativeInteger(preflight?.checked) ?? results.length,
+      skipped: nonNegativeInteger(preflight?.skipped) ?? 0,
       results: results.map(result => ({
-        mint: result.mint || null,
-        symbol: result.symbol || "UNKNOWN",
-        mode: result.mode || "UNKNOWN",
-        reason: result.reason || null,
-        estimatedTokenOut: result.estimatedTokenOut || null,
-        estimatedUsdcBack: Number.isFinite(result.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
-        roundTripLossPercent: Number.isFinite(result.roundTripLossPercent) ? result.roundTripLossPercent : null,
-        entryTiming: result.entryTiming || null,
-        rugRisk: result.rugRisk || null,
-        execution: result.execution || "NOT_EXECUTED"
+        mint: reportText(result?.mint, null, 64),
+        symbol: reportText(result?.symbol, "UNKNOWN", 48),
+        mode: reportText(result?.mode, "UNKNOWN", 80),
+        reason: reportText(result?.reason, null, 180),
+        estimatedTokenOut: reportScalar(result?.estimatedTokenOut, 120),
+        estimatedUsdcBack: Number.isFinite(result?.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
+        roundTripLossPercent: Number.isFinite(result?.roundTripLossPercent) ? result.roundTripLossPercent : null,
+        entryTiming: isRecord(result?.entryTiming) ? result.entryTiming : null,
+        rugRisk: isRecord(result?.rugRisk) ? result.rugRisk : null,
+        execution: reportText(result?.execution, "NOT_EXECUTED", 80)
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
+    pendingOrderReconciliation: pendingReconciliation || { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
+    dataQuality: (() => {
+      const discovery = Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [];
+      const market = scan.marketDataCoverage || null;
+      return {
+        discoverySourcesReported: discovery.length,
+        failedDiscoverySources: discovery.filter(item => item?.status === "FAILED").length,
+        invalidDiscoverySources: discovery.filter(item => item?.status === "INVALID_RESPONSE").length,
+        partialDiscoverySources: discovery.filter(item => item?.status === "PARTIAL").length,
+        skippedDiscoverySources: discovery.filter(item =>
+          String(item?.status || "").startsWith("SKIPPED") ||
+          item?.status === "DISABLED"
+        ).length,
+        marketDataComplete: market ? market.complete === true : null,
+        marketDataFailedBatches: nonNegativeInteger(market?.failedBatchCount),
+        candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
+        regimeEntryGateApplied: scan.marketRegime?.gateApplied === true,
+        invalidMarketMetricCandidates: nonNegativeInteger(scan.selectionDiagnostics?.invalidMarketMetricCandidates),
+        pendingEntriesByStatus: isRecord(state?.pendingEntriesByStatus) ? state.pendingEntriesByStatus : null,
+        pendingEntriesRequiringReconciliation: nonNegativeInteger(state?.pendingEntriesRequiringReconciliation),
+        stalePendingEntryCount: nonNegativeInteger(state?.stalePendingEntryCount),
+        oldestPendingEntryAgeSeconds: Number.isFinite(state?.oldestPendingEntryAgeSeconds) && state.oldestPendingEntryAgeSeconds >= 0
+          ? state.oldestPendingEntryAgeSeconds : null
+      };
+    })(),
     performance: (() => {
       const closed = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades : [];
-      const wins = closed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
-      const recentPnl = closed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd || 0), 0);
+      // Invalid ledger samples must not be silently counted as losses or poison
+      // the aggregate with NaN. Report both the raw and usable sample sizes.
+      const validClosed = closed.filter(trade => {
+        const value = trade?.realizedPnlUsd;
+        // Missing/null/blank P&L is not a zero-dollar close; only actual
+        // finite numbers and non-empty numeric strings are valid samples.
+        return (typeof value === "number" && Number.isFinite(value)) ||
+          (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
+      });
+      const wins = validClosed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
+      const recentPnlTotal = validClosed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd), 0);
+      // Individually finite ledger values can still overflow when aggregated.
+      const recentPnl = Number.isFinite(recentPnlTotal) ? Number(recentPnlTotal.toFixed(6)) : null;
       return {
         trackedRealizedPnlUsd: Number.isFinite(state?.trackedRealizedPnlUsd) ? state.trackedRealizedPnlUsd : null,
         trackedPnlBaselineAt: state?.trackedRealizedPnlBaselineAt || null,
-        totalClosedTradeCount: Number.isInteger(state?.totalClosedTradeCount) ? state.totalClosedTradeCount : 0,
+        totalClosedTradeCount: nonNegativeInteger(state?.totalClosedTradeCount) ?? 0,
         recentClosedTradeSampleSize: closed.length,
-        recentClosedTradeWinRate: closed.length ? Number((wins / closed.length).toFixed(3)) : null,
-        recentClosedTradeRealizedPnlUsd: Number(recentPnl.toFixed(6)),
+        recentClosedTradeValidSampleSize: validClosed.length,
+        recentClosedTradeInvalidSampleCount: closed.length - validClosed.length,
+        recentClosedTradeWinRate: validClosed.length ? Number((wins / validClosed.length).toFixed(3)) : null,
+        recentClosedTradeRealizedPnlUsd: recentPnl,
         openCostUsd: Number.isFinite(state?.openCostUsd) ? state.openCostUsd : null,
         unrealizedPnlUsd: Number.isFinite(state?.unrealizedPnlUsd) ? state.unrealizedPnlUsd : null,
         dailyRealizedPlusUnrealizedPnlUsd: Number.isFinite(state?.dailyRealizedPlusUnrealizedPnlUsd)
           ? state.dailyRealizedPlusUnrealizedPnlUsd : null,
-        staleMarkCount: Number.isInteger(state?.staleMarkCount) ? state.staleMarkCount : null,
-        oldestMarkAgeSeconds: Number.isFinite(state?.oldestMarkAgeSeconds) ? state.oldestMarkAgeSeconds : null,
+        staleMarkCount: nonNegativeInteger(state?.staleMarkCount),
+        oldestMarkAgeSeconds: Number.isFinite(state?.oldestMarkAgeSeconds) && state.oldestMarkAgeSeconds >= 0
+          ? state.oldestMarkAgeSeconds : null,
         worstOpenPositionDrawdownPercent: Number.isFinite(state?.worstOpenPositionDrawdownPercent)
           ? state.worstOpenPositionDrawdownPercent : null
       };
     })(),
+    pipelineFunnel: {
+      rankedCandidates,
+      scannerEligible,
+      scannerRejected,
+      riskApproved,
+      riskRejected,
+      marketRegimeBlocked,
+      quotePreflightChecked: preflightChecked,
+      quotePreflightPassed: preflightPassed,
+      quotePreflightRejected: preflightRejected,
+      quotePreflightSkipped: preflightSkipped,
+      liveBuyConfirmed: liveConfirmed,
+      liveBuyFailed: liveFailed,
+      liveBuyAmbiguous: liveAmbiguous,
+      positionChecks: nonNegativeInteger(positionMonitoring?.checked)
+    },
+    readiness: {
+      status: blockers.length ? "BLOCKED" : "READY_FOR_PREFLIGHT",
+      scope: "NEW_ENTRIES_ONLY",
+      blockers,
+      marketDataComplete,
+      marketRegime: scan.marketRegime?.status || "UNKNOWN",
+      riskManagerHalted: state?.tradingHalted === true,
+      staleMarkCount: nonNegativeInteger(state?.staleMarkCount),
+      liveAutomationConfigured: CONFIG.liveTradingEnabled
+    },
     risk: state || null,
-    safety: {
-      transactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
-        ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
-      )) || (Array.isArray(positionMonitoring?.results) && positionMonitoring.results.some(item =>
-        ["SWAP_V2_SELL_CONFIRMED", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(item.execution)
-      )),
-      swapTransactionsSubmitted: (Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
-        ["SWAP_V2_BUY_CONFIRMED", "BUY_SUBMISSION_UNKNOWN_HOLD"].includes(item.status)
-      )) || (Array.isArray(positionMonitoring?.results) && positionMonitoring.results.some(item =>
-        ["SWAP_V2_SELL_CONFIRMED", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(item.execution)
-      )),
-      liveTradingEnabled: CONFIG.liveTradingEnabled
-    }
+    safety: (() => {
+      const buyResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
+      const sellResults = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
+      const outcomes = [
+        ...buyResults.map(item => reportText(item?.status, null, 80)),
+        ...sellResults.map(item => reportText(item?.execution, null, 80))
+      ].filter(Boolean);
+      const successful = outcomes.filter(value =>
+        ["SWAP_V2_BUY_CONFIRMED", "SWAP_V2_SELL_CONFIRMED"].includes(value)
+      ).length;
+      const failed = outcomes.filter(value =>
+        ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED",
+          "SELL_CONFIRMED_FAILED"].includes(value)
+      ).length;
+      const ambiguous = outcomes.filter(value =>
+        ["BUY_SUBMISSION_UNKNOWN_HOLD", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(value)
+      ).length;
+      const reportedSubmitted = nonNegativeInteger(liveExecution?.submitted) ?? 0;
+      const transactionsSubmitted = reportedSubmitted > 0 || successful + failed + ambiguous > 0;
+      return {
+        transactionsSubmitted,
+        swapTransactionsSubmitted: transactionsSubmitted,
+        successfulTransactions: successful,
+        failedTransactions: failed,
+        ambiguousTransactions: ambiguous,
+        liveTradingEnabled: CONFIG.liveTradingEnabled
+      };
+    })()
   };
 }
 
 async function writeRunReport(report, reportPath = path.join(process.cwd(), "data", "latest-run-report.json")) {
+  if (!isRecord(report)) throw new Error("RUN_REPORT_INVALID");
+  if (typeof reportPath !== "string" || !reportPath.trim()) {
+    throw new Error("RUN_REPORT_PATH_INVALID");
+  }
+  const serializedReport = JSON.stringify(report, null, 2);
+  if (typeof serializedReport !== "string") throw new Error("RUN_REPORT_SERIALIZATION_INVALID");
   await fs.mkdir(path.dirname(reportPath), { recursive: true });
-  const temporaryPath = reportPath + ".tmp";
-  await fs.writeFile(temporaryPath, JSON.stringify(report, null, 2), { mode: 0o600 });
-  await fs.rename(temporaryPath, reportPath);
-  return reportPath;
+  // Concurrent bot invocations must never share a temporary report path.
+  // Exclusive creation also prevents accidental reuse of an existing file.
+  const temporaryPath = `${reportPath}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporaryPath, serializedReport, {
+      flag: "wx",
+      mode: 0o600
+    });
+    await fs.rename(temporaryPath, reportPath);
+    return reportPath;
+  } catch (error) {
+    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function startBot({
@@ -279,10 +576,22 @@ async function startBot({
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight,
   liveCandidateExecutor = executeLiveSwapCandidates,
+  pendingOrderLookup = createSolanaPendingOrderLookup({ rpcUrl: process.env.SOLANA_RPC_URL }),
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
+  if (!isRecord(riskManager) || typeof riskManager.init !== "function") {
+    throw new Error("PERSISTENT_RISK_MANAGER_INVALID");
+  }
+  if (typeof scanner !== "function" || typeof candidatePreflight !== "function" ||
+      typeof liveCandidateExecutor !== "function") {
+    throw new Error("BOT_DEPENDENCY_INVALID");
+  }
   let state = await riskManager.init();
+  const pendingReconciliation = typeof riskManager.getPendingEntries === "function"
+    ? await reconcilePendingOrders({ riskManager, lookupOrder: pendingOrderLookup, walletAddress: process.env.EXPECTED_WALLET })
+    : { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] };
+  state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   const walletAddress = process.env.EXPECTED_WALLET;
   if (!walletAddress && (CONFIG.liveTradingEnabled || typeof riskManager.getPositions === "function")) {
     throw new Error("EXPECTED_WALLET_REQUIRED");
@@ -316,7 +625,7 @@ async function startBot({
       noTransactionsSubmitted: true,
       reason: "FORCE_EXIT_ALL_MODE"
     };
-    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
+    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
     await writeRunReport(report, reportPath);
     console.log("EXIT-ALL-ONLY REPORT SAVED:", reportPath);
     return { ...scan, positionMonitoring, preflight, liveExecution, report };
@@ -336,18 +645,46 @@ async function startBot({
   console.log("Auto buy: " + (CONFIG.autoBuy ? "ON" : "OFF") + " | Auto sell: " + (CONFIG.autoSell ? "ON (BOT-MANAGED SWAP V2)" : "OFF") + " | Live: " + (CONFIG.liveTradingEnabled ? "ON" : "OFF"));
   console.log("================================\n");
 
-  const scan = await runScanner({ scanner, riskManager });
+  const scan = validateScanResult(await runScanner({ scanner, riskManager }));
   const preflightNow = Date.now();
-  const preflight = await candidatePreflight({
-    candidates: scan.approved,
-    riskManager,
-    executor,
-    mintSafetyChecker,
-    walletAddress: process.env.EXPECTED_WALLET,
-    now: preflightNow
-  });
+  // A partial market-data scan cannot prove that the top-ranked shortlist is
+  // complete. Keep position exits running, but fail closed on new entries.
+  const marketDataIncomplete = scan.marketDataCoverage?.complete !== true;
+  const preflight = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : marketDataIncomplete
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
+      }
+    : await candidatePreflight({
+        candidates: scan.approved,
+        riskManager,
+        executor,
+        mintSafetyChecker,
+        walletAddress: process.env.EXPECTED_WALLET,
+        now: preflightNow
+      });
+  if (!isRecord(preflight)) throw new Error("BOT_PREFLIGHT_RESULT_INVALID");
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  const liveExecution = await liveCandidateExecutor({
+  const liveExecution = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : await liveCandidateExecutor({
     candidates: scan.approved,
     preflight,
     riskManager,
@@ -357,9 +694,10 @@ async function startBot({
     env: process.env,
     now: preflightNow
   });
+  if (!isRecord(liveExecution)) throw new Error("BOT_LIVE_EXECUTION_RESULT_INVALID");
   console.log("LIVE SWAP V2 EXECUTION:", JSON.stringify(liveExecution, null, 2));
   state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
-  const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
+  const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
   await writeRunReport(report, reportPath);
   console.log("RUN REPORT SAVED:", reportPath);
   return { ...scan, positionMonitoring, preflight, liveExecution, report };
@@ -376,6 +714,7 @@ module.exports = {
   CONFIG,
   validateConfig,
   runScanner,
+  validateScanResult,
   buildRunReport,
   writeRunReport,
   startBot

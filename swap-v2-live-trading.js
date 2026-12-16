@@ -57,9 +57,8 @@ async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
     }
     const fee = (amount * BigInt(feeBps) + 9999n) / 10000n;
     if (amount + fee > budget) throw new Error("SWAP_V2_INPUT_FEE_EXCEEDS_20_USD_BUDGET");
-  } else if (amount > budget) {
-    throw new Error("SWAP_V2_INPUT_EXCEEDS_20_USD_BUDGET");
   }
+  // amount starts at the budget and can only be reduced for input-mint fees.
   return order;
 }
 
@@ -106,11 +105,24 @@ async function executeLiveSwapCandidates({
     throw new Error("MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5");
   }
 
-  const candidateByMint = new Map(candidates.map(token => [token.address, token]));
-  const eligible = preflight.results.filter(result =>
-    result && result.mode === "QUOTE_ONLY" && candidateByMint.has(result.mint) &&
-    Number.isFinite(result.roundTripLossPercent) && result.roundTripLossPercent <= 5
-  ).slice(0, maxOrdersPerRun);
+  // Only a currently scanner-eligible candidate may reach signing. Bind each
+  // preflight result to one unique mint to prevent duplicate execution attempts.
+  const candidateByMint = new Map(candidates
+    .filter(token => token && token.eligible === true &&
+      typeof token.address === "string" && token.address.trim())
+    .map(token => [token.address, token]));
+  const seenPreflightMints = new Set();
+  const eligible = preflight.results.filter(result => {
+    if (!result || result.mode !== "QUOTE_ONLY" || result.liveExecution !== false ||
+        result.mintSafety !== "PASSED_PREFLIGHT_ONLY" ||
+        result.entryTiming?.safe !== true || result.rugRisk?.safe !== true ||
+        typeof result.mint !== "string" || !candidateByMint.has(result.mint) ||
+        seenPreflightMints.has(result.mint) ||
+        !Number.isFinite(result.roundTripLossPercent) ||
+        result.roundTripLossPercent < 0 || result.roundTripLossPercent > 5) return false;
+    seenPreflightMints.add(result.mint);
+    return true;
+  }).slice(0, maxOrdersPerRun);
   if (!eligible.length) {
     return {
       mode: "JUPITER_SWAP_V2_AUTOMATION",
@@ -130,6 +142,7 @@ async function executeLiveSwapCandidates({
     const intentId = "predator-x-swap-" + intentIdFactory();
     let reserved = false;
     let executionAttempted = false;
+    let submissionStatePersisted = false;
     let executionSignature = null;
     let executionQuote = null;
     try {
@@ -145,7 +158,7 @@ async function executeLiveSwapCandidates({
         continue;
       }
 
-      const safety = await mintSafetyChecker.checkMint(token.address);
+      const safety = await mintSafetyChecker.checkMint(token.address, { refresh: true });
       if (!safety || safety.safeForPreflight !== true ||
           !Number.isInteger(safety.decimals) || safety.decimals < 0 || safety.decimals > 18) {
         throw new Error("TOKEN_SAFETY_RECHECK_FAILED");
@@ -158,6 +171,10 @@ async function executeLiveSwapCandidates({
       executionQuote = evaluateExecutionQuote({ preflight: checked, order });
       if (!executionQuote.safe) throw new Error(executionQuote.reason);
 
+      // Persist the ambiguous state before handing control to the network executor.
+      // A process crash after submission can no longer leave a reusable RESERVED entry.
+      await riskManager.markPendingEntryUnknown(intentId, null);
+      submissionStatePersisted = true;
       executionAttempted = true;
       const executed = await executor.executeOrder(order, {
         keypair,
@@ -167,11 +184,12 @@ async function executeLiveSwapCandidates({
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
       const actualInputRaw = amountString(executed.totalInputAmount, "SWAP_V2_BUY_INPUT");
       const actualCostUsd = Number(BigInt(actualInputRaw)) / 1_000_000;
-      if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 || actualCostUsd > MAX_TRADE_USD + 0.000001) {
+      if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 ||
+          BigInt(actualInputRaw) > BigInt(USDC_RAW)) {
         throw new Error("SWAP_V2_ACTUAL_INPUT_EXCEEDED_20_USD_OR_UNVERIFIED");
       }
       const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
-      const entryPrice = MAX_TRADE_USD / tokenUnits;
+      const entryPrice = actualCostUsd / tokenUnits;
       if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
         throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
       }
@@ -184,7 +202,9 @@ async function executeLiveSwapCandidates({
         entryPrice,
         orderId: executed.signature,
         intentId,
-        learningFeatures: token.learningFeatures || null
+        learningFeatures: token.learningFeatures || null,
+        learningPrediction: token.learningPrediction,
+        learningConfidence: token.learningConfidence
       });
       reserved = false;
       results.push({
@@ -198,24 +218,48 @@ async function executeLiveSwapCandidates({
         solscanUrl: executed.solscanUrl
       });
     } catch (error) {
+      const definitiveFailure = executionAttempted &&
+        error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED";
+      let reservationCleanupError = null;
       if (reserved) {
-        if (executionAttempted && error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-          try { await riskManager.releasePendingEntry({ intentId, reconciliationStatus: "CONFIRMED_NO_ORDER" }); } catch {}
+        if (definitiveFailure) {
+          try {
+            await riskManager.releasePendingEntry({
+              intentId, reconciliationStatus: "CONFIRMED_NO_ORDER"
+            });
+            reserved = false;
+          } catch (cleanupError) {
+            reservationCleanupError = String(cleanupError?.message || "RESERVATION_RELEASE_FAILED").slice(0, 180);
+          }
         } else if (executionAttempted) {
-          try { await riskManager.markPendingEntryUnknown(intentId, executionSignature); } catch {}
+          try {
+            // The no-signature ambiguous state is already durable. Persist again
+            // only when a confirmed signature became available before a later failure.
+            if (!submissionStatePersisted || executionSignature) {
+              await riskManager.markPendingEntryUnknown(intentId, executionSignature);
+            }
+          } catch (cleanupError) {
+            reservationCleanupError = String(cleanupError?.message || "UNKNOWN_RESERVATION_PERSIST_FAILED").slice(0, 180);
+          }
         } else {
           try {
             await riskManager.releasePendingEntry({
               intentId,
               reconciliationStatus: "CONFIRMED_NO_ORDER"
             });
-          } catch {}
+            reserved = false;
+          } catch (cleanupError) {
+            reservationCleanupError = String(cleanupError?.message || "RESERVATION_RELEASE_FAILED").slice(0, 180);
+          }
         }
       }
       results.push({
         mint: token.address,
-        status: executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
-        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300)
+        status: definitiveFailure
+          ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
+          : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
+        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300),
+        ...(reservationCleanupError ? { reservationCleanupError } : {})
       });
     }
   }

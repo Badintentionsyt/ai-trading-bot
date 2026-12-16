@@ -40,7 +40,7 @@ test("entry timing blocks sharp drawdowns and bullish five-minute reversals agai
 
 test("holder concentration at 70 percent blocks preflight while 50 percent warns", () => {
   assert.equal(evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 70 }).safe, false);
-  const warning = evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 55 });
+  const warning = evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 85, topHoldersPercentage: 55 });
   assert.equal(warning.safe, true);
   assert.equal(warning.warning, "HIGH_HOLDER_CONCENTRATION_WARNING");
   assert.equal(evaluateRugRisk({ safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED" }).safe, false);
@@ -49,6 +49,7 @@ test("holder concentration at 70 percent blocks preflight while 50 percent warns
 test("rug-risk output preserves LP, creator, owner and insider screening metrics", () => {
   const result = evaluateRugRisk({
     safeForPreflight: true,
+    lpLockedPct: 91,
     topHoldersPercentage: 22,
     rugCheckTopTenPercentage: 28,
     largestOwnerPercentage: 12,
@@ -112,4 +113,154 @@ test("execution quote check compares output per input and permits fee-adjusted o
   });
   assert.equal(bad.safe, false);
   assert.equal(bad.reason, "EXECUTION_QUOTE_DETERIORATED_MORE_THAN_2_PERCENT");
+});
+
+
+test("rug-risk evaluation independently rejects missing or sub-threshold LP lock evidence", () => {
+  assert.equal(
+    evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 10 }).reason,
+    "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_80_PERCENT"
+  );
+  assert.equal(
+    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 79.99, topHoldersPercentage: 10 }).safe,
+    false
+  );
+  assert.equal(
+    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 80, topHoldersPercentage: 10 }).safe,
+    true
+  );
+});
+
+
+test("entry timing treats threshold values as allowed and malformed or absent metrics as unknown", () => {
+  const atLimits = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: 12, oneHour: 40 },
+    activity: { oneHour: { buyRatio: 0.38, transactions: 20 } }
+  });
+  assert.equal(atLimits.safe, true);
+  assert.deepEqual(atLimits.reasons, []);
+
+  const atDrawdownLimits = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: -8, oneHour: -20 }
+  });
+  assert.equal(atDrawdownLimits.safe, true);
+
+  const malformed = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: "not-a-number", oneHour: null },
+    activity: { oneHour: { buyRatio: "unknown", transactions: "many" } }
+  });
+  assert.equal(malformed.safe, true);
+  assert.deepEqual(malformed.metrics, {
+    fiveMinuteChangePercent: null,
+    oneHourChangePercent: 0,
+    oneHourBuyRatio: null,
+    oneHourTransactions: null
+  });
+  assert.equal(evaluateEntryTiming(null).safe, true);
+});
+
+test("weak buying-pressure gate requires both the transaction floor and a low buy ratio", () => {
+  assert.equal(evaluateEntryTiming({
+    activity: { oneHour: { buyRatio: 0.1, transactions: 19 } }
+  }).safe, true);
+  assert.equal(evaluateEntryTiming({
+    activity: { oneHour: { buyRatio: 0.38, transactions: 20 } }
+  }).safe, true);
+  assert.deepEqual(evaluateEntryTiming({
+    activity: { oneHour: { buyRatio: 0.379, transactions: 20 } }
+  }).reasons, ["WEAK_ONE_HOUR_BUY_PRESSURE"]);
+});
+
+test("rug-risk fails closed for absent evidence and invalid LP lock boundaries", () => {
+  for (const safety of [undefined, null, {}, { safeForPreflight: false }]) {
+    assert.equal(evaluateRugRisk(safety).safe, false);
+  }
+  for (const lpLockedPct of [undefined, null, "unknown", -1, 79.999, 100.001]) {
+    assert.equal(evaluateRugRisk({ safeForPreflight: true, lpLockedPct }).safe, false);
+  }
+  assert.equal(evaluateRugRisk({
+    safeForPreflight: true, lpLockedPct: 100
+  }).safe, true);
+});
+
+test("rug-risk checks each available holder concentration source and omits unknown values", () => {
+  for (const key of [
+    "topHoldersPercentage",
+    "rugCheckTopTenPercentage",
+    "largestOwnerPercentage",
+    "creatorPercentage",
+    "insiderPercentage"
+  ]) {
+    const result = evaluateRugRisk({
+      safeForPreflight: true, lpLockedPct: 85, [key]: 70
+    });
+    assert.equal(result.safe, false, key);
+    assert.equal(result.topHoldersPercentage, 70, key);
+  }
+  const unknown = evaluateRugRisk({
+    safeForPreflight: true, lpLockedPct: 85,
+    topHoldersPercentage: "unavailable",
+    rugCheckTopTenPercentage: null,
+    largestOwnerPercentage: undefined
+  });
+  assert.equal(unknown.safe, true);
+  assert.equal(unknown.topHoldersPercentage, 0); // null is Number(null) in the current finite() helper
+  assert.equal(unknown.warning, null);
+});
+
+test("execution quote accepts exact configured limits and rejects just-over-limit impact", () => {
+  const preflight = { estimatedTokenOut: "200000000", tradeSizeUsd: 20 };
+  const exactImpact = evaluateExecutionQuote({
+    preflight,
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "0.015" }
+    }
+  });
+  assert.equal(exactImpact.safe, true);
+  assert.equal(exactImpact.priceImpactPercent, 1.5);
+
+  const aboveImpact = evaluateExecutionQuote({
+    preflight,
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "0.01501" }
+    }
+  });
+  assert.equal(aboveImpact.safe, false);
+  assert.equal(aboveImpact.reason, "EXECUTION_PRICE_IMPACT_TOO_HIGH");
+
+  const exactDeterioration = evaluateExecutionQuote({
+    preflight,
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "196000000" }
+    }
+  });
+  assert.equal(exactDeterioration.safe, true);
+  assert.equal(exactDeterioration.deteriorationPercent, 2);
+});
+
+test("execution quote rejects missing and nonpositive comparison inputs without throwing", () => {
+  for (const input of [
+    { preflight: null, order: null },
+    { preflight: { estimatedTokenOut: "x", tradeSizeUsd: 20 }, order: {} },
+    { preflight: { estimatedTokenOut: "200", tradeSizeUsd: 0 }, order: {
+      request: { amount: "1" }, response: { outAmount: "200" }
+    } },
+    { preflight: { estimatedTokenOut: "200", tradeSizeUsd: 20 }, order: {
+      request: { amount: "0" }, response: { outAmount: "200" }
+    } },
+    { preflight: { estimatedTokenOut: "0", tradeSizeUsd: 20 }, order: {
+      request: { amount: "1" }, response: { outAmount: "200" }
+    } }
+  ]) {
+    const result = evaluateExecutionQuote(input);
+    assert.equal(result.safe, false);
+    assert.match(result.reason, /^EXECUTION_/);
+  }
+  assert.equal(evaluateExecutionQuote({
+    preflight: { estimatedTokenOut: "200", tradeSizeUsd: 20 },
+    order: { request: { amount: "1" }, response: { outAmount: "201" } }
+  }).safe, true);
 });

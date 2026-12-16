@@ -29,6 +29,21 @@ function validateAmount(amount) {
   return value;
 }
 
+function validateSignature(signature) {
+  if (typeof signature !== "string" || !signature.trim()) {
+    throw new Error("JUPITER_EXECUTION_SIGNATURE_INVALID");
+  }
+  try {
+    const bytes = bs58.decode(signature);
+    if (bytes.length !== 64 || bs58.encode(bytes) !== signature) {
+      throw new Error("invalid");
+    }
+  } catch {
+    throw new Error("JUPITER_EXECUTION_SIGNATURE_INVALID");
+  }
+  return signature;
+}
+
 function validateMint(mint, name) {
   const value = requireString(mint, name);
   // Solana public keys are base58 strings. PublicKey performs full validation.
@@ -60,13 +75,70 @@ class JupiterExecutor {
   constructor({
     apiKey = process.env.JUPITER_API_KEY,
     fetchImpl = global.fetch,
-    baseUrl = BASE_URL
+    baseUrl = BASE_URL,
+    timeoutMs = 15_000
   } = {}) {
-    this.apiKey = apiKey || "";
+    this.apiKey = typeof apiKey === "string" ? apiKey.trim() : "";
     this.fetchImpl = fetchImpl;
+    if (typeof baseUrl !== "string" || !baseUrl.trim()) {
+      throw new Error("JUPITER_BASE_URL_INVALID");
+    }
+    let parsedBaseUrl;
+    try {
+      parsedBaseUrl = new URL(baseUrl);
+    } catch {
+      throw new Error("JUPITER_BASE_URL_INVALID");
+    }
+    if (parsedBaseUrl.protocol !== "https:" || parsedBaseUrl.username ||
+        parsedBaseUrl.password || parsedBaseUrl.search || parsedBaseUrl.hash) {
+      throw new Error("JUPITER_BASE_URL_INVALID");
+    }
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     if (typeof this.fetchImpl !== "function") {
       throw new Error("A fetch implementation is required.");
+    }
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+      throw new Error("JUPITER_HTTP_TIMEOUT_INVALID");
+    }
+    this.timeoutMs = timeoutMs;
+  }
+
+  async fetchJsonWithTimeout(url, options = {}) {
+    const controller = new AbortController();
+    let timeout;
+    const timedOut = new Promise((resolve, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        const error = new Error("The operation was aborted (JUPITER_HTTP_TIMEOUT)");
+        error.name = "AbortError";
+        reject(error);
+      }, this.timeoutMs);
+    });
+    const request = (async () => {
+      const response = await this.fetchImpl(url, { ...options, signal: controller.signal });
+      if (!response || typeof response !== "object" || typeof response.ok !== "boolean") {
+        throw new Error("JUPITER_HTTP_RESPONSE_INVALID");
+      }
+      if (response.ok) {
+        if (typeof response.json !== "function") {
+          throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
+        }
+        return { response, payload: await response.json() };
+      }
+      let payload = "";
+      if (typeof response.text === "function") {
+        try {
+          payload = await response.text();
+        } catch {
+          payload = "";
+        }
+      }
+      return { response, payload };
+    })();
+    try {
+      return await Promise.race([request, timedOut]);
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -94,18 +166,16 @@ class JupiterExecutor {
     });
     if (wallet) params.set("taker", wallet);
 
-    const response = await this.fetchImpl(
+    const { response, payload: order } = await this.fetchJsonWithTimeout(
       this.baseUrl + "/order?" + params.toString(),
       { method: "GET", headers: this.headers() }
     );
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
+      const detail = typeof order === "string" ? order : "";
       throw new Error("Jupiter /order failed (" + response.status + "): " + detail.slice(0, 300));
     }
-
-    const order = await response.json();
-    if (!order || typeof order !== "object") {
+    if (!order || typeof order !== "object" || Array.isArray(order)) {
       throw new Error("Jupiter returned an invalid order response.");
     }
     if (order.errorCode || order.errorMessage) {
@@ -156,23 +226,49 @@ class JupiterExecutor {
     }
 
     const { request, response: order } = orderEnvelope;
+    if (!request || typeof request !== "object" || !order || typeof order !== "object") {
+      throw new Error("JUPITER_ORDER_ENVELOPE_INVALID");
+    }
     if (!request.taker) {
       throw new Error("Quote-only orders cannot be executed.");
     }
-    if (keypair.publicKey.toBase58() !== request.taker) {
+    const inputMint = validateMint(request.inputMint, "request.inputMint");
+    const outputMint = validateMint(request.outputMint, "request.outputMint");
+    const amount = validateAmount(request.amount);
+    const taker = validateMint(request.taker, "request.taker");
+    if (inputMint === outputMint || taker !== request.taker ||
+        order.inputMint !== inputMint || order.outputMint !== outputMint ||
+        String(order.inAmount || "") !== amount ||
+        !/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
+        typeof order.requestId !== "string" || !order.requestId.trim() ||
+        typeof order.transaction !== "string" || !order.transaction.trim()) {
+      throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
+    }
+    if (typeof keypair?.publicKey?.toBase58 !== "function" ||
+        keypair.publicKey.toBase58() !== taker) {
       throw new Error("Signing wallet does not match the order taker.");
     }
-    if (!order.transaction || !order.requestId) {
-      throw new Error("Order transaction or requestId is missing.");
+    // Buffer.from(base64) is permissive; reject malformed encodings before
+    // deserializing so truncated or substituted transaction bytes cannot pass.
+    if (order.transaction.length > 4096 ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(order.transaction)) {
+      throw new Error("JUPITER_TRANSACTION_BASE64_INVALID");
     }
-
-    const transaction = VersionedTransaction.deserialize(
-      Buffer.from(order.transaction, "base64")
-    );
+    const transactionBytes = Buffer.from(order.transaction, "base64");
+    if (!transactionBytes.length || transactionBytes.length > 1232 ||
+        transactionBytes.toString("base64") !== order.transaction) {
+      throw new Error("JUPITER_TRANSACTION_SIZE_OR_ENCODING_INVALID");
+    }
+    const transaction = VersionedTransaction.deserialize(transactionBytes);
+    const feePayerKey = transaction.message?.staticAccountKeys?.[0] || transaction.message?.accountKeys?.[0];
+    const feePayer = feePayerKey?.toBase58?.();
+    if (feePayer !== taker) {
+      throw new Error("JUPITER_TRANSACTION_FEE_PAYER_MISMATCH");
+    }
     transaction.sign([keypair]);
 
     const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
-    const response = await this.fetchImpl(this.baseUrl + "/execute", {
+    const { response, payload: result } = await this.fetchJsonWithTimeout(this.baseUrl + "/execute", {
       method: "POST",
       headers: this.headers(true),
       body: JSON.stringify({
@@ -185,11 +281,9 @@ class JupiterExecutor {
     });
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
+      const detail = typeof result === "string" ? result : "";
       throw new Error("Jupiter /execute failed (" + response.status + "): " + detail.slice(0, 300));
     }
-
-    const result = await response.json();
     if (result && result.status === "Failed" && Number.isInteger(result.code) && result.code !== 0) {
       const error = new Error("Jupiter confirmed the swap failed (code " + result.code + ").");
       error.code = "JUPITER_EXECUTION_FAILED";
@@ -197,21 +291,24 @@ class JupiterExecutor {
       error.signature = result.signature || null;
       throw error;
     }
-    if (!result || result.status !== "Success" || result.code !== 0 || !result.signature) {
+    if (!result || result.status !== "Success" || result.code !== 0) {
       const error = new Error("Jupiter execution outcome was not confirmed.");
       error.code = "JUPITER_EXECUTION_OUTCOME_UNKNOWN";
       error.requestId = order.requestId;
       throw error;
     }
+    const signature = validateSignature(result.signature);
+    const totalInputAmount = validateAmount(result.totalInputAmount);
+    const totalOutputAmount = validateAmount(result.totalOutputAmount);
 
     return {
       status: "Success",
-      signature: result.signature,
-      totalInputAmount: result.totalInputAmount || null,
+      signature,
+      totalInputAmount,
       inputAmountResult: result.inputAmountResult || null,
       outputAmountResult: result.outputAmountResult || null,
-      totalOutputAmount: result.totalOutputAmount || null,
-      solscanUrl: "https://solscan.io/tx/" + result.signature
+      totalOutputAmount,
+      solscanUrl: "https://solscan.io/tx/" + signature
     };
   }
 }
@@ -221,5 +318,6 @@ module.exports = {
   createKeypairFromEnvironment,
   validateAmount,
   validateMint,
+  validateSignature,
   LIVE_CONFIRMATION
 };

@@ -1,0 +1,267 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { PublicKey } = require("@solana/web3.js");
+const { USDC_MINT, sumOwnedMintBalances, createSolanaPendingOrderLookup } = require("../solana-pending-order-lookup");
+const wallet = new PublicKey("11111111111111111111111111111111").toBase58();
+const tokenMint = new PublicKey("So11111111111111111111111111111111111111112").toBase58();
+const signature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const entry = { orderId: signature, walletAddress: wallet, mint: tokenMint, costUsd: 20 };
+function connection(status, transaction) {
+  return {
+    async getSignatureStatuses(signatures, options) { assert.deepEqual(signatures, [signature]); assert.equal(options.searchTransactionHistory, true); return { value: [status] }; },
+    async getTransaction(sig, options) { assert.equal(sig, signature); assert.equal(options.commitment, "finalized"); return transaction; }
+  };
+}
+test("sums wallet-owned token balances using exact integers", () => {
+  assert.deepEqual(sumOwnedMintBalances([
+    { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "10", decimals: 9 } },
+    { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "20", decimals: 9 } },
+    { mint: tokenMint, owner: "other", uiTokenAmount: { amount: "99", decimals: 9 } }
+  ], tokenMint, wallet), { amount: 30n, decimals: 9 });
+});
+test("rejects malformed balances and decimal conflicts", () => {
+  assert.throws(() => sumOwnedMintBalances([{ mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1.2", decimals: 9 } }], tokenMint, wallet), /BALANCE_INVALID/);
+  assert.throws(() => sumOwnedMintBalances([
+    { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1", decimals: 9 } },
+    { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1", decimals: 6 } }
+  ], tokenMint, wallet), /DECIMALS_CONFLICT/);
+});
+test("requires a valid configured RPC or injected connection", () => {
+  assert.equal(createSolanaPendingOrderLookup({ rpcUrl: "" }), null);
+  assert.throws(() => createSolanaPendingOrderLookup({ rpcUrl: "ftp://invalid" }), /RPC_URL_INVALID/);
+  assert.throws(() => createSolanaPendingOrderLookup({ connection: {} }), /CONNECTION_INVALID/);
+});
+test("keeps absent signature unresolved and non-final signature active", async () => {
+  const absent = createSolanaPendingOrderLookup({ connection: connection(null, null) });
+  assert.deepEqual(await absent(entry), { status: "NOT_FOUND" });
+  const active = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "confirmed" }, null) });
+  assert.deepEqual(await active(entry), { status: "OPEN" });
+});
+test("keeps finalized transaction missing from RPC unresolved", async () => {
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, null) });
+  assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+});
+test("classifies finalized failed transaction as definitive no-fill", async () => {
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, { meta: { err: { InstructionError: [1, "Custom"] } } }) });
+  assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
+});
+test("reconstructs finalized fill from wallet-owned USDC and token deltas", async () => {
+  const tx = { meta: { err: null,
+    preTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
+    ],
+    postTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "3000000000", decimals: 9 } }
+    ]
+  }};
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, tx) });
+  const result = await lookup(entry);
+  assert.equal(result.status, "FILLED");
+  assert.equal(result.fill.costUsd, 20);
+  assert.equal(result.fill.tokenAmount, "2000000000");
+  assert.equal(result.fill.entryPrice, 10);
+});
+test("fails closed for missing deltas, wrong direction, invalid wallet and RPC errors", async () => {
+  const badTxs = [
+    { meta: { err: null, preTokenBalances: [], postTokenBalances: [] } },
+    { meta: { err: null,
+      preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
+      postTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "110000000", decimals: 6 } }] } },
+    { meta: { err: null,
+      preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
+      postTokenBalances: [
+        { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "79000000", decimals: 6 } },
+        { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
+      ] } }
+  ];
+  for (const tx of badTxs) {
+    const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, tx) });
+    assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+  }
+  const invalidWallet = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, { meta: { err: null } }) });
+  assert.deepEqual(await invalidWallet({ ...entry, walletAddress: "bad" }), { status: "UNRESOLVED" });
+  const offline = createSolanaPendingOrderLookup({ connection: { async getSignatureStatuses() { throw new Error("offline"); }, async getTransaction() {} } });
+  assert.deepEqual(await offline(entry), { status: "UNRESOLVED" });
+});
+
+test("rejects absent and blank reconciliation entries before making RPC calls", async () => {
+  const rpc = {
+    async getSignatureStatuses() { throw new Error("must not query RPC"); },
+    async getTransaction() { throw new Error("must not query RPC"); }
+  };
+  const lookup = createSolanaPendingOrderLookup({ connection: rpc });
+  assert.deepEqual(await lookup(null), { status: "NOT_FOUND" });
+  assert.deepEqual(await lookup({ orderId: "" }), { status: "NOT_FOUND" });
+  assert.deepEqual(await lookup({ orderId: "   " }), { status: "NOT_FOUND" });
+});
+
+test("covers ambiguous finalized balance shapes and spend limits without releasing exposure", async () => {
+  assert.deepEqual(sumOwnedMintBalances(null, tokenMint, wallet), { amount: 0n, decimals: null });
+  assert.deepEqual(sumOwnedMintBalances([null, { mint: "other", owner: wallet }], tokenMint, wallet),
+    { amount: 0n, decimals: null });
+
+  const lookupFor = transaction => createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return transaction; }
+    }
+  });
+
+  const missingStatus = createSolanaPendingOrderLookup({
+    connection: { async getSignatureStatuses() { return null; }, async getTransaction() { throw new Error("unexpected"); } }
+  });
+  assert.deepEqual(await missingStatus(entry), { status: "NOT_FOUND" });
+  assert.deepEqual(await missingStatus({ ...entry, orderId: 42 }), { status: "NOT_FOUND" });
+
+  const usdc = amount => ({ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: String(amount), decimals: 6 } });
+  const token = (amount, decimals = 9) => ({ mint: tokenMint, owner: wallet, uiTokenAmount: { amount: String(amount), decimals } });
+  const tx = (preTokenBalances, postTokenBalances) => ({ meta: { err: null, preTokenBalances, postTokenBalances } });
+
+  const decimalConflict = lookupFor(tx(
+    [usdc(100000000), token(0, 9)],
+    [usdc(80000000), token(2000000000, 6)]
+  ));
+  assert.deepEqual(await decimalConflict(entry), { status: "UNRESOLVED" });
+
+  const noTokenDecimals = lookupFor(tx(
+    [usdc(100000000)],
+    [usdc(80000000)]
+  ));
+  assert.deepEqual(await noTokenDecimals(entry), { status: "UNRESOLVED" });
+
+  const noTokenIncrease = lookupFor(tx(
+    [usdc(100000000), token(2000000000)],
+    [usdc(80000000), token(1000000000)]
+  ));
+  assert.deepEqual(await noTokenIncrease(entry), { status: "UNRESOLVED" });
+
+  const excessiveSpend = lookupFor(tx(
+    [usdc(100000000)],
+    [usdc(79000000), token(1000000000)]
+  ));
+  assert.deepEqual(await excessiveSpend(entry), { status: "UNRESOLVED" });
+
+  const invalidMint = lookupFor(tx([], []));
+  assert.deepEqual(await invalidMint({ ...entry, mint: "not-a-mint" }), { status: "UNRESOLVED" });
+});
+
+
+test("rejects non-array RPC balance collections rather than interpreting them as empty", () => {
+  for (const balances of [{}, "not-an-array", 42]) {
+    assert.throws(() => sumOwnedMintBalances(balances, tokenMint, wallet),
+      /TOKEN_BALANCE_LIST_INVALID/);
+  }
+});
+
+test("rejects matching balance rows with missing or out-of-range raw token metadata", () => {
+  for (const uiTokenAmount of [
+    {},
+    { amount: 1, decimals: 9 },
+    { amount: "1", decimals: -1 },
+    { amount: "1", decimals: 19 },
+    { amount: "", decimals: 9 }
+  ]) {
+    assert.throws(() => sumOwnedMintBalances([
+      { mint: tokenMint, owner: wallet, uiTokenAmount }
+    ], tokenMint, wallet), /BALANCE_INVALID/);
+  }
+});
+
+test("keeps empty signature status collections and absent transaction metadata unresolved", async () => {
+  const emptyStatuses = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [] }; },
+      async getTransaction() { throw new Error("must not fetch transaction"); }
+    }
+  });
+  assert.deepEqual(await emptyStatuses(entry), { status: "UNRESOLVED" });
+
+  const missingMeta = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return {}; }
+    }
+  });
+  assert.deepEqual(await missingMeta(entry), { status: "UNRESOLVED" });
+});
+
+
+test("reconciliation rejects non-canonical USDC decimals, invalid spend caps and unsafe integer conversion", async () => {
+  const lookupFor = transaction => createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return transaction; }
+    }
+  });
+  const usdc = (amount, decimals = 6) => ({
+    mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: String(amount), decimals }
+  });
+  const tokenBalance = amount => ({
+    mint: tokenMint, owner: wallet, uiTokenAmount: { amount: String(amount), decimals: 9 }
+  });
+  const tx = (preTokenBalances, postTokenBalances) => ({
+    meta: { err: null, preTokenBalances, postTokenBalances }
+  });
+  const invalidDecimals = lookupFor(tx(
+    [usdc(100000000, 9), tokenBalance(0)],
+    [usdc(80000000, 9), tokenBalance(2000000000)]
+  ));
+  assert.deepEqual(await invalidDecimals(entry), { status: "UNRESOLVED" });
+
+  const unsafeInteger = lookupFor(tx(
+    [usdc("900719925474099300"), tokenBalance(0)],
+    [usdc("900719925374099300"), tokenBalance("9007199254740993")]
+  ));
+  assert.deepEqual(await unsafeInteger({ ...entry, costUsd: 1000000000 }), { status: "UNRESOLVED" });
+
+  const invalidCap = lookupFor(tx(
+    [usdc(100000000), tokenBalance(0)],
+    [usdc(80000000), tokenBalance(2000000000)]
+  ));
+  assert.deepEqual(await invalidCap({ ...entry, costUsd: Number.NaN }), { status: "UNRESOLVED" });
+});
+
+
+test("reconciliation rejects malformed RPC status envelopes and missing balance arrays safely", async () => {
+  for (const statusResponse of [{}, { value: null }, { value: [] }, { value: "malformed" }]) {
+    const lookup = createSolanaPendingOrderLookup({
+      connection: {
+        async getSignatureStatuses() { return statusResponse; },
+        async getTransaction() { throw new Error("must not fetch"); }
+      }
+    });
+    assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+  }
+  const absent = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getTransaction() { throw new Error("must not fetch"); }
+    }
+  });
+  assert.deepEqual(await absent(entry), { status: "NOT_FOUND" });
+  const malformedBalances = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return { meta: { err: null, preTokenBalances: {}, postTokenBalances: [] } }; }
+    }
+  });
+  assert.deepEqual(await malformedBalances(entry), { status: "UNRESOLVED" });
+});
+
+test("treats incomplete transaction metadata as unresolved rather than a confirmed fill", async () => {
+  const lookupFor = meta => createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return { meta }; }
+    }
+  });
+  assert.deepEqual(await lookupFor({}).call(null, entry), { status: "UNRESOLVED" });
+  assert.deepEqual(await lookupFor({ err: null }).call(null, entry), { status: "UNRESOLVED" });
+  assert.deepEqual(await lookupFor({ err: null, preTokenBalances: [], postTokenBalances: {} })(entry),
+    { status: "UNRESOLVED" });
+  assert.deepEqual(await lookupFor({ err: null, preTokenBalances: {} , postTokenBalances: [] })(entry),
+    { status: "UNRESOLVED" });
+});

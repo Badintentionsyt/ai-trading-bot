@@ -1,4 +1,4 @@
-# Predator X
+# Predator X 10.0
 
 Solana token discovery and trading-system development project.
 
@@ -6,7 +6,7 @@ Solana token discovery and trading-system development project.
 
 - Discovers a broad pool of up to 1,000 unique Solana token addresses per run from DexScreener sources.
 - Requires at least $10 million in 24-hour volume on the selected Solana pair, while separately enforcing the existing $10,000 minimum liquidity floor.
-- Ranks qualified candidates by 24-hour pair volume and advances no more than the top 50 to downstream risk and quote checks; this is a candidate cap, not a promise of 50 trades.
+- Advances no more than the top 50 risk-adjusted eligible candidates to downstream risk and quote checks; this is a candidate cap, not a promise of 50 trades.
 - Ranks eligible pairs with risk-adjusted liquidity, volume, activity, buy pressure, multi-window momentum, and downside/chase penalties; adaptive learning adds only a bounded ranking adjustment after enough confirmed closes.
 - Rejects candidates that fail configured scanner thresholds.
 - Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
@@ -62,3 +62,71 @@ Set these only in GitHub Actions repository secrets. Never commit or paste them 
 - Optional: `SOLANA_RPC_URL`
 
 Never print or expose a wallet recovery phrase or private key. If a recovery phrase has ever been exposed, treat that wallet as compromised and do not fund it.
+
+
+## Predator X 10.0 — scanner and selection engine
+
+Candidate pair selection is quality-first rather than highest-volume-first. It considers pool depth, 24-hour turnover, transaction activity, buy pressure across daily/hourly/six-hour windows, quote-token quality, and abnormal volume-to-liquidity turnover. The candidate score is bounded to 100 and includes explicit downside, chase, selling-pressure, turnover, and trend-conflict penalties. Existing volume-tier eligibility and all preflight/risk safeguards remain separate hard gates; ranking cannot make a rejected token eligible.
+
+## Adaptive learning v3 — validated ranking only
+
+The bounded online model uses 15 normalized market features, including six-hour confirmation, trend alignment, downside risk, and buy-pressure consistency. It learns only from confirmed closed-trade outcomes in the persistent ledger. It requires at least 20 new v3 training closes and ramps confidence through 60; legacy v1/v2 sample counts are retained for audit but do not count toward v3 confidence. Learning only changes ranking among already eligible candidates and cannot alter eligibility, sizing, preflight, or exits. No predictive accuracy or profitability is claimed before sufficient out-of-sample live outcomes.
+
+
+### Model validation and diagnostics
+
+Every newly confirmed position stores the model's prediction and confidence as they existed at entry. When the position closes, those frozen entry-time predictions are compared with the realized outcome. Adaptive ranking confidence is discounted when those out-of-sample directional predictions are weak; today's model is never used to retroactively score an old trade. The run report includes the top-ranked candidate explanations, score ranges, model confidence, and prediction-validation statistics. Missing legacy prediction records do not count as validated predictions.
+
+## Patch 16 quality controls
+
+- Scanner price-change windows are treated as unknown when the provider omits or malforms them; missing 5m, 1h, 6h, or 24h movement data blocks eligibility instead of being silently converted to zero.
+- Token discovery now supplements DexScreener with Jupiter Token API recent, top-traded, top-trending, and top-organic-score feeds across 5m/1h/6h/24h intervals (up to 100 results per category feed), paced serially at the documented free-tier request rate.
+- Discovery retries transient rate-limit and server failures, honors a bounded Retry-After value, and stops retrying permanent client errors.
+- Holder concentration checks require reported holder identities, reject duplicate account rows, and calculate the largest ten reported accounts independent of provider sort order.
+- Live buys force a fresh Jupiter/RugCheck mint audit after quote preflight and immediately before requesting the executable order. Cached audit results are not accepted as the final live-entry recheck.
+- The executor revalidates the exact order request/response binding, validates transaction base64 and size, and confirms the serialized transaction fee payer matches the configured taker wallet before signing or submitting.
+- Live buy candidates must still be scanner-eligible at execution time, and duplicate preflight entries for the same mint are collapsed to one attempt.
+- Confirmed positions retain the model's frozen entry-time prediction and confidence in the close ledger, allowing directional validation against the actual closed-trade outcome.
+- Learning labels and cumulative model statistics are bounded against extreme finite P&L values; actual accounting remains unchanged in the risk ledger.
+- Pending risk reservations accept valid partial actual costs on restart, and confirmed submission states cannot be downgraded to ambiguous states.
+
+- Risk management blocks new entries when any existing position has not received a fresh mark for more than ten minutes; exit monitoring continues independently so stale marks cannot silently justify adding exposure.
+- Automated tests include real local VersionedTransaction signing fixtures, mismatched fee-payer rejection, fresh audit behavior, missing market-window handling, retry semantics, and end-to-end entry-prediction validation.
+
+These controls improve engineering safeguards; they do not establish token safety, guaranteed execution, or profitability. Patch 16 remains a draft until all subsystem reviews and adversarial/integration checks are complete.
+
+
+## Patch 16 hardening
+
+- Treats missing or malformed 5-minute, 1-hour, 6-hour, or 24-hour price-change windows as unknown and ineligible; missing market data is never silently converted into neutral momentum.
+- Retries transient discovery HTTP failures (rate limits and server errors) with bounded backoff and Retry-After handling; permanent client errors are not retried.
+- Forces a fresh Jupiter/RugCheck token audit immediately before a live order instead of relying on a prior cached screening result.
+- Requires complete holder identities, rejects duplicate reported holder accounts, and calculates top-ten concentration from the ten largest reported accounts even when provider ordering is inconsistent.
+- Validates the Jupiter order envelope, requested mints and input amount, signer/fee-payer identity, transaction encoding and serialized size before signing.
+- Validates the canonical 64-byte base58 transaction signature and positive actual input/output amounts before recording a confirmed execution.
+- Persists the learning prediction and confidence frozen at entry, then measures those predictions against the confirmed closed-trade result. Extreme P&L ratios are bounded before they can distort the learning model.
+- Keeps pending-entry state monotonic and restart-safe, including partial actual spend and explicit handling of ambiguous submissions.
+
+These controls improve software integrity; they do not establish that the bot is profitable, that provider reports are complete, or that live execution will always succeed.
+
+
+## Patch 16 additional reliability work
+
+- Authenticated Jupiter Token API discovery forwards the configured JUPITER_API_KEY header and retains the existing one-request-per-second pacing.
+- Every discovery provider/query reports an explicit health state (healthy, partial, failed, disabled, or skipped for missing credentials), including zero-result feeds.
+- Market-data batch failures are retained as structured coverage data instead of disappearing into console logs. Run reports now summarize failed/partial discovery sources and incomplete market-data batches.
+- Jupiter /order and /execute requests have bounded timeouts that remain active through response-body parsing; a timeout after submission remains an ambiguous outcome and is not blindly retried.
+- RugCheck liquidity summaries must identify the same mint as the requested audit, and malformed risk records fail closed.
+- Risk-ledger mark updates validate all metadata before mutating in-memory P&L/drawdown state; future-dated marks are treated as stale and cannot authorize new exposure.
+- Automated coverage now includes a full scanner path from discovery feeds through market-pair selection, eligibility, ranking, missing-pair rejection, and coverage reporting.
+
+The latest completed full CI run passed 291/291 automated tests, 0 failures, and JavaScript syntax checks. Critical-path coverage measured 94.72% lines, 79.17% branches, and 94.76% functions. The CI coverage gates are now being raised to 90% lines, 78% branches, and 90% functions. These are engineering verification metrics, not proof of profitability.
+
+
+## Patch 16 additional safeguards
+
+- Jupiter Organic Score metadata is preserved from Token API discovery and used only as a secondary tie-breaker after the main quality score; it never overrides scanner eligibility or risk gates.
+- Live input spend is checked in exact raw USDC units against the $20 ceiling, avoiding floating-point tolerance around the limit.
+- The risk ledger will only close a position when the exact persisted Jupiter exit reservation matches the confirmed sell request.
+- New entries are blocked unless the scanner can confirm complete market-data batch coverage; position exits continue independently.
+- Automated tests now cover forged preflight attestations, malformed audit settings, future-dated positions, incomplete market-data shutdown, and exact exit-reservation matching.

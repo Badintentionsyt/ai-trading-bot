@@ -6,6 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { RiskManager } = require("../risk-manager");
+const { PredatorBrain } = require("../learning-brain");
 
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-"));
@@ -178,10 +179,13 @@ test("retains entry IDs for still-open positions when pruning old duplicate hist
       entryPrice: 0.2,
       orderId: "round-trip-buy-" + i
     });
+    const exitRequestId = "round-trip-exit-" + i;
+    await manager.markExitPending(mint, exitRequestId);
     await manager.recordClose({
       mint,
       proceedsUsd: 20,
-      orderId: "round-trip-sell-" + i
+      orderId: "round-trip-sell-" + i,
+      exitRequestId
     });
   }
 
@@ -355,8 +359,10 @@ test("records every confirmed close and keeps tracked realized P&L across UTC da
     mint: "ledger-mint", symbol: "LEDGER", costUsd: 20,
     tokenAmount: "100", entryPrice: 0.2, orderId: "ledger-buy"
   });
+  await manager.markExitPending("ledger-mint", "ledger-exit");
   await manager.recordClose({
-    mint: "ledger-mint", proceedsUsd: 23.5, orderId: "ledger-sell"
+    mint: "ledger-mint", proceedsUsd: 23.5, orderId: "ledger-sell",
+    exitRequestId: "ledger-exit"
   });
 
   let snapshot = manager.snapshot();
@@ -385,8 +391,11 @@ test("learning export includes the full bounded close ledger beyond the 20-trade
       mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
       orderId: "learning-history-buy-" + i
     });
+    const exitRequestId = "learning-history-exit-" + i;
+    await manager.markExitPending(mint, exitRequestId);
     await manager.recordClose({
-      mint, proceedsUsd: 21, orderId: "learning-history-sell-" + i
+      mint, proceedsUsd: 21, orderId: "learning-history-sell-" + i,
+      exitRequestId
     });
   }
   assert.equal(manager.snapshot().recentClosedTrades.length, 20);
@@ -427,9 +436,649 @@ test("persists entry features into the confirmed close ledger for learning", asy
   await manager.recordOpen({
     mint: "learning-mint", symbol: "LEARN", costUsd: 20,
     tokenAmount: "100", entryPrice: 0.2, orderId: "learning-buy",
-    learningFeatures
+    learningFeatures,
+    learningPrediction: 0.42,
+    learningConfidence: 0.35
   });
-  await manager.recordClose({ mint: "learning-mint", proceedsUsd: 22, orderId: "learning-sell" });
+  await manager.markExitPending("learning-mint", "learning-exit");
+  await manager.recordClose({
+    mint: "learning-mint", proceedsUsd: 22, orderId: "learning-sell",
+    exitRequestId: "learning-exit"
+  });
   const trade = manager.snapshot().recentClosedTrades[0];
   assert.deepEqual(trade.learningFeatures, learningFeatures);
+  assert.equal(trade.learningPrediction, 0.42);
+  assert.equal(trade.learningConfidence, 0.35);
+});
+
+
+test("confirmed fills carry frozen entry predictions into the adaptive-learning validation loop", async t => {
+  const manager = await fixture(t);
+  const brain = new PredatorBrain(path.join(path.dirname(manager.filePath), "learning.json"));
+  await brain.init();
+  const learningFeatures = {
+    liquidity: 0.4, volumeLiquidityRatio: 0.2, buyRatio24h: 0.5,
+    fiveMinuteMomentum: 0.1, oneHourMomentum: 0.2, oneHourBuyRatio: 0.3,
+    transactions24h: 0.6, pairQuality: 0.7
+  };
+  await manager.recordOpen({
+    mint: "validated-learning-mint",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "validated-learning-buy",
+    learningFeatures,
+    learningPrediction: 0.42,
+    learningConfidence: 0.35
+  });
+  await manager.markExitPending("validated-learning-mint", "validated-learning-exit");
+  await manager.recordClose({
+    mint: "validated-learning-mint",
+    proceedsUsd: 22,
+    orderId: "validated-learning-sell",
+    exitRequestId: "validated-learning-exit"
+  });
+  const closedTrades = await manager.getClosedTradesForLearning();
+  const result = await brain.learnFromClosedTrades(closedTrades);
+  assert.equal(result.learned, 1);
+  assert.equal(brain.snapshot().validation.evaluatedPredictions, 1);
+  assert.equal(brain.snapshot().validation.correctPredictions, 1);
+  assert.equal(brain.snapshot().validation.directionalAccuracy, 1);
+});
+
+
+test("partial pending reservations survive restart and submitted state cannot downgrade", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-partial-reservation-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const first = new RiskManager(file);
+  await first.init();
+  await first.reservePendingEntry({
+    mint: "partial-reservation",
+    costUsd: 19.9,
+    intentId: "partial-reservation-intent"
+  });
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  assert.equal((await restarted.getPendingEntries())[0].costUsd, 19.9);
+  await restarted.markPendingEntrySubmitted("partial-reservation-intent", "known-order");
+  await assert.rejects(
+    restarted.markPendingEntryUnknown("partial-reservation-intent", "known-order"),
+    /PENDING_ENTRY_ALREADY_SUBMITTED/
+  );
+  assert.equal((await restarted.getPendingEntries())[0].status, "SUBMITTED");
+});
+
+
+test("stale open-position marks block new exposure until a fresh mark is recorded", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "stale-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "stale-position-buy"
+  });
+  assert.equal(manager.snapshot().staleMarkCount, 0);
+  manager.state.openPositions["stale-position"].openedAt =
+    new Date(Date.now() - 11 * 60 * 1000).toISOString();
+  await manager.save();
+  assert.equal(manager.snapshot().staleMarkCount, 1);
+  const blocked = await manager.canOpen({ mint: "new-position", costUsd: 20 });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, "STALE_POSITION_MARKS");
+
+  await manager.updateMark("stale-position", 20);
+  assert.equal(manager.snapshot().staleMarkCount, 0);
+  const allowed = await manager.canOpen({ mint: "new-position", costUsd: 20 });
+  assert.equal(allowed.ok, true);
+});
+
+
+test("invalid mark metadata cannot partially mutate the in-memory risk ledger", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "atomic-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "atomic-mark-buy"
+  });
+  await assert.rejects(
+    manager.updateMark("atomic-mark-position", 5, {
+      valueUsd: -1,
+      at: new Date().toISOString()
+    }),
+    /TIME_EXIT_REFERENCE_INVALID/
+  );
+  const position = manager.state.openPositions["atomic-mark-position"];
+  assert.equal(position.unrealizedPnlUsd, 0);
+  assert.equal(position.highWaterValueUsd, 20);
+  assert.equal(position.lastMarkedAt, undefined);
+});
+
+test("future-dated position timestamps are treated as stale for new-entry decisions", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "future-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "future-mark-buy"
+  });
+  manager.state.openPositions["future-mark-position"].lastMarkedAt =
+    new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  await manager.save();
+  const result = await manager.canOpen({ mint: "new-mint", costUsd: 20 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "STALE_POSITION_MARKS");
+});
+
+
+test("future-dated position marks fail closed instead of appearing fresh", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "future-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "future-mark-buy"
+  });
+  manager.state.openPositions["future-mark-position"].lastMarkedAt =
+    new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  await manager.save();
+  assert.equal(manager.snapshot().staleMarkCount, 1);
+  const result = await manager.canOpen({ mint: "another-position", costUsd: 20 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "STALE_POSITION_MARKS");
+});
+
+test("invalid time-exit metadata cannot partially mutate a position mark", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "atomic-mark-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "atomic-mark-buy"
+  });
+  await manager.updateMark("atomic-mark-position", 21);
+  const before = { ...manager.state.openPositions["atomic-mark-position"] };
+  await assert.rejects(
+    manager.updateMark("atomic-mark-position", 10, {
+      valueUsd: 0,
+      at: "not-a-date"
+    }),
+    /TIME_EXIT_REFERENCE_INVALID/
+  );
+  assert.deepEqual(manager.state.openPositions["atomic-mark-position"], before);
+});
+
+
+test("risk ledger refuses to close a position without its matching persisted exit reservation", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "exit-lock-required", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "exit-lock-entry"
+  });
+  await assert.rejects(
+    manager.recordClose({
+      mint: "exit-lock-required", proceedsUsd: 22,
+      orderId: "exit-lock-sell", exitRequestId: "not-reserved"
+    }),
+    /CONFIRMED_EXIT_RESERVATION_REQUIRED/
+  );
+  assert.equal(manager.snapshot().openPositions, 1);
+  await manager.markExitPending("exit-lock-required", "exact-jupiter-request");
+  await assert.rejects(
+    manager.recordClose({
+      mint: "exit-lock-required", proceedsUsd: 22,
+      orderId: "exit-lock-sell", exitRequestId: "different-request"
+    }),
+    /CONFIRMED_EXIT_RESERVATION_REQUIRED/
+  );
+  assert.equal(manager.snapshot().openPositions, 1);
+  await manager.recordClose({
+    mint: "exit-lock-required", proceedsUsd: 22,
+    orderId: "exit-lock-sell", exitRequestId: "exact-jupiter-request"
+  });
+  assert.equal(manager.snapshot().openPositions, 0);
+});
+
+
+test("risk ledger rejects duplicate orders, invalid fills and mismatched exit state", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "validation-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "validation-entry"
+  });
+  await assert.rejects(manager.recordOpen({
+    mint: "duplicate-entry-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "validation-entry"
+  }), /MISSING_OR_DUPLICATE_ORDER_ID/);
+  await assert.rejects(manager.recordOpen({
+    mint: "zero-token-position", costUsd: 20, tokenAmount: "0",
+    entryPrice: 0.2, orderId: "zero-token-entry"
+  }), /INVALID_TOKEN_AMOUNT/);
+  await assert.rejects(manager.recordOpen({
+    mint: "zero-price-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0, orderId: "zero-price-entry"
+  }), /INVALID_POSITION_AMOUNT_OR_PRICE/);
+
+  const first = await manager.markExitPending("validation-position", "exit-request-a");
+  assert.equal(first.idempotent, false);
+  const repeated = await manager.markExitPending("validation-position", "exit-request-a");
+  assert.equal(repeated.idempotent, true);
+  await assert.rejects(
+    manager.markExitPending("validation-position", "exit-request-b"),
+    /EXIT_ALREADY_PENDING/
+  );
+  await assert.rejects(
+    manager.clearExitPending("validation-position", "wrong-request"),
+    /EXIT_REQUEST_ID_MISMATCH/
+  );
+  await assert.rejects(
+    manager.recordClose({
+      mint: "validation-position", proceedsUsd: -1,
+      orderId: "validation-exit-order", exitRequestId: "exit-request-a"
+    }),
+    /INVALID_PROCEEDS/
+  );
+  await manager.clearExitPending("validation-position", "exit-request-a");
+  await assert.rejects(
+    manager.clearExitPending("validation-position", "exit-request-a"),
+    /EXIT_NOT_PENDING/
+  );
+  assert.equal(manager.snapshot().openPositions, 1);
+});
+
+
+test("pending-entry reconciliation binds discovered order IDs and permits only matching terminal refunds", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "reconcile-no-id", symbol: "R1", costUsd: 20,
+    intentId: "reconcile-intent-1"
+  });
+  await manager.markPendingEntryUnknown("reconcile-intent-1");
+  const attached = await manager.attachPendingEntryOrderId("reconcile-intent-1", "order-found-1");
+  assert.equal(attached.status, "SUBMITTED");
+  await assert.rejects(
+    manager.markPendingEntryUnknown("reconcile-intent-1", "order-found-1"),
+    /PENDING_ENTRY_ALREADY_SUBMITTED/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "reconcile-intent-1",
+      reconciliationStatus: "CONFIRMED_NO_ORDER"
+    }),
+    /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "reconcile-intent-1",
+      reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+      orderId: "different-order"
+    }),
+    /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/
+  );
+  const released = await manager.releasePendingEntry({
+    intentId: "reconcile-intent-1",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-found-1"
+  });
+  assert.equal(released.released, true);
+  assert.equal((await manager.getPendingEntries()).length, 0);
+
+  await manager.reservePendingEntry({
+    mint: "reconcile-unknown-id", symbol: "R2", costUsd: 20,
+    intentId: "reconcile-intent-2"
+  });
+  await manager.markPendingEntryUnknown("reconcile-intent-2", "order-found-2");
+  await manager.releasePendingEntry({
+    intentId: "reconcile-intent-2",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-found-2"
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
+
+
+test("unknown reservations require matching proof for every release path", async t => {
+  const manager = await fixture(t);
+  await assert.rejects(
+    manager.releasePendingEntry({ intentId: "missing", reconciliationStatus: "CONFIRMED_NO_ORDER" }),
+    /PENDING_ENTRY_NOT_FOUND/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({ intentId: "missing", reconciliationStatus: "UNKNOWN" }),
+    /PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND/
+  );
+
+  await manager.reservePendingEntry({
+    mint: "unknown-with-order", costUsd: 20, intentId: "unknown-with-order-intent"
+  });
+  await manager.markPendingEntryUnknown("unknown-with-order-intent", "order-bound");
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-with-order-intent",
+      reconciliationStatus: "CONFIRMED_NO_ORDER"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-with-order-intent",
+      reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+      orderId: "wrong-order"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
+  await manager.releasePendingEntry({
+    intentId: "unknown-with-order-intent",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-bound"
+  });
+
+  await manager.reservePendingEntry({
+    mint: "unknown-without-order", costUsd: 20, intentId: "unknown-without-order-intent"
+  });
+  await manager.markPendingEntryUnknown("unknown-without-order-intent");
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-without-order-intent",
+      reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+      orderId: "unbound-order"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
+  await manager.releasePendingEntry({
+    intentId: "unknown-without-order-intent",
+    reconciliationStatus: "CONFIRMED_NO_ORDER"
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
+
+test("confirmed fills must match the exact mint and stay within their pending reservation", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "reserved-mint", costUsd: 19.5, intentId: "exact-reservation"
+  });
+  await assert.rejects(manager.recordOpen({
+    mint: "different-mint", costUsd: 19, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "wrong-mint-order", intentId: "exact-reservation"
+  }), /PENDING_ENTRY_POSITION_MISMATCH/);
+  await assert.rejects(manager.recordOpen({
+    mint: "reserved-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "over-reservation-order", intentId: "exact-reservation"
+  }), /PENDING_ENTRY_POSITION_MISMATCH/);
+  assert.equal((await manager.getPendingEntries()).length, 1);
+  assert.equal(Object.keys(manager.state.openPositions).length, 0);
+});
+
+
+test("rejects impossible UTC calendar dates instead of normalizing corrupted ledger days", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-invalid-day-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const invalid = {
+    version: 1, day: "2026-02-31", dailyRealizedPnlUsd: 0,
+    openPositions: {}, pendingEntries: [], processedOrderIds: []
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
+
+test("rejects duplicate entry order IDs across persisted open positions", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-duplicate-entry-id-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const openedAt = new Date().toISOString();
+  const position = mint => ({
+    mint, symbol: mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+    unrealizedPnlUsd: 0, openedAt, entryOrderId: "same-entry-order",
+    highWaterValueUsd: 20, maxDrawdownPercent: 0
+  });
+  const invalid = {
+    version: 1, day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0, openPositions: {
+      "mint-one": position("mint-one"), "mint-two": position("mint-two")
+    }, pendingEntries: [], processedOrderIds: ["same-entry-order"]
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
+
+test("rejects pending order IDs that conflict with processed or other reserved orders", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-conflicting-pending-id-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const createdAt = new Date().toISOString();
+  const invalid = {
+    version: 1, day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0, openPositions: {},
+    pendingEntries: [
+      { intentId: "intent-one", mint: "mint-one", costUsd: 20, status: "SUBMISSION_UNKNOWN", orderId: "same-order", createdAt },
+      { intentId: "intent-two", mint: "mint-two", costUsd: 20, status: "SUBMITTED", orderId: "same-order", createdAt }
+    ], processedOrderIds: []
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
+
+test("rejects pending order IDs already present in processed order history", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "pending-processed-order", costUsd: 20, intentId: "pending-processed-intent"
+  });
+  manager.state.pendingEntries[0].status = "SUBMITTED";
+  manager.state.pendingEntries[0].orderId = "already-processed-order";
+  manager.state.processedOrderIds.push("already-processed-order");
+  await manager.save();
+  const restarted = new RiskManager(manager.filePath);
+  await assert.rejects(restarted.init(), /RISK_STATE_CORRUPT/);
+});
+
+test("rejects a closed-trade audit trail larger than its enforced 1000-record bound", async t => {
+  const manager = await fixture(t);
+  manager.state.closedTrades = Array.from({ length: 1001 }, (_, i) => ({
+    mint: "mint-" + i, symbol: "TEST", costUsd: 20, proceedsUsd: 20,
+    realizedPnlUsd: 0, orderId: "sell-" + i, closedAt: new Date().toISOString()
+  }));
+  manager.state.totalClosedTradeCount = 1001;
+  await manager.save();
+  const restarted = new RiskManager(manager.filePath);
+  await assert.rejects(restarted.init(), /RISK_STATE_CORRUPT/);
+});
+
+
+test("failed ledger persistence rolls back in-memory entry, mark, exit-lock and close mutations", async t => {
+  const manager = await fixture(t);
+  const originalSave = manager.save.bind(manager);
+  const initialDisk = await fs.readFile(manager.filePath, "utf8");
+  manager.save = async () => { throw new Error("simulated ledger write failure"); };
+
+  await assert.rejects(manager.recordOpen({
+    mint: "atomic-entry", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "atomic-entry-order"
+  }), /simulated ledger write failure/);
+  assert.equal(manager.snapshot().openPositions, 0);
+  assert.deepEqual(manager.state.processedOrderIds, []);
+  assert.equal(await fs.readFile(manager.filePath, "utf8"), initialDisk);
+
+  manager.save = originalSave;
+  await manager.recordOpen({
+    mint: "atomic-entry", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "atomic-entry-order"
+  });
+  const beforeMark = structuredClone(manager.state);
+  manager.save = async () => { throw new Error("simulated mark write failure"); };
+  await assert.rejects(manager.updateMark("atomic-entry", 15), /simulated mark write failure/);
+  assert.deepEqual(manager.state, beforeMark);
+
+  await assert.rejects(
+    manager.markExitPending("atomic-entry", "atomic-exit-request"),
+    /simulated mark write failure/
+  );
+  assert.deepEqual(manager.state, beforeMark);
+
+  manager.save = originalSave;
+  await manager.markExitPending("atomic-entry", "atomic-exit-request");
+  const beforeClose = structuredClone(manager.state);
+  manager.save = async () => { throw new Error("simulated close write failure"); };
+  await assert.rejects(manager.recordClose({
+    mint: "atomic-entry", proceedsUsd: 25,
+    orderId: "atomic-exit-order", exitRequestId: "atomic-exit-request"
+  }), /simulated close write failure/);
+  assert.deepEqual(manager.state, beforeClose);
+  assert.equal(manager.snapshot().openPositions, 1);
+  assert.equal(manager.snapshot().totalClosedTradeCount, 0);
+});
+
+
+test("failed persistence rolls back pending-entry reservation, submission and release mutations", async t => {
+  const manager = await fixture(t);
+  const originalSave = manager.save.bind(manager);
+
+  manager.save = async () => { throw new Error("simulated reservation write failure"); };
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "atomic-pending", costUsd: 20, intentId: "atomic-pending-intent"
+  }), /simulated reservation write failure/);
+  assert.deepEqual(manager.state.pendingEntries, []);
+
+  manager.save = originalSave;
+  await manager.reservePendingEntry({
+    mint: "atomic-pending", costUsd: 20, intentId: "atomic-pending-intent"
+  });
+  const reserved = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated unknown-state write failure"); };
+  await assert.rejects(
+    manager.markPendingEntryUnknown("atomic-pending-intent", "atomic-pending-order"),
+    /simulated unknown-state write failure/
+  );
+  assert.deepEqual(manager.state, reserved);
+
+  manager.save = originalSave;
+  await manager.markPendingEntryUnknown("atomic-pending-intent");
+  const unknown = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated attach-order write failure"); };
+  await assert.rejects(
+    manager.attachPendingEntryOrderId("atomic-pending-intent", "atomic-pending-order"),
+    /simulated attach-order write failure/
+  );
+  assert.deepEqual(manager.state, unknown);
+
+  manager.save = originalSave;
+  await manager.attachPendingEntryOrderId("atomic-pending-intent", "atomic-pending-order");
+  const submitted = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated release write failure"); };
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "atomic-pending-intent",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "atomic-pending-order"
+  }), /simulated release write failure/);
+  assert.deepEqual(manager.state, submitted);
+  assert.equal(manager.state.pendingEntries.length, 1);
+  assert.equal(manager.state.pendingEntries[0].status, "SUBMITTED");
+});
+
+test("failed persistence rolls back direct submission and UTC day-roll mutations", async t => {
+  const manager = await fixture(t);
+  const originalSave = manager.save.bind(manager);
+  await manager.reservePendingEntry({
+    mint: "atomic-direct-submit", costUsd: 20, intentId: "atomic-direct-submit-intent"
+  });
+  const reserved = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated direct submission write failure"); };
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("atomic-direct-submit-intent", "atomic-direct-order"),
+    /simulated direct submission write failure/
+  );
+  assert.deepEqual(manager.state, reserved);
+
+  manager.save = originalSave;
+  manager.state.day = "2000-01-01";
+  manager.state.dailyRealizedPnlUsd = -12;
+  await originalSave();
+  const beforeRoll = structuredClone(manager.state);
+  manager.utcDay = () => "2000-01-02";
+  manager.save = async () => { throw new Error("simulated day-roll write failure"); };
+  await assert.rejects(
+    manager.canOpen({ mint: "day-roll-check", costUsd: 20 }),
+    /simulated day-roll write failure/
+  );
+  assert.deepEqual(manager.state, beforeRoll);
+});
+
+
+test("risk snapshot exposes pending-order lifecycle and stale reconciliation backlog", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "pending-reserved", costUsd: 20, intentId: "pending-reserved-intent"
+  });
+  await manager.reservePendingEntry({
+    mint: "pending-unknown", costUsd: 20, intentId: "pending-unknown-intent"
+  });
+  await manager.reservePendingEntry({
+    mint: "pending-submitted", costUsd: 20, intentId: "pending-submitted-intent"
+  });
+  await manager.markPendingEntryUnknown("pending-unknown-intent", "unknown-order");
+  await manager.markPendingEntrySubmitted("pending-submitted-intent", "submitted-order");
+
+  const reserved = manager.state.pendingEntries.find(entry => entry.intentId === "pending-reserved-intent");
+  reserved.createdAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+
+  const snapshot = manager.snapshot();
+  assert.equal(snapshot.pendingEntries, 3);
+  assert.deepEqual(snapshot.pendingEntriesByStatus, {
+    reserved: 1, submissionUnknown: 1, submitted: 1
+  });
+  assert.equal(snapshot.pendingEntriesRequiringReconciliation, 2);
+  assert.equal(snapshot.stalePendingEntryCount, 1);
+  assert.ok(snapshot.oldestPendingEntryAgeSeconds >= 660);
+  assert.equal(snapshot.reservedExposureUsd, 60);
+});
+
+
+test("unresolved submissions globally block new entries until authoritative reconciliation", async t => {
+  const manager = await fixture(t);
+
+  await manager.reservePendingEntry({
+    mint: "unknown-order-mint", costUsd: 20, intentId: "unknown-order-intent"
+  });
+  await manager.markPendingEntryUnknown("unknown-order-intent");
+  assert.deepEqual(await manager.canOpen({ mint: "unrelated-mint", costUsd: 20 }), {
+    ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+  });
+
+  await manager.releasePendingEntry({
+    intentId: "unknown-order-intent",
+    reconciliationStatus: "CONFIRMED_NO_ORDER"
+  });
+  assert.deepEqual(await manager.canOpen({ mint: "unrelated-mint", costUsd: 20 }), { ok: true });
+
+  await manager.reservePendingEntry({
+    mint: "submitted-order-mint", costUsd: 20, intentId: "submitted-order-intent"
+  });
+  await manager.markPendingEntryUnknown("submitted-order-intent");
+  await manager.attachPendingEntryOrderId("submitted-order-intent", "submitted-order-signature");
+  assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), {
+    ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+  });
+
+  await manager.releasePendingEntry({
+    intentId: "submitted-order-intent",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "submitted-order-signature"
+  });
+  assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), { ok: true });
 });

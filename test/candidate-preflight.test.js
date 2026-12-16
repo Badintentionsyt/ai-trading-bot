@@ -33,7 +33,7 @@ function dependencies({ rejectRisk = false } = {}) {
       async canOpen() { return rejectRisk ? { ok: false, reason: "DAILY_LOSS_LIMIT" } : { ok: true }; }
     },
     mintSafetyChecker: {
-      async checkMint() { return { safeForPreflight: true, decimals: 6 }; }
+      async checkMint() { return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 }; }
     },
     walletAddress: WALLET,
     minIntervalMs: 0,
@@ -115,7 +115,7 @@ test("batch-audits candidates once and blocks all quotes if the batch audit fail
   let mintChecks = 0;
   const checker = {
     async checkMints(mints) { audited = mints; },
-    async checkMint() { mintChecks++; return { safeForPreflight: true, decimals: 6 }; }
+    async checkMint() { mintChecks++; return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 }; }
   };
   const result = await runCandidatePreflight({
     ...deps,
@@ -149,7 +149,7 @@ test("continues past unsafe candidates until it finds the requested number of qu
     async checkMints() {},
     async checkMint(mint) {
       if (mint === TOKEN) throw new Error("TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook");
-      return { safeForPreflight: true, decimals: 6 };
+      return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
     }
   };
   const result = await runCandidatePreflight({
@@ -200,7 +200,7 @@ test("blocks excessive holder concentration before any live quote", async () => 
     mintSafetyChecker: {
       async checkMints() {},
       async checkMint() {
-        return { safeForPreflight: true, decimals: 6, topHoldersPercentage: 75 };
+        return { safeForPreflight: true, lpLockedPct: 85, decimals: 6, topHoldersPercentage: 75 };
       }
     },
     candidates: [{ address: TOKEN, symbol: "WHALE", eligible: true }]
