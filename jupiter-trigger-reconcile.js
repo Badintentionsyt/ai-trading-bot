@@ -97,7 +97,7 @@ function reconcileOtocoChildren({ parentOrder, history, walletAddress }) {
     });
   }
   const parentOutputAmount = String(parentOrder.outputAmount || "");
-  if (!/^\\d+$/.test(parentOutputAmount) || BigInt(parentOutputAmount) <= 0n) {
+  if (!/^[0-9]+$/.test(parentOutputAmount) || BigInt(parentOutputAmount) <= 0n) {
     return Object.freeze({
       mode: "READ_ONLY_CHILD_RECONCILIATION",
       parentOrderId: typeof parentOrder.id === "string" ? parentOrder.id : null,
