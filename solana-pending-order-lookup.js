@@ -27,6 +27,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = process.env.SOLANA_RPC_URL, c
     try {
       const signature = entry.orderId;
       const statusResponse = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+      if (statusResponse === null) return { status: "NOT_FOUND" };
       if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) {
         return { status: "UNRESOLVED" };
       }
