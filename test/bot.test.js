@@ -282,6 +282,14 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
   });
   assert.deepEqual(report.scan.discoveryDiagnostics, discoveryDiagnostics);
   assert.deepEqual(report.scan.marketDataCoverage, marketDataCoverage);
+  assert.deepEqual(report.dataQuality, {
+    discoverySourcesReported: 2,
+    failedDiscoverySources: 1,
+    partialDiscoverySources: 0,
+    skippedDiscoverySources: 0,
+    marketDataComplete: false,
+    marketDataFailedBatches: 2
+  });
 });
 
 
