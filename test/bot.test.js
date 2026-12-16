@@ -1477,3 +1477,25 @@ test("run report safely normalizes malformed scan candidate collections", () => 
   assert.equal(report.scan.scanned, 0);
   assert.deepEqual(report.scan.rejectionReasonCounts, []);
 });
+
+
+test("run report safely accounts for null candidate, rejection and preflight rows", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [null],
+      rejected: [null, { reason: "MARKET_REGIME_RISK_OFF" }],
+      discoveryDiagnostics: [null, { status: "FAILED" }],
+      selectionDiagnostics: null,
+      marketDataCoverage: { complete: true }
+    },
+    preflight: { results: [null, { mode: "QUOTE_ONLY", estimatedUsdcBack: 2 }] },
+    state: {}
+  });
+  assert.equal(report.scan.approved, 1);
+  assert.equal(report.scan.rejected, 2);
+  assert.equal(report.scan.rejectionReasonCounts.find(([reason]) => reason === "UNKNOWN_REJECTION")[1], 1);
+  assert.equal(report.scan.rejectionReasonCounts.find(([reason]) => reason === "MARKET_REGIME_RISK_OFF")[1], 1);
+  assert.equal(report.preflight.results[0].symbol, "UNKNOWN");
+  assert.equal(report.preflight.results[1].estimatedUsdcBack, 2);
+  assert.equal(report.dataQuality.failedDiscoverySources, 1);
+});

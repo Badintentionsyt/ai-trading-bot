@@ -216,3 +216,23 @@ test("reconciliation rejects non-canonical USDC decimals, invalid spend caps and
   ));
   assert.deepEqual(await invalidCap({ ...entry, costUsd: Number.NaN }), { status: "UNRESOLVED" });
 });
+
+
+test("reconciliation rejects malformed RPC status envelopes and missing balance arrays safely", async () => {
+  for (const statusResponse of [null, {}, { value: null }, { value: [null] }]) {
+    const lookup = createSolanaPendingOrderLookup({
+      connection: {
+        async getSignatureStatuses() { return statusResponse; },
+        async getTransaction() { throw new Error("must not fetch"); }
+      }
+    });
+    assert.deepEqual(await lookup(entry), { status: "NOT_FOUND" });
+  }
+  const malformedBalances = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return { meta: { err: null, preTokenBalances: {}, postTokenBalances: [] } }; }
+    }
+  });
+  assert.deepEqual(await malformedBalances(entry), { status: "UNRESOLVED" });
+});

@@ -1282,3 +1282,27 @@ test("balanced discovery selection rejects invalid limits and safely skips malfo
   assert.equal(selected.sourceCounts[1].selectedCount, 0);
   assert.equal(selected.sourceCounts[2].selectedCount, 1);
 });
+
+
+test("discovery helpers preserve diagnostics for malformed tasks and invalid feeds", async () => {
+  await withConsoleLog(async () => {
+    const tasks = await runDiscoveryTasks([
+      null,
+      { source: "BAD_RESPONSE", run: async () => ({ tokens: [] }) },
+      { source: "GOOD", run: async () => ["mint"] }
+    ]);
+    assert.equal(tasks[0].diagnostic.status, "FAILED");
+    assert.match(tasks[0].diagnostic.error, /run/);
+    assert.equal(tasks[1].diagnostic.status, "INVALID_RESPONSE");
+    assert.deepEqual(tasks[2], ["mint"]);
+    const invalidGroup = await runDiscoveryGroup("BAD_GROUP", async () => null);
+    assert.equal(invalidGroup[0].diagnostic.status, "INVALID_RESPONSE");
+    const failedGroup = await runDiscoveryGroup("OFFLINE_GROUP", async () => { throw "offline"; });
+    assert.equal(failedGroup[0].diagnostic.status, "FAILED");
+    assert.equal(failedGroup[0].diagnostic.error, "offline");
+  });
+  const filtered = filterValidDiscoveryQueue(null);
+  assert.deepEqual(filtered, []);
+  assert.equal(filtered.diagnostic.status, "UNKNOWN");
+  assert.equal(filtered.diagnostic.invalidAddressCount, 0);
+});

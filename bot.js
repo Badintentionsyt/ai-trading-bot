@@ -236,7 +236,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const approvedCandidates = Array.isArray(scan.approved) ? scan.approved : [];
   const rejectedCandidates = Array.isArray(scan.rejected) ? scan.rejected : [];
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
-  const selection = scan.selectionDiagnostics || {};
+  const selection = scan.selectionDiagnostics && typeof scan.selectionDiagnostics === "object" ? scan.selectionDiagnostics : {};
   const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
   const liveStatuses = liveResults.map(item => item?.status).filter(value => typeof value === "string");
   const marketDataComplete = scan.marketDataCoverage?.complete === true;
@@ -328,7 +328,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       rejectionReasonCounts: Object.entries(
         rejectedCandidates.reduce((counts, item) => {
-          const reasons = String(item.reason || "UNKNOWN_REJECTION")
+          const reasons = String(item?.reason || "UNKNOWN_REJECTION")
             .split(",").map(reason => reason.trim()).filter(Boolean);
           for (const reason of reasons) counts[reason] = (counts[reason] || 0) + 1;
           return counts;
@@ -342,16 +342,16 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       skipped: Number.isInteger(preflight?.skipped) && preflight.skipped >= 0
         ? preflight.skipped : 0,
       results: results.map(result => ({
-        mint: result.mint || null,
-        symbol: result.symbol || "UNKNOWN",
-        mode: result.mode || "UNKNOWN",
-        reason: result.reason || null,
-        estimatedTokenOut: result.estimatedTokenOut || null,
-        estimatedUsdcBack: Number.isFinite(result.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
-        roundTripLossPercent: Number.isFinite(result.roundTripLossPercent) ? result.roundTripLossPercent : null,
-        entryTiming: result.entryTiming || null,
-        rugRisk: result.rugRisk || null,
-        execution: result.execution || "NOT_EXECUTED"
+        mint: result?.mint || null,
+        symbol: result?.symbol || "UNKNOWN",
+        mode: result?.mode || "UNKNOWN",
+        reason: result?.reason || null,
+        estimatedTokenOut: result?.estimatedTokenOut || null,
+        estimatedUsdcBack: Number.isFinite(result?.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
+        roundTripLossPercent: Number.isFinite(result?.roundTripLossPercent) ? result.roundTripLossPercent : null,
+        entryTiming: result?.entryTiming || null,
+        rugRisk: result?.rugRisk || null,
+        execution: result?.execution || "NOT_EXECUTED"
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
@@ -362,12 +362,12 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       const market = scan.marketDataCoverage || null;
       return {
         discoverySourcesReported: discovery.length,
-        failedDiscoverySources: discovery.filter(item => item.status === "FAILED").length,
-        invalidDiscoverySources: discovery.filter(item => item.status === "INVALID_RESPONSE").length,
-        partialDiscoverySources: discovery.filter(item => item.status === "PARTIAL").length,
+        failedDiscoverySources: discovery.filter(item => item?.status === "FAILED").length,
+        invalidDiscoverySources: discovery.filter(item => item?.status === "INVALID_RESPONSE").length,
+        partialDiscoverySources: discovery.filter(item => item?.status === "PARTIAL").length,
         skippedDiscoverySources: discovery.filter(item =>
-          String(item.status || "").startsWith("SKIPPED") ||
-          item.status === "DISABLED"
+          String(item?.status || "").startsWith("SKIPPED") ||
+          item?.status === "DISABLED"
         ).length,
         marketDataComplete: market ? market.complete === true : null,
         marketDataFailedBatches: Number.isInteger(market?.failedBatchCount)

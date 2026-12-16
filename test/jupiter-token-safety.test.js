@@ -688,3 +688,16 @@ test("duplicate Jupiter records for a requested mint are rejected as ambiguous",
   assert.equal(result[MINT_A].rejectionReason, "JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD");
   await assert.rejects(checker.checkMint(MINT_A), /JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD/);
 });
+
+
+test("RugCheck risk validation independently rejects malformed and dangerous summary records", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.validateReportRisks({ risks: [] }, { risks: null }), /RUGCHECK_RISK_DATA_MISSING/);
+  assert.throws(() => checker.validateReportRisks({ risks: [null] }, { risks: [] }), /RUGCHECK_RISK_RECORD_INVALID/);
+  assert.throws(() => checker.validateReportRisks({ risks: [{ level: "  " }] }, { risks: [] }), /RUGCHECK_RISK_RECORD_INVALID/);
+  assert.throws(() => checker.validateReportRisks({ risks: [{ level: " HIGH " }] }, { risks: [] }), /RUGCHECK_HIGH_RISK_FLAGGED/);
+  assert.doesNotThrow(() => checker.validateReportRisks(
+    { risks: [{ level: "warn" }, { level: "info" }] },
+    { risks: [{ level: "low" }] }
+  ));
+});
