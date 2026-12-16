@@ -1,0 +1,136 @@
+"use strict";
+
+// Reconciliation is deliberately adapter-driven: only a provider integration
+// that can prove an outcome may release exposure or create a position.
+async function reconcilePendingOrders({ riskManager, lookupOrder, now = Date.now() } = {}) {
+  if (!riskManager || typeof riskManager.getPendingEntries !== "function" ||
+      typeof riskManager.releasePendingEntry !== "function" ||
+      typeof riskManager.recordOpen !== "function") {
+    throw new Error("PENDING_ORDER_RECONCILIATION_REQUIRES_PERSISTENT_RISK_LEDGER");
+  }
+  if (!Number.isFinite(now)) throw new Error("RECONCILIATION_CLOCK_INVALID");
+
+  const entries = await riskManager.getPendingEntries();
+  if (!Array.isArray(entries)) throw new Error("PENDING_ENTRY_SNAPSHOT_INVALID");
+  const results = [];
+
+  for (const entry of entries) {
+    if (!entry || typeof entry.intentId !== "string" || !entry.intentId) {
+      results.push({ status: "UNRESOLVED", reason: "PENDING_ENTRY_ID_INVALID" });
+      continue;
+    }
+
+    // RESERVED is persisted before the executor is called. The live path
+    // durably changes it to SUBMISSION_UNKNOWN before any network submission.
+    // Therefore a surviving RESERVED entry proves no submission was attempted.
+    if (entry.status === "RESERVED") {
+      try {
+        await riskManager.releasePendingEntry({
+          intentId: entry.intentId,
+          reconciliationStatus: "CONFIRMED_NO_ORDER"
+        });
+        results.push({ intentId: entry.intentId, status: "CONFIRMED_NO_ORDER", action: "RELEASED_PRE_SUBMISSION_RESERVATION" });
+      } catch (error) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: safeReason(error) });
+      }
+      continue;
+    }
+
+    if (!["SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status)) {
+      results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "PENDING_ENTRY_STATUS_UNSUPPORTED" });
+      continue;
+    }
+    if (typeof lookupOrder !== "function") {
+      results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "AUTHORITATIVE_LOOKUP_UNAVAILABLE" });
+      continue;
+    }
+
+    let outcome;
+    try {
+      outcome = await lookupOrder(Object.freeze({ ...entry }));
+    } catch (error) {
+      results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: safeReason(error) });
+      continue;
+    }
+    if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
+      results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "PROVIDER_RESPONSE_INVALID" });
+      continue;
+    }
+
+    if (outcome.status === "OPEN") {
+      results.push({ intentId: entry.intentId, status: "ACTIVE", reason: "PROVIDER_CONFIRMS_ORDER_ACTIVE" });
+      continue;
+    }
+
+    if (outcome.status === "FILLED") {
+      const fill = outcome.fill;
+      const orderId = typeof fill?.orderId === "string" && fill.orderId.trim()
+        ? fill.orderId : entry.orderId;
+      if (!orderId || !Number.isFinite(fill?.costUsd) || fill.costUsd <= 0 ||
+          fill.costUsd > entry.costUsd + 0.000001 ||
+          typeof fill.tokenAmount !== "string" || !/^\\d+$/.test(fill.tokenAmount) ||
+          BigInt(fill.tokenAmount) <= 0n ||
+          !Number.isFinite(fill.entryPrice) || fill.entryPrice <= 0) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "CONFIRMED_FILL_DETAILS_INCOMPLETE" });
+        continue;
+      }
+      try {
+        await riskManager.recordOpen({
+          mint: entry.mint,
+          symbol: entry.symbol || "UNKNOWN",
+          costUsd: fill.costUsd,
+          tokenAmount: fill.tokenAmount,
+          entryPrice: fill.entryPrice,
+          orderId,
+          intentId: entry.intentId
+        });
+        results.push({ intentId: entry.intentId, status: "FILLED_RECONCILED", orderId });
+      } catch (error) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: safeReason(error) });
+      }
+      continue;
+    }
+
+    if (outcome.status === "CANCELLED_REFUNDED" || outcome.status === "FAILED_NO_FILL") {
+      if (!entry.orderId || outcome.orderId !== entry.orderId ||
+          outcome.refundConfirmed !== true || outcome.final !== true) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "TERMINAL_REFUND_NOT_PROVEN" });
+        continue;
+      }
+      try {
+        await riskManager.releasePendingEntry({
+          intentId: entry.intentId,
+          reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+          orderId: entry.orderId
+        });
+        results.push({ intentId: entry.intentId, status: "CONFIRMED_TERMINAL_REFUND", orderId: entry.orderId });
+      } catch (error) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: safeReason(error) });
+      }
+      continue;
+    }
+
+    // A provider's "not found" is not proof that a transaction never landed:
+    // indexing delay, retention, and RPC disagreement must remain fail-closed.
+    results.push({
+      intentId: entry.intentId,
+      status: "UNRESOLVED",
+      reason: outcome.status === "NOT_FOUND" ? "ABSENCE_NOT_FINAL_PROOF" : "PROVIDER_STATUS_UNRECOGNIZED"
+    });
+  }
+
+  const unresolved = results.filter(item => ["UNRESOLVED", "ACTIVE"].includes(item.status)).length;
+  return Object.freeze({
+    checked: entries.length,
+    resolved: entries.length - unresolved,
+    unresolved,
+    entryGateBlocked: unresolved > 0,
+    results: Object.freeze(results)
+  });
+}
+
+function safeReason(error) {
+  return String(error?.message || "RECONCILIATION_FAILED").slice(0, 180);
+}
+
+module.exports = { reconcilePendingOrders };

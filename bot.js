@@ -14,6 +14,7 @@ const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime } = require("./market-regime");
+const { reconcilePendingOrders } = require("./pending-order-reconciler");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -227,7 +228,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   };
 }
 
-function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
+function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
   const selection = scan.selectionDiagnostics || {};
   const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
@@ -349,6 +350,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
+    pendingOrderReconciliation: pendingReconciliation || { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
     dataQuality: (() => {
       const discovery = Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [];
       const market = scan.marketDataCoverage || null;
@@ -487,10 +489,15 @@ async function startBot({
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight,
   liveCandidateExecutor = executeLiveSwapCandidates,
+  pendingOrderLookup = null,
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
   let state = await riskManager.init();
+  const pendingReconciliation = typeof riskManager.getPendingEntries === "function"
+    ? await reconcilePendingOrders({ riskManager, lookupOrder: pendingOrderLookup })
+    : { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] };
+  state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   const walletAddress = process.env.EXPECTED_WALLET;
   if (!walletAddress && (CONFIG.liveTradingEnabled || typeof riskManager.getPositions === "function")) {
     throw new Error("EXPECTED_WALLET_REQUIRED");
@@ -524,7 +531,7 @@ async function startBot({
       noTransactionsSubmitted: true,
       reason: "FORCE_EXIT_ALL_MODE"
     };
-    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
+    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
     await writeRunReport(report, reportPath);
     console.log("EXIT-ALL-ONLY REPORT SAVED:", reportPath);
     return { ...scan, positionMonitoring, preflight, liveExecution, report };
@@ -549,7 +556,15 @@ async function startBot({
   // A partial market-data scan cannot prove that the top-ranked shortlist is
   // complete. Keep position exits running, but fail closed on new entries.
   const marketDataIncomplete = scan.marketDataCoverage?.complete !== true;
-  const preflight = marketDataIncomplete
+  const preflight = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : marketDataIncomplete
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
@@ -566,7 +581,15 @@ async function startBot({
         now: preflightNow
       });
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  const liveExecution = await liveCandidateExecutor({
+  const liveExecution = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : await liveCandidateExecutor({
     candidates: scan.approved,
     preflight,
     riskManager,

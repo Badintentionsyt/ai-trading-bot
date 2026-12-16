@@ -1,0 +1,136 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { reconcilePendingOrders } = require("../pending-order-reconciler");
+
+function manager(entries) {
+  const state = entries.map(entry => ({ ...entry }));
+  const opened = [];
+  const released = [];
+  return {
+    state, opened, released,
+    async getPendingEntries() { return state.map(entry => ({ ...entry })); },
+    async releasePendingEntry(input) {
+      released.push(input);
+      const i = state.findIndex(entry => entry.intentId === input.intentId);
+      if (i < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      state.splice(i, 1);
+    },
+    async recordOpen(input) {
+      opened.push(input);
+      const i = state.findIndex(entry => entry.intentId === input.intentId);
+      if (i < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      state.splice(i, 1);
+    }
+  };
+}
+const reserved = { intentId: "i-res", mint: "mint-res", costUsd: 20, status: "RESERVED", createdAt: "2026-12-16T00:00:00.000Z" };
+const unknown = { intentId: "i-unk", mint: "mint-unk", costUsd: 20, status: "SUBMISSION_UNKNOWN", createdAt: "2026-12-16T00:00:00.000Z" };
+const submitted = { intentId: "i-sub", mint: "mint-sub", costUsd: 20, status: "SUBMITTED", orderId: "sig-1", createdAt: "2026-12-16T00:00:00.000Z" };
+
+test("releases only RESERVED entries because executor submission was not yet permitted", async () => {
+  const rm = manager([reserved]);
+  const result = await reconcilePendingOrders({ riskManager: rm });
+  assert.equal(result.resolved, 1);
+  assert.equal(result.entryGateBlocked, false);
+  assert.deepEqual(rm.released[0], { intentId: "i-res", reconciliationStatus: "CONFIRMED_NO_ORDER" });
+  assert.equal(rm.state.length, 0);
+});
+
+test("keeps unknown and submitted orders held when no authoritative provider adapter exists", async () => {
+  const rm = manager([unknown, submitted]);
+  const result = await reconcilePendingOrders({ riskManager: rm });
+  assert.equal(result.unresolved, 2);
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(rm.released.length, 0);
+  assert.equal(rm.opened.length, 0);
+});
+
+test("provider-confirmed active order remains held", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({ riskManager: rm, lookupOrder: async () => ({ status: "OPEN" }) });
+  assert.equal(result.results[0].status, "ACTIVE");
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(rm.released.length, 0);
+});
+
+test("provider-confirmed fill reconstructs a position from actual fill details", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FILLED",
+      fill: { orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+    })
+  });
+  assert.equal(result.results[0].status, "FILLED_RECONCILED");
+  assert.equal(rm.opened[0].tokenAmount, "12345");
+  assert.equal(rm.opened[0].costUsd, 19.5);
+  assert.equal(rm.state.length, 0);
+});
+
+test("rejects incomplete, nonfinite, zero and over-budget fill evidence", async () => {
+  for (const fill of [
+    { orderId: "sig-1", costUsd: 21, tokenAmount: "123", entryPrice: 1 },
+    { orderId: "sig-1", costUsd: 10, tokenAmount: "0", entryPrice: 1 },
+    { orderId: "sig-1", costUsd: NaN, tokenAmount: "123", entryPrice: 1 },
+    { orderId: "sig-1", costUsd: 10, tokenAmount: "123", entryPrice: 0 }
+  ]) {
+    const rm = manager([submitted]);
+    const result = await reconcilePendingOrders({ riskManager: rm, lookupOrder: async () => ({ status: "FILLED", fill }) });
+    assert.equal(result.entryGateBlocked, true);
+    assert.equal(result.results[0].status, "UNRESOLVED");
+    assert.equal(rm.opened.length, 0);
+  }
+});
+
+test("releases a submitted order only with matching final refund proof", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "CANCELLED_REFUNDED", orderId: "sig-1", refundConfirmed: true, final: true
+    })
+  });
+  assert.equal(result.results[0].status, "CONFIRMED_TERMINAL_REFUND");
+  assert.equal(rm.released[0].reconciliationStatus, "CONFIRMED_TERMINAL_REFUND");
+});
+
+test("does not release on unfinalized refund, wrong signature or unproven not-found", async () => {
+  for (const outcome of [
+    { status: "CANCELLED_REFUNDED", orderId: "sig-1", refundConfirmed: true, final: false },
+    { status: "CANCELLED_REFUNDED", orderId: "other", refundConfirmed: true, final: true },
+    { status: "NOT_FOUND" }
+  ]) {
+    const rm = manager([submitted]);
+    const result = await reconcilePendingOrders({ riskManager: rm, lookupOrder: async () => outcome });
+    assert.equal(result.entryGateBlocked, true);
+    assert.equal(rm.released.length, 0);
+  }
+});
+
+test("provider errors, malformed responses and persistence failures remain unresolved", async () => {
+  const first = manager([submitted]);
+  const failedLookup = await reconcilePendingOrders({ riskManager: first, lookupOrder: async () => { throw new Error("rpc down"); } });
+  assert.match(failedLookup.results[0].reason, /rpc down/);
+  const second = manager([submitted]);
+  const malformed = await reconcilePendingOrders({ riskManager: second, lookupOrder: async () => null });
+  assert.equal(malformed.results[0].reason, "PROVIDER_RESPONSE_INVALID");
+  const third = manager([submitted]);
+  third.recordOpen = async () => { throw new Error("disk full"); };
+  const failedWrite = await reconcilePendingOrders({
+    riskManager: third,
+    lookupOrder: async () => ({ status: "FILLED", fill: { orderId: "sig-1", costUsd: 19, tokenAmount: "2", entryPrice: 1 } })
+  });
+  assert.match(failedWrite.results[0].reason, /disk full/);
+  assert.equal(failedWrite.entryGateBlocked, true);
+});
+
+test("validates manager and clock inputs", async () => {
+  await assert.rejects(reconcilePendingOrders({ riskManager: {} }), /PERSISTENT_RISK_LEDGER/);
+  await assert.rejects(reconcilePendingOrders({ riskManager: manager([]), now: NaN }), /CLOCK_INVALID/);
+  const rm = manager([]);
+  rm.getPendingEntries = async () => null;
+  await assert.rejects(reconcilePendingOrders({ riskManager: rm }), /SNAPSHOT_INVALID/);
+});
