@@ -75,6 +75,28 @@ function staticAccount(message, index) {
   return key.toBase58();
 }
 
+function accountPrivileges(message, index) {
+  const header = message.header;
+  const keys = message.staticAccountKeys || [];
+  if (!Number.isInteger(index) || index < 0 || index >= keys.length || !header) {
+    throw new Error("DEPOSIT_INSTRUCTION_ACCOUNT_LOOKUP_UNSUPPORTED");
+  }
+  const required = header.numRequiredSignatures;
+  const writableSigned = required - header.numReadonlySignedAccounts;
+  const writableUnsigned = keys.length - header.numReadonlyUnsignedAccounts;
+  const signer = index < required;
+  const writable = signer ? index < writableSigned : index < writableUnsigned;
+  return { signer, writable };
+}
+
+function requireAccountPrivileges(message, index, { signer, writable }, name) {
+  const actual = accountPrivileges(message, index);
+  if ((signer !== undefined && actual.signer !== signer) ||
+      (writable !== undefined && actual.writable !== writable)) {
+    throw new Error("DEPOSIT_ACCOUNT_PRIVILEGES_INVALID_" + name);
+  }
+}
+
 function validateComputeBudgetInstruction(data) {
   if (!data.length) throw new Error("DEPOSIT_COMPUTE_BUDGET_INSTRUCTION_INVALID");
   const opcode = data[0];
@@ -102,6 +124,9 @@ function validateDepositInstructions(transaction, {
   outputMint, outputTokenProgramId, amountRaw
 }) {
   const message = transaction.message;
+  if (message.addressTableLookups?.length) {
+    throw new Error("DEPOSIT_ADDRESS_LOOKUP_TABLES_UNSUPPORTED");
+  }
   const compiled = message.compiledInstructions || [];
   if (!compiled.length) throw new Error("DEPOSIT_TRANSACTION_HAS_NO_INSTRUCTIONS");
   const vaultUsdcAccount = associatedTokenAddress(vaultAddress, USDC_MINT, SPL_TOKEN_PROGRAM_ID);
@@ -116,7 +141,11 @@ function validateDepositInstructions(transaction, {
     if (programId === SPL_TOKEN_PROGRAM_ID) {
       if (data.length !== 10 || data[0] !== 12) throw new Error("DEPOSIT_TOKEN_INSTRUCTION_UNSUPPORTED");
       const indexes = instruction.accountKeyIndexes || [];
-      if (indexes.length < 4) throw new Error("DEPOSIT_TRANSFER_ACCOUNT_LAYOUT_INVALID");
+      if (indexes.length !== 4) throw new Error("DEPOSIT_TRANSFER_ACCOUNT_LAYOUT_INVALID");
+      requireAccountPrivileges(message, indexes[0], { signer: false, writable: true }, "TRANSFER_SOURCE");
+      requireAccountPrivileges(message, indexes[1], { signer: false, writable: false }, "TRANSFER_MINT");
+      requireAccountPrivileges(message, indexes[2], { signer: false, writable: true }, "TRANSFER_DESTINATION");
+      requireAccountPrivileges(message, indexes[3], { signer: true, writable: false }, "TRANSFER_AUTHORITY");
       const source = staticAccount(message, indexes[0]);
       const mint = staticAccount(message, indexes[1]);
       const destination = staticAccount(message, indexes[2]);
@@ -139,7 +168,13 @@ function validateDepositInstructions(transaction, {
         throw new Error("DEPOSIT_ASSOCIATED_TOKEN_INSTRUCTION_UNSUPPORTED");
       }
       const indexes = instruction.accountKeyIndexes || [];
-      if (indexes.length < 6) throw new Error("DEPOSIT_ASSOCIATED_TOKEN_ACCOUNT_LAYOUT_INVALID");
+      if (indexes.length !== 6) throw new Error("DEPOSIT_ASSOCIATED_TOKEN_ACCOUNT_LAYOUT_INVALID");
+      requireAccountPrivileges(message, indexes[0], { signer: true, writable: true }, "ATA_PAYER");
+      requireAccountPrivileges(message, indexes[1], { signer: false, writable: true }, "ATA_ADDRESS");
+      requireAccountPrivileges(message, indexes[2], { signer: false, writable: false }, "ATA_OWNER");
+      requireAccountPrivileges(message, indexes[3], { signer: false, writable: false }, "ATA_MINT");
+      requireAccountPrivileges(message, indexes[4], { signer: false, writable: false }, "ATA_SYSTEM_PROGRAM");
+      requireAccountPrivileges(message, indexes[5], { signer: false, writable: false }, "ATA_TOKEN_PROGRAM");
       const payer = staticAccount(message, indexes[0]);
       const associated = staticAccount(message, indexes[1]);
       const owner = staticAccount(message, indexes[2]);
