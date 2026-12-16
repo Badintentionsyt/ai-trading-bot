@@ -117,13 +117,22 @@ class JupiterTokenSafetyChecker {
     }
   }
 
-  validateJupiterAudit(token) {
+  validateJupiterAudit(token, { allowAuthorityFallback = false } = {}) {
     if (!Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 18) {
       throw new Error("TOKEN_DECIMALS_INVALID");
     }
     const audit = token.audit;
     if (!audit || typeof audit !== "object") throw new Error("TOKEN_AUDIT_DATA_MISSING");
     if (audit.isSus === true) throw new Error("JUPITER_FLAGGED_SUSPICIOUS");
+    // Direct validation remains strict. SPL screening may defer an explicit
+    // provider authority flag to independent RPC verification, which preserves
+    // the RPC's specific active-authority rejection reason.
+    if (!allowAuthorityFallback && audit.mintAuthorityDisabled === false) {
+      throw new Error("MINT_AUTHORITY_NOT_CONFIRMED_DISABLED");
+    }
+    if (!allowAuthorityFallback && audit.freezeAuthorityDisabled === false) {
+      throw new Error("FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED");
+    }
     if (!Number.isFinite(audit.topHoldersPercentage) ||
         audit.topHoldersPercentage < 0 || audit.topHoldersPercentage > 100) {
       throw new Error("TOP_HOLDER_AUDIT_INVALID");
@@ -165,7 +174,7 @@ class JupiterTokenSafetyChecker {
 
   async validateSplAudit(token) {
     try {
-      const audit = this.validateJupiterAudit(token);
+      const audit = this.validateJupiterAudit(token, { allowAuthorityFallback: true });
       const mintAuthorityAudit = await this.verifySplMintAuthorities(token, audit);
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
