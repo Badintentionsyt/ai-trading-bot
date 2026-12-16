@@ -55,7 +55,7 @@ test("batches known mints into one Jupiter Token API request and caches audits",
       if (url.includes("/tokens/v2/search?")) {
         return response([token(MINT_A), token(MINT_B, { decimals: 9 })]);
       }
-      const mint = url.split("/").slice(-2, -1)[0];
+      const mint = url.split("/v1/tokens/")[1].split("/")[0];
       if (url.endsWith("/report/summary")) return response(splRugCheckSummary(mint));
       return response(splRugCheckReport(mint));
     }
@@ -67,7 +67,7 @@ test("batches known mints into one Jupiter Token API request and caches audits",
   assert.equal(calls[0].options.headers["x-api-key"], "test-key");
   assert.equal(Object.keys(batch).length, 2);
   assert.equal((await checker.checkMint(MINT_A)).safeForPreflight, true);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 5);
 });
 
 test("fails closed when Jupiter does not return a mint or its audit fields", async () => {
@@ -256,8 +256,6 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
   await concentrated.checkMints([MINT_A]);
   await assert.rejects(concentrated.checkMint(MINT_A), /RUGCHECK_TOP_TEN_CONCENTRATION/);
 
-  const unlocked = makeChecker(splRugCheckReport(MINT_A));
-  unlocked.fetchImpl;
   const missingLp = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
       ? response([token(MINT_A)])
