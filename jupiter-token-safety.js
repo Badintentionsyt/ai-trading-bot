@@ -295,6 +295,7 @@ class JupiterTokenSafetyChecker {
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
       const liquidity = await this.fetchRugCheckSummary(token.id);
+      if (liquidity.mint !== token.id) throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
       const lpLockedPct = this.validateLiquidityLock(liquidity);
       if (![TOKEN_2022_PROGRAM_ID, "Token-2022"].includes(report.tokenProgram)) {
         throw new Error("RUGCHECK_TOKEN_PROGRAM_MISMATCH");
