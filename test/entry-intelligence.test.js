@@ -40,7 +40,7 @@ test("entry timing blocks sharp drawdowns and bullish five-minute reversals agai
 
 test("holder concentration at 70 percent blocks preflight while 50 percent warns", () => {
   assert.equal(evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 70 }).safe, false);
-  const warning = evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 55 });
+  const warning = evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 85, topHoldersPercentage: 55 });
   assert.equal(warning.safe, true);
   assert.equal(warning.warning, "HIGH_HOLDER_CONCENTRATION_WARNING");
   assert.equal(evaluateRugRisk({ safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED" }).safe, false);
@@ -49,6 +49,7 @@ test("holder concentration at 70 percent blocks preflight while 50 percent warns
 test("rug-risk output preserves LP, creator, owner and insider screening metrics", () => {
   const result = evaluateRugRisk({
     safeForPreflight: true,
+    lpLockedPct: 91,
     topHoldersPercentage: 22,
     rugCheckTopTenPercentage: 28,
     largestOwnerPercentage: 12,
@@ -112,4 +113,20 @@ test("execution quote check compares output per input and permits fee-adjusted o
   });
   assert.equal(bad.safe, false);
   assert.equal(bad.reason, "EXECUTION_QUOTE_DETERIORATED_MORE_THAN_2_PERCENT");
+});
+
+
+test("rug-risk evaluation independently rejects missing or sub-threshold LP lock evidence", () => {
+  assert.equal(
+    evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 10 }).reason,
+    "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_80_PERCENT"
+  );
+  assert.equal(
+    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 79.99, topHoldersPercentage: 10 }).safe,
+    false
+  );
+  assert.equal(
+    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 80, topHoldersPercentage: 10 }).safe,
+    true
+  );
 });
