@@ -415,7 +415,7 @@ async function startBot({
   const preflightNow = Date.now();
   // A partial market-data scan cannot prove that the top-ranked shortlist is
   // complete. Keep position exits running, but fail closed on new entries.
-  const marketDataIncomplete = scan.marketDataCoverage?.complete === false;
+  const marketDataIncomplete = scan.marketDataCoverage?.complete !== true;
   const preflight = marketDataIncomplete
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
