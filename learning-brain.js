@@ -276,6 +276,14 @@ class PredatorBrain {
     };
   }
 
+  learningRateQualityFactor() {
+    const validation = this.validationMetrics();
+    if (validation.evaluatedPredictions < 10 || validation.balancedDirectionalAccuracy === null) return 1;
+    if (validation.balancedDirectionalAccuracy < 0.45) return 0.25;
+    if (validation.balancedDirectionalAccuracy < 0.52) return 0.5;
+    return 1;
+  }
+
   confidence() {
     const sampleConfidence = clamp(
       (this.state.examples - MIN_TRAINING_EXAMPLES + 1) /
@@ -347,11 +355,7 @@ class PredatorBrain {
       const target = Math.tanh(returnPct / 0.10);
       const prediction = this.predict(features);
       const error = clamp(target - prediction, -1.5, 1.5);
-      const validationBeforeUpdate = this.validationMetrics();
-      const qualityFactor = validationBeforeUpdate.evaluatedPredictions < 10 ||
-        validationBeforeUpdate.balancedDirectionalAccuracy === null ? 1 :
-        validationBeforeUpdate.balancedDirectionalAccuracy < 0.45 ? 0.25 :
-          validationBeforeUpdate.balancedDirectionalAccuracy < 0.52 ? 0.5 : 1;
+      const qualityFactor = this.learningRateQualityFactor();
       const rate = BASE_LEARNING_RATE * qualityFactor /
         Math.sqrt(1 + this.state.examples / 30);
       const gradientScale = 1 - prediction * prediction;
@@ -428,6 +432,7 @@ class PredatorBrain {
       recentOutcomeSamples: recent.length,
       recentWinRate: recent.length ? Number((recentWins / recent.length).toFixed(3)) : null,
       validation: this.validationMetrics(),
+      learningRateQualityFactor: this.learningRateQualityFactor(),
       lastTrainedAt: this.state.lastTrainedAt,
       weights: { ...this.state.weights }
     };

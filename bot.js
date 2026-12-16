@@ -466,6 +466,27 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    executionQuality: (() => {
+      const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED");
+      const slippage = confirmed.map(item => item?.executionSlippagePercent)
+        .filter(value => Number.isFinite(value));
+      const quoteMetrics = liveResults.map(item => item?.executionQuote).filter(isRecord);
+      const average = values => values.length
+        ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4)) : null;
+      const deterioration = quoteMetrics.map(item => item.deteriorationPercent)
+        .filter(value => Number.isFinite(value));
+      const impact = quoteMetrics.map(item => item.priceImpactPercent)
+        .filter(value => Number.isFinite(value));
+      return {
+        confirmedFills: confirmed.length,
+        measuredFillSlippageSamples: slippage.length,
+        averageFillSlippagePercent: average(slippage),
+        worstFillSlippagePercent: slippage.length ? Number(Math.max(...slippage).toFixed(4)) : null,
+        executionQuoteSamples: quoteMetrics.length,
+        averageQuoteDeteriorationPercent: average(deterioration),
+        averagePriceImpactPercent: average(impact)
+      };
+    })(),
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     pendingOrderReconciliation: pendingReconciliation || { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
     dataQuality: (() => {

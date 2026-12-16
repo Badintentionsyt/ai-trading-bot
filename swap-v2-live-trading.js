@@ -182,6 +182,13 @@ async function executeLiveSwapCandidates({
       });
       executionSignature = executed.signature || null;
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
+      const quotedTokenAmount = /^\\d+$/.test(String(order.response?.outAmount || "")) &&
+        BigInt(String(order.response.outAmount)) > 0n ? String(order.response.outAmount) : null;
+      const actualOutputRaw = BigInt(tokenAmount);
+      const quotedOutputRaw = quotedTokenAmount === null ? null : BigInt(quotedTokenAmount);
+      const executionSlippagePercent = quotedOutputRaw !== null
+        ? Number(((quotedOutputRaw - actualOutputRaw) * 10_000n) / quotedOutputRaw) / 100
+        : null;
       const actualInputRaw = amountString(executed.totalInputAmount, "SWAP_V2_BUY_INPUT");
       const actualCostUsd = Number(BigInt(actualInputRaw)) / 1_000_000;
       if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 ||
@@ -213,6 +220,9 @@ async function executeLiveSwapCandidates({
         status: "SWAP_V2_BUY_CONFIRMED",
         signature: executed.signature,
         tokenAmount,
+        quotedTokenAmount,
+        executionSlippagePercent: Number.isFinite(executionSlippagePercent)
+          ? Number(executionSlippagePercent.toFixed(4)) : null,
         costUsd: actualCostUsd,
         executionQuote,
         solscanUrl: executed.solscanUrl
