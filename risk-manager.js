@@ -157,6 +157,7 @@ class RiskManager {
 
   async recordClose({ mint, proceedsUsd, orderId }) {
     return this.withLock(async () => {
+      if (this.rollDay()) await this.save();
       const p = this.state.openPositions[mint];
       if (!p) throw new Error("POSITION_NOT_FOUND");
       if (!orderId || this.state.processedOrderIds.includes(orderId)) {
