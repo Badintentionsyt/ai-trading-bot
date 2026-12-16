@@ -272,6 +272,13 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   };
 }
 
+function validateScanResult(scan) {
+  if (!isRecord(scan) || !Array.isArray(scan.approved) || !Array.isArray(scan.rejected)) {
+    throw new Error("BOT_SCAN_RESULT_INVALID");
+  }
+  return scan;
+}
+
 function nonNegativeInteger(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
@@ -638,10 +645,7 @@ async function startBot({
   console.log("Auto buy: " + (CONFIG.autoBuy ? "ON" : "OFF") + " | Auto sell: " + (CONFIG.autoSell ? "ON (BOT-MANAGED SWAP V2)" : "OFF") + " | Live: " + (CONFIG.liveTradingEnabled ? "ON" : "OFF"));
   console.log("================================\n");
 
-  const scan = await runScanner({ scanner, riskManager });
-  if (!isRecord(scan) || !Array.isArray(scan.approved) || !Array.isArray(scan.rejected)) {
-    throw new Error("BOT_SCAN_RESULT_INVALID");
-  }
+  const scan = validateScanResult(await runScanner({ scanner, riskManager }));
   const preflightNow = Date.now();
   // A partial market-data scan cannot prove that the top-ranked shortlist is
   // complete. Keep position exits running, but fail closed on new entries.
@@ -710,6 +714,7 @@ module.exports = {
   CONFIG,
   validateConfig,
   runScanner,
+  validateScanResult,
   buildRunReport,
   writeRunReport,
   startBot

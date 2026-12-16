@@ -438,3 +438,18 @@ test("discovery diagnostics survive provider errors with hostile message accesso
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+
+test("provider error normalization uses a safe fallback for empty fallback text and hostile accessors", () => {
+  const { getErrorMessage } = require("../scanner");
+  assert.equal(getErrorMessage(null, "CUSTOM_FALLBACK"), "CUSTOM_FALLBACK");
+  assert.equal(getErrorMessage("  provider unavailable  "), "  provider unavailable  ");
+  const hostile = new Proxy({}, {
+    get(_target, property) {
+      if (property === "message") throw new Error("message getter failed");
+      return undefined;
+    }
+  });
+  assert.equal(getErrorMessage(hostile, ""), "UNKNOWN_PROVIDER_ERROR");
+  assert.equal(getErrorMessage(hostile, "CUSTOM_FALLBACK"), "CUSTOM_FALLBACK");
+});

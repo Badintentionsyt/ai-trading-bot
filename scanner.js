@@ -1461,6 +1461,7 @@ module.exports = {
   runDiscoveryGroup,
   runDiscoveryTasks,
   fetchJSON,
+  getErrorMessage,
   tagDiscoveryFeed,
   fetchJupiterDiscoveryFeeds,
   extractJupiterDiscoveryTokens,

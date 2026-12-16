@@ -6,7 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { CONFIG, validateConfig, runScanner, buildRunReport, writeRunReport, startBot } = require("../bot");
+const { CONFIG, validateConfig, runScanner, buildRunReport, validateScanResult, writeRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
 function fakeRiskManager({ rejectMint } = {}) {
@@ -2300,3 +2300,12 @@ test("startup rejects malformed risk-manager and dependency contracts before ini
   await assert.rejects(startBot({ riskManager, liveCandidateExecutor: null }), /BOT_DEPENDENCY_INVALID/);
 });
 
+
+
+test("scan result validation fails closed on malformed shapes and preserves valid results", () => {
+  assert.throws(() => validateScanResult(null), /BOT_SCAN_RESULT_INVALID/);
+  assert.throws(() => validateScanResult({ approved: [], rejected: null }), /BOT_SCAN_RESULT_INVALID/);
+  assert.throws(() => validateScanResult({ approved: {}, rejected: [] }), /BOT_SCAN_RESULT_INVALID/);
+  const valid = { approved: [], rejected: [] };
+  assert.equal(validateScanResult(valid), valid);
+});
