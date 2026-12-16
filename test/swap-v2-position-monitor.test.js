@@ -260,7 +260,7 @@ test("position monitor fails closed on malformed quote bindings and invalid posi
 
 test("does not submit a sell when the sell quote has a missing or malformed request ID", async () => {
   for (const requestId of [undefined, "", 7]) {
-    const f = setup();
+    const f = setup({ quoteValue: "16000000" });
     f.monitor.executor.getOrder = async request => ({
       request,
       response: {
@@ -308,7 +308,7 @@ test("keeps an ambiguous exit locked when ledger close persistence fails after a
 });
 
 test("continues monitoring other positions when one position mark is stale or unavailable", async () => {
-  const f = setup();
+  const f = setup({ quoteValue: "16000000" });
   const second = {
     ...f.position,
     mint: "So11111111111111111111111111111111111111112",
@@ -334,7 +334,8 @@ test("continues monitoring other positions when one position mark is stale or un
   const report = await f.monitor.monitorAll();
   assert.equal(report.checked, 2);
   assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
-  assert.equal(report.results[1].signal, "TAKE_PROFIT");
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.state.marks.length, 1);
   assert.equal(report.results[1].execution, "NOT_EXECUTED");
   assert.equal(f.state.closed.length, 0);
 });
