@@ -1709,3 +1709,13 @@ test("Jupiter holder counts must be safe nonnegative integers at extraction and 
   assert.equal(result.find(token => token.address === validMint).jupiterHolderCount, null);
   assert.equal(result.find(token => token.address === secondMint).jupiterHolderCount, null);
 });
+
+test("buildToken rejects unsafe, fractional and negative Jupiter holder metadata at the final token boundary", () => {
+  for (const holderCount of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const token = buildToken(makePair(), ["TEST"], { organicScore: 90, isVerified: true, holderCount });
+    assert.equal(token.jupiterHolderCount, null);
+  }
+  const valid = buildToken(makePair(), ["TEST"], { organicScore: 90, isVerified: false, holderCount: 0 });
+  assert.equal(valid.jupiterHolderCount, 0);
+  assert.equal(valid.jupiterVerified, false);
+});

@@ -273,7 +273,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 }
 
 function nonNegativeInteger(value) {
-  return Number.isInteger(value) && value >= 0 ? value : null;
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
@@ -286,24 +286,21 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const liveStatuses = liveResults.map(item => item?.status).filter(value => typeof value === "string");
   const reportedTierCounts = scan.tierCounts && typeof scan.tierCounts === "object" &&
     !Array.isArray(scan.tierCounts) ? scan.tierCounts : {};
-  const tierCount = (key, tier) => Number.isInteger(reportedTierCounts[key]) &&
-    reportedTierCounts[key] >= 0
-    ? reportedTierCounts[key]
-    : approvedCandidates.filter(token => token?.volumeTier === tier).length;
+  const tierCount = (key, tier) => nonNegativeInteger(reportedTierCounts[key]) ??
+    approvedCandidates.filter(token => token?.volumeTier === tier).length;
   const marketDataComplete = scan.marketDataCoverage?.complete === true;
   const blockers = [];
   if (!marketDataComplete) blockers.push("MARKET_DATA_INCOMPLETE");
   if (scan.marketRegime?.entryAllowed === false) blockers.push("MARKET_REGIME_RISK_OFF");
   if (state?.tradingHalted === true) blockers.push("RISK_MANAGER_HALTED");
-  if (Number.isInteger(state?.staleMarkCount) && state.staleMarkCount > 0) {
+  if ((nonNegativeInteger(state?.staleMarkCount) ?? 0) > 0) {
     blockers.push("STALE_POSITION_MARKS");
   }
-  if ((Number.isInteger(state?.pendingEntriesRequiringReconciliation) &&
-      state.pendingEntriesRequiringReconciliation > 0) ||
-      (Number.isInteger(pendingReconciliation?.unresolved) && pendingReconciliation.unresolved > 0)) {
+  if ((nonNegativeInteger(state?.pendingEntriesRequiringReconciliation) ?? 0) > 0 ||
+      (nonNegativeInteger(pendingReconciliation?.unresolved) ?? 0) > 0) {
     blockers.push("PENDING_ORDER_RECONCILIATION");
   }
-  if (Number.isInteger(state?.stalePendingEntryCount) && state.stalePendingEntryCount > 0) {
+  if ((nonNegativeInteger(state?.stalePendingEntryCount) ?? 0) > 0) {
     blockers.push("STALE_PENDING_ENTRY");
   }
   const rankedCandidates = nonNegativeInteger(selection.candidatesRanked);
@@ -385,10 +382,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
-      checked: Number.isInteger(preflight?.checked) && preflight.checked >= 0
-        ? preflight.checked : results.length,
-      skipped: Number.isInteger(preflight?.skipped) && preflight.skipped >= 0
-        ? preflight.skipped : 0,
+      checked: nonNegativeInteger(preflight?.checked) ?? results.length,
+      skipped: nonNegativeInteger(preflight?.skipped) ?? 0,
       results: results.map(result => ({
         mint: result?.mint || null,
         symbol: result?.symbol || "UNKNOWN",
@@ -445,8 +440,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       return {
         trackedRealizedPnlUsd: Number.isFinite(state?.trackedRealizedPnlUsd) ? state.trackedRealizedPnlUsd : null,
         trackedPnlBaselineAt: state?.trackedRealizedPnlBaselineAt || null,
-        totalClosedTradeCount: Number.isInteger(state?.totalClosedTradeCount) && state.totalClosedTradeCount >= 0
-          ? state.totalClosedTradeCount : 0,
+        totalClosedTradeCount: nonNegativeInteger(state?.totalClosedTradeCount) ?? 0,
         recentClosedTradeSampleSize: closed.length,
         recentClosedTradeValidSampleSize: validClosed.length,
         recentClosedTradeInvalidSampleCount: closed.length - validClosed.length,

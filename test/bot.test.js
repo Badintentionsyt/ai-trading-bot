@@ -6,7 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { CONFIG, validateConfig, runScanner, buildRunReport, startBot } = require("../bot");
+const { CONFIG, validateConfig, runScanner, buildRunReport, writeRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
 function fakeRiskManager({ rejectMint } = {}) {
@@ -2010,4 +2010,40 @@ test("run report rejects negative funnel, coverage and ledger counters without f
   assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, null);
   assert.equal(report.performance.staleMarkCount, null);
   assert.equal(report.performance.oldestMarkAgeSeconds, null);
+});
+
+test("run report counters reject unsafe integers without triggering fabricated readiness blockers", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], tierCounts: {
+      premium: Number.MAX_SAFE_INTEGER + 1, qualified: 2.5, exploratory: 0
+    }, marketDataCoverage: { complete: true } },
+    preflight: { checked: Number.MAX_SAFE_INTEGER + 1, skipped: 2.5, results: [{}] },
+    state: { tradingHalted: false, staleMarkCount: Number.MAX_SAFE_INTEGER + 1,
+      pendingEntriesRequiringReconciliation: 1.5, stalePendingEntryCount: 2.5,
+      totalClosedTradeCount: Number.MAX_SAFE_INTEGER + 1 }
+  });
+  assert.deepEqual(report.scan.approvedByTier, { premium: 0, qualified: 0, exploratory: 0 });
+  assert.equal(report.preflight.checked, 1);
+  assert.equal(report.preflight.skipped, 0);
+  assert.equal(report.performance.totalClosedTradeCount, 0);
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.deepEqual(report.readiness.blockers, []);
+});
+
+test("run report writer atomically persists concurrent reports with private file permissions", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "predator-report-"));
+  const reportPath = path.join(root, "nested", "latest-run-report.json");
+  try {
+    const results = await Promise.all([
+      writeRunReport({ run: "first" }, reportPath),
+      writeRunReport({ run: "second" }, reportPath)
+    ]);
+    assert.deepEqual(results, [reportPath, reportPath]);
+    const persisted = JSON.parse(await fs.readFile(reportPath, "utf8"));
+    assert.ok(["first", "second"].includes(persisted.run));
+    assert.equal((await fs.stat(reportPath)).mode & 0o777, 0o600);
+    assert.deepEqual(await fs.readdir(path.dirname(reportPath)), ["latest-run-report.json"]);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });

@@ -1125,7 +1125,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
       ? jupiterMetadata.organicScore : null,
     jupiterVerified: typeof jupiterMetadata?.isVerified === "boolean"
       ? jupiterMetadata.isVerified : null,
-    jupiterHolderCount: Number.isFinite(jupiterMetadata?.holderCount)
+    jupiterHolderCount: Number.isSafeInteger(jupiterMetadata?.holderCount) && jupiterMetadata.holderCount >= 0
       ? jupiterMetadata.holderCount : null,
 
     url: pair.url || null,
