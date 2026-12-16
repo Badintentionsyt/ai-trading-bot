@@ -2,6 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const nacl = require("tweetnacl");
 const {
   Keypair,
   PublicKey,
@@ -180,7 +181,11 @@ test("submits only an approved, validated OTOCO plan and returns its order ident
   assert.equal(createBody.inputAmount, "20000000");
   const signed = VersionedTransaction.deserialize(Buffer.from(createBody.depositSignedTx, "base64"));
   assert.equal(signed.signatures.length, 1);
-  assert.equal(signed.verifySignatures(), true);
+  assert.equal(nacl.sign.detached.verify(
+    signed.message.serialize(),
+    signed.signatures[0],
+    signed.message.staticAccountKeys[0].toBytes()
+  ), true);
 });
 
 test("does not retry an uncertain create-order submission", async () => {
