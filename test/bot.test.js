@@ -78,7 +78,10 @@ test("startup safely uses initialized state when optional risk-manager APIs are 
     dailyLossUsd: 0,
     tradingHalted: false
   };
-  const riskManager = { async init() { return initialState; } };
+  const riskManager = {
+    async init() { return initialState; },
+    async canOpen() { return { ok: true }; }
+  };
   let preflightCalled = false;
   let executorCalled = false;
   const tokens = [];
