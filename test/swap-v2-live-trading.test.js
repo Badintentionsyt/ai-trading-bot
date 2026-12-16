@@ -328,3 +328,96 @@ test("reports reconciliation when a definitive failed buy cannot release its res
   assert.equal(f.state.unknown.length, 0);
   assert.equal(f.state.opened.length, 0);
 });
+
+
+test("amountString rejects missing, nonnumeric, and zero execution amounts", () => {
+  const { amountString } = require("../swap-v2-live-trading");
+  assert.equal(amountString("42", "TOKEN"), "42");
+  for (const value of [undefined, null, "", 0, "0", "-1", "1.5", "abc"]) {
+    assert.throws(() => amountString(value, "TOKEN"), /TOKEN_INVALID/);
+  }
+});
+
+test("budget-safe order rejects missing envelopes and every mismatched request binding", async () => {
+  const valid = request => ({
+    request,
+    response: {
+      inAmount: request.amount,
+      transaction: "unsigned",
+      feeBps: 0
+    }
+  });
+  const request = {
+    inputMint: USDC_MINT,
+    outputMint: MINT,
+    amount: USDC_RAW,
+    taker: WALLET
+  };
+  await assert.rejects(getBudgetSafeBuyOrder({ async getOrder() { return null; } },
+    { walletAddress: WALLET, tokenMint: MINT }), /SWAP_V2_BUY_ORDER_INVALID/);
+  const mutations = [
+    order => { order.request.taker = "wrong"; },
+    order => { order.request.inputMint = "wrong"; },
+    order => { order.request.outputMint = "wrong"; },
+    order => { order.request.amount = "1"; },
+    order => { order.response.inAmount = "1"; },
+    order => { order.response.transaction = ""; }
+  ];
+  for (const mutate of mutations) {
+    await assert.rejects(getBudgetSafeBuyOrder({
+      async getOrder() {
+        const order = valid({ ...request });
+        mutate(order);
+        return order;
+      }
+    }, { walletAddress: WALLET, tokenMint: MINT }), /SWAP_V2_BUY_ORDER_MISMATCH/);
+  }
+});
+
+test("live candidate selection rejects malformed records and caps orders to the configured maximum", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates = [
+    null,
+    { eligible: true, address: "" },
+    { eligible: false, address: "not-eligible" },
+    ...Array.from({ length: 7 }, (_, i) => ({
+      address: MINT + "-" + i,
+      symbol: "T" + i,
+      eligible: true
+    }))
+  ];
+  args.preflight.results = args.candidates.slice(3).map(token => ({
+    ...input(f).preflight.results[0],
+    mint: token.address
+  }));
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.results.length, 5);
+  assert.equal(f.state.reserved.length, 5);
+  assert.equal(f.calls.filter(call => call.method === "execute").length, 5);
+});
+
+test("holds an existing non-reserved ledger result without requesting a quote", async () => {
+  const f = setup();
+  f.riskManager.reservePendingEntry = async () => ({
+    status: "PENDING_RECONCILIATION",
+    idempotent: false
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "EXISTING_RESERVATION_HOLD");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.released.length, 0);
+});
+
+test("preserves an ambiguous hold and reports cleanup failure if the ledger cannot persist it", async () => {
+  const f = setup({ executeError: new Error("transport outcome unknown") });
+  f.riskManager.markPendingEntryUnknown = async () => {
+    throw new Error("ledger unavailable");
+  };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(result.results[0].reservationCleanupError, "ledger unavailable");
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
