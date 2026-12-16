@@ -370,3 +370,24 @@ test("empty scanner runs retain discovery coverage and empty near-miss diagnosti
   assert.equal(empty.discoveryCoverage, coverage);
   assert.deepEqual(empty.nearMisses, []);
 });
+
+
+test("discovery normalizes whitespace and rejects blank token addresses across sources", () => {
+  const { extractSolanaMetaTokens, extractSolanaSearchTokens, selectBalancedAddresses } = require("../scanner");
+  const meta = extractSolanaMetaTokens({
+    pairs: [
+      { chainId: "solana", baseToken: { address: "  mint-a  " } },
+      { chainId: "solana", baseToken: { address: "   " } },
+      { chainId: "solana", baseToken: { address: "mint-a" } }
+    ]
+  }, "whitespace");
+  const search = extractSolanaSearchTokens({
+    pairs: [
+      { chainId: "solana", baseToken: { address: "  mint-b " } },
+      { chainId: "solana", baseToken: { address: "" } }
+    ]
+  }, "whitespace");
+  assert.deepEqual(meta.map(item => item.address), ["mint-a"]);
+  assert.deepEqual(search.map(item => item.address), ["mint-b"]);
+  assert.deepEqual(selectBalancedAddresses([[" mint-c ", "  "]], 10), ["mint-c"]);
+});
