@@ -73,6 +73,38 @@ async function reconcileSubmittedOtocoEntries({
       continue;
     }
 
+    if (["expired", "cancelled"].includes(order.orderState)) {
+      const refund = (Array.isArray(order.events) ? order.events : []).find(event =>
+        event?.type === "withdrawal" &&
+        event?.state === "success" &&
+        event?.mint === USDC_MINT &&
+        positiveRaw(event.amount)
+      );
+      const refundAmount = positiveRaw(refund?.amount);
+      const expectedAmount = BigInt(Math.round(reservation.costUsd * 1_000_000));
+      if (refundAmount && BigInt(refundAmount) >= expectedAmount - 10_000n &&
+          typeof riskManager.releasePendingEntry === "function") {
+        await riskManager.releasePendingEntry({
+          intentId: reservation.intentId,
+          reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+          orderId: order.id
+        });
+        results.push({
+          intentId: reservation.intentId,
+          orderId: order.id,
+          status: "RESERVATION_RELEASED_AFTER_CONFIRMED_REFUND",
+          refundedUsdc: Number(BigInt(refundAmount)) / 1_000_000
+        });
+        continue;
+      }
+      results.push({
+        intentId: reservation.intentId,
+        orderId: order.id,
+        status: "TERMINAL_ORDER_REFUND_NOT_CONFIRMED_HOLD"
+      });
+      continue;
+    }
+
     const fill = findSuccessfulEntryFill(order);
     if (order.orderState !== "filled" || !fill) {
       results.push({
