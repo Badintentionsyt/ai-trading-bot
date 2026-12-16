@@ -158,7 +158,7 @@ test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted
   assert.equal(result.safeForPreflight, true);
   assert.deepEqual(result.token2022Extensions, ["metadataPointer", "tokenMetadata"]);
   assert.equal(result.rugCheckTopTenPercentage, 20);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 
 test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level RugCheck risks", async () => {
