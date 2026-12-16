@@ -10,7 +10,7 @@ async function main() {
   const mint = new PublicKey(DMR_MINT);
   const connection = new Connection(resolveRpcUrl(), "confirmed");
   const [tx, mintInfo, legacy, token2022] = await Promise.all([
-    connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0, encoding: "jsonParsed" }),
+    connection.getParsedTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }),
     connection.getAccountInfo(mint, "confirmed"),
     connection.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_IDS[0] }, "confirmed"),
     connection.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_IDS[1] }, "confirmed")
