@@ -334,6 +334,12 @@ class RiskManager {
       return { ok: false, reason: "INVALID_MINT" };
     }
     if (this.state.openPositions[mint]) return { ok: false, reason: "POSITION_ALREADY_OPEN" };
+    const now = Date.now();
+    const stalePosition = Object.values(this.state.openPositions).some(position => {
+      const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
+      return !Number.isFinite(markTimestamp) || now - markTimestamp > 600_000;
+    });
+    if (stalePosition) return { ok: false, reason: "STALE_POSITION_MARKS" };
     if ((this.state.pendingEntries || []).some(entry =>
       entry.mint === mint && entry.intentId !== ignorePendingIntentId
     )) return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
