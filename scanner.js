@@ -133,7 +133,8 @@ const SETTINGS = {
   useCommunityTakeovers: true,
   useRecentProfileUpdates: true,
   useLatestAds: true,
-  useJupiterTokenDiscovery: true
+  useJupiterTokenDiscovery: true,
+  useDexPaprikaDiscovery: true
 };
 
 // =======================================================
@@ -456,6 +457,59 @@ function extractJupiterDiscoveryTokens(payload, source) {
   return tokens;
 }
 
+
+
+const DEXPAPRIKA_API_BASE_URL = "https://api.dexpaprika.com";
+
+function extractDexPaprikaNewPoolTokens(payload, source = "DEXPAPRIKA_NEW_POOLS") {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+      !Array.isArray(payload.results)) return [];
+  const seen = new Set();
+  const tokens = [];
+  const quoteTokens = new Set(SETTINGS.preferredQuoteTokens);
+  for (const pool of payload.results) {
+    if (pool?.chain !== "solana" || !Array.isArray(pool.tokens)) continue;
+    for (const token of pool.tokens) {
+      const address = typeof token?.id === "string" ? token.id.trim() : "";
+      if (token?.chain !== "solana" || !isValidSolanaAddress(address) ||
+          quoteTokens.has(address) || seen.has(address)) continue;
+      seen.add(address);
+      tokens.push({ address, source });
+    }
+  }
+  return tokens;
+}
+
+async function fetchDexPaprikaNewPoolFeed() {
+  if (!SETTINGS.useDexPaprikaDiscovery) {
+    return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "DISABLED");
+  }
+  // The free/keyless search index can lag the newest hour, but still adds
+  // independently indexed pools from the rest of the 24-hour early-entry window.
+  const url = DEXPAPRIKA_API_BASE_URL +
+    "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h";
+  const headers = {};
+  const apiKey = process.env.DEXPAPRIKA_API_KEY;
+  if (typeof apiKey === "string" && apiKey.trim()) headers.Authorization = apiKey.trim();
+  try {
+    const payload = await fetchJSON(url, headers);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        !Array.isArray(payload.results)) {
+      return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "INVALID_RESPONSE",
+        "DEXPAPRIKA_NEW_POOLS_RESPONSE_INVALID");
+    }
+    return tagDiscoveryFeed(
+      extractDexPaprikaNewPoolTokens(payload),
+      "DEXPAPRIKA_NEW_POOLS",
+      "OK"
+    );
+  } catch (error) {
+    const message = getErrorMessage(error);
+    console.error("DexPaprika new-pool discovery failed:", message);
+    return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "FAILED", message);
+  }
+}
+
 async function fetchJupiterDiscoveryFeeds() {
   if (!SETTINGS.useJupiterTokenDiscovery) {
     return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source, "DISABLED"));
@@ -720,7 +774,7 @@ async function discoverTokens() {
 
   // Isolate provider families so one unexpected rejection cannot discard
   // valid discovery results returned by the other providers.
-  const [feeds, searchFeeds, jupiterFeeds] = await Promise.all([
+  const [feeds, searchFeeds, jupiterFeeds, dexPaprikaFeeds] = await Promise.all([
     runDiscoveryTasks([
       { source: "LATEST_PROFILES", run: () => fetchDiscoveryFeed("LATEST_PROFILES", SETTINGS.useLatestProfiles, `${API_BASE}/token-profiles/latest/v1`) },
       { source: "LATEST_BOOSTS", run: () => fetchDiscoveryFeed("LATEST_BOOSTS", SETTINGS.useLatestBoosts, `${API_BASE}/token-boosts/latest/v1`) },
@@ -731,13 +785,14 @@ async function discoverTokens() {
       { source: "TRENDING_META", run: fetchTrendingMetaFeed }
     ]),
     runDiscoveryGroup("DEXSCREENER_SEARCH", fetchSearchDiscoveryFeeds),
-    runDiscoveryGroup("JUPITER_DISCOVERY", fetchJupiterDiscoveryFeeds)
+    runDiscoveryGroup("JUPITER_DISCOVERY", fetchJupiterDiscoveryFeeds),
+    runDiscoveryGroup("DEXPAPRIKA_NEW_POOLS", async () => [await fetchDexPaprikaNewPoolFeed()])
   ]);
 
   console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
-  const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
+  const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, ...dexPaprikaFeeds, watchlist];
   // Reject malformed public keys before they consume discovery capacity or trigger market-data requests.
   const queues = rawQueues.map(filterValidDiscoveryQueue);
   const all = queues.flat();
@@ -1913,11 +1968,14 @@ module.exports = {
   tagDiscoveryFeed,
   fetchJupiterDiscoveryFeeds,
   extractJupiterDiscoveryTokens,
+  fetchDexPaprikaNewPoolFeed,
+  extractDexPaprikaNewPoolTokens,
   fetchDiscoveryFeed,
   fetchSearchDiscoveryFeeds,
   fetchTrendingMetaFeed,
   mapWithConcurrency,
   JUPITER_DISCOVERY_ENDPOINTS,
+  DEXPAPRIKA_API_BASE_URL,
   selectBalancedAddresses,
   isValidSolanaAddress,
   filterValidDiscoveryQueue,
