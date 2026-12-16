@@ -1198,6 +1198,7 @@ module.exports = {
   emptyScanResult,
   discoverTokens,
   fetchJSON,
+  tagDiscoveryFeed,
   fetchJupiterDiscoveryFeeds,
   extractJupiterDiscoveryTokens,
   JUPITER_DISCOVERY_ENDPOINTS,
