@@ -310,3 +310,21 @@ test("persists an ambiguous exit lock and reloads it without permitting another 
   const [cleared] = await restarted.getPositions();
   assert.equal(cleared.exitPending, undefined);
 });
+
+test("converts a $20 reservation into a position using the confirmed actual input cost", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "actual-cost-mint", costUsd: 20, intentId: "actual-cost-intent"
+  });
+  await manager.recordOpen({
+    mint: "actual-cost-mint",
+    costUsd: 19.9,
+    tokenAmount: "100",
+    entryPrice: 0.199,
+    orderId: "actual-cost-order",
+    intentId: "actual-cost-intent"
+  });
+  const [position] = await manager.getPositions();
+  assert.equal(position.costUsd, 19.9);
+  assert.equal(manager.snapshot().exposureUsd, 19.9);
+});
