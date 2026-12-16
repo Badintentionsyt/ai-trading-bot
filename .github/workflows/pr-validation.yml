@@ -2,7 +2,7 @@ name: Pull Request Validation
 
 on:
   push:
-    branches: [feature/predator-x-six-intelligence-systems-mainline]
+    branches: [feature/predator-x-elite-intelligence]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -33,3 +33,5 @@ jobs:
         run: |
           node --check advanced-intelligence.js
           node --check bot.js
+          node --check predator-elite-intelligence.js
+          node --check predator-elite-batch2.js
