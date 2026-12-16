@@ -724,3 +724,19 @@ test("rejects holder reports whose combined percentages exceed total token suppl
     ]
   }), /RUGCHECK_TOP_HOLDER_PERCENTAGES_EXCEED_TOTAL_SUPPLY/);
 });
+
+test("fails closed on unknown RugCheck risk severities but accepts recognized non-danger levels", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.validateReportRisks(
+    { risks: [{ level: "critical" }] },
+    { risks: [] }
+  ), /RUGCHECK_RISK_LEVEL_UNKNOWN/);
+  assert.throws(() => checker.validateReportRisks(
+    { risks: [] },
+    { risks: [{ level: "future-severity" }] }
+  ), /RUGCHECK_RISK_LEVEL_UNKNOWN/);
+  assert.doesNotThrow(() => checker.validateReportRisks(
+    { risks: [{ level: "warn" }, { level: "info" }, { level: "low" }] },
+    { risks: [{ level: "warning" }, { level: "medium" }] }
+  ));
+});

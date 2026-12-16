@@ -263,6 +263,10 @@ class JupiterTokenSafetyChecker {
           typeof risk.level !== "string" || !risk.level.trim())) {
         throw new Error("RUGCHECK_RISK_RECORD_INVALID");
       }
+      const recognizedLevels = new Set(["danger", "high", "medium", "warn", "warning", "low", "info"]);
+      if (source.risks.some(risk => !recognizedLevels.has(risk.level.trim().toLowerCase()))) {
+        throw new Error("RUGCHECK_RISK_LEVEL_UNKNOWN");
+      }
       const dangerous = source.risks.filter(risk =>
         ["danger", "high"].includes(risk.level.trim().toLowerCase())
       );
