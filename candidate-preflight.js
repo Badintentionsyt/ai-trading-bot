@@ -1,7 +1,7 @@
 "use strict";
 
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
-const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
+const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 
 const DEFAULT_MAX_CANDIDATES = 5;
 const DEFAULT_MAX_ATTEMPTS = 15;
