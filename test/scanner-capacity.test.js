@@ -789,6 +789,27 @@ test("fetchAllMarketPairs falls back to per-token pools for unresolved mints wit
   })));
 });
 
+test("fetchAllMarketPairs rotates bounded fallback lookups across scans", async () => {
+  const { MarketMemory } = require("../market-memory");
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "predator-fallback-"));
+  const memory = new MarketMemory(path.join(directory, "memory.json"));
+  const unresolved = Array.from({ length: 5 }, (_, index) => ({
+    address: bs58.encode(Buffer.alloc(32, index + 40))
+  }));
+  try {
+    assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), unresolved.slice(0, 2));
+    assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), unresolved.slice(2, 4));
+    assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), [unresolved[4], unresolved[0]]);
+    const restarted = new MarketMemory(path.join(directory, "memory.json"));
+    assert.deepEqual(await restarted.selectFallbackTokens(unresolved, 2), [unresolved[1], unresolved[2]]);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("fetchAllMarketPairs marks a successful HTTP response with a non-array payload as a failed batch", async () => {
   await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
     await withFetch(async () => ({

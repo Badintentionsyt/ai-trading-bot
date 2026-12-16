@@ -789,7 +789,7 @@ async function fetchTokenBatch(addresses) {
   return data;
 }
 
-async function fetchAllMarketPairs(tokens) {
+async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {}) {
   if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
   if (tokens.some(token => !token || typeof token !== "object" || Array.isArray(token))) {
     throw new Error("MARKET_DATA_TOKEN_ENTRY_INVALID");
@@ -839,7 +839,14 @@ async function fetchAllMarketPairs(tokens) {
   const unresolved = uniqueTokens.filter(token => !matchedMints.has(token.address));
   const fallbackLimit = Number.isSafeInteger(SETTINGS.maxFallbackTokenLookups) &&
     SETTINGS.maxFallbackTokenLookups > 0 ? SETTINGS.maxFallbackTokenLookups : 0;
-  const fallbackTokens = unresolved.slice(0, fallbackLimit);
+  const fallbackTokens = typeof selectFallbackTokens === "function"
+    ? await selectFallbackTokens(unresolved, fallbackLimit)
+    : unresolved.slice(0, fallbackLimit);
+  if (!Array.isArray(fallbackTokens) || fallbackTokens.length > fallbackLimit ||
+      fallbackTokens.some(token => !unresolved.some(item => item.address === token?.address)) ||
+      new Set(fallbackTokens.map(token => token.address)).size !== fallbackTokens.length) {
+    throw new Error("MARKET_DATA_FALLBACK_SELECTION_INVALID");
+  }
   const fallbackFailures = [];
   let fallbackResolvedTokens = 0;
 
@@ -1085,6 +1092,12 @@ function getRejectionReasons(token) {
   if (number(token.transactions24h) < SETTINGS.minTransactions24h) reasons.push("LOW_TRANSACTION_ACTIVITY");
 
   if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
+  if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
+    reasons.push("CONFIRMED_1H_SELL_PRESSURE");
+  }
+  if (number(sixHours.transactions) >= 100 && number(sixHours.buyRatio) < 0.43) {
+    reasons.push("CONFIRMED_6H_SELL_PRESSURE");
+  }
   if (number(token.buyRatio24h) > 0.90) reasons.push("EXTREME_BUY_IMBALANCE");
   if (number(token.priceChanges?.fiveMinutes) < -15) reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
   if (number(token.liquidity) <= 0) reasons.push("NO_REPORTED_LIQUIDITY");
@@ -1367,7 +1380,10 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     discovered.map(token => [token.address, token.discoverySources])
   );
 
-  const pairs = await fetchMarketPairs(discovered);
+  const pairs = await fetchMarketPairs(discovered, {
+    selectFallbackTokens: (unresolved, limit) =>
+      marketMemory.selectFallbackTokens(unresolved, limit)
+  });
 
   // Validate the collection before reading length or attached coverage metadata.
   // A malformed provider adapter response must fail with a stable, actionable

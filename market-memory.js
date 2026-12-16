@@ -41,7 +41,9 @@ function growthPercent(current, previous) {
 function validateState(state) {
   if (!state || typeof state !== "object" || Array.isArray(state) ||
       state.version !== STATE_VERSION || !state.tokens ||
-      typeof state.tokens !== "object" || Array.isArray(state.tokens)) {
+      typeof state.tokens !== "object" || Array.isArray(state.tokens) ||
+      (state.fallbackCursor !== undefined &&
+        (!Number.isSafeInteger(state.fallbackCursor) || state.fallbackCursor < 0))) {
     throw new Error("MARKET_MEMORY_STATE_INVALID");
   }
   for (const [mint, item] of Object.entries(state.tokens)) {
@@ -60,7 +62,7 @@ function validateState(state) {
 class MarketMemory {
   constructor(filePath = path.join(process.cwd(), "data", "market-memory.json")) {
     this.filePath = filePath;
-    this.state = { version: STATE_VERSION, tokens: {} };
+    this.state = { version: STATE_VERSION, tokens: {}, fallbackCursor: 0 };
     this.queue = Promise.resolve();
   }
 
@@ -88,6 +90,25 @@ class MarketMemory {
       await fs.rm(temporary, { force: true }).catch(() => {});
       throw error;
     }
+  }
+
+  selectFallbackTokens(unresolved, limit) {
+    const operation = this.queue.then(async () => {
+      if (!Array.isArray(unresolved) || !Number.isSafeInteger(limit) || limit < 0) {
+        throw new Error("MARKET_MEMORY_FALLBACK_INPUT_INVALID");
+      }
+      await this.load();
+      if (!unresolved.length || limit === 0) return [];
+      const count = Math.min(limit, unresolved.length);
+      const start = this.state.fallbackCursor % unresolved.length;
+      const selected = Array.from({ length: count }, (_, offset) =>
+        unresolved[(start + offset) % unresolved.length]);
+      this.state.fallbackCursor = (start + count) % unresolved.length;
+      await this.save();
+      return selected;
+    });
+    this.queue = operation.then(() => undefined, () => undefined);
+    return operation;
   }
 
   observe(candidates, { now = Date.now() } = {}) {
