@@ -32,13 +32,27 @@ function response(payload, ok = true, status = 200) {
   return { ok, status, json: async () => payload };
 }
 
+function splRugCheckReport(mint, overrides = {}) {
+  return {
+    mint,
+    risks: [],
+    topHolders: [{ pct: 12 }, { pct: 8 }, { pct: 5 }],
+    score_normalised: 15,
+    ...overrides
+  };
+}
+
 test("batches known mints into one Jupiter Token API request and caches audits", async () => {
   const calls = [];
   const checker = new JupiterTokenSafetyChecker({
     apiKey: "test-key",
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
-      return response([token(MINT_A), token(MINT_B, { decimals: 9 })]);
+      if (url.includes("/tokens/v2/search?")) {
+        return response([token(MINT_A), token(MINT_B, { decimals: 9 })]);
+      }
+      const mint = url.split("/").slice(-2, -1)[0];
+      return response(splRugCheckReport(mint));
     }
   });
 
@@ -201,4 +215,34 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
   });
   await missingExtensions.checkMints([MINT_B]);
   await assert.rejects(missingExtensions.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_MISSING/);
+});
+
+
+test("SPL audit also requires a matching clean RugCheck report and holder distribution", async () => {
+  const makeChecker = report => new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A)])
+      : response(report),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  const good = makeChecker(splRugCheckReport(MINT_A));
+  await good.checkMints([MINT_A]);
+  assert.equal((await good.checkMint(MINT_A)).safeForPreflight, true);
+
+  const highRisk = makeChecker(splRugCheckReport(MINT_A, {
+    risks: [{ level: "high", name: "Suspicious deployer activity" }]
+  }));
+  await highRisk.checkMints([MINT_A]);
+  await assert.rejects(highRisk.checkMint(MINT_A), /RUGCHECK_HIGH_RISK_FLAGGED/);
+
+  const concentrated = makeChecker(splRugCheckReport(MINT_A, {
+    topHolders: [{ pct: 25 }, { pct: 20 }, { pct: 18 }]
+  }));
+  await concentrated.checkMints([MINT_A]);
+  await assert.rejects(concentrated.checkMint(MINT_A), /RUGCHECK_TOP_TEN_CONCENTRATION/);
+
+  const missing = makeChecker({ mint: MINT_A, risks: [] });
+  await missing.checkMints([MINT_A]);
+  await assert.rejects(missing.checkMint(MINT_A), /RUGCHECK_TOP_HOLDER_DATA_MISSING/);
 });
