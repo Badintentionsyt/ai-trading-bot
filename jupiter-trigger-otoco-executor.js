@@ -36,6 +36,7 @@ function validatePlan(plan, walletAddress) {
   if (plan.deposit.inputMint !== USDC_MINT ||
       plan.deposit.outputMint !== plan.order.outputMint ||
       plan.deposit.inputMint !== plan.order.inputMint ||
+      plan.order.outputMint === USDC_MINT ||
       plan.deposit.amount !== plan.order.inputAmount ||
       !/^\d+$/.test(String(plan.deposit.amount)) ||
       BigInt(plan.deposit.amount) < 10_000_000n ||
@@ -54,9 +55,12 @@ function validatePlan(plan, walletAddress) {
     }
   }
   if (!(plan.order.tpPriceUsd > plan.order.slPriceUsd) ||
-      !Number.isFinite(plan.order.triggerPriceUsd) ||
+      !Number.isFinite(plan.order.triggerPriceUsd) || plan.order.triggerPriceUsd <= 0 ||
+      !Number.isFinite(plan.order.tpPriceUsd) || plan.order.tpPriceUsd <= 0 ||
+      !Number.isFinite(plan.order.slPriceUsd) || plan.order.slPriceUsd <= 0 ||
       !Number.isSafeInteger(plan.order.expiresAt) ||
-      plan.order.expiresAt <= Date.now()) {
+      plan.order.expiresAt <= Date.now() ||
+      plan.order.expiresAt > Date.now() + 72 * 60 * 60 * 1000) {
     throw new Error("OTOCO_PRICE_OR_EXPIRY_INVALID");
   }
 }
