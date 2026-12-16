@@ -691,3 +691,53 @@ test("risk ledger rejects duplicate orders, invalid fills and mismatched exit st
   );
   assert.equal(manager.snapshot().openPositions, 1);
 });
+
+
+test("pending-entry reconciliation binds discovered order IDs and permits only matching terminal refunds", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "reconcile-no-id", symbol: "R1", costUsd: 20,
+    intentId: "reconcile-intent-1"
+  });
+  await manager.markPendingEntryUnknown("reconcile-intent-1");
+  const attached = await manager.attachPendingEntryOrderId("reconcile-intent-1", "order-found-1");
+  assert.equal(attached.status, "SUBMITTED");
+  await assert.rejects(
+    manager.markPendingEntryUnknown("reconcile-intent-1", "order-found-1"),
+    /PENDING_ENTRY_ALREADY_SUBMITTED/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "reconcile-intent-1",
+      reconciliationStatus: "CONFIRMED_NO_ORDER"
+    }),
+    /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "reconcile-intent-1",
+      reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+      orderId: "different-order"
+    }),
+    /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/
+  );
+  const released = await manager.releasePendingEntry({
+    intentId: "reconcile-intent-1",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-found-1"
+  });
+  assert.equal(released.released, true);
+  assert.equal((await manager.getPendingEntries()).length, 0);
+
+  await manager.reservePendingEntry({
+    mint: "reconcile-unknown-id", symbol: "R2", costUsd: 20,
+    intentId: "reconcile-intent-2"
+  });
+  await manager.markPendingEntryUnknown("reconcile-intent-2", "order-found-2");
+  await manager.releasePendingEntry({
+    intentId: "reconcile-intent-2",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-found-2"
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
