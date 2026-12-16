@@ -45,7 +45,7 @@ const SETTINGS = {
   minVolume24h: 25_000,
   minTransactions24h: 50,
 
-  maxTokensToCheck: 120,
+  maxTokensToCheck: 250,
   batchSize: 30,
 
   requestTimeoutMs: 15_000,
