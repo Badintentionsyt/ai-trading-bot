@@ -345,7 +345,7 @@ async function fetchDiscoveryFeed(name, enabled, url) {
 
     const tokens = result
       .filter(item =>
-        item.chainId === "solana" &&
+        item?.chainId === "solana" &&
         typeof item.tokenAddress === "string" && item.tokenAddress.trim().length > 0
       )
       .map(item => ({
