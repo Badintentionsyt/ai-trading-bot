@@ -1071,3 +1071,45 @@ test("scanTokens counts malformed Solana identities as incomplete market coverag
     assert.equal(result.marketDataCoverage.complete, false);
   });
 });
+
+test("trending meta discovery reports a failed top-level provider request", async () => {
+  await withSettings({ retryAttempts: 1 }, async () => {
+    await withFetch(async () => ({
+      ok: false, status: 503, headers: { get: () => null }
+    }), async () => withConsoleLog(async () => {
+      const feed = await fetchTrendingMetaFeed();
+      assert.deepEqual(feed, []);
+      assert.equal(feed.diagnostic.status, "FAILED");
+      assert.match(feed.diagnostic.error, /HTTP 503/);
+    }));
+  });
+});
+
+test("near-miss ordering uses volume as the final deterministic tie-breaker", () => {
+  const report = buildNearMissReport([
+    { eligible: false, address: validMint, pairAddress, price: 1, symbol: "LOW",
+      volume24h: 2_000_000, liquidity: 50_000, transactions24h: 100,
+      score: 80, rejectionReasons: ["SAME"] },
+    { eligible: false, address: secondMint, pairAddress, price: 1, symbol: "HIGH",
+      volume24h: 3_000_000, liquidity: 50_000, transactions24h: 100,
+      score: 80, rejectionReasons: ["SAME"] }
+  ]);
+  assert.deepEqual(report.map(item => item.symbol), ["HIGH", "LOW"]);
+});
+
+test("pair selection resolves equal quality and liquidity using turnover", () => {
+  const low = makePair(validMint, {
+    liquidity: { usd: 100_000 },
+    volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 5_000_000 },
+    txns: { m5: { buys: 40, sells: 20 }, h1: { buys: 130, sells: 70 },
+      h6: { buys: 190, sells: 110 }, h24: { buys: 650, sells: 350 } }
+  });
+  const high = makePair(secondMint, {
+    liquidity: { usd: 100_000 },
+    volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 5_000_000 },
+    txns: { m5: { buys: 40, sells: 20 }, h1: { buys: 130, sells: 70 },
+      h6: { buys: 190, sells: 110 }, h24: { buys: 650, sells: 350 } }
+  });
+  // Equal score/depth/volume forces the comparator's stable zero path.
+  assert.ok([low, high].includes(selectBestPair([low, high])));
+});

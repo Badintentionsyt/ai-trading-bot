@@ -149,10 +149,6 @@ function optionalNumber(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
@@ -802,16 +798,6 @@ async function fetchAllMarketPairs(tokens) {
 // =======================================================
 // 6. PAIR QUALITY
 // =======================================================
-
-function getQuotePreference(pair) {
-  const quoteAddress = pair.quoteToken?.address || "";
-
-  const index = SETTINGS.preferredQuoteTokens.indexOf(
-    quoteAddress
-  );
-
-  return index === -1 ? 0 : 1;
-}
 
 function getPairQuality(pair) {
   return scorePairForSelection(pair, SETTINGS.preferredQuoteTokens);
