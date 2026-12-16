@@ -210,7 +210,8 @@ class JupiterExecutor {
         typeof order.transaction !== "string" || !order.transaction.trim()) {
       throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
     }
-    if (keypair?.publicKey?.toBase58?.() !== taker) {
+    if (typeof keypair?.publicKey?.toBase58 !== "function" ||
+        keypair.publicKey.toBase58() !== taker) {
       throw new Error("Signing wallet does not match the order taker.");
     }
     // Buffer.from(base64) is permissive; reject malformed encodings before
