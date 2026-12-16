@@ -124,7 +124,7 @@ test("ranking never promotes ineligible candidates or changes scanner gates", ()
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.minLiquidity, 10_000);
   assert.equal(SETTINGS.minTransactions24h, 50);
-  assert.equal(SETTINGS.maxCandidatesToReturn, 50);
+  assert.equal(SETTINGS.maxCandidatesToReturn, 100);
 });
 
 test("quality-first pair choice prefers deeper balanced liquidity over raw volume", () => {
