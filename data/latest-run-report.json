@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T02:18:59.017Z",
+  "timestamp": "2026-12-16T02:24:28.053Z",
   "mode": "READ_ONLY_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -11,35 +11,47 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 42,
-    "rejected": 208,
+    "approved": 44,
+    "rejected": 206,
     "scanned": 250
   },
   "preflight": {
     "mode": "OTOCO_QUOTE_ONLY_PREFLIGHT",
     "checked": 6,
-    "skipped": 36,
+    "skipped": 38,
     "results": [
-      {
-        "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
-        "symbol": "USELESS",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "240425823",
-        "estimatedUsdcBack": 19.919461,
-        "roundTripLossPercent": 0.4,
-        "otocoPlanStatus": "PLAN_ONLY_READY",
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1519513484",
-        "estimatedUsdcBack": 19.965679,
-        "roundTripLossPercent": 0.17,
+        "estimatedTokenOut": "1513867518",
+        "estimatedUsdcBack": 19.962481,
+        "roundTripLossPercent": 0.19,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "symbol": "ISO",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "150630721448183",
+        "estimatedUsdcBack": 19.543076,
+        "roundTripLossPercent": 2.28,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+        "symbol": "USELESS",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "239879903",
+        "estimatedUsdcBack": 19.929295,
+        "roundTripLossPercent": 0.35,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -57,37 +69,25 @@
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-        "symbol": "ISO",
+        "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
+        "symbol": "Chadmas",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "151285927922447",
-        "estimatedUsdcBack": 19.544796,
-        "roundTripLossPercent": 2.28,
+        "estimatedTokenOut": "101050947642",
+        "estimatedUsdcBack": 19.479909,
+        "roundTripLossPercent": 2.6,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-        "symbol": "Punch",
+        "mint": "3QX2tBDRVPBTFpiLKXU41KAKJSk3hWArgVBsKjg7pump",
+        "symbol": "Zach",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "16422431060",
-        "estimatedUsdcBack": 19.86012,
-        "roundTripLossPercent": 0.7,
-        "otocoPlanStatus": "PLAN_ONLY_READY",
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
-        "symbol": "DMR",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "17499894406",
-        "estimatedUsdcBack": 19.787316,
-        "roundTripLossPercent": 1.06,
+        "estimatedTokenOut": "119691610537",
+        "estimatedUsdcBack": 19.195024,
+        "roundTripLossPercent": 4.02,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
