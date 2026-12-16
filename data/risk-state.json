@@ -1,68 +1,19 @@
 {
   "version": 1,
   "day": "2026-12-16",
-  "dailyRealizedPnlUsd": -3.7258679999999984,
-  "openPositions": {
-    "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump": {
-      "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-      "symbol": "Punch",
-      "costUsd": 19.980019,
-      "tokenAmount": "16854009911",
-      "entryPrice": 0.0011866612222024816,
-      "unrealizedPnlUsd": -0.03925100000000015,
-      "openedAt": "2026-12-16T03:41:36.215Z",
-      "entryOrderId": "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
-      "lastMarkedAt": "2026-12-16T07:00:28.447Z",
-      "timeExitReferenceValueUsd": 19.940768,
-      "timeExitReferenceAt": "2026-12-16T07:00:28.143Z"
-    },
-    "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc": {
-      "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-      "symbol": "ISO",
-      "costUsd": 19.980019,
-      "tokenAmount": "145780301017456",
-      "entryPrice": 0.00013719274730819196,
-      "unrealizedPnlUsd": -1.8573629999999994,
-      "openedAt": "2026-12-16T03:41:38.423Z",
-      "entryOrderId": "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
-      "lastMarkedAt": "2026-12-16T07:00:29.413Z",
-      "timeExitReferenceValueUsd": 18.122656,
-      "timeExitReferenceAt": "2026-12-16T07:00:28.448Z"
-    },
-    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
-      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-      "symbol": "Bonk",
-      "costUsd": 19.980019,
-      "tokenAmount": "1096450421523",
-      "entryPrice": 0.0000018240678837278797,
-      "unrealizedPnlUsd": -0.22236099999999936,
-      "openedAt": "2026-12-16T03:41:43.086Z",
-      "entryOrderId": "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
-      "lastMarkedAt": "2026-12-16T07:00:30.552Z",
-      "timeExitReferenceValueUsd": 19.757658,
-      "timeExitReferenceAt": "2026-12-16T07:00:29.413Z"
-    },
-    "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump": {
-      "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
-      "symbol": "Chadmas",
-      "costUsd": 19.980019,
-      "tokenAmount": "100326391589",
-      "entryPrice": 0.00019934934051981634,
-      "unrealizedPnlUsd": -0.28678000000000026,
-      "openedAt": "2026-12-16T03:41:45.022Z",
-      "entryOrderId": "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
-      "lastMarkedAt": "2026-12-16T07:00:31.614Z",
-      "timeExitReferenceValueUsd": 19.693239,
-      "timeExitReferenceAt": "2026-12-16T07:00:30.552Z"
-    }
-  },
+  "dailyRealizedPnlUsd": -6.559776999999993,
+  "openPositions": {},
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
     "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3",
     "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
     "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
-    "3yeAXTcM1NVFDQ76yTHUrT51gchxeTvBAJUZwRtfY637g4yw5Hz6YG4dq6duncUpEuuM2zCnmf2wV1AdgciC7ka9"
+    "3yeAXTcM1NVFDQ76yTHUrT51gchxeTvBAJUZwRtfY637g4yw5Hz6YG4dq6duncUpEuuM2zCnmf2wV1AdgciC7ka9",
+    "3JNpZZch9cLxyVYJisfLBNJTnNjUtyQgDTGsF418xQ9HRw5Y8164ntWJxZ8htWD7CbmAnJSHk6f4tXW3e2MqAngr",
+    "3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2",
+    "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
+    "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G"
   ],
   "pendingEntries": []
 }

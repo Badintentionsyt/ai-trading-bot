@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T07:00:35.231Z",
+  "timestamp": "2026-12-16T07:04:07.896Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -12,11 +12,11 @@
   },
   "scan": {
     "approved": 0,
-    "rejected": 250,
-    "scanned": 250
+    "rejected": 0,
+    "scanned": 0
   },
   "preflight": {
-    "mode": "SWAP_V2_QUOTE_PREFLIGHT",
+    "mode": "EXIT_ALL_ONLY",
     "checked": 0,
     "skipped": 0,
     "results": []
@@ -27,68 +27,64 @@
       {
         "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
         "symbol": "Punch",
-        "costUsd": 19.980019,
-        "estimatedValueUsd": 19.9408,
-        "estimatedPnlUsd": -0.0393,
-        "estimatedPnlPercent": -0.2,
-        "heldHours": 3.31,
+        "signal": "MANUAL_EXIT_ALL",
+        "heldHours": 3.37,
         "steadyDriftPercent": null,
-        "signal": "HOLD",
-        "execution": "NOT_EXECUTED"
+        "execution": "SWAP_V2_SELL_CONFIRMED",
+        "proceedsUsd": 19.9017,
+        "signature": "3JNpZZch9cLxyVYJisfLBNJTnNjUtyQgDTGsF418xQ9HRw5Y8164ntWJxZ8htWD7CbmAnJSHk6f4tXW3e2MqAngr",
+        "solscanUrl": "https://solscan.io/tx/3JNpZZch9cLxyVYJisfLBNJTnNjUtyQgDTGsF418xQ9HRw5Y8164ntWJxZ8htWD7CbmAnJSHk6f4tXW3e2MqAngr"
       },
       {
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "symbol": "ISO",
-        "costUsd": 19.980019,
-        "estimatedValueUsd": 18.1227,
-        "estimatedPnlUsd": -1.8574,
-        "estimatedPnlPercent": -9.3,
-        "heldHours": 3.31,
+        "signal": "MANUAL_EXIT_ALL",
+        "heldHours": 3.37,
         "steadyDriftPercent": null,
-        "signal": "HOLD",
-        "execution": "NOT_EXECUTED"
+        "execution": "SWAP_V2_SELL_CONFIRMED",
+        "proceedsUsd": 18.0757,
+        "signature": "3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2",
+        "solscanUrl": "https://solscan.io/tx/3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2"
       },
       {
         "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         "symbol": "Bonk",
-        "costUsd": 19.980019,
-        "estimatedValueUsd": 19.7577,
-        "estimatedPnlUsd": -0.2224,
-        "estimatedPnlPercent": -1.11,
-        "heldHours": 3.31,
+        "signal": "MANUAL_EXIT_ALL",
+        "heldHours": 3.37,
         "steadyDriftPercent": null,
-        "signal": "HOLD",
-        "execution": "NOT_EXECUTED"
+        "execution": "SWAP_V2_SELL_CONFIRMED",
+        "proceedsUsd": 19.7625,
+        "signature": "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
+        "solscanUrl": "https://solscan.io/tx/j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr"
       },
       {
         "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
         "symbol": "Chadmas",
-        "costUsd": 19.980019,
-        "estimatedValueUsd": 19.6932,
-        "estimatedPnlUsd": -0.2868,
-        "estimatedPnlPercent": -1.44,
-        "heldHours": 3.31,
+        "signal": "MANUAL_EXIT_ALL",
+        "heldHours": 3.37,
         "steadyDriftPercent": null,
-        "signal": "HOLD",
-        "execution": "NOT_EXECUTED"
+        "execution": "SWAP_V2_SELL_CONFIRMED",
+        "proceedsUsd": 19.3462,
+        "signature": "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G",
+        "solscanUrl": "https://solscan.io/tx/42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G"
       }
     ],
     "warning": "Swap V2 exits are bot-managed and checked on each scheduled run. GitHub's free schedule is not continuous and cannot guarantee a stop price. An ambiguous sell is locked against automatic retry until reconciled."
   },
   "liveOrders": {
-    "mode": "JUPITER_SWAP_V2_AUTOMATION",
+    "mode": "EXIT_ALL_ONLY_NO_BUYS",
     "submitted": 0,
     "results": [],
     "noTransactionsSubmitted": true,
-    "reason": "NO_APPROVED_SWAP_V2_CANDIDATES"
+    "reason": "FORCE_EXIT_ALL_MODE"
   },
   "risk": {
     "day": "2026-12-16",
-    "openPositions": 4,
+    "openPositions": 0,
     "pendingEntries": 0,
     "reservedExposureUsd": 0,
-    "exposureUsd": 79.92,
-    "dailyLossUsd": 6.13,
+    "exposureUsd": 0,
+    "dailyLossUsd": 6.56,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
@@ -98,8 +94,8 @@
     }
   },
   "safety": {
-    "transactionsSubmitted": false,
-    "swapTransactionsSubmitted": false,
+    "transactionsSubmitted": true,
+    "swapTransactionsSubmitted": true,
     "liveTradingEnabled": true
   }
 }
