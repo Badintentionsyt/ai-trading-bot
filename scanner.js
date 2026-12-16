@@ -47,11 +47,11 @@ const SETTINGS = {
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
-  maxTokensToCheck: 250,
+  maxTokensToCheck: 500,
   maxCandidatesToReturn: 50,
   batchSize: 30,
   maxTrendingMetasToFetch: 10,
-  searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump"],
+  searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump", "pumpfun", "solana", "raydium", "jupiter", "launch"],
 
   requestTimeoutMs: 15_000,
   retryAttempts: 3,
