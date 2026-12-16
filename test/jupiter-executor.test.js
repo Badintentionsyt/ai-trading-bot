@@ -564,3 +564,117 @@ test("rejects incomplete execution envelopes and signing-wallet mismatches befor
   }, { ...opts, keypair: {} }), /Signing wallet does not match/);
   assert.equal(called, false);
 });
+
+
+test("rejects null, array, and primitive successful order payloads", async () => {
+  for (const payload of [null, [], "unexpected", 7]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => payload })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+      /invalid order response/
+    );
+  }
+});
+
+test("classifies definitive Jupiter execution failures without confusing them with unknown outcomes", async () => {
+  const keypair = Keypair.generate();
+  const base = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "failure-classification"
+    }
+  };
+  const definitive = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ status: "Failed", code: 6001, signature: "provider-failure" })
+    })
+  });
+  await assert.rejects(definitive.executeOrder(base, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), error => error.code === "JUPITER_EXECUTION_FAILED" &&
+    error.definitive === true && error.signature === "provider-failure");
+
+  for (const payload of [
+    null,
+    {},
+    { status: "Failed", code: 0 },
+    { status: "Success", code: 1 },
+    { status: "Success" }
+  ]) {
+    const ambiguous = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => payload })
+    });
+    await assert.rejects(ambiguous.executeOrder(base, {
+      keypair, confirmation: LIVE_CONFIRMATION
+    }), error => error.code === "JUPITER_EXECUTION_OUTCOME_UNKNOWN" &&
+      error.requestId === "failure-classification");
+  }
+});
+
+test("handles non-success execution HTTP responses and malformed execution JSON as unconfirmed outcomes", async () => {
+  const keypair = Keypair.generate();
+  const envelope = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "http-execution-failure"
+    }
+  };
+  const httpFailure = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false, status: 503,
+      text: async () => "provider temporarily unavailable"
+    })
+  });
+  await assert.rejects(httpFailure.executeOrder(envelope, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /Jupiter \/execute failed \(503\): provider temporarily unavailable/);
+
+  const malformedJson = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => { throw new SyntaxError("invalid JSON"); }
+    })
+  });
+  await assert.rejects(malformedJson.executeOrder(envelope, {
+    keypair, confirmation: LIVE_CONFIRMATION
+  }), /invalid JSON/);
+});
+
+test("rejects valid base64 that is oversized or cannot deserialize as a Solana transaction", async () => {
+  const keypair = Keypair.generate();
+  const base = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", requestId: "malformed-transaction"
+    }
+  };
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("execute must not be called"); }
+  });
+  await assert.rejects(executor.executeOrder({
+    ...base,
+    response: { ...base.response, transaction: Buffer.alloc(1233).toString("base64") }
+  }, { keypair, confirmation: LIVE_CONFIRMATION }),
+  /JUPITER_TRANSACTION_SIZE_OR_ENCODING_INVALID/);
+  await assert.rejects(executor.executeOrder({
+    ...base,
+    response: { ...base.response, transaction: Buffer.from("not a transaction").toString("base64") }
+  }, { keypair, confirmation: LIVE_CONFIRMATION }));
+});
