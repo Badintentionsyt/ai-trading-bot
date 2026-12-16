@@ -605,47 +605,48 @@ async function fetchTokenBatch(addresses) {
 }
 
 async function fetchAllMarketPairs(tokens) {
+  if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
   const batches = [];
-
-  for (
-    let i = 0;
-    i < tokens.length;
-    i += SETTINGS.batchSize
-  ) {
-    batches.push(
-      tokens.slice(i, i + SETTINGS.batchSize)
-    );
+  for (let i = 0; i < tokens.length; i += SETTINGS.batchSize) {
+    batches.push(tokens.slice(i, i + SETTINGS.batchSize));
   }
 
   const allPairs = [];
-
+  const failedBatches = [];
+  let completedBatches = 0;
   for (let i = 0; i < batches.length; i++) {
     const batch = batches[i];
-
-    console.log(
-      `Fetching market batch ${i + 1}/${batches.length}...`
-    );
-
+    console.log(`Fetching market batch ${i + 1}/${batches.length}...`);
     try {
-      const pairs = await fetchTokenBatch(
-        batch.map(token => token.address)
-      );
-
+      const pairs = await fetchTokenBatch(batch.map(token => token.address));
+      if (!Array.isArray(pairs)) throw new Error("MARKET_DATA_RESPONSE_NOT_ARRAY");
       allPairs.push(...pairs);
-
+      completedBatches++;
     } catch (error) {
-      console.error(
-        `Batch ${i + 1} failed:`,
-        error.message
-      );
+      const message = String(error?.message || "MARKET_DATA_BATCH_FAILED").slice(0, 180);
+      console.error(`Batch ${i + 1} failed:`, message);
+      failedBatches.push({
+        batch: i + 1,
+        requestedTokens: batch.length,
+        reason: message
+      });
     }
-
-    // Small delay between batches.
-    if (i < batches.length - 1) {
-      await wait(300);
-    }
+    if (i < batches.length - 1) await wait(300);
   }
 
+  Object.defineProperty(allPairs, "marketDataCoverage", {
+    value: Object.freeze({
+      requestedTokens: tokens.length,
+      batchSize: SETTINGS.batchSize,
+      totalBatches: batches.length,
+      completedBatches,
+      failedBatchCount: failedBatches.length,
+      failedBatches,
+      receivedPairs: allPairs.length,
+      complete: failedBatches.length === 0
+    }),
+    enumerable: false
+  });
   return allPairs;
 }
 
@@ -1012,6 +1013,11 @@ function emptyScanResult(discoveryCoverage = null) {
     value: [],
     enumerable: false
   });
+  Object.defineProperty(empty, "marketDataCoverage", {
+    value: { requestedTokens: 0, batchSize: SETTINGS.batchSize, totalBatches: 0,
+      completedBatches: 0, failedBatchCount: 0, failedBatches: [], receivedPairs: 0, complete: true },
+    enumerable: false
+  });
   return empty;
 }
 
@@ -1038,6 +1044,7 @@ async function scanTokens() {
   const pairs = await fetchAllMarketPairs(discovered);
 
   console.log(`Received ${pairs.length} market pairs.`);
+  console.log("MARKET DATA COVERAGE:", JSON.stringify(pairs.marketDataCoverage));
 
   // Group all returned pairs by token address.
   const pairsByToken = new Map();
@@ -1157,6 +1164,10 @@ async function scanTokens() {
   // diagnostics so the persisted run report shows where coverage came from.
   Object.defineProperty(candidates, "discoveryCoverage", {
     value: discovered.discoveryCoverage || null,
+    enumerable: false
+  });
+  Object.defineProperty(candidates, "marketDataCoverage", {
+    value: pairs.marketDataCoverage || null,
     enumerable: false
   });
   return candidates;
