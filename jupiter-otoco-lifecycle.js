@@ -50,14 +50,50 @@ async function reconcileSubmittedOtocoEntries({
   const results = [];
 
   for (const reservation of pending) {
-    if (!["SUBMITTED", "SUBMISSION_UNKNOWN"].includes(reservation.status) || !reservation.orderId) {
+    if (!["SUBMITTED", "SUBMISSION_UNKNOWN"].includes(reservation.status)) {
+      results.push({ intentId: reservation.intentId, status: "WAITING_FOR_SUBMISSION_STATE" });
+      continue;
+    }
+
+    let orderId = reservation.orderId;
+    if (!orderId && reservation.status === "SUBMISSION_UNKNOWN") {
+      const createdAt = Date.parse(reservation.createdAt);
+      const expectedAmount = String(Math.round(reservation.costUsd * 1_000_000));
+      const possibleOrders = history.orders.filter(order =>
+        order &&
+        order.userPubkey === walletAddress &&
+        order.orderType === "otoco" &&
+        order.inputMint === USDC_MINT &&
+        order.outputMint === reservation.mint &&
+        String(order.initialInputAmount || "") === expectedAmount &&
+        Number.isFinite(order.createdAt) &&
+        Number.isFinite(createdAt) &&
+        order.createdAt >= createdAt - 60_000 &&
+        order.createdAt <= createdAt + 15 * 60_000
+      );
+      if (possibleOrders.length === 1 &&
+          typeof riskManager.attachPendingEntryOrderId === "function") {
+        orderId = possibleOrders[0].id;
+        await riskManager.attachPendingEntryOrderId(reservation.intentId, orderId);
+      } else {
+        results.push({
+          intentId: reservation.intentId,
+          status: possibleOrders.length > 1
+            ? "AMBIGUOUS_ORDER_MATCH_HOLD"
+            : "ORDER_NOT_YET_VISIBLE",
+          candidateCount: possibleOrders.length
+        });
+        continue;
+      }
+    }
+    if (!orderId) {
       results.push({ intentId: reservation.intentId, status: "WAITING_FOR_ORDER_ID" });
       continue;
     }
 
-    const order = byId.get(reservation.orderId);
+    const order = byId.get(orderId);
     if (!order) {
-      results.push({ intentId: reservation.intentId, orderId: reservation.orderId, status: "ORDER_NOT_YET_VISIBLE" });
+      results.push({ intentId: reservation.intentId, orderId, status: "ORDER_NOT_YET_VISIBLE" });
       continue;
     }
     if (order.userPubkey !== walletAddress ||
