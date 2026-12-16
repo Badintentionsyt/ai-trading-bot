@@ -1036,3 +1036,15 @@ test("Jupiter discovery retains bounded organic score, verification and holder m
     organicScore: null, isVerified: false, holderCount: null
   });
 });
+
+
+test("Solana discovery address validation accepts 32-byte base58 keys and rejects malformed addresses", () => {
+  const { isValidSolanaAddress } = require("../scanner");
+  assert.equal(isValidSolanaAddress("11111111111111111111111111111111"), true);
+  assert.equal(isValidSolanaAddress("So11111111111111111111111111111111111111112"), true);
+  assert.equal(isValidSolanaAddress("not-a-solana-address"), false);
+  assert.equal(isValidSolanaAddress("1111111111111111111111111111111"), false);
+  assert.equal(isValidSolanaAddress("111111111111111111111111111111111"), false);
+  assert.equal(isValidSolanaAddress(""), false);
+  assert.equal(isValidSolanaAddress(null), false);
+});
