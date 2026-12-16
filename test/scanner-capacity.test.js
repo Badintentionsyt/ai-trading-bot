@@ -875,3 +875,134 @@ test("empty market-data input returns complete zero-batch coverage without netwo
     global.fetch = originalFetch;
   }
 });
+
+
+test("full scanner builds and ranks a fully qualified Solana market pair", async () => {
+  const { scanTokens, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldWatchlist = process.env.WATCHLIST_TOKENS;
+  const previous = {
+    flags: [
+      SETTINGS.useLatestProfiles, SETTINGS.useLatestBoosts, SETTINGS.useTopBoosts,
+      SETTINGS.useCommunityTakeovers, SETTINGS.useRecentProfileUpdates,
+      SETTINGS.useLatestAds, SETTINGS.useJupiterTokenDiscovery
+    ],
+    queries: SETTINGS.searchDiscoveryQueries
+  };
+  const mint = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+  const pair = {
+    chainId: "solana",
+    dexId: "raydium",
+    pairAddress: "qualified-pair-address",
+    baseToken: { address: mint, name: "Qualified Token", symbol: "QUAL" },
+    quoteToken: { address: SETTINGS.preferredQuoteTokens[0], symbol: "SOL" },
+    priceUsd: "0.01",
+    liquidity: { usd: 250000 },
+    volume: { m5: 10000, h1: 100000, h6: 1000000, h24: 12000000 },
+    txns: {
+      m5: { buys: 20, sells: 10 },
+      h1: { buys: 60, sells: 40 },
+      h6: { buys: 200, sells: 100 },
+      h24: { buys: 1000, sells: 500 }
+    },
+    priceChange: { m5: 2, h1: 5, h6: 8, h24: 12 },
+    pairCreatedAt: Date.now() - 24 * 60 * 60 * 1000,
+    fdv: 50000000,
+    marketCap: 30000000
+  };
+  try {
+    SETTINGS.useLatestProfiles = true;
+    SETTINGS.useLatestBoosts = false;
+    SETTINGS.useTopBoosts = false;
+    SETTINGS.useCommunityTakeovers = false;
+    SETTINGS.useRecentProfileUpdates = false;
+    SETTINGS.useLatestAds = false;
+    SETTINGS.useJupiterTokenDiscovery = false;
+    SETTINGS.searchDiscoveryQueries = [];
+    process.env.WATCHLIST_TOKENS = "";
+    global.fetch = async url => ({
+      ok: true,
+      json: async () => url.includes("/token-profiles/latest/v1")
+        ? [{ chainId: "solana", tokenAddress: mint }]
+        : url.includes("/tokens/v1/solana/")
+          ? [pair]
+          : []
+    });
+    const result = await scanTokens();
+    assert.equal(result.length, 1);
+    assert.equal(result[0].address, mint);
+    assert.equal(result[0].eligible, true);
+    assert.equal(result[0].volumeTier, "PREMIUM");
+    assert.ok(Number.isFinite(result[0].score));
+    assert.ok(result[0].score >= 0 && result[0].score <= 100);
+    assert.equal(result.marketDataCoverage.complete, true);
+    assert.equal(result.discoveryDiagnostics.length, 21);
+  } finally {
+    global.fetch = oldFetch;
+    [
+      SETTINGS.useLatestProfiles, SETTINGS.useLatestBoosts, SETTINGS.useTopBoosts,
+      SETTINGS.useCommunityTakeovers, SETTINGS.useRecentProfileUpdates,
+      SETTINGS.useLatestAds, SETTINGS.useJupiterTokenDiscovery
+    ] = previous.flags;
+    SETTINGS.searchDiscoveryQueries = previous.queries;
+    if (oldWatchlist === undefined) delete process.env.WATCHLIST_TOKENS;
+    else process.env.WATCHLIST_TOKENS = oldWatchlist;
+  }
+});
+
+test("full scanner rejects a high-volume pair when any required price window is missing", async () => {
+  const { scanTokens, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldWatchlist = process.env.WATCHLIST_TOKENS;
+  const previous = {
+    flags: [
+      SETTINGS.useLatestProfiles, SETTINGS.useLatestBoosts, SETTINGS.useTopBoosts,
+      SETTINGS.useCommunityTakeovers, SETTINGS.useRecentProfileUpdates,
+      SETTINGS.useLatestAds, SETTINGS.useJupiterTokenDiscovery
+    ],
+    queries: SETTINGS.searchDiscoveryQueries
+  };
+  const mint = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+  const pair = {
+    chainId: "solana", pairAddress: "missing-window-pair",
+    baseToken: { address: mint, symbol: "MISS" },
+    quoteToken: { address: SETTINGS.preferredQuoteTokens[0], symbol: "SOL" },
+    priceUsd: "0.01", liquidity: { usd: 250000 },
+    volume: { h24: 12000000 },
+    txns: { h24: { buys: 1000, sells: 500 }, h1: { buys: 60, sells: 40 }, h6: { buys: 200, sells: 100 } },
+    priceChange: { m5: 2, h1: 5, h24: 12 }
+  };
+  try {
+    SETTINGS.useLatestProfiles = true;
+    SETTINGS.useLatestBoosts = false;
+    SETTINGS.useTopBoosts = false;
+    SETTINGS.useCommunityTakeovers = false;
+    SETTINGS.useRecentProfileUpdates = false;
+    SETTINGS.useLatestAds = false;
+    SETTINGS.useJupiterTokenDiscovery = false;
+    SETTINGS.searchDiscoveryQueries = [];
+    process.env.WATCHLIST_TOKENS = "";
+    global.fetch = async url => ({
+      ok: true,
+      json: async () => url.includes("/token-profiles/latest/v1")
+        ? [{ chainId: "solana", tokenAddress: mint }]
+        : url.includes("/tokens/v1/solana/")
+          ? [pair]
+          : []
+    });
+    const result = await scanTokens();
+    assert.equal(result.length, 1);
+    assert.equal(result[0].eligible, false);
+    assert.ok(result[0].rejectionReasons.includes("MISSING_PRICE_CHANGE_DATA_6H"));
+  } finally {
+    global.fetch = oldFetch;
+    [
+      SETTINGS.useLatestProfiles, SETTINGS.useLatestBoosts, SETTINGS.useTopBoosts,
+      SETTINGS.useCommunityTakeovers, SETTINGS.useRecentProfileUpdates,
+      SETTINGS.useLatestAds, SETTINGS.useJupiterTokenDiscovery
+    ] = previous.flags;
+    SETTINGS.searchDiscoveryQueries = previous.queries;
+    if (oldWatchlist === undefined) delete process.env.WATCHLIST_TOKENS;
+    else process.env.WATCHLIST_TOKENS = oldWatchlist;
+  }
+});
