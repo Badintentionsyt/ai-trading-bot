@@ -29,6 +29,21 @@ function validateAmount(amount) {
   return value;
 }
 
+function validateSignature(signature) {
+  if (typeof signature !== "string" || !signature.trim()) {
+    throw new Error("JUPITER_EXECUTION_SIGNATURE_INVALID");
+  }
+  try {
+    const bytes = bs58.decode(signature);
+    if (bytes.length !== 64 || bs58.encode(bytes) !== signature) {
+      throw new Error("invalid");
+    }
+  } catch {
+    throw new Error("JUPITER_EXECUTION_SIGNATURE_INVALID");
+  }
+  return signature;
+}
+
 function validateMint(mint, name) {
   const value = requireString(mint, name);
   // Solana public keys are base58 strings. PublicKey performs full validation.
@@ -222,21 +237,24 @@ class JupiterExecutor {
       error.signature = result.signature || null;
       throw error;
     }
-    if (!result || result.status !== "Success" || result.code !== 0 || !result.signature) {
+    if (!result || result.status !== "Success" || result.code !== 0) {
       const error = new Error("Jupiter execution outcome was not confirmed.");
       error.code = "JUPITER_EXECUTION_OUTCOME_UNKNOWN";
       error.requestId = order.requestId;
       throw error;
     }
+    const signature = validateSignature(result.signature);
+    const totalInputAmount = validateAmount(result.totalInputAmount);
+    const totalOutputAmount = validateAmount(result.totalOutputAmount);
 
     return {
       status: "Success",
-      signature: result.signature,
-      totalInputAmount: result.totalInputAmount || null,
+      signature,
+      totalInputAmount,
       inputAmountResult: result.inputAmountResult || null,
       outputAmountResult: result.outputAmountResult || null,
-      totalOutputAmount: result.totalOutputAmount || null,
-      solscanUrl: "https://solscan.io/tx/" + result.signature
+      totalOutputAmount,
+      solscanUrl: "https://solscan.io/tx/" + signature
     };
   }
 }
@@ -246,5 +264,6 @@ module.exports = {
   createKeypairFromEnvironment,
   validateAmount,
   validateMint,
+  validateSignature,
   LIVE_CONFIRMATION
 };
