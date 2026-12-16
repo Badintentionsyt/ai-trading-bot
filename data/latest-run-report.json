@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:41:45.023Z",
+  "timestamp": "2026-12-16T03:42:12.575Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -11,143 +11,78 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 43,
-    "rejected": 207,
+    "approved": 0,
+    "rejected": 250,
     "scanned": 250
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
-    "checked": 7,
-    "skipped": 36,
+    "checked": 0,
+    "skipped": 0,
+    "results": []
+  },
+  "positions": {
+    "checked": 5,
     "results": [
       {
         "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
         "symbol": "Punch",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "16872954593",
-        "estimatedUsdcBack": 19.81076,
-        "roundTripLossPercent": 0.95,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "61ZExsqwkQdbSBDjkPYya4UFHGvCtDCTAzz34iYuf4A4",
-        "symbol": "ZOGE",
-        "mode": "REJECTED",
-        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferfeeconfig",
-        "estimatedTokenOut": null,
-        "estimatedUsdcBack": null,
-        "roundTripLossPercent": null,
+        "costUsd": 19.980019,
+        "estimatedValueUsd": 19.7836,
+        "estimatedPnlUsd": -0.1965,
+        "estimatedPnlPercent": -0.98,
+        "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
       {
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "symbol": "ISO",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "145726663000195",
-        "estimatedUsdcBack": 19.544915,
-        "roundTripLossPercent": 2.28,
+        "costUsd": 19.980019,
+        "estimatedValueUsd": 19.5339,
+        "estimatedPnlUsd": -0.4461,
+        "estimatedPnlPercent": -2.23,
+        "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "1508062858",
-        "estimatedUsdcBack": 19.896638,
-        "roundTripLossPercent": 0.52,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
-        "symbol": "PUMP",
-        "mode": "REJECTED",
-        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook",
-        "estimatedTokenOut": null,
-        "estimatedUsdcBack": null,
-        "roundTripLossPercent": null,
+        "costUsd": 19.980019,
+        "estimatedValueUsd": 19.8327,
+        "estimatedPnlUsd": -0.1473,
+        "estimatedPnlPercent": -0.74,
+        "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
       {
         "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
         "symbol": "Bonk",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "1097271317016",
-        "estimatedUsdcBack": 19.946234,
-        "roundTripLossPercent": 0.27,
+        "costUsd": 19.980019,
+        "estimatedValueUsd": 19.9226,
+        "estimatedPnlUsd": -0.0574,
+        "estimatedPnlPercent": -0.29,
+        "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
       {
         "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
         "symbol": "Chadmas",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "100432970314",
-        "estimatedUsdcBack": 19.470843,
-        "roundTripLossPercent": 2.65,
+        "costUsd": 19.980019,
+        "estimatedValueUsd": 19.5037,
+        "estimatedPnlUsd": -0.4763,
+        "estimatedPnlPercent": -2.38,
+        "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       }
-    ]
-  },
-  "positions": {
-    "checked": 0,
-    "results": [],
-    "warning": "NO_OPEN_POSITIONS"
+    ],
+    "warning": "Swap V2 exits are bot-managed and checked on each scheduled run. GitHub's free schedule is not continuous and cannot guarantee a stop price. An ambiguous sell is locked against automatic retry until reconciled."
   },
   "liveOrders": {
     "mode": "JUPITER_SWAP_V2_AUTOMATION",
-    "submitted": 5,
-    "results": [
-      {
-        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-        "symbol": "Punch",
-        "status": "SWAP_V2_BUY_CONFIRMED",
-        "signature": "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
-        "tokenAmount": "16854009911",
-        "costUsd": 19.980019,
-        "solscanUrl": "https://solscan.io/tx/v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT"
-      },
-      {
-        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-        "symbol": "ISO",
-        "status": "SWAP_V2_BUY_CONFIRMED",
-        "signature": "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
-        "tokenAmount": "145780301017456",
-        "costUsd": 19.980019,
-        "solscanUrl": "https://solscan.io/tx/2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc"
-      },
-      {
-        "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
-        "symbol": "Pnut ",
-        "status": "SWAP_V2_BUY_CONFIRMED",
-        "signature": "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3",
-        "tokenAmount": "1502607078",
-        "costUsd": 19.980019,
-        "solscanUrl": "https://solscan.io/tx/48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3"
-      },
-      {
-        "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-        "symbol": "Bonk",
-        "status": "SWAP_V2_BUY_CONFIRMED",
-        "signature": "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
-        "tokenAmount": "1096450421523",
-        "costUsd": 19.980019,
-        "solscanUrl": "https://solscan.io/tx/5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb"
-      },
-      {
-        "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
-        "symbol": "Chadmas",
-        "status": "SWAP_V2_BUY_CONFIRMED",
-        "signature": "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
-        "tokenAmount": "100326391589",
-        "costUsd": 19.980019,
-        "solscanUrl": "https://solscan.io/tx/bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z"
-      }
-    ],
-    "warning": "Buys use Jupiter Swap V2 /order + /execute. Exits are monitored separately by the bot; a scheduled runner is not a guaranteed stop-loss."
+    "submitted": 0,
+    "results": [],
+    "noTransactionsSubmitted": true,
+    "reason": "NO_APPROVED_SWAP_V2_CANDIDATES"
   },
   "risk": {
     "day": "2026-12-16",
@@ -155,7 +90,7 @@
     "pendingEntries": 0,
     "reservedExposureUsd": 0,
     "exposureUsd": 99.9,
-    "dailyLossUsd": 0,
+    "dailyLossUsd": 1.32,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
@@ -165,8 +100,8 @@
     }
   },
   "safety": {
-    "transactionsSubmitted": true,
-    "swapTransactionsSubmitted": true,
+    "transactionsSubmitted": false,
+    "swapTransactionsSubmitted": false,
     "liveTradingEnabled": true
   }
 }

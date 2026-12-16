@@ -9,9 +9,10 @@
       "costUsd": 19.980019,
       "tokenAmount": "16854009911",
       "entryPrice": 0.0011866612222024816,
-      "unrealizedPnlUsd": 0,
+      "unrealizedPnlUsd": -0.1964599999999983,
       "openedAt": "2026-12-16T03:41:36.215Z",
-      "entryOrderId": "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT"
+      "entryOrderId": "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
+      "lastMarkedAt": "2026-12-16T03:42:05.214Z"
     },
     "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc": {
       "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
@@ -19,9 +20,10 @@
       "costUsd": 19.980019,
       "tokenAmount": "145780301017456",
       "entryPrice": 0.00013719274730819196,
-      "unrealizedPnlUsd": 0,
+      "unrealizedPnlUsd": -0.44611799999999846,
       "openedAt": "2026-12-16T03:41:38.423Z",
-      "entryOrderId": "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc"
+      "entryOrderId": "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
+      "lastMarkedAt": "2026-12-16T03:42:05.997Z"
     },
     "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump": {
       "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
@@ -29,9 +31,10 @@
       "costUsd": 19.980019,
       "tokenAmount": "1502607078",
       "entryPrice": 0.01331019951444685,
-      "unrealizedPnlUsd": 0,
+      "unrealizedPnlUsd": -0.1473089999999999,
       "openedAt": "2026-12-16T03:41:40.619Z",
-      "entryOrderId": "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3"
+      "entryOrderId": "48AGaJ6s3zGsKL6VzYMUfKHwkJ2t38C6ixjHpk6mPLxnijTMXVKYGt7VQkRukaL2gyQCYuadmmEq4yFDVSicWXw3",
+      "lastMarkedAt": "2026-12-16T03:42:07.102Z"
     },
     "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {
       "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
@@ -39,9 +42,10 @@
       "costUsd": 19.980019,
       "tokenAmount": "1096450421523",
       "entryPrice": 0.0000018240678837278797,
-      "unrealizedPnlUsd": 0,
+      "unrealizedPnlUsd": -0.05742399999999748,
       "openedAt": "2026-12-16T03:41:43.086Z",
-      "entryOrderId": "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb"
+      "entryOrderId": "5953jwZj3BSFvPPJdAiKpGwJMcaRGHwGhauScC2tZ1P5CdvBuFjuzhFQSY3XUJYPKtePX9FmLq6bGtEXgJgWwgYb",
+      "lastMarkedAt": "2026-12-16T03:42:08.233Z"
     },
     "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump": {
       "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
@@ -49,9 +53,10 @@
       "costUsd": 19.980019,
       "tokenAmount": "100326391589",
       "entryPrice": 0.00019934934051981634,
-      "unrealizedPnlUsd": 0,
+      "unrealizedPnlUsd": -0.4763309999999983,
       "openedAt": "2026-12-16T03:41:45.022Z",
-      "entryOrderId": "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z"
+      "entryOrderId": "bWoLKbW27C34kgPEjE8EFBNgzC3gijjA1v6QbnLCP69XHoh4VnL6EbokgP2NMf6v5buav6LdcdT2SeqjcsCjK1z",
+      "lastMarkedAt": "2026-12-16T03:42:09.295Z"
     }
   },
   "processedOrderIds": [
