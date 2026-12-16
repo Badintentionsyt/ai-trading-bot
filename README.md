@@ -76,3 +76,18 @@ The bounded online model uses 15 normalized market features, including six-hour 
 ### Model validation and diagnostics
 
 Every newly confirmed position stores the model's prediction and confidence as they existed at entry. When the position closes, those frozen entry-time predictions are compared with the realized outcome. Adaptive ranking confidence is discounted when those out-of-sample directional predictions are weak; today's model is never used to retroactively score an old trade. The run report includes the top-ranked candidate explanations, score ranges, model confidence, and prediction-validation statistics. Missing legacy prediction records do not count as validated predictions.
+
+## Patch 16 quality controls
+
+- Scanner price-change windows are treated as unknown when the provider omits or malforms them; missing 5m, 1h, 6h, or 24h movement data blocks eligibility instead of being silently converted to zero.
+- Discovery retries transient rate-limit and server failures, honors a bounded Retry-After value, and stops retrying permanent client errors.
+- Holder concentration checks require reported holder identities, reject duplicate account rows, and calculate the largest ten reported accounts independent of provider sort order.
+- Live buys force a fresh Jupiter/RugCheck mint audit after quote preflight and immediately before requesting the executable order. Cached audit results are not accepted as the final live-entry recheck.
+- The executor revalidates the exact order request/response binding, validates transaction base64 and size, and confirms the serialized transaction fee payer matches the configured taker wallet before signing or submitting.
+- Live buy candidates must still be scanner-eligible at execution time, and duplicate preflight entries for the same mint are collapsed to one attempt.
+- Confirmed positions retain the model's frozen entry-time prediction and confidence in the close ledger, allowing directional validation against the actual closed-trade outcome.
+- Learning labels and cumulative model statistics are bounded against extreme finite P&L values; actual accounting remains unchanged in the risk ledger.
+- Pending risk reservations accept valid partial actual costs on restart, and confirmed submission states cannot be downgraded to ambiguous states.
+- Automated tests include real local VersionedTransaction signing fixtures, mismatched fee-payer rejection, fresh audit behavior, missing market-window handling, retry semantics, and end-to-end entry-prediction validation.
+
+These controls improve engineering safeguards; they do not establish token safety, guaranteed execution, or profitability. Patch 16 remains a draft until all subsystem reviews and adversarial/integration checks are complete.
