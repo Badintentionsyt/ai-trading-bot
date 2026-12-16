@@ -314,15 +314,7 @@ function extractSolanaMetaTokens(metaResponse, slug) {
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
     if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
-    tokens.push({
-      address,
-      source,
-      organicScore: Number.isFinite(item?.organicScore) &&
-        item.organicScore >= 0 && item.organicScore <= 100 ? item.organicScore : null,
-      isVerified: typeof item?.isVerified === "boolean" ? item.isVerified : null,
-      holderCount: Number.isFinite(item?.holderCount) && item.holderCount >= 0
-        ? item.holderCount : null
-    });
+    tokens.push({ address, source });
   }
   return tokens;
 }
@@ -365,7 +357,15 @@ function extractJupiterDiscoveryTokens(payload, source) {
     const address = typeof item?.id === "string" ? item.id.trim() : "";
     if (!address || seen.has(address)) continue;
     seen.add(address);
-    tokens.push({ address, source });
+    tokens.push({
+      address,
+      source,
+      organicScore: Number.isFinite(item?.organicScore) &&
+        item.organicScore >= 0 && item.organicScore <= 100 ? item.organicScore : null,
+      isVerified: typeof item?.isVerified === "boolean" ? item.isVerified : null,
+      holderCount: Number.isFinite(item?.holderCount) && item.holderCount >= 0
+        ? item.holderCount : null
+    });
   }
   return tokens;
 }
