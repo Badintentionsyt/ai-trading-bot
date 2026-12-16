@@ -1176,3 +1176,15 @@ test("discoverTokens merges duplicate Jupiter metadata without erasing valid ear
     else process.env.JUPITER_API_KEY = previousKey;
   }
 });
+
+test("token age parser rejects non-string objects and invalid clocks without coercing them", () => {
+  const now = Date.UTC(2026, 0, 1);
+  for (const value of [true, false, {}, [], Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+    assert.equal(getTokenAgeDetails(value, now).status, "INVALID");
+  }
+  for (const invalidNow of [0, -1, Number.POSITIVE_INFINITY]) {
+    assert.equal(getTokenAgeDetails(now - 60_000, invalidNow).status, "INVALID");
+  }
+  assert.equal(getTokenAgeDetails("946684799999", now).status, "INVALID");
+  assert.equal(getTokenAgeDetails("946684800000", now).status, "ESTABLISHED");
+});

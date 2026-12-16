@@ -1316,3 +1316,42 @@ test("scanner treats null candidates and incomplete risk responses as rejected w
   assert.equal(result.rejected[0].reason, "PERSISTENT_RISK_REJECTED");
   assert.equal(result.state, null);
 });
+
+test("scanner preserves fail-closed behavior when optional risk telemetry APIs are absent", async () => {
+  const manager = {
+    async canOpen() {
+      return { ok: false };
+    }
+  };
+  const result = await runScanner({
+    riskManager: manager,
+    scanner: async () => [
+      {
+        address: "ineligible-no-address-metrics",
+        eligible: false,
+        activity: {},
+        rejectionReasons: [],
+        score: 0,
+        volume24h: null,
+        liquidity: 0,
+        transactions24h: "invalid"
+      },
+      {
+        address: "eligible-risk-unavailable",
+        eligible: true,
+        activity: {},
+        score: 0,
+        volumeTier: ""
+      }
+    ]
+  });
+
+  assert.equal(result.state, null);
+  assert.equal(result.approved.length, 0);
+  assert.equal(result.rejected.length, 2);
+  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
+  assert.equal(result.rejected[0].volume24h, 0);
+  assert.equal(result.rejected[0].liquidity, 0);
+  assert.equal(result.rejected[0].transactions24h, 0);
+  assert.equal(result.rejected[1].reason, "PERSISTENT_RISK_REJECTED");
+});
