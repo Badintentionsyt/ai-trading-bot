@@ -131,7 +131,13 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("\nREJECTIONS:");
   console.log(JSON.stringify(rejected, null, 2));
 
-  return { approved, rejected, state, intelligence: brain.snapshot() };
+  return {
+    approved,
+    rejected,
+    state,
+    intelligence: brain.snapshot(),
+    discoveryCoverage: tokens?.discoveryCoverage || null
+  };
 }
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
@@ -153,6 +159,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       rejected: scan.rejected.length,
       scanned: scan.approved.length + scan.rejected.length,
       intelligence: scan.intelligence || null,
+      discoveryCoverage: scan.discoveryCoverage || null,
       rejectionReasonCounts: Object.entries(
         scan.rejected.reduce((counts, item) => {
           const reasons = String(item.reason || "UNKNOWN_REJECTION")

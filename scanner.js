@@ -50,8 +50,21 @@ const SETTINGS = {
   maxTokensToCheck: 500,
   maxCandidatesToReturn: 50,
   batchSize: 30,
-  maxTrendingMetasToFetch: 10,
-  searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump", "pumpfun", "solana", "raydium", "jupiter", "launch", "solana meme", "new pair solana", "ai agent", "pump.fun", "launchpad"],
+  maxTrendingMetasToFetch: 30,
+  searchDiscoveryQueries: [
+    "pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump",
+    "pumpfun", "solana", "raydium", "jupiter", "launch", "solana meme", "new pair solana",
+    "ai agent", "pump.fun", "launchpad", "solana meme coin", "solana token",
+    "new solana token", "raydium meme", "pump fun", "pumpfun token", "bonk ecosystem",
+    "solana ai", "ai meme", "cat meme", "dog meme", "frog meme", "gaming solana",
+    "depin solana", "defi solana", "community takeover", "cto solana", "launch token",
+    "new launch", "trending solana", "solana trending", "wif dog", "pepe solana",
+    "trump solana", "meme launchpad", "solana coin", "solana pump", "raydium token",
+    "orca solana", "meteora solana", "bonk solana", "slerf", "bome", "mew", "popcat",
+    "myro", "goat", "ai16z", "jito", "jupiter solana", "launchpad solana",
+    "community takeover solana", "new pair", "solana pairs", "trending meme coin",
+    "solana agent", "agent token", "meme coin", "memecoin", "solana dex"
+  ],
 
   requestTimeoutMs: 15_000,
   retryAttempts: 3,
@@ -313,6 +326,51 @@ function getManualWatchlist() {
     }));
 }
 
+function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
+  if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1) {
+    throw new Error("DISCOVERY_QUEUE_OR_LIMIT_INVALID");
+  }
+
+  const seen = new Set();
+  let rawEntries = 0;
+  const sources = queues.map((queue, index) => {
+    const items = Array.isArray(queue) ? queue : [];
+    rawEntries += items.length;
+    const source = items.find(item => item && typeof item === "object" && item.source)?.source
+      || "DISCOVERY_QUEUE_" + (index + 1);
+    const local = new Set();
+    for (const item of items) {
+      const address = typeof item === "string" ? item : item?.address;
+      if (address) local.add(address);
+    }
+    let newUniqueAddresses = 0;
+    for (const address of local) {
+      if (seen.has(address)) continue;
+      seen.add(address);
+      newUniqueAddresses++;
+    }
+    return {
+      source,
+      rawEntries: items.length,
+      uniqueWithinSource: local.size,
+      newUniqueAddresses,
+      overlapsWithEarlierSources: local.size - newUniqueAddresses
+    };
+  });
+
+  const uniqueBeforeCap = seen.size;
+  const selectedUnique = Math.min(uniqueBeforeCap, limit);
+  return {
+    target: limit,
+    rawEntries,
+    uniqueBeforeCap,
+    selectedUnique,
+    shortfall: Math.max(0, limit - selectedUnique),
+    capReached: uniqueBeforeCap >= limit,
+    sources
+  };
+}
+
 function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1) {
     throw new Error("DISCOVERY_QUEUE_OR_LIMIT_INVALID");
@@ -383,7 +441,8 @@ async function discoverTokens() {
   console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
-  const all = [...feeds.flat(), ...searchFeeds.flat(), ...watchlist];
+  const queues = [...feeds, ...searchFeeds, watchlist];
+  const all = queues.flat();
 
   const sourceMap = new Map();
   for (const item of all) {
@@ -392,10 +451,15 @@ async function discoverTokens() {
     sourceMap.set(item.address, unique(existing));
   }
 
-  // Round-robin across discovery feeds so a large first feed cannot crowd
-  // out boosts, community takeovers, or the user's own watchlist.
+  const coverage = buildDiscoveryCoverage(queues, SETTINGS.maxTokensToCheck);
+  console.log("DISCOVERY COVERAGE:", JSON.stringify(coverage));
+
+  // DexScreener's search endpoint does not expose a page/cursor parameter.
+  // Deeper coverage is therefore collected through additional targeted
+  // search queries plus more individual trending-meta detail requests.
+  // Round-robin prevents any one source from consuming the entire 500-token cap.
   const addresses = selectBalancedAddresses(
-    [...feeds, ...searchFeeds, watchlist],
+    queues,
     SETTINGS.maxTokensToCheck
   );
 
@@ -403,10 +467,15 @@ async function discoverTokens() {
     `Discovered ${addresses.length} unique token addresses.`
   );
 
-  return addresses.map(address => ({
+  const discovered = addresses.map(address => ({
     address,
     discoverySources: sourceMap.get(address) || []
   }));
+  Object.defineProperty(discovered, "discoveryCoverage", {
+    value: coverage,
+    enumerable: false
+  });
+  return discovered;
 }
 
 // =======================================================
@@ -975,7 +1044,12 @@ async function scanTokens() {
   console.log("========================================\n");
 
   // Return all candidates, including rejected ones,
-  // so the intelligence engine can study both groups.
+  // so the intelligence engine can study both groups. Preserve discovery
+  // diagnostics so the persisted run report shows where coverage came from.
+  Object.defineProperty(candidates, "discoveryCoverage", {
+    value: discovered.discoveryCoverage || null,
+    enumerable: false
+  });
   return candidates;
 }
 
@@ -987,6 +1061,7 @@ module.exports = {
   scanTokens,
   discoverTokens,
   selectBalancedAddresses,
+  buildDiscoveryCoverage,
   extractSolanaMetaTokens,
   extractSolanaSearchTokens,
   fetchAllMarketPairs,
