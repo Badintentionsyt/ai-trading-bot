@@ -7,7 +7,7 @@ const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
 
 function amountString(value, name) {
   const result = String(value || "");
-  if (!/^\\d+$/.test(result) || BigInt(result) <= 0n) {
+  if (!/^\d+$/.test(result) || BigInt(result) <= 0n) {
     throw new Error(name + "_INVALID");
   }
   return result;
