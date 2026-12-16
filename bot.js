@@ -1,6 +1,6 @@
 "use strict";
 
-const { scanTokens } = require("./scanner");
+const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
 const { JupiterExecutor } = require("./jupiter-executor");
 const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
@@ -31,6 +31,13 @@ function validateConfig() {
   }
   if (CONFIG.stopLossPercent <= 0 || CONFIG.takeProfitPercent <= 0) {
     throw new Error("Invalid exit thresholds.");
+  }
+  if (
+    CONFIG.minLiquidity !== SCANNER_SETTINGS.minLiquidity ||
+    CONFIG.minVolume24h !== SCANNER_SETTINGS.minVolume24h ||
+    CONFIG.minTransactions24h !== SCANNER_SETTINGS.minTransactions24h
+  ) {
+    throw new Error("Bot and scanner eligibility thresholds do not match.");
   }
   if (
     CONFIG.tradeSizeUSD !== RISK_CONFIG.tradeSizeUsd ||
