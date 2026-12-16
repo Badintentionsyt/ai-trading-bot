@@ -6,6 +6,7 @@ const MAX_ENTRY_1H_CHANGE_PERCENT = 40;
 const MAX_ENTRY_5M_DRAWDOWN_PERCENT = -8;
 const MAX_ENTRY_1H_DRAWDOWN_PERCENT = -20;
 const MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT = 2;
+const MAX_EXECUTION_PRICE_IMPACT_PERCENT = 1.5;
 
 function finite(value) {
   return Number.isFinite(Number(value)) ? Number(value) : null;
@@ -64,6 +65,21 @@ function evaluateExecutionQuote({ preflight, order }) {
   const actualOut = String(order?.response?.outAmount || "");
   const actualIn = String(order?.request?.amount || "");
   const baselineUsd = Number(preflight?.tradeSizeUsd);
+  const rawPriceImpact = order?.response?.priceImpactPct;
+  const priceImpactDecimal = rawPriceImpact === undefined || rawPriceImpact === null
+    ? null : finite(rawPriceImpact);
+  if (priceImpactDecimal !== null && (priceImpactDecimal < 0 || priceImpactDecimal > 1)) {
+    return { safe: false, reason: "EXECUTION_PRICE_IMPACT_INVALID" };
+  }
+  const priceImpactPercent = priceImpactDecimal === null ? null : priceImpactDecimal * 100;
+  if (priceImpactPercent !== null && priceImpactPercent > MAX_EXECUTION_PRICE_IMPACT_PERCENT) {
+    return {
+      safe: false,
+      reason: "EXECUTION_PRICE_IMPACT_TOO_HIGH",
+      priceImpactPercent: Number(priceImpactPercent.toFixed(3)),
+      maxPriceImpactPercent: MAX_EXECUTION_PRICE_IMPACT_PERCENT
+    };
+  }
   if (!/^\d+$/.test(baselineOut) || !/^\d+$/.test(actualOut) ||
       !/^\d+$/.test(actualIn) || !(baselineUsd > 0)) {
     return { safe: false, reason: "EXECUTION_QUOTE_COMPARISON_DATA_MISSING" };
@@ -90,6 +106,8 @@ function evaluateExecutionQuote({ preflight, order }) {
   return {
     safe: true,
     deteriorationPercent: Number(deteriorationPercent.toFixed(3)),
+    priceImpactPercent: priceImpactPercent === null ? null : Number(priceImpactPercent.toFixed(3)),
+    maxPriceImpactPercent: MAX_EXECUTION_PRICE_IMPACT_PERCENT,
     maxDeteriorationPercent: MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT
   };
 }
@@ -103,5 +121,6 @@ module.exports = {
   MAX_ENTRY_1H_CHANGE_PERCENT,
   MAX_ENTRY_5M_DRAWDOWN_PERCENT,
   MAX_ENTRY_1H_DRAWDOWN_PERCENT,
-  MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT
+  MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT,
+  MAX_EXECUTION_PRICE_IMPACT_PERCENT
 };
