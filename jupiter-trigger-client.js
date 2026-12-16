@@ -172,6 +172,30 @@ class JupiterTriggerReadOnlyClient {
     return this.request("/orders/history?" + params.toString());
   }
 
+  async getAllOrderHistory({ state = "active", mint, pageSize = 100, maxPages = 10 } = {}) {
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      throw new Error("ORDER_HISTORY_PAGE_SIZE_MUST_BE_1_TO_100");
+    }
+    if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 100) {
+      throw new Error("ORDER_HISTORY_MAX_PAGES_MUST_BE_1_TO_100");
+    }
+
+    const orders = [];
+    for (let page = 0; page < maxPages; page++) {
+      const response = await this.getOrderHistory({
+        state, mint, limit: pageSize, offset: page * pageSize
+      });
+      if (!response || !Array.isArray(response.orders)) {
+        throw new Error("ORDER_HISTORY_RESPONSE_INVALID");
+      }
+      orders.push(...response.orders);
+      if (response.orders.length < pageSize) {
+        return { ...response, orders, pagesRead: page + 1, complete: true };
+      }
+    }
+    throw new Error("ORDER_HISTORY_PAGE_LIMIT_REACHED");
+  }
+
   async getActiveOrders(options = {}) {
     return this.getOrderHistory({ ...options, state: "active" });
   }
