@@ -81,11 +81,19 @@ function evaluateExecutionQuote({ preflight, order }) {
   const actualIn = String(order?.request?.amount || "");
   const baselineUsd = Number(preflight?.tradeSizeUsd);
   const rawPriceImpact = order?.response?.priceImpactPct;
-  const priceImpactDecimal = rawPriceImpact === undefined || rawPriceImpact === null
-    ? null : finite(rawPriceImpact);
-  if ((rawPriceImpact !== undefined && rawPriceImpact !== null && priceImpactDecimal === null) ||
+  const hasPriceImpact = rawPriceImpact !== undefined && rawPriceImpact !== null;
+  const validPriceImpactType = typeof rawPriceImpact === "number" ||
+    (typeof rawPriceImpact === "string" && rawPriceImpact.trim() !== "");
+  const priceImpactDecimal = hasPriceImpact && validPriceImpactType
+    ? finite(rawPriceImpact) : null;
+  if ((hasPriceImpact && (!validPriceImpactType || priceImpactDecimal === null)) ||
       (priceImpactDecimal !== null && (priceImpactDecimal < 0 || priceImpactDecimal > 1))) {
-    return { safe: false, reason: "EXECUTION_PRICE_IMPACT_INVALID" };
+    return {
+      safe: false,
+      reason: "EXECUTION_PRICE_IMPACT_INVALID",
+      rawPriceImpact: typeof rawPriceImpact === "string" || typeof rawPriceImpact === "number"
+        ? String(rawPriceImpact).slice(0, 80) : typeof rawPriceImpact
+    };
   }
   const priceImpactPercent = priceImpactDecimal === null ? null : priceImpactDecimal * 100;
   if (priceImpactPercent !== null && priceImpactPercent > MAX_EXECUTION_PRICE_IMPACT_PERCENT) {
