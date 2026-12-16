@@ -163,6 +163,10 @@ test("token age parser handles missing, invalid, seconds, milliseconds, ISO, fut
   assert.equal(getTokenAgeDetails(String(Math.floor((now - 60_000) / 1000)), now).status, "NEW_LAUNCH");
   assert.equal(getTokenAgeDetails(new Date(now - 60_000).toISOString(), now).status, "NEW_LAUNCH");
   assert.equal(getTokenAgeDetails(now - 60_000, NaN).status, "INVALID");
+  assert.equal(getTokenAgeDetails(now + 60_000, now).status, "NEW_LAUNCH");
+  assert.equal(getTokenAgeDetails(now + 60_001, now).status, "FUTURE");
+  assert.equal(getTokenAgeDetails(946_684_800_000, now).status, "ESTABLISHED");
+  assert.equal(getTokenAgeDetails(" ", now).status, "INVALID");
 });
 
 test("token age compatibility helpers classify unknown and established ages", () => {
