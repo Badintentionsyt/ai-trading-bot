@@ -181,17 +181,28 @@ class JupiterTokenSafetyChecker {
     }
     const holders = report.topHolders.slice(0, 20);
     if (holders.some(holder => !Number.isFinite(holder?.pct) ||
-        holder.pct < 0 || holder.pct > 100)) {
-      throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID");
+        holder.pct < 0 || holder.pct > 100 ||
+        !(typeof holder.owner === "string" && holder.owner.trim()) &&
+        !(typeof holder.address === "string" && holder.address.trim()))) {
+      throw new Error("RUGCHECK_TOP_HOLDER_DATA_INVALID_OR_IDENTITY_MISSING");
     }
-    const topTenPercentage = holders.slice(0, 10).reduce((sum, holder) => sum + holder.pct, 0);
+    const accountAddresses = holders
+      .map(holder => typeof holder.address === "string" && holder.address.trim() ? holder.address.trim() : null)
+      .filter(Boolean);
+    if (new Set(accountAddresses).size !== accountAddresses.length) {
+      throw new Error("RUGCHECK_DUPLICATE_HOLDER_ACCOUNT");
+    }
+    // Do not assume the provider's array is perfectly sorted: compute the
+    // top-ten concentration from the ten largest reported holder accounts.
+    const rankedHolders = [...holders].sort((a, b) => b.pct - a.pct);
+    const topTenPercentage = rankedHolders.slice(0, 10).reduce((sum, holder) => sum + holder.pct, 0);
     const ownerTotals = new Map();
     let insiderPercentage = 0;
     for (const holder of holders) {
-      const owner = typeof holder.owner === "string" && holder.owner
-        ? holder.owner
-        : typeof holder.address === "string" && holder.address ? holder.address : null;
-      if (owner) ownerTotals.set(owner, (ownerTotals.get(owner) || 0) + holder.pct);
+      const owner = typeof holder.owner === "string" && holder.owner.trim()
+        ? holder.owner.trim()
+        : holder.address.trim();
+      ownerTotals.set(owner, (ownerTotals.get(owner) || 0) + holder.pct);
       if (holder.insider === true) insiderPercentage += holder.pct;
     }
     const largestOwnerPercentage = ownerTotals.size
