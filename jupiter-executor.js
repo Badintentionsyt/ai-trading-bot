@@ -169,7 +169,7 @@ class JupiterExecutor {
     if (inputMint === outputMint || taker !== request.taker ||
         order.inputMint !== inputMint || order.outputMint !== outputMint ||
         String(order.inAmount || "") !== amount ||
-        !/^\\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
+        !/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
         typeof order.requestId !== "string" || !order.requestId.trim() ||
         typeof order.transaction !== "string" || !order.transaction.trim()) {
       throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
