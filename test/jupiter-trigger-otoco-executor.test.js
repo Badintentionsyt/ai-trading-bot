@@ -136,7 +136,7 @@ test("rejects a deposit draft whose amount or receiver differs from the approved
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
     confirmation: LIVE_CONFIRMATION
-  }), /OTOCO_DEPOSIT_DETAILS_MISMATCH/);
+  }), /DEPOSIT_AMOUNT_MISMATCH/);
   assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft"]);
 });
 
