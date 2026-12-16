@@ -8,6 +8,7 @@ const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
 const { JupiterExecutor } = require("./jupiter-executor");
 const { SwapV2PositionMonitor } = require("./swap-v2-position-monitor");
+const { ReadOnlyBalanceChecker } = require("./read-only-balance-checker");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
@@ -442,6 +443,25 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     liveExecutionHealth: analyzeLiveExecutionHealth(liveExecution || {}),
+    learningReadiness: (() => {
+      const intelligence = isRecord(scan.intelligence) ? scan.intelligence : {};
+      const closed = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades :
+        Array.isArray(state?.closedTrades) ? state.closedTrades : [];
+      const usable = closed.filter(trade => typeof trade?.orderId === "string" &&
+        trade.orderId && Number.isFinite(trade.costUsd) && trade.costUsd > 0 &&
+        Number.isFinite(trade.realizedPnlUsd) && isRecord(trade.learningFeatures));
+      const trained = intelligence.trained === true;
+      return {
+        status: trained ? "TRAINED" : usable.length ? "COLLECTING_CONFIRMED_CLOSED_TRADES" :
+          "WAITING_FOR_CONFIRMED_CLOSED_TRADES",
+        examples: nonNegativeInteger(intelligence.examples) ?? 0,
+        minTrainingExamples: nonNegativeInteger(intelligence.minTrainingExamples) ?? null,
+        outcomeSamples: nonNegativeInteger(intelligence.outcomeSamples) ?? 0,
+        closedTradesWithLearningFeatures: usable.length,
+        openPositions: nonNegativeInteger(state?.openPositions) ?? null,
+        policy: "ONLY_CONFIRMED_CLOSED_TRADES_TRAIN_THE_MODEL"
+      };
+    })(),
     advancedIntelligence: (() => {
       const routeOptions = results.flatMap(result =>
         Array.isArray(result?.routeOptions) ? result.routeOptions : []);
@@ -695,6 +715,7 @@ async function startBot({
     throw new Error("EXPECTED_WALLET_REQUIRED");
   }
   const pacedExecutor = createRateLimitedExecutor(executor);
+  const readOnlyBalanceChecker = new ReadOnlyBalanceChecker();
   let positionMonitoring = null;
   if (typeof riskManager.getPositions === "function") {
     const monitor = new SwapV2PositionMonitor({
@@ -705,7 +726,9 @@ async function startBot({
       takeProfitPercent: CONFIG.takeProfitPercent,
       autoSell: CONFIG.liveTradingEnabled,
       forceExitAll: CONFIG.forceExitAllPositions,
-      confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION
+      confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION,
+      tokenBalanceProvider: ({ walletAddress: ownerAddress, mint }) =>
+        readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint)
     });
     positionMonitoring = await monitor.monitorAll();
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
