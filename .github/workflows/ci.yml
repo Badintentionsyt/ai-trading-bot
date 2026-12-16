@@ -48,8 +48,8 @@ jobs:
             --test-coverage-include=jupiter-executor.js \
             --test-coverage-include=risk-manager.js \
             --test-coverage-include=swap-v2-live-trading.js \
-            --test-coverage-include=swap-v2-position-monitor.js \\
-            --test-coverage-include=pending-order-reconciler.js \\
+            --test-coverage-include=swap-v2-position-monitor.js \
+            --test-coverage-include=pending-order-reconciler.js \
             --test-coverage-include=solana-pending-order-lookup.js
 
       - name: Check JavaScript syntax
