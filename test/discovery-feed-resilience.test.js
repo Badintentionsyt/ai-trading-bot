@@ -329,3 +329,27 @@ test("fetchDiscoveryFeed retains a bounded failure diagnostic for non-Error thro
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+
+test("discovery diagnostics normalize numeric throws and fetchJSON safely handles null rejection", async () => {
+  const { runDiscoveryTasks, fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  try {
+    const results = await runDiscoveryTasks([
+      { source: "NUMERIC_FAILURE", run: async () => { throw 42; } }
+    ]);
+    assert.equal(results[0].diagnostic.status, "FAILED");
+    assert.equal(results[0].diagnostic.error, "42");
+
+    SETTINGS.retryAttempts = 1;
+    global.fetch = async () => { throw null; };
+    await assert.rejects(
+      fetchJSON("https://example.invalid/null-rejection"),
+      /API request failed/
+    );
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
