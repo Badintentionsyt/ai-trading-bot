@@ -3,7 +3,7 @@
 const { TradeCoordinator } = require("./trade-coordinator");
 const { MintSafetyChecker } = require("./mint-safety");
 
-const DEFAULT_MAX_CANDIDATES = 3;
+const DEFAULT_MAX_CANDIDATES = 5;
 const JUPITER_MIN_INTERVAL_MS = 1100;
 
 function createRateLimitedExecutor(executor, {
