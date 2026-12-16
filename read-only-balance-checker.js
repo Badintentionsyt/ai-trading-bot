@@ -1,0 +1,87 @@
+"use strict";
+
+// Read-only wallet + Jupiter Privy vault balance snapshot.
+// This module only calls Solana JSON-RPC read methods and GET /vault.
+const { PublicKey, Connection } = require("@solana/web3.js");
+
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const DEFAULT_RPC = "https://api.mainnet-beta.solana.com";
+
+function publicKey(value, code) {
+  try { return new PublicKey(value); }
+  catch { throw new Error(code); }
+}
+
+function sumTokenAccounts(response, decimalsExpected = 6) {
+  if (!response || !Array.isArray(response.value)) throw new Error("TOKEN_BALANCE_RESPONSE_INVALID");
+  let raw = 0n;
+  for (const account of response.value) {
+    const info = account?.account?.data?.parsed?.info;
+    const tokenAmount = info?.tokenAmount;
+    if (!tokenAmount || !/^\d+$/.test(String(tokenAmount.amount)) ||
+        tokenAmount.decimals !== decimalsExpected) {
+      throw new Error("TOKEN_ACCOUNT_DATA_INVALID");
+    }
+    raw += BigInt(tokenAmount.amount);
+  }
+  return { raw: raw.toString(), amount: Number(raw) / (10 ** decimalsExpected) };
+}
+
+class ReadOnlyBalanceChecker {
+  constructor({ rpcUrl = process.env.SOLANA_RPC_URL || DEFAULT_RPC, connection, usdcMint = USDC_MINT } = {}) {
+    this.connection = connection || new Connection(rpcUrl, "confirmed");
+    this.usdcMint = publicKey(usdcMint, "USDC_MINT_INVALID");
+  }
+
+  async getOwnerBalances(ownerAddress) {
+    const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
+    const [lamports, tokenAccounts] = await Promise.all([
+      this.connection.getBalance(owner, "confirmed"),
+      this.connection.getParsedTokenAccountsByOwner(owner, { mint: this.usdcMint }, "confirmed")
+    ]);
+    if (!Number.isSafeInteger(lamports) || lamports < 0) throw new Error("SOL_BALANCE_INVALID");
+    const usdc = sumTokenAccounts(tokenAccounts);
+    return {
+      owner: owner.toBase58(),
+      solLamports: String(lamports),
+      sol: lamports / 1_000_000_000,
+      usdcRaw: usdc.raw,
+      usdc: usdc.amount
+    };
+  }
+
+  async getWalletAndVaultBalances({ walletAddress, vault, expectedWallet = walletAddress }) {
+    const wallet = publicKey(walletAddress, "WALLET_ADDRESS_INVALID").toBase58();
+    if (!vault || typeof vault.userPubkey !== "string" ||
+        typeof vault.vaultPubkey !== "string") {
+      throw new Error("TRIGGER_VAULT_RESPONSE_INVALID");
+    }
+    if (publicKey(vault.userPubkey, "VAULT_USER_INVALID").toBase58() !== wallet ||
+        publicKey(expectedWallet, "EXPECTED_WALLET_INVALID").toBase58() !== wallet) {
+      throw new Error("VAULT_WALLET_MISMATCH");
+    }
+    const vaultAddress = publicKey(vault.vaultPubkey, "VAULT_ADDRESS_INVALID").toBase58();
+    if (vaultAddress === wallet) throw new Error("VAULT_ADDRESS_MUST_DIFFER_FROM_WALLET");
+
+    const [walletBalances, vaultBalances] = await Promise.all([
+      this.getOwnerBalances(wallet),
+      this.getOwnerBalances(vaultAddress)
+    ]);
+    return {
+      wallet: walletBalances,
+      vault: vaultBalances,
+      combined: {
+        sol: walletBalances.sol + vaultBalances.sol,
+        usdc: walletBalances.usdc + vaultBalances.usdc,
+        usdcRaw: (BigInt(walletBalances.usdcRaw) + BigInt(vaultBalances.usdcRaw)).toString()
+      },
+      readOnly: true,
+      transactionCreated: false,
+      transactionSigned: false,
+      fundsMoved: false,
+      orderSubmitted: false
+    };
+  }
+}
+
+module.exports = { ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, sumTokenAccounts };
