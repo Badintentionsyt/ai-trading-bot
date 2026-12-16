@@ -114,11 +114,13 @@ async function executeLiveSwapCandidates({
     .map(token => [token.address, token]));
   const seenPreflightMints = new Set();
   const eligible = preflight.results.filter(result => {
-    if (!result || result.mode !== "QUOTE_ONLY" ||
+    if (!result || result.mode !== "QUOTE_ONLY" || result.liveExecution !== false ||
+        result.mintSafety !== "PASSED_PREFLIGHT_ONLY" ||
+        result.entryTiming?.safe !== true || result.rugRisk?.safe !== true ||
         typeof result.mint !== "string" || !candidateByMint.has(result.mint) ||
         seenPreflightMints.has(result.mint) ||
         !Number.isFinite(result.roundTripLossPercent) ||
-        result.roundTripLossPercent > 5) return false;
+        result.roundTripLossPercent < 0 || result.roundTripLossPercent > 5) return false;
     seenPreflightMints.add(result.mint);
     return true;
   }).slice(0, maxOrdersPerRun);
