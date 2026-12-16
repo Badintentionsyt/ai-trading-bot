@@ -1202,20 +1202,34 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   console.log(`Received ${pairs.length} market pairs.`);
   console.log("MARKET DATA COVERAGE:", JSON.stringify(pairs.marketDataCoverage));
 
-  // Group all returned pairs by token address.
-  const pairsByToken = new Map();
-
-  for (const pair of pairs) {
-    if (pair.chainId !== "solana") continue;
-
+  // Validate provider rows before dereferencing them. A malformed row makes
+  // market coverage incomplete even when the HTTP request itself succeeded;
+  // the bot must not open new positions from a potentially truncated shortlist.
+  if (!Array.isArray(pairs)) {
+    throw new Error("MARKET_DATA_PAIR_COLLECTION_INVALID");
+  }
+  const malformedMarketPairCount = pairs.reduce((count, pair) => {
+    if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
+        typeof pair.chainId !== "string") return count + 1;
+    if (pair.chainId !== "solana") return count;
     const address = pair.baseToken?.address;
+    const validSolanaPair = typeof address === "string" && address.length > 0 &&
+      typeof pair.pairAddress === "string" && pair.pairAddress.length > 0 &&
+      number(pair.priceUsd) > 0;
+    return count + (validSolanaPair ? 0 : 1);
+  }, 0);
 
-    if (!address) continue;
-
+  // Group only structurally valid Solana rows by token address.
+  const pairsByToken = new Map();
+  for (const pair of pairs) {
+    if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
+        pair.chainId !== "solana") continue;
+    const address = pair.baseToken?.address;
+    if (typeof address !== "string" || !address ||
+        typeof pair.pairAddress !== "string" || !pair.pairAddress ||
+        number(pair.priceUsd) <= 0) continue;
     const existing = pairsByToken.get(address) || [];
-
     existing.push(pair);
-
     pairsByToken.set(address, existing);
   }
 
@@ -1325,8 +1339,15 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   Object.defineProperty(candidates, "discoveryDiagnostics", {
     value: discovered.discoveryDiagnostics || [], enumerable: false
   });
+  const marketDataCoverage = malformedMarketPairCount > 0
+    ? {
+        ...(pairs.marketDataCoverage || {}),
+        malformedPairCount: malformedMarketPairCount,
+        complete: false
+      }
+    : pairs.marketDataCoverage || null;
   Object.defineProperty(candidates, "marketDataCoverage", {
-    value: pairs.marketDataCoverage || null,
+    value: marketDataCoverage,
     enumerable: false
   });
   return candidates;

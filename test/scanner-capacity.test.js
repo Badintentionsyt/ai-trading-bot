@@ -998,3 +998,32 @@ test("trending meta detail failures preserve primitive rejection diagnostics wit
     }));
   });
 });
+
+
+test("scanTokens isolates malformed market rows and marks provider coverage incomplete", async () => {
+  const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
+  const pairs = [null, undefined, "bad-row", [], {}, makePair()];
+  Object.defineProperty(pairs, "marketDataCoverage", {
+    value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+  });
+  await withConsoleLog(async () => {
+    const result = await scanTokens({
+      discover: async () => discovered,
+      fetchMarketPairs: async () => pairs
+    });
+    assert.equal(result.length, 1);
+    assert.equal(result[0].address, validMint);
+    assert.equal(result[0].eligible, true);
+    assert.equal(result.marketDataCoverage.malformedPairCount, 5);
+    assert.equal(result.marketDataCoverage.complete, false);
+  });
+});
+
+test("scanTokens rejects malformed market-pair collections explicitly", async () => {
+  await withConsoleLog(async () => {
+    await assert.rejects(scanTokens({
+      discover: async () => [{ address: validMint, discoverySources: [] }],
+      fetchMarketPairs: async () => ({ pairs: [makePair()] })
+    }), /MARKET_DATA_PAIR_COLLECTION_INVALID/);
+  });
+});
