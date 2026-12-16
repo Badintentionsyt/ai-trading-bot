@@ -378,3 +378,21 @@ test("migrates an older risk ledger without inventing historical closed trades",
   assert.equal(snapshot.totalClosedTradeCount, 0);
   assert.deepEqual(snapshot.recentClosedTrades, []);
 });
+
+
+test("persists entry features into the confirmed close ledger for learning", async t => {
+  const manager = await fixture(t);
+  const learningFeatures = {
+    liquidity: 0.4, volumeLiquidityRatio: 0.2, buyRatio24h: 0.5,
+    fiveMinuteMomentum: 0.1, oneHourMomentum: 0.2, oneHourBuyRatio: 0.3,
+    transactions24h: 0.6, pairQuality: 0.7
+  };
+  await manager.recordOpen({
+    mint: "learning-mint", symbol: "LEARN", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "learning-buy",
+    learningFeatures
+  });
+  await manager.recordClose({ mint: "learning-mint", proceedsUsd: 22, orderId: "learning-sell" });
+  const trade = manager.snapshot().recentClosedTrades[0];
+  assert.deepEqual(trade.learningFeatures, learningFeatures);
+});

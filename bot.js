@@ -11,6 +11,7 @@ const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
+const { PredatorBrain } = require("./learning-brain");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -71,10 +72,16 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("================================\n");
 
   const tokens = await scanner();
+  const brain = new PredatorBrain();
+  await brain.init();
+  const ledger = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : null;
+  const learning = await brain.learnFromClosedTrades(ledger?.recentClosedTrades || []);
+  const rankedTokens = brain.rankCandidates(tokens);
+  console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
 
-  for (const token of tokens) {
+  for (const token of rankedTokens) {
     if (!token || token.eligible !== true || !token.address) {
       rejected.push({
         symbol: token?.symbol || "UNKNOWN",
@@ -103,6 +110,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     });
   }
 
+  approved.sort((a, b) => (b.brainScore || b.score || 0) - (a.brainScore || a.score || 0));
+
   const state = typeof riskManager.snapshot === "function"
     ? riskManager.snapshot()
     : null;
@@ -122,7 +131,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   console.log("\nREJECTIONS:");
   console.log(JSON.stringify(rejected, null, 2));
 
-  return { approved, rejected, state };
+  return { approved, rejected, state, intelligence: brain.snapshot() };
 }
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
@@ -143,6 +152,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       approved: scan.approved.length,
       rejected: scan.rejected.length,
       scanned: scan.approved.length + scan.rejected.length,
+      intelligence: scan.intelligence || null,
       rejectionReasonCounts: Object.entries(
         scan.rejected.reduce((counts, item) => {
           const reasons = String(item.reason || "UNKNOWN_REJECTION")

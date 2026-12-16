@@ -79,3 +79,11 @@ test("pair-search discovery keeps only unique Solana base tokens", () => {
   assert.deepEqual(tokens.map(token => token.address), ["mint-a", "mint-b"]);
   assert.ok(tokens.every(token => token.source === "PAIR_SEARCH:pump"));
 });
+
+
+test("scanner search discovery is expanded without changing strict eligibility thresholds", () => {
+  assert.ok(SETTINGS.searchDiscoveryQueries.includes("solana meme"));
+  assert.ok(SETTINGS.searchDiscoveryQueries.includes("pump.fun"));
+  assert.equal(SETTINGS.minVolume24h, 10_000_000);
+  assert.equal(SETTINGS.minLiquidity, 10_000);
+});

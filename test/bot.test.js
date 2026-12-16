@@ -143,3 +143,20 @@ test("run report records sanitized quote-only outcomes and explicitly records no
   assert.equal(report.safety.swapTransactionsSubmitted, false);
   assert.equal(JSON.stringify(report).includes("planHash"), false);
 });
+
+
+test("scanner run reports the adaptive intelligence state without changing safety gates", async () => {
+  const riskManager = fakeRiskManager();
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      { address: "ranked", symbol: "RANK", eligible: true, score: 80, liquidity: 50000,
+        volumeLiquidityRatio: 1, buyRatio24h: 0.6, transactions24h: 500, pairQuality: 70,
+        priceChanges: { fiveMinutes: 1, oneHour: 3 }, activity: { oneHour: { buyRatio: 0.6 } } }
+    ]
+  });
+  assert.equal(result.approved.length, 1);
+  assert.ok(result.approved[0].learningFeatures);
+  assert.ok(Number.isFinite(result.approved[0].brainScore));
+  assert.equal(result.intelligence.examples, 0);
+});

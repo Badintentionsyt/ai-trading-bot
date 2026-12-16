@@ -319,7 +319,7 @@ class RiskManager {
     return { ok: true };
   }
 
-  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId }) {
+  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
       const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
@@ -346,7 +346,8 @@ class RiskManager {
       this.state.openPositions[mint] = {
         mint, symbol: symbol || "UNKNOWN", costUsd,
         tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
-        openedAt: new Date().toISOString(), entryOrderId: orderId
+        openedAt: new Date().toISOString(), entryOrderId: orderId,
+        ...(learningFeatures && typeof learningFeatures === "object" ? { learningFeatures } : {})
       };
       if (intentId) this.state.pendingEntries = this.state.pendingEntries.filter(entry => entry.intentId !== intentId);
       await this.save();
@@ -427,7 +428,8 @@ class RiskManager {
         entryOrderId: p.entryOrderId,
         orderId,
         openedAt: p.openedAt,
-        closedAt
+        closedAt,
+        ...(p.learningFeatures ? { learningFeatures: p.learningFeatures } : {})
       });
       // Keep a bounded audit trail; aggregate totals/count remain cumulative.
       if (this.state.closedTrades.length > 1000) {
