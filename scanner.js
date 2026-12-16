@@ -1776,6 +1776,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       twentyFourHourChangePercent: Number.isFinite(token.priceChanges?.twentyFourHours) ? token.priceChanges.twentyFourHours : null,
       earlyEntryEligible: token.earlyEntry.eligible === true,
       earlyEntryScore: Number.isFinite(token.earlyEntry.score) ? token.earlyEntry.score : 0,
+      momentumDataStatus: token.earlyEntry.dataQuality?.status || "UNKNOWN",
+      unknownMomentumWindows: Array.isArray(token.earlyEntry.dataQuality?.unknownWindows)
+        ? token.earlyEntry.dataQuality.unknownWindows : [],
       scannerScore: Number.isFinite(token.score) ? token.score : 0,
       eligible: token.eligible === true,
       rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [],
