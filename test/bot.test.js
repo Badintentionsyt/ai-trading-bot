@@ -1177,3 +1177,91 @@ test("run report classifies reconciliation, invalid ledger samples, and sell-sid
   assert.equal(report.safety.ambiguousTransactions, 2);
   assert.equal(report.safety.transactionsSubmitted, true);
 });
+
+
+test("run report safely normalizes absent optional telemetry and unknown outcome variants", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [{ reason: "" }, { reason: "ALPHA, , BETA" }],
+      selectionDiagnostics: {
+        candidatesRanked: "invalid",
+        eligibleBeforePortfolioRisk: -1,
+        rejectedByScanner: null,
+        invalidMarketMetricCandidates: "invalid"
+      },
+      discoveryDiagnostics: [
+        { status: "SKIPPED_NO_API_KEY" },
+        { status: "DISABLED" },
+        { status: "PARTIAL" },
+        { status: "UNKNOWN" }
+      ],
+      marketDataCoverage: {},
+      nearMisses: "not-an-array"
+    },
+    preflight: {
+      checked: -1,
+      skipped: "invalid",
+      results: [{}, { mode: "QUOTE_ONLY", estimatedUsdcBack: "invalid" },
+        { mode: "REJECTED", roundTripLossPercent: 2 }]
+    },
+    positionMonitoring: {
+      checked: "invalid",
+      results: [
+        { execution: "SWAP_V2_SELL_CONFIRMED" },
+        { execution: "SELL_CONFIRMED_FAILED" },
+        { execution: "SELL_OUTCOME_UNKNOWN_HOLD" },
+        { execution: "UNRECOGNIZED" }
+      ]
+    },
+    liveExecution: {
+      results: [
+        { status: "SWAP_V2_BUY_CONFIRMED" },
+        { status: "BUY_CONFIRMED_FAILED" },
+        { status: "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" },
+        { status: "UNRECOGNIZED" }
+      ]
+    },
+    state: {
+      tradingHalted: false,
+      staleMarkCount: -1,
+      pendingEntriesRequiringReconciliation: -1,
+      stalePendingEntryCount: 0,
+      oldestPendingEntryAgeSeconds: "invalid",
+      recentClosedTrades: [],
+      trackedRealizedPnlUsd: "invalid",
+      totalClosedTradeCount: -1,
+      openCostUsd: "invalid",
+      unrealizedPnlUsd: null,
+      dailyRealizedPlusUnrealizedPnlUsd: "invalid",
+      worstOpenPositionDrawdownPercent: "invalid"
+    },
+    timestamp: "2026-12-16T00:00:00.000Z"
+  });
+
+  assert.equal(report.timestamp, "2026-12-16T00:00:00.000Z");
+  assert.equal(report.scan.rejectionReasonCounts[0][0], "UNKNOWN_REJECTION");
+  assert.equal(report.scan.rejectionReasonCounts.some(([reason]) => reason === "ALPHA"), true);
+  assert.deepEqual(report.scan.nearMisses, []);
+  assert.equal(report.dataQuality.skippedDiscoverySources, 2);
+  assert.equal(report.dataQuality.partialDiscoverySources, 1);
+  assert.equal(report.dataQuality.marketDataComplete, false);
+  assert.equal(report.dataQuality.marketDataFailedBatches, null);
+  assert.equal(report.dataQuality.invalidMarketMetricCandidates, null);
+  assert.equal(report.performance.recentClosedTradeWinRate, null);
+  assert.equal(report.performance.trackedRealizedPnlUsd, null);
+  assert.equal(report.performance.totalClosedTradeCount, 0);
+  assert.equal(report.pipelineFunnel.rankedCandidates, null);
+  assert.equal(report.pipelineFunnel.scannerEligible, -1);
+  assert.equal(report.pipelineFunnel.scannerRejected, null);
+  assert.equal(report.pipelineFunnel.riskRejected, 0);
+  assert.equal(report.pipelineFunnel.quotePreflightChecked, 3);
+  assert.equal(report.pipelineFunnel.quotePreflightSkipped, 0);
+  assert.equal(report.pipelineFunnel.positionChecks, null);
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.equal(report.safety.successfulTransactions, 2);
+  assert.equal(report.safety.failedTransactions, 3);
+  assert.equal(report.safety.ambiguousTransactions, 2);
+  assert.equal(report.safety.transactionsSubmitted, true);
+});
