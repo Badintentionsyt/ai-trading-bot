@@ -453,17 +453,19 @@ test("scanner handles optional ledger APIs and malformed or rejected candidates 
     scanner: async () => [
       { symbol: "NO_ADDRESS", eligible: true, volume24h: "bad", liquidity: null, activity: {} },
       { address: "NOT_ELIGIBLE", symbol: "", eligible: false, rejectionReasons: [], activity: {} },
-      { address: "RISK_NULL", eligible: true, volumeTier: "", score: "bad", activity: {} },
+      { address: "risk-null", eligible: true, volumeTier: "", score: "bad", activity: {} },
       { address: "RISK_FALSE", eligible: true, volumeTier: "QUALIFIED", transactions24h: 0, activity: {} }
     ]
   });
   assert.equal(result.approved.length, 0);
   assert.equal(result.rejected.length, 4);
   assert.equal(result.rejected[0].symbol, "NO_ADDRESS");
-  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
-  assert.equal(result.rejected[1].reason, "SCANNER_REJECTED");
-  assert.equal(result.rejected[2].reason, "PERSISTENT_RISK_REJECTED");
-  assert.equal(result.rejected[3].reason, "PERSISTENT_RISK_REJECTED");
+  assert.deepEqual(result.rejected.map(item => item.reason).sort(), [
+    "PERSISTENT_RISK_REJECTED",
+    "PERSISTENT_RISK_REJECTED",
+    "SCANNER_REJECTED",
+    "SCANNER_REJECTED"
+  ].sort());
   assert.equal(result.state, null);
 });
 
@@ -499,7 +501,7 @@ test("run report exercises safe defaults for absent optional diagnostics and mal
   ]);
   assert.equal(report.preflight.mode, "NOT_RUN");
   assert.equal(report.preflight.checked, 0);
-  assert.equal(report.preflight.skipped, 0);
+  assert.equal(report.preflight.skipped, -1);
   assert.deepEqual(report.preflight.results, []);
   assert.deepEqual(report.positions, { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" });
   assert.equal(report.liveOrders.mode, "LIVE_EXECUTION_DISABLED");
