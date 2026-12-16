@@ -128,9 +128,10 @@ test("early-entry acceleration rewards rising activity and rejects a sharp slowd
   assert.equal(rising.eligible, true);
   assert.equal(rising.evidence.accelerationRatio, 1.2);
   const slowing = evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 2_500, transactions: 18, buyRatio: 0.64 },
-    oneHour: { volume: 60_000, transactions: 74, buyRatio: 0.59 }
+    fiveMinutes: { volume: 3_000, transactions: 18, buyRatio: 0.64 },
+    oneHour: { volume: 80_000, transactions: 74, buyRatio: 0.59 }
   }}));
+  assert.equal(slowing.evidence.accelerationRatio, 0.45);
   assert.equal(slowing.eligible, false);
   assert.ok(slowing.reasons.includes("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK"));
 });
