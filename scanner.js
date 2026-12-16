@@ -135,8 +135,9 @@ const SETTINGS = {
   useLatestAds: true,
   useJupiterTokenDiscovery: true,
   useDexPaprikaDiscovery: true,
-  dexPaprikaMaxPages: 3,
-  useGeckoTerminalDiscovery: true
+  dexPaprikaMaxPages: 5,
+  useGeckoTerminalDiscovery: true,
+  geckoTerminalMaxPages: 5
 };
 
 // =======================================================
@@ -492,7 +493,7 @@ async function fetchDexPaprikaNewPoolFeed() {
   const maxPages = Number.isSafeInteger(SETTINGS.dexPaprikaMaxPages)
     ? Math.max(1, Math.min(5, SETTINGS.dexPaprikaMaxPages)) : 1;
   const baseUrl = DEXPAPRIKA_API_BASE_URL +
-    "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h&liquidity_usd_min=50000&txns_24h_min=30";
+    "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h&liquidity_usd_min=50000";
   const headers = {};
   const apiKey = process.env.DEXPAPRIKA_API_KEY;
   if (typeof apiKey === "string" && apiKey.trim()) headers.Authorization = apiKey.trim();
@@ -557,27 +558,44 @@ async function fetchGeckoTerminalNewPoolFeed() {
   if (!SETTINGS.useGeckoTerminalDiscovery) {
     return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "DISABLED");
   }
-  const url = GECKOTERMINAL_API_BASE_URL +
-    "/networks/solana/new_pools?page=1&include=base_token,quote_token";
-  try {
-    const payload = await fetchJSON(url, {
-      Accept: "application/json;version=20230203"
-    });
-    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-        !Array.isArray(payload.data)) {
-      return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "INVALID_RESPONSE",
-        "GECKOTERMINAL_NEW_POOLS_RESPONSE_INVALID");
+  const maxPages = Number.isSafeInteger(SETTINGS.geckoTerminalMaxPages)
+    ? Math.max(1, Math.min(5, SETTINGS.geckoTerminalMaxPages)) : 1;
+  const pools = [];
+  for (let page = 1; page <= maxPages; page++) {
+    // GeckoTerminal has a shared public API rate limit. Pace page requests and
+    // retain earlier pages if a later page is rate-limited or unavailable.
+    if (page > 1) await wait(1_000);
+    const url = GECKOTERMINAL_API_BASE_URL +
+      "/networks/solana/new_pools?page=" + page + "&include=base_token,quote_token";
+    try {
+      const payload = await fetchJSON(url, {
+        Accept: "application/json;version=20230203"
+      });
+      if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+          !Array.isArray(payload.data)) {
+        const status = pools.length ? "PARTIAL" : "INVALID_RESPONSE";
+        return tagDiscoveryFeed(
+          extractGeckoTerminalNewPoolTokens({ data: pools }),
+          "GECKOTERMINAL_NEW_POOLS", status, "GECKOTERMINAL_NEW_POOLS_RESPONSE_INVALID_PAGE_" + page
+        );
+      }
+      pools.push(...payload.data);
+      // An empty page is the provider's natural end-of-results signal.
+      if (payload.data.length === 0) break;
+    } catch (error) {
+      const message = getErrorMessage(error);
+      console.error("GeckoTerminal new-pool discovery failed:", message);
+      return tagDiscoveryFeed(
+        extractGeckoTerminalNewPoolTokens({ data: pools }),
+        "GECKOTERMINAL_NEW_POOLS", pools.length ? "PARTIAL" : "FAILED", message
+      );
     }
-    return tagDiscoveryFeed(
-      extractGeckoTerminalNewPoolTokens(payload),
-      "GECKOTERMINAL_NEW_POOLS",
-      "OK"
-    );
-  } catch (error) {
-    const message = getErrorMessage(error);
-    console.error("GeckoTerminal new-pool discovery failed:", message);
-    return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "FAILED", message);
   }
+  return tagDiscoveryFeed(
+    extractGeckoTerminalNewPoolTokens({ data: pools }),
+    "GECKOTERMINAL_NEW_POOLS",
+    "OK"
+  );
 }
 
 async function fetchJupiterDiscoveryFeeds() {

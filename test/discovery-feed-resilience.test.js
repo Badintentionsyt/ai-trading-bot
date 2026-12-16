@@ -463,3 +463,118 @@ test("provider error normalization covers native errors, non-string messages, an
   assert.equal(getErrorMessage({ message: "" }, "PROVIDER_FALLBACK"), "PROVIDER_FALLBACK");
   assert.equal(getErrorMessage({ message: "x".repeat(220) }).length, 180);
 });
+
+
+test("DexPaprika new-pool discovery leaves 24h transaction eligibility to the scanner", async () => {
+  const { fetchDexPaprikaNewPoolFeed } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldPages = SETTINGS.dexPaprikaMaxPages;
+  let requestedUrl = "";
+  try {
+    SETTINGS.retryAttempts = 1;
+    SETTINGS.dexPaprikaMaxPages = 1;
+    global.fetch = async url => {
+      requestedUrl = String(url);
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          results: [{
+            chain: "solana",
+            tokens: [
+              { chain: "solana", id: "11111111111111111111111111111111" },
+              { chain: "ethereum", id: "0x0000000000000000000000000000000000000001" }
+            ]
+          }]
+        })
+      };
+    };
+    const feed = await fetchDexPaprikaNewPoolFeed();
+    assert.match(requestedUrl, /created_after=-24h/);
+    assert.match(requestedUrl, /liquidity_usd_min=50000/);
+    assert.doesNotMatch(requestedUrl, /txns_24h_min/);
+    assert.equal(feed.length, 1);
+    assert.equal(feed[0].source, "DEXPAPRIKA_NEW_POOLS");
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.dexPaprikaMaxPages = oldPages;
+  }
+});
+
+test("GeckoTerminal new-pool discovery paginates and preserves unique Solana mints", async () => {
+  const { fetchGeckoTerminalNewPoolFeed } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldPages = SETTINGS.geckoTerminalMaxPages;
+  const requested = [];
+  const makePool = address => ({
+    relationships: {
+      base_token: { data: { id: "solana_" + address } },
+      quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } }
+    }
+  });
+  try {
+    SETTINGS.retryAttempts = 1;
+    SETTINGS.geckoTerminalMaxPages = 3;
+    global.fetch = async url => {
+      requested.push(String(url));
+      const page = Number(new URL(String(url)).searchParams.get("page"));
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          data: page === 1
+            ? [makePool("11111111111111111111111111111111")]
+            : page === 2
+              ? [makePool("11111111111111111111111111111112")]
+              : []
+        })
+      };
+    };
+    const feed = await fetchGeckoTerminalNewPoolFeed();
+    assert.deepEqual(requested.map(url => Number(new URL(url).searchParams.get("page"))), [1, 2, 3]);
+    assert.deepEqual(feed.map(item => item.address), [
+      "11111111111111111111111111111111",
+      "11111111111111111111111111111112"
+    ]);
+    assert.equal(feed.diagnostic.status, "OK");
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.geckoTerminalMaxPages = oldPages;
+  }
+});
+
+test("GeckoTerminal retains first-page discoveries when a later page fails", async () => {
+  const { fetchGeckoTerminalNewPoolFeed } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldPages = SETTINGS.geckoTerminalMaxPages;
+  try {
+    SETTINGS.retryAttempts = 1;
+    SETTINGS.geckoTerminalMaxPages = 2;
+    global.fetch = async url => {
+      const page = Number(new URL(String(url)).searchParams.get("page"));
+      if (page === 2) return { ok: false, status: 503, headers: { get: () => null } };
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          data: [{
+            relationships: {
+              base_token: { data: { id: "solana_11111111111111111111111111111111" } },
+              quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } }
+            }
+          }]
+        })
+      };
+    };
+    const feed = await fetchGeckoTerminalNewPoolFeed();
+    assert.equal(feed.length, 1);
+    assert.equal(feed.diagnostic.status, "PARTIAL");
+    assert.match(feed.diagnostic.error, /HTTP 503/);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.geckoTerminalMaxPages = oldPages;
+  }
+});
