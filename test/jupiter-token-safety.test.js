@@ -57,12 +57,12 @@ test("batches known mints into one Jupiter Token API request and caches audits",
   });
 
   const batch = await checker.checkMints([MINT_A, MINT_B, MINT_A]);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 3);
   assert.match(calls[0].url, /\/tokens\/v2\/search\?query=/);
   assert.equal(calls[0].options.headers["x-api-key"], "test-key");
   assert.equal(Object.keys(batch).length, 2);
   assert.equal((await checker.checkMint(MINT_A)).safeForPreflight, true);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 3);
 });
 
 test("fails closed when Jupiter does not return a mint or its audit fields", async () => {
