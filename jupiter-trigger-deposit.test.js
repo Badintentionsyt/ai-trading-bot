@@ -33,6 +33,7 @@ function fixture({ amount = "20000000", transferAmount = 20000000n, authoritySig
   );
 
   const transferData = Buffer.alloc(10);
+  const transferAuthority = authoritySigner ? wallet.publicKey : Keypair.generate().publicKey;
   transferData[0] = 12; // SPL Token TransferChecked
   transferData.writeBigUInt64LE(transferAmount, 1);
   transferData[9] = 6;
@@ -72,7 +73,7 @@ function fixture({ amount = "20000000", transferAmount = 20000000n, authoritySig
           { pubkey: inputTokenAccount, isSigner: false, isWritable: sourceWritable },
           { pubkey: new PublicKey(USDC_MINT), isSigner: false, isWritable: false },
           { pubkey: vaultUsdcAccount, isSigner: false, isWritable: true },
-          { pubkey: wallet.publicKey, isSigner: authoritySigner, isWritable: false }
+          { pubkey: transferAuthority, isSigner: authoritySigner, isWritable: false }
         ],
         data: transferData
       })
