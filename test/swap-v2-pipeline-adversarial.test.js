@@ -44,9 +44,22 @@ function pipeline({ deterioration = false, safetyFailsOnRefresh = false } = {}) 
       state.reserved.push(value);
       return { ...value, status: "RESERVED", idempotent: false };
     },
-    async releasePendingEntry(value) { state.released.push(value); },
-    async markPendingEntryUnknown(value, signature) { state.unknown.push({ value, signature }); },
-    async recordOpen(value) { state.opened.push(value); }
+    async releasePendingEntry(value) {
+      state.released.push(value);
+      state.unknown = state.unknown.filter(item => item.value !== value.intentId);
+    },
+    async markPendingEntryUnknown(value, signature) {
+      const existing = state.unknown.find(item => item.value === value);
+      if (existing) {
+        if (signature) existing.signature = signature;
+      } else {
+        state.unknown.push({ value, signature });
+      }
+    },
+    async recordOpen(value) {
+      state.opened.push(value);
+      state.unknown = state.unknown.filter(item => item.value !== value.intentId);
+    }
   };
   const executor = {
     async getOrder(request) {

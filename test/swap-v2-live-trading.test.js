@@ -15,9 +15,22 @@ function setup({ executeError } = {}) {
   const state = { reserved: [], unknown: [], released: [], opened: [] };
   const riskManager = {
     async reservePendingEntry(value) { state.reserved.push(value); return { ...value, status: "RESERVED", idempotent: false }; },
-    async markPendingEntryUnknown(id, orderId) { state.unknown.push({ id, orderId }); },
-    async releasePendingEntry(value) { state.released.push(value); },
-    async recordOpen(value) { state.opened.push(value); }
+    async markPendingEntryUnknown(id, orderId) {
+      const existing = state.unknown.find(item => item.id === id);
+      if (existing) {
+        if (orderId) existing.orderId = orderId;
+      } else {
+        state.unknown.push({ id, orderId });
+      }
+    },
+    async releasePendingEntry(value) {
+      state.released.push(value);
+      state.unknown = state.unknown.filter(item => item.id !== value.intentId);
+    },
+    async recordOpen(value) {
+      state.opened.push(value);
+      state.unknown = state.unknown.filter(item => item.id !== value.intentId);
+    }
   };
   const executor = {
     async getOrder(request) {
@@ -410,15 +423,16 @@ test("holds an existing non-reserved ledger result without requesting a quote", 
   assert.equal(f.state.released.length, 0);
 });
 
-test("preserves an ambiguous hold and reports cleanup failure if the ledger cannot persist it", async () => {
-  const f = setup({ executeError: new Error("transport outcome unknown") });
+test("blocks submission when the pre-submit uncertainty state cannot be persisted", async () => {
+  const f = setup();
   f.riskManager.markPendingEntryUnknown = async () => {
     throw new Error("ledger unavailable");
   };
   const result = await executeLiveSwapCandidates(input(f));
-  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
-  assert.equal(result.results[0].reservationCleanupError, "ledger unavailable");
-  assert.equal(f.state.released.length, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /ledger unavailable/);
+  assert.equal(f.calls.some(call => call.method === "execute"), false);
+  assert.equal(f.state.released.length, 1);
   assert.equal(f.state.opened.length, 0);
 });
 
