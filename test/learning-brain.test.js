@@ -53,13 +53,14 @@ test("v1 state migrates without fabricating historical outcomes", async t => {
   }));
   const brain = new PredatorBrain(file);
   const snapshot = await brain.init();
-  assert.equal(snapshot.version, 2);
-  assert.equal(snapshot.examples, 4);
+  assert.equal(snapshot.version, 3);
+  assert.equal(snapshot.examples, 0);
+  assert.equal(snapshot.legacyExamples, 4);
   assert.equal(snapshot.outcomeSamples, 0);
   assert.equal(snapshot.confidence, 0);
   assert.equal(snapshot.weights.liquidity, 0.1);
   const saved = JSON.parse(await fs.readFile(file, "utf8"));
-  assert.equal(saved.version, 2);
+  assert.equal(saved.version, 3);
 });
 
 test("brain learns only from confirmed, valid, unique closed trades and persists", async t => {
@@ -75,7 +76,7 @@ test("brain learns only from confirmed, valid, unique closed trades and persists
   assert.ok(Object.values(restarted.snapshot().weights).every(weight => Math.abs(weight) <= 1));
 });
 
-test("ranking confidence ramps from ten to thirty closes and never changes eligibility", async t => {
+test("ranking confidence ramps from twenty to sixty new closes and never changes eligibility", async t => {
   const { brain } = await tempBrain(t);
   const features = sampleFeatures();
   const candidates = [{ address: "eligible", eligible: true, score: 50 }, { address: "blocked", eligible: false, score: 99 }];
@@ -87,6 +88,8 @@ test("ranking confidence ramps from ten to thirty closes and never changes eligi
     orderId: "close-" + index,
     costUsd: 20,
     realizedPnlUsd: index % 2 ? -2 : 2,
+    learningPrediction: index % 2 ? -0.5 : 0.5,
+    learningConfidence: 0.2,
     learningFeatures: features
   }));
   await brain.learnFromClosedTrades(trades);
@@ -98,6 +101,8 @@ test("ranking confidence ramps from ten to thirty closes and never changes eligi
     orderId: "more-close-" + index,
     costUsd: 20,
     realizedPnlUsd: index % 2 ? -2 : 2,
+    learningPrediction: index % 2 ? -0.5 : 0.5,
+    learningConfidence: 0.2,
     learningFeatures: features
   }));
   await brain.learnFromClosedTrades(more);
@@ -114,6 +119,8 @@ test("outlier outcomes cannot create unbounded weights or scores", async t => {
     orderId: "outlier-" + index,
     costUsd: 20,
     realizedPnlUsd: index % 2 ? -200 : 200,
+    learningPrediction: index % 2 ? -0.5 : 0.5,
+    learningConfidence: 0.2,
     learningFeatures: features
   }));
   await brain.learnFromClosedTrades(trades);
