@@ -442,7 +442,8 @@ test("live candidate selection rejects malformed records and caps orders to the 
     ...Array.from({ length: 7 }, (_, i) => ({
       address: MINT + "-" + i,
       symbol: "T" + i,
-      eligible: true
+      eligible: true,
+      earlyEntry: { eligible: true }
     }))
   ];
   args.preflight.results = args.candidates.slice(3).map(token => ({
