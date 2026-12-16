@@ -171,7 +171,7 @@ async function executeLiveOtocoCandidates({
       results.push({
         mint: token.address,
         status: submissionAttempted ? "SUBMISSION_STATE_UNKNOWN_HOLD" : "PREPARE_FAILED_NO_ORDER",
-        reason: String(error.message || "LIVE_EXECUTION_FAILED").slice(0, 180)
+        reason: String(error.message || "LIVE_EXECUTION_FAILED").slice(0, 500)
       });
     }
   }
