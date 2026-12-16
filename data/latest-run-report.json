@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T10:28:37.237Z",
+  "timestamp": "2026-12-16T11:22:12.594Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -11,12 +11,12 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 3,
-    "rejected": 746,
-    "scanned": 749,
+    "approved": 1,
+    "rejected": 743,
+    "scanned": 744,
     "approvedByTier": {
       "premium": 0,
-      "qualified": 2
+      "qualified": 1
     },
     "qualifiedTierRules": {
       "minVolume24h": 2000000,
@@ -59,32 +59,32 @@
     },
     "discoveryCoverage": {
       "target": 1000,
-      "rawEntries": 1120,
-      "uniqueBeforeCap": 749,
-      "selectedUnique": 749,
-      "shortfall": 251,
+      "rawEntries": 1113,
+      "uniqueBeforeCap": 744,
+      "selectedUnique": 744,
+      "shortfall": 256,
       "capReached": false,
       "sources": [
         {
           "source": "LATEST_PROFILES",
-          "rawEntries": 23,
-          "uniqueWithinSource": 23,
-          "newUniqueAddresses": 23,
+          "rawEntries": 22,
+          "uniqueWithinSource": 22,
+          "newUniqueAddresses": 22,
           "overlapsWithEarlierSources": 0
         },
         {
           "source": "LATEST_BOOSTS",
-          "rawEntries": 16,
-          "uniqueWithinSource": 13,
-          "newUniqueAddresses": 13,
+          "rawEntries": 15,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 12,
           "overlapsWithEarlierSources": 0
         },
         {
           "source": "TOP_BOOSTS",
-          "rawEntries": 13,
-          "uniqueWithinSource": 13,
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
           "newUniqueAddresses": 0,
-          "overlapsWithEarlierSources": 13
+          "overlapsWithEarlierSources": 12
         },
         {
           "source": "COMMUNITY_TAKEOVERS",
@@ -97,28 +97,28 @@
           "source": "RECENT_PROFILE_UPDATES",
           "rawEntries": 23,
           "uniqueWithinSource": 23,
-          "newUniqueAddresses": 19,
-          "overlapsWithEarlierSources": 4
+          "newUniqueAddresses": 20,
+          "overlapsWithEarlierSources": 3
         },
         {
           "source": "LATEST_ADS",
           "rawEntries": 22,
-          "uniqueWithinSource": 14,
-          "newUniqueAddresses": 13,
-          "overlapsWithEarlierSources": 1
+          "uniqueWithinSource": 13,
+          "newUniqueAddresses": 11,
+          "overlapsWithEarlierSources": 2
         },
         {
           "source": "TRENDING_META:cat",
-          "rawEntries": 249,
-          "uniqueWithinSource": 207,
-          "newUniqueAddresses": 207,
+          "rawEntries": 250,
+          "uniqueWithinSource": 209,
+          "newUniqueAddresses": 209,
           "overlapsWithEarlierSources": 0
         },
         {
           "source": "PAIR_SEARCH:pump",
-          "rawEntries": 5,
-          "uniqueWithinSource": 5,
-          "newUniqueAddresses": 5,
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 4,
           "overlapsWithEarlierSources": 0
         },
         {
@@ -157,10 +157,10 @@
           "overlapsWithEarlierSources": 1
         },
         {
-          "source": "PAIR_SEARCH:ai",
-          "rawEntries": 1,
-          "uniqueWithinSource": 1,
-          "newUniqueAddresses": 1,
+          "source": "DISCOVERY_QUEUE_14",
+          "rawEntries": 0,
+          "uniqueWithinSource": 0,
+          "newUniqueAddresses": 0,
           "overlapsWithEarlierSources": 0
         },
         {
@@ -172,24 +172,24 @@
         },
         {
           "source": "PAIR_SEARCH:frog",
-          "rawEntries": 15,
-          "uniqueWithinSource": 15,
-          "newUniqueAddresses": 15,
+          "rawEntries": 14,
+          "uniqueWithinSource": 14,
+          "newUniqueAddresses": 14,
           "overlapsWithEarlierSources": 0
         },
         {
           "source": "PAIR_SEARCH:trump",
-          "rawEntries": 4,
-          "uniqueWithinSource": 4,
-          "newUniqueAddresses": 3,
+          "rawEntries": 3,
+          "uniqueWithinSource": 3,
+          "newUniqueAddresses": 2,
           "overlapsWithEarlierSources": 1
         },
         {
           "source": "PAIR_SEARCH:pumpfun",
           "rawEntries": 30,
           "uniqueWithinSource": 30,
-          "newUniqueAddresses": 26,
-          "overlapsWithEarlierSources": 4
+          "newUniqueAddresses": 28,
+          "overlapsWithEarlierSources": 2
         },
         {
           "source": "PAIR_SEARCH:solana",
@@ -202,8 +202,8 @@
           "source": "PAIR_SEARCH:raydium",
           "rawEntries": 30,
           "uniqueWithinSource": 30,
-          "newUniqueAddresses": 18,
-          "overlapsWithEarlierSources": 12
+          "newUniqueAddresses": 19,
+          "overlapsWithEarlierSources": 11
         },
         {
           "source": "PAIR_SEARCH:jupiter",
@@ -221,23 +221,23 @@
         },
         {
           "source": "PAIR_SEARCH:solana meme",
-          "rawEntries": 10,
-          "uniqueWithinSource": 10,
+          "rawEntries": 11,
+          "uniqueWithinSource": 11,
           "newUniqueAddresses": 10,
-          "overlapsWithEarlierSources": 0
+          "overlapsWithEarlierSources": 1
         },
         {
           "source": "PAIR_SEARCH:new pair solana",
           "rawEntries": 11,
           "uniqueWithinSource": 11,
-          "newUniqueAddresses": 9,
-          "overlapsWithEarlierSources": 2
+          "newUniqueAddresses": 8,
+          "overlapsWithEarlierSources": 3
         },
         {
           "source": "PAIR_SEARCH:ai agent",
-          "rawEntries": 6,
-          "uniqueWithinSource": 6,
-          "newUniqueAddresses": 6,
+          "rawEntries": 5,
+          "uniqueWithinSource": 5,
+          "newUniqueAddresses": 5,
           "overlapsWithEarlierSources": 0
         },
         {
@@ -256,9 +256,9 @@
         },
         {
           "source": "PAIR_SEARCH:solana meme coin",
-          "rawEntries": 3,
-          "uniqueWithinSource": 3,
-          "newUniqueAddresses": 0,
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 1,
           "overlapsWithEarlierSources": 3
         },
         {
@@ -277,31 +277,31 @@
         },
         {
           "source": "PAIR_SEARCH:raydium meme",
-          "rawEntries": 2,
-          "uniqueWithinSource": 2,
-          "newUniqueAddresses": 1,
-          "overlapsWithEarlierSources": 1
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 2,
+          "overlapsWithEarlierSources": 2
         },
         {
           "source": "PAIR_SEARCH:pump fun",
           "rawEntries": 26,
           "uniqueWithinSource": 26,
-          "newUniqueAddresses": 24,
-          "overlapsWithEarlierSources": 2
-        },
-        {
-          "source": "PAIR_SEARCH:pumpfun token",
-          "rawEntries": 1,
-          "uniqueWithinSource": 1,
-          "newUniqueAddresses": 0,
+          "newUniqueAddresses": 25,
           "overlapsWithEarlierSources": 1
         },
         {
+          "source": "DISCOVERY_QUEUE_33",
+          "rawEntries": 0,
+          "uniqueWithinSource": 0,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 0
+        },
+        {
           "source": "PAIR_SEARCH:bonk ecosystem",
-          "rawEntries": 15,
-          "uniqueWithinSource": 15,
+          "rawEntries": 14,
+          "uniqueWithinSource": 14,
           "newUniqueAddresses": 10,
-          "overlapsWithEarlierSources": 5
+          "overlapsWithEarlierSources": 4
         },
         {
           "source": "PAIR_SEARCH:solana ai",
@@ -321,14 +321,14 @@
           "source": "PAIR_SEARCH:cat meme",
           "rawEntries": 18,
           "uniqueWithinSource": 18,
-          "newUniqueAddresses": 15,
-          "overlapsWithEarlierSources": 3
+          "newUniqueAddresses": 14,
+          "overlapsWithEarlierSources": 4
         },
         {
           "source": "PAIR_SEARCH:dog meme",
-          "rawEntries": 8,
-          "uniqueWithinSource": 8,
-          "newUniqueAddresses": 7,
+          "rawEntries": 9,
+          "uniqueWithinSource": 9,
+          "newUniqueAddresses": 8,
           "overlapsWithEarlierSources": 1
         },
         {
@@ -356,8 +356,8 @@
           "source": "PAIR_SEARCH:defi solana",
           "rawEntries": 10,
           "uniqueWithinSource": 10,
-          "newUniqueAddresses": 2,
-          "overlapsWithEarlierSources": 8
+          "newUniqueAddresses": 3,
+          "overlapsWithEarlierSources": 7
         },
         {
           "source": "PAIR_SEARCH:community takeover",
@@ -375,17 +375,17 @@
         },
         {
           "source": "PAIR_SEARCH:launch token",
-          "rawEntries": 2,
-          "uniqueWithinSource": 2,
+          "rawEntries": 1,
+          "uniqueWithinSource": 1,
           "newUniqueAddresses": 1,
-          "overlapsWithEarlierSources": 1
+          "overlapsWithEarlierSources": 0
         },
         {
           "source": "PAIR_SEARCH:new launch",
-          "rawEntries": 15,
-          "uniqueWithinSource": 15,
+          "rawEntries": 16,
+          "uniqueWithinSource": 16,
           "newUniqueAddresses": 12,
-          "overlapsWithEarlierSources": 3
+          "overlapsWithEarlierSources": 4
         },
         {
           "source": "PAIR_SEARCH:trending solana",
@@ -403,10 +403,10 @@
         },
         {
           "source": "PAIR_SEARCH:wif dog",
-          "rawEntries": 17,
-          "uniqueWithinSource": 17,
-          "newUniqueAddresses": 12,
-          "overlapsWithEarlierSources": 5
+          "rawEntries": 11,
+          "uniqueWithinSource": 11,
+          "newUniqueAddresses": 8,
+          "overlapsWithEarlierSources": 3
         },
         {
           "source": "PAIR_SEARCH:pepe solana",
@@ -424,10 +424,10 @@
         },
         {
           "source": "PAIR_SEARCH:meme launchpad",
-          "rawEntries": 3,
-          "uniqueWithinSource": 3,
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
           "newUniqueAddresses": 0,
-          "overlapsWithEarlierSources": 3
+          "overlapsWithEarlierSources": 4
         },
         {
           "source": "PAIR_SEARCH:solana coin",
@@ -445,10 +445,10 @@
         },
         {
           "source": "PAIR_SEARCH:raydium token",
-          "rawEntries": 5,
-          "uniqueWithinSource": 5,
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
           "newUniqueAddresses": 4,
-          "overlapsWithEarlierSources": 1
+          "overlapsWithEarlierSources": 0
         },
         {
           "source": "PAIR_SEARCH:orca solana",
@@ -466,10 +466,10 @@
         },
         {
           "source": "PAIR_SEARCH:bonk solana",
-          "rawEntries": 12,
-          "uniqueWithinSource": 12,
+          "rawEntries": 13,
+          "uniqueWithinSource": 13,
           "newUniqueAddresses": 1,
-          "overlapsWithEarlierSources": 11
+          "overlapsWithEarlierSources": 12
         },
         {
           "source": "PAIR_SEARCH:slerf",
@@ -494,16 +494,16 @@
         },
         {
           "source": "PAIR_SEARCH:popcat",
-          "rawEntries": 5,
-          "uniqueWithinSource": 5,
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
           "newUniqueAddresses": 3,
-          "overlapsWithEarlierSources": 2
+          "overlapsWithEarlierSources": 1
         },
         {
           "source": "PAIR_SEARCH:myro",
-          "rawEntries": 17,
-          "uniqueWithinSource": 17,
-          "newUniqueAddresses": 16,
+          "rawEntries": 18,
+          "uniqueWithinSource": 18,
+          "newUniqueAddresses": 17,
           "overlapsWithEarlierSources": 1
         },
         {
@@ -515,9 +515,9 @@
         },
         {
           "source": "PAIR_SEARCH:ai16z",
-          "rawEntries": 9,
-          "uniqueWithinSource": 9,
-          "newUniqueAddresses": 8,
+          "rawEntries": 7,
+          "uniqueWithinSource": 7,
+          "newUniqueAddresses": 6,
           "overlapsWithEarlierSources": 1
         },
         {
@@ -550,10 +550,10 @@
         },
         {
           "source": "PAIR_SEARCH:new pair",
-          "rawEntries": 17,
-          "uniqueWithinSource": 17,
+          "rawEntries": 18,
+          "uniqueWithinSource": 18,
           "newUniqueAddresses": 1,
-          "overlapsWithEarlierSources": 16
+          "overlapsWithEarlierSources": 17
         },
         {
           "source": "PAIR_SEARCH:solana pairs",
@@ -564,17 +564,17 @@
         },
         {
           "source": "PAIR_SEARCH:trending meme coin",
-          "rawEntries": 4,
-          "uniqueWithinSource": 4,
+          "rawEntries": 5,
+          "uniqueWithinSource": 5,
           "newUniqueAddresses": 1,
-          "overlapsWithEarlierSources": 3
+          "overlapsWithEarlierSources": 4
         },
         {
           "source": "PAIR_SEARCH:solana agent",
-          "rawEntries": 1,
-          "uniqueWithinSource": 1,
+          "rawEntries": 2,
+          "uniqueWithinSource": 2,
           "newUniqueAddresses": 0,
-          "overlapsWithEarlierSources": 1
+          "overlapsWithEarlierSources": 2
         },
         {
           "source": "PAIR_SEARCH:agent token",
@@ -585,10 +585,10 @@
         },
         {
           "source": "PAIR_SEARCH:meme coin",
-          "rawEntries": 7,
-          "uniqueWithinSource": 7,
+          "rawEntries": 8,
+          "uniqueWithinSource": 8,
           "newUniqueAddresses": 6,
-          "overlapsWithEarlierSources": 1
+          "overlapsWithEarlierSources": 2
         },
         {
           "source": "PAIR_SEARCH:memecoin",
@@ -615,409 +615,413 @@
     },
     "nearMisses": [
       {
-        "symbol": "DOF",
-        "address": "DgDvFaBKgZktVnLGyD8LZjrCCKyxK5D615ZqDCwpump",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 153933.79,
-        "volume24hUsd": 97330.62,
-        "transactions24h": 7047,
-        "buyRatio24h": 0.6005392365545622,
-        "fiveMinuteChangePercent": 0.53,
-        "score": 94,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0097,
-        "liquidityVsMinimum": 15.3934,
-        "transactionsVsMinimum": 140.94
-      },
-      {
         "symbol": "UOF",
         "address": "CZC1QuLMo668gtWcvxBbG2EzLrDALp4tTVUtewKpump",
         "volumeTier": "REJECTED",
-        "liquidityUsd": 141535.63,
-        "volume24hUsd": 96895.5,
-        "transactions24h": 7066,
-        "buyRatio24h": 0.601330314180583,
-        "fiveMinuteChangePercent": 0.65,
+        "liquidityUsd": 142101.15,
+        "volume24hUsd": 96582.31,
+        "transactions24h": 7065,
+        "buyRatio24h": 0.6011323425336165,
+        "fiveMinuteChangePercent": 0.32,
         "score": 94,
         "rejectionCount": 1,
         "rejectionReasons": [
           "LOW_24H_VOLUME"
         ],
         "volumeVsMinimum": 0.0097,
-        "liquidityVsMinimum": 14.1536,
-        "transactionsVsMinimum": 141.32
+        "liquidityVsMinimum": 14.2101,
+        "transactionsVsMinimum": 141.3
+      },
+      {
+        "symbol": "JLP",
+        "address": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 407080.61,
+        "volume24hUsd": 527816.16,
+        "transactions24h": 14522,
+        "buyRatio24h": 0.7156727723454069,
+        "fiveMinuteChangePercent": 0.11,
+        "score": 92,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0528,
+        "liquidityVsMinimum": 40.7081,
+        "transactionsVsMinimum": 290.44
       },
       {
         "symbol": "FODF",
         "address": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
         "volumeTier": "REJECTED",
-        "liquidityUsd": 396652.09,
-        "volume24hUsd": 174876.75,
-        "transactions24h": 7078,
-        "buyRatio24h": 0.6008759536592257,
-        "fiveMinuteChangePercent": 0.67,
+        "liquidityUsd": 396678.59,
+        "volume24hUsd": 174649.78,
+        "transactions24h": 7079,
+        "buyRatio24h": 0.6007910721853369,
+        "fiveMinuteChangePercent": 0.61,
         "score": 92,
         "rejectionCount": 1,
         "rejectionReasons": [
           "LOW_24H_VOLUME"
         ],
         "volumeVsMinimum": 0.0175,
-        "liquidityVsMinimum": 39.6652,
-        "transactionsVsMinimum": 141.56
-      },
-      {
-        "symbol": "SKYNET",
-        "address": "2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 118023.2,
-        "volume24hUsd": 217929.93,
-        "transactions24h": 3081,
-        "buyRatio24h": 0.516390782213567,
-        "fiveMinuteChangePercent": 2.46,
-        "score": 89,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0218,
-        "liquidityVsMinimum": 11.8023,
-        "transactionsVsMinimum": 61.62
-      },
-      {
-        "symbol": "JUP",
-        "address": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 394426.9,
-        "volume24hUsd": 551331.1,
-        "transactions24h": 6359,
-        "buyRatio24h": 0.6013524139015568,
-        "fiveMinuteChangePercent": -0.29,
-        "score": 82,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0551,
-        "liquidityVsMinimum": 39.4427,
-        "transactionsVsMinimum": 127.18
-      },
-      {
-        "symbol": "Chadmas",
-        "address": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 24632.61,
-        "volume24hUsd": 25904.93,
-        "transactions24h": 54891,
-        "buyRatio24h": 0.6003534277021734,
-        "fiveMinuteChangePercent": 0.02,
-        "score": 81,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0026,
-        "liquidityVsMinimum": 2.4633,
-        "transactionsVsMinimum": 1097.82
-      },
-      {
-        "symbol": "JLP",
-        "address": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 406829.67,
-        "volume24hUsd": 555005.38,
-        "transactions24h": 14610,
-        "buyRatio24h": 0.721492128678987,
-        "fiveMinuteChangePercent": -0.02,
-        "score": 80,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0555,
-        "liquidityVsMinimum": 40.683,
-        "transactionsVsMinimum": 292.2
-      },
-      {
-        "symbol": "UNCLEMILO",
-        "address": "jE95BeKU4gbn2jsBvwWfT8dmGZhAuFUrfg5CzH5pump",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 46086.81,
-        "volume24hUsd": 395663.16,
-        "transactions24h": 8408,
-        "buyRatio24h": 0.570884871550904,
-        "fiveMinuteChangePercent": 3.92,
-        "score": 79,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0396,
-        "liquidityVsMinimum": 4.6087,
-        "transactionsVsMinimum": 168.16
-      },
-      {
-        "symbol": "USELESS",
-        "address": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 2212528.69,
-        "volume24hUsd": 367494.7,
-        "transactions24h": 2038,
-        "buyRatio24h": 0.5534838076545633,
-        "fiveMinuteChangePercent": 0,
-        "score": 78,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0367,
-        "liquidityVsMinimum": 221.2529,
-        "transactionsVsMinimum": 40.76
-      },
-      {
-        "symbol": "$WIF",
-        "address": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 3039605.84,
-        "volume24hUsd": 111113.89,
-        "transactions24h": 1046,
-        "buyRatio24h": 0.5717017208413002,
-        "fiveMinuteChangePercent": 1.21,
-        "score": 77,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0111,
-        "liquidityVsMinimum": 303.9606,
-        "transactionsVsMinimum": 20.92
+        "liquidityVsMinimum": 39.6679,
+        "transactionsVsMinimum": 141.58
       },
       {
         "symbol": "GOTF",
         "address": "gNCVeJieEL8S2xDeMYcsbMFCEN53qJjWSr7FEdnpump",
         "volumeTier": "REJECTED",
-        "liquidityUsd": 83433.2,
-        "volume24hUsd": 96739.35,
-        "transactions24h": 4289,
-        "buyRatio24h": 0.6663557938913499,
-        "fiveMinuteChangePercent": -0.62,
-        "score": 77,
+        "liquidityUsd": 84803.62,
+        "volume24hUsd": 96083.16,
+        "transactions24h": 4287,
+        "buyRatio24h": 0.6668999300209937,
+        "fiveMinuteChangePercent": 0.03,
+        "score": 89,
         "rejectionCount": 1,
         "rejectionReasons": [
           "LOW_24H_VOLUME"
         ],
-        "volumeVsMinimum": 0.0097,
-        "liquidityVsMinimum": 8.3433,
-        "transactionsVsMinimum": 85.78
+        "volumeVsMinimum": 0.0096,
+        "liquidityVsMinimum": 8.4804,
+        "transactionsVsMinimum": 85.74
       },
       {
-        "symbol": "PAYAI",
-        "address": "PAYmo6moDF3Ro3X6bU2jwe2UdBnBhv8YjLgL1j4DxGu",
+        "symbol": "VINE",
+        "address": "6AJcP7wuLwmRYLBNbi825wgguaPsWzPBEHcHndpRpump",
         "volumeTier": "REJECTED",
-        "liquidityUsd": 356565.03,
-        "volume24hUsd": 25486.86,
-        "transactions24h": 108,
-        "buyRatio24h": 0.6759259259259259,
-        "fiveMinuteChangePercent": 0.14,
-        "score": 77,
+        "liquidityUsd": 1099183.73,
+        "volume24hUsd": 179888.95,
+        "transactions24h": 1083,
+        "buyRatio24h": 0.6500461680517082,
+        "fiveMinuteChangePercent": 0.44,
+        "score": 84,
         "rejectionCount": 1,
         "rejectionReasons": [
           "LOW_24H_VOLUME"
         ],
-        "volumeVsMinimum": 0.0025,
-        "liquidityVsMinimum": 35.6565,
-        "transactionsVsMinimum": 2.16
-      },
-      {
-        "symbol": "WOFI",
-        "address": "GWWSMCBgq1C6KzX5Uj87Z8fhnWcWGFT2LrC1norEpump",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 63306.5,
-        "volume24hUsd": 14904.43,
-        "transactions24h": 3110,
-        "buyRatio24h": 0.8009646302250804,
-        "fiveMinuteChangePercent": 0.15,
-        "score": 77,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0015,
-        "liquidityVsMinimum": 6.3307,
-        "transactionsVsMinimum": 62.2
-      },
-      {
-        "symbol": "STANK",
-        "address": "5wsjHxT5nW5jQuVupXUNnYszF3WoWCfGGk9LMcsCJzY8",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 41038.89,
-        "volume24hUsd": 98781.12,
-        "transactions24h": 1862,
-        "buyRatio24h": 0.5494092373791621,
-        "fiveMinuteChangePercent": 0.69,
-        "score": 76,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0099,
-        "liquidityVsMinimum": 4.1039,
-        "transactionsVsMinimum": 37.24
-      },
-      {
-        "symbol": "SDEX",
-        "address": "J1sHNawTwQrRCga3w5uREEwTbrDZKT5j6WobLQKZSDEX",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 27833.31,
-        "volume24hUsd": 5556.14,
-        "transactions24h": 278,
-        "buyRatio24h": 0.6151079136690647,
-        "fiveMinuteChangePercent": 0.1,
-        "score": 76,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0006,
-        "liquidityVsMinimum": 2.7833,
-        "transactionsVsMinimum": 5.56
-      },
-      {
-        "symbol": "POPCAT",
-        "address": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 1836349.67,
-        "volume24hUsd": 58609.47,
-        "transactions24h": 888,
-        "buyRatio24h": 0.6227477477477478,
-        "fiveMinuteChangePercent": 0,
-        "score": 75,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0059,
-        "liquidityVsMinimum": 183.635,
-        "transactionsVsMinimum": 17.76
-      },
-      {
-        "symbol": "CODEC",
-        "address": "69LjZUUzxj3Cb3Fxeo1X4QpYEQTboApkhXTysPpbpump",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 170145.51,
-        "volume24hUsd": 26331.17,
-        "transactions24h": 863,
-        "buyRatio24h": 0.6500579374275782,
-        "fiveMinuteChangePercent": 0,
-        "score": 75,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0026,
-        "liquidityVsMinimum": 17.0146,
-        "transactionsVsMinimum": 17.26
-      },
-      {
-        "symbol": "GOAT",
-        "address": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
-        "volumeTier": "REJECTED",
-        "liquidityUsd": 864712.01,
-        "volume24hUsd": 24808.46,
-        "transactions24h": 751,
-        "buyRatio24h": 0.5858854860186418,
-        "fiveMinuteChangePercent": 0,
-        "score": 75,
-        "rejectionCount": 1,
-        "rejectionReasons": [
-          "LOW_24H_VOLUME"
-        ],
-        "volumeVsMinimum": 0.0025,
-        "liquidityVsMinimum": 86.4712,
-        "transactionsVsMinimum": 15.02
+        "volumeVsMinimum": 0.018,
+        "liquidityVsMinimum": 109.9184,
+        "transactionsVsMinimum": 21.66
       },
       {
         "symbol": "NOAF",
         "address": "jY8DH3P138xCXCEiYLC359TJRwUo2GviQbu6R47pump",
         "volumeTier": "REJECTED",
-        "liquidityUsd": 328517.61,
-        "volume24hUsd": 175857.59,
-        "transactions24h": 7101,
-        "buyRatio24h": 0.6003379805661174,
-        "fiveMinuteChangePercent": -0.74,
-        "score": 74,
+        "liquidityUsd": 329837.25,
+        "volume24hUsd": 176126.47,
+        "transactions24h": 7102,
+        "buyRatio24h": 0.6002534497324697,
+        "fiveMinuteChangePercent": -0.05,
+        "score": 82,
         "rejectionCount": 1,
         "rejectionReasons": [
           "LOW_24H_VOLUME"
         ],
         "volumeVsMinimum": 0.0176,
-        "liquidityVsMinimum": 32.8518,
-        "transactionsVsMinimum": 142.02
+        "liquidityVsMinimum": 32.9837,
+        "transactionsVsMinimum": 142.04
       },
       {
-        "symbol": "Chudstool",
-        "address": "9ACJivErcKxqSLkdntHpT5WLYbuWGsKqXenpCJ9Gpump",
+        "symbol": "DOF",
+        "address": "DgDvFaBKgZktVnLGyD8LZjrCCKyxK5D615ZqDCwpump",
         "volumeTier": "REJECTED",
-        "liquidityUsd": 12469.86,
-        "volume24hUsd": 239139.98,
-        "transactions24h": 7093,
-        "buyRatio24h": 0.565628084026505,
-        "fiveMinuteChangePercent": 1.13,
-        "score": 73,
+        "liquidityUsd": 153992.54,
+        "volume24hUsd": 97502.93,
+        "transactions24h": 7056,
+        "buyRatio24h": 0.6000566893424036,
+        "fiveMinuteChangePercent": -0.75,
+        "score": 82,
         "rejectionCount": 1,
         "rejectionReasons": [
           "LOW_24H_VOLUME"
         ],
-        "volumeVsMinimum": 0.0239,
-        "liquidityVsMinimum": 1.247,
-        "transactionsVsMinimum": 141.86
+        "volumeVsMinimum": 0.0098,
+        "liquidityVsMinimum": 15.3993,
+        "transactionsVsMinimum": 141.12
+      },
+      {
+        "symbol": "SKYNET",
+        "address": "2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 132378.35,
+        "volume24hUsd": 216356.8,
+        "transactions24h": 3030,
+        "buyRatio24h": 0.5247524752475248,
+        "fiveMinuteChangePercent": 0.4,
+        "score": 79,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0216,
+        "liquidityVsMinimum": 13.2378,
+        "transactionsVsMinimum": 60.6
+      },
+      {
+        "symbol": "ZOGE",
+        "address": "61ZExsqwkQdbSBDjkPYya4UFHGvCtDCTAzz34iYuf4A4",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 68746.75,
+        "volume24hUsd": 78105.88,
+        "transactions24h": 32048,
+        "buyRatio24h": 0.7411382925611583,
+        "fiveMinuteChangePercent": -0.21,
+        "score": 76,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0078,
+        "liquidityVsMinimum": 6.8747,
+        "transactionsVsMinimum": 640.96
+      },
+      {
+        "symbol": "ZEREBRO",
+        "address": "8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 1919247.28,
+        "volume24hUsd": 386224.75,
+        "transactions24h": 4229,
+        "buyRatio24h": 0.5228186332466304,
+        "fiveMinuteChangePercent": 0.04,
+        "score": 74,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0386,
+        "liquidityVsMinimum": 191.9247,
+        "transactionsVsMinimum": 84.58
+      },
+      {
+        "symbol": "CSC",
+        "address": "4Grbb8nHgJQytMp4HQGSHEFH3CUfYboenWC5jiX4STNK",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 10609.93,
+        "volume24hUsd": 63074.43,
+        "transactions24h": 1813,
+        "buyRatio24h": 0.5714285714285714,
+        "fiveMinuteChangePercent": 0.03,
+        "score": 74,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0063,
+        "liquidityVsMinimum": 1.061,
+        "transactionsVsMinimum": 36.26
+      },
+      {
+        "symbol": "GOAT",
+        "address": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 865140.28,
+        "volume24hUsd": 24141.51,
+        "transactions24h": 731,
+        "buyRatio24h": 0.5827633378932968,
+        "fiveMinuteChangePercent": 0.54,
+        "score": 74,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0024,
+        "liquidityVsMinimum": 86.514,
+        "transactionsVsMinimum": 14.62
+      },
+      {
+        "symbol": "STONK",
+        "address": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 361837.21,
+        "volume24hUsd": 650070,
+        "transactions24h": 5416,
+        "buyRatio24h": 0.5917651403249631,
+        "fiveMinuteChangePercent": -1.91,
+        "score": 72,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.065,
+        "liquidityVsMinimum": 36.1837,
+        "transactionsVsMinimum": 108.32
+      },
+      {
+        "symbol": "Bert",
+        "address": "HgBRWfYxEfvPhtqkaeymCQtHCrKE46qQ43pKe8HCpump",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 543521.74,
+        "volume24hUsd": 22611.17,
+        "transactions24h": 598,
+        "buyRatio24h": 0.6036789297658863,
+        "fiveMinuteChangePercent": 0,
+        "score": 72,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0023,
+        "liquidityVsMinimum": 54.3522,
+        "transactionsVsMinimum": 11.96
+      },
+      {
+        "symbol": "TripleT",
+        "address": "J8PSdNP3QewKq2Z1JJJFDMaqF7KcaiJhR7gbr5KZpump",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 222835.91,
+        "volume24hUsd": 64274.36,
+        "transactions24h": 1731,
+        "buyRatio24h": 0.634893125361063,
+        "fiveMinuteChangePercent": 0,
+        "score": 71,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0064,
+        "liquidityVsMinimum": 22.2836,
+        "transactionsVsMinimum": 34.62
+      },
+      {
+        "symbol": "EMBER",
+        "address": "5dvXTZ5qwgafnHtwu3Ls3QrWx1U4LQsFeCuJgkk4QEC6",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 67524.85,
+        "volume24hUsd": 27762.07,
+        "transactions24h": 667,
+        "buyRatio24h": 0.6656671664167916,
+        "fiveMinuteChangePercent": 0,
+        "score": 71,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0028,
+        "liquidityVsMinimum": 6.7525,
+        "transactionsVsMinimum": 13.34
+      },
+      {
+        "symbol": "DSP",
+        "address": "EsSzJa8xsyehSvVsNUy6t1KxMXgZYYaJKBAqyJxT3bid",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 77344.98,
+        "volume24hUsd": 15489.27,
+        "transactions24h": 187,
+        "buyRatio24h": 0.5187165775401069,
+        "fiveMinuteChangePercent": 1.7,
+        "score": 71,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0015,
+        "liquidityVsMinimum": 7.7345,
+        "transactionsVsMinimum": 3.74
+      },
+      {
+        "symbol": "67",
+        "address": "9AvytnUKsLxPxFHFqS6VLxaxt5p6BhYNr53SD2Chpump",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 150334.5,
+        "volume24hUsd": 43692.2,
+        "transactions24h": 484,
+        "buyRatio24h": 0.5206611570247934,
+        "fiveMinuteChangePercent": -0.56,
+        "score": 69,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0044,
+        "liquidityVsMinimum": 15.0335,
+        "transactionsVsMinimum": 9.68
+      },
+      {
+        "symbol": "Chadmas",
+        "address": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 22979.25,
+        "volume24hUsd": 27874.18,
+        "transactions24h": 56040,
+        "buyRatio24h": 0.5890078515346181,
+        "fiveMinuteChangePercent": 0.72,
+        "score": 69,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0028,
+        "liquidityVsMinimum": 2.2979,
+        "transactionsVsMinimum": 1120.8
+      },
+      {
+        "symbol": "DEXDATA",
+        "address": "63jDWWFwp25ChLvsofbVRMprRbhiXuWoWVxrwFfypump",
+        "volumeTier": "REJECTED",
+        "liquidityUsd": 28461.04,
+        "volume24hUsd": 57556.56,
+        "transactions24h": 2362,
+        "buyRatio24h": 0.4737510584250635,
+        "fiveMinuteChangePercent": 1.38,
+        "score": 68,
+        "rejectionCount": 1,
+        "rejectionReasons": [
+          "LOW_24H_VOLUME"
+        ],
+        "volumeVsMinimum": 0.0058,
+        "liquidityVsMinimum": 2.8461,
+        "transactionsVsMinimum": 47.24
       }
     ],
     "rejectionReasonCounts": [
       [
         "LOW_24H_VOLUME",
-        718
+        714
       ],
       [
         "LOW_TRANSACTION_ACTIVITY",
-        353
+        352
       ],
       [
         "LOW_LIQUIDITY",
-        350
+        343
       ],
       [
         "NO_REPORTED_LIQUIDITY",
-        197
+        190
       ],
       [
         "HEAVY_SELL_PRESSURE",
-        93
+        97
       ],
       [
         "EXTREME_BUY_IMBALANCE",
-        23
+        22
       ],
       [
         "NO_VALID_SOLANA_PAIR",
-        20
+        19
       ],
       [
         "SEVERE_SHORT_TERM_PRICE_DROP",
-        9
-      ],
-      [
-        "EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE",
-        5
-      ],
-      [
-        "EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE",
-        3
+        8
       ],
       [
         "QUALIFIED_TIER_WEAK_1H_BUY_PRESSURE",
+        5
+      ],
+      [
+        "EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE",
+        4
+      ],
+      [
+        "EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE",
+        4
+      ],
+      [
+        "QUALIFIED_TIER_WEAK_24H_BUY_PRESSURE",
         3
       ],
       [
@@ -1025,15 +1029,7 @@
         2
       ],
       [
-        "QUALIFIED_TIER_WEAK_24H_BUY_PRESSURE",
-        2
-      ],
-      [
         "QUALIFIED_TIER_WEAK_6H_BUY_PRESSURE",
-        2
-      ],
-      [
-        "EXPLORATORY_TIER_LOW_1H_ACTIVITY",
         2
       ],
       [
@@ -1041,45 +1037,21 @@
         2
       ],
       [
-        "EXPLORATORY_TIER_LOW_6H_ACTIVITY",
+        "EXPLORATORY_TIER_LOW_1H_ACTIVITY",
         1
       ]
     ]
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
-    "checked": 3,
+    "checked": 1,
     "skipped": 0,
     "results": [
-      {
-        "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
-        "symbol": "PUMP",
-        "mode": "REJECTED",
-        "reason": "RUGCHECK_LP_LOCK_BELOW_80_PERCENT",
-        "estimatedTokenOut": null,
-        "estimatedUsdcBack": null,
-        "roundTripLossPercent": null,
-        "entryTiming": null,
-        "rugRisk": null,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
-        "symbol": "Pnut ",
-        "mode": "REJECTED",
-        "reason": "RUGCHECK_TOP_TEN_CONCENTRATION_AT_OR_ABOVE_60_PERCENT",
-        "estimatedTokenOut": null,
-        "estimatedUsdcBack": null,
-        "roundTripLossPercent": null,
-        "entryTiming": null,
-        "rugRisk": null,
-        "execution": "NOT_EXECUTED"
-      },
       {
         "mint": "7vyEg5W8vQhk9fnu6TzXvTfmSncfdiWKjVWFxB4Fpump",
         "symbol": "Achi",
         "mode": "REJECTED",
-        "reason": "ENTRY_DRAWDOWN_5M",
+        "reason": "ENTRY_SPIKE_5M",
         "estimatedTokenOut": null,
         "estimatedUsdcBack": null,
         "roundTripLossPercent": null,
@@ -1095,16 +1067,9 @@
       {
         "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
         "symbol": "DMR",
-        "costUsd": 19.980018,
-        "estimatedValueUsd": 20.8991,
-        "estimatedPnlUsd": 0.9191,
-        "estimatedPnlPercent": 4.6,
-        "markPriceImpactPercent": null,
-        "liquidityWarning": null,
-        "heldHours": 2.71,
-        "steadyDriftPercent": null,
-        "signal": "HOLD",
-        "execution": "NOT_EXECUTED"
+        "signal": "MARK_UNAVAILABLE",
+        "execution": "NOT_EXECUTED",
+        "error": "Jupiter order rejected: Insufficient funds"
       }
     ],
     "warning": "Swap V2 exits are bot-managed and checked on each scheduled run. GitHub's free schedule is not continuous and cannot guarantee a stop price. An ambiguous sell is locked against automatic retry until reconciled."
@@ -1124,11 +1089,11 @@
     "recentClosedTradeWinRate": null,
     "recentClosedTradeRealizedPnlUsd": 0,
     "openCostUsd": 19.980018,
-    "unrealizedPnlUsd": 0.919062,
-    "dailyRealizedPlusUnrealizedPnlUsd": -5.640715,
+    "unrealizedPnlUsd": -3.180629,
+    "dailyRealizedPlusUnrealizedPnlUsd": -9.740406,
     "staleMarkCount": 0,
-    "oldestMarkAgeSeconds": 13,
-    "worstOpenPositionDrawdownPercent": 14.993
+    "oldestMarkAgeSeconds": 12,
+    "worstOpenPositionDrawdownPercent": 19.617
   },
   "risk": {
     "day": "2026-12-16",
@@ -1140,14 +1105,14 @@
     "openPositions": 1,
     "pendingEntries": 0,
     "openCostUsd": 19.980018,
-    "unrealizedPnlUsd": 0.919062,
-    "dailyRealizedPlusUnrealizedPnlUsd": -5.640715,
+    "unrealizedPnlUsd": -3.180629,
+    "dailyRealizedPlusUnrealizedPnlUsd": -9.740406,
     "staleMarkCount": 0,
-    "oldestMarkAgeSeconds": 13,
-    "worstOpenPositionDrawdownPercent": 14.993,
+    "oldestMarkAgeSeconds": 12,
+    "worstOpenPositionDrawdownPercent": 19.617,
     "reservedExposureUsd": 0,
     "exposureUsd": 19.98,
-    "dailyLossUsd": 5.64,
+    "dailyLossUsd": 9.74,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
