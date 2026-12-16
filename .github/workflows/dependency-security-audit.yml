@@ -1,6 +1,10 @@
 name: Dependency Security Audit
 
 on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - '.github/workflows/dependency-security-audit.yml'
   workflow_dispatch:
   schedule:
     - cron: '17 8 * * 1'
@@ -31,6 +35,10 @@ jobs:
           node -e 'const r=require("./npm-audit-report.json"); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, advisories:Object.entries(r.vulnerabilities || {}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via}))}, null, 2))'
           echo "npm audit exit code: $audit_status"
           if [ "$audit_status" -gt 1 ]; then exit "$audit_status"; fi
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ "$audit_status" -eq 1 ]; then
+            echo "Dependency security gate failed: npm audit found advisories."
+            exit 1
+          fi
       - name: Upload dependency audit report
         uses: actions/upload-artifact@v4
         with:
