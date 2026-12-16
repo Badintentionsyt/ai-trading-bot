@@ -93,6 +93,14 @@ class RiskManager {
     await fs.rename(temp, this.filePath);
   }
 
+  pruneProcessedOrderIds() {
+    const recent = this.state.processedOrderIds.slice(-1000);
+    const openEntryIds = Object.values(this.state.openPositions)
+      .map(position => position.entryOrderId)
+      .filter(Boolean);
+    this.state.processedOrderIds = [...new Set([...recent, ...openEntryIds])];
+  }
+
   markToMarketLossUsd() {
     const unrealized = Object.values(this.state.openPositions)
       .reduce((sum, p) => sum + Number(p.unrealizedPnlUsd || 0), 0);
@@ -171,7 +179,7 @@ class RiskManager {
       }
 
       this.state.processedOrderIds.push(orderId);
-      this.state.processedOrderIds = this.state.processedOrderIds.slice(-1000);
+      this.pruneProcessedOrderIds();
       this.state.openPositions[mint] = {
         mint, symbol: symbol || "UNKNOWN", costUsd,
         tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
