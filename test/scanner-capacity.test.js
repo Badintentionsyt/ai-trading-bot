@@ -1148,7 +1148,7 @@ test("discoverTokens merges duplicate Jupiter metadata without erasing valid ear
           ]
         };
       }
-      if (value.endsWith("/tokens/v2/toptraded/5m")) {
+      if (value.includes("/tokens/v2/toptraded/5m?")) {
         return {
           ok: true, status: 200,
           json: async () => [
