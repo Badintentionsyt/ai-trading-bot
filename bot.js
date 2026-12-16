@@ -287,6 +287,24 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   };
 }
 
+function applyPositionMonitorGate(emergencyShield, positionMonitoring) {
+  const results = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
+  const unhealthy = results.some(result =>
+    result?.signal === "MARK_UNAVAILABLE" ||
+    result?.execution === "SELL_OUTCOME_UNKNOWN_HOLD" ||
+    result?.execution === "HELD_NO_RETRY"
+  );
+  if (!unhealthy) return emergencyShield;
+  return {
+    ...emergencyShield,
+    allowNewEntries: false,
+    blockers: [...new Set([
+      ...(Array.isArray(emergencyShield?.blockers) ? emergencyShield.blockers : []),
+      "POSITION_MONITOR_UNHEALTHY"
+    ])]
+  };
+}
+
 function validateScanResult(scan) {
   if (!isRecord(scan) || !Array.isArray(scan.approved) || !Array.isArray(scan.rejected)) {
     throw new Error("BOT_SCAN_RESULT_INVALID");
@@ -767,12 +785,12 @@ async function startBot({
   console.log("================================\n");
 
   const scan = validateScanResult(await runScanner({ scanner, riskManager }));
-  const emergencyShield = evaluateEmergencyShield({
+  const emergencyShield = applyPositionMonitorGate(evaluateEmergencyShield({
     scannerHealth: scan.scannerHealth,
     marketDataCoverage: scan.marketDataCoverage,
     riskState: state,
     pendingReconciliation
-  });
+  }), positionMonitoring);
   scan.emergencyShield = emergencyShield;
   console.log("PREDATOR EMERGENCY SHIELD:", JSON.stringify(emergencyShield));
   const preflightNow = Date.now();
@@ -862,6 +880,7 @@ module.exports = {
   validateConfig,
   runScanner,
   validateScanResult,
+  applyPositionMonitorGate,
   buildRunReport,
   writeRunReport,
   startBot
