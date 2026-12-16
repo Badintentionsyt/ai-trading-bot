@@ -385,7 +385,8 @@ class RiskManager {
       } catch {
         throw new Error("INVALID_TOKEN_AMOUNT");
       }
-      if (amount <= 0n || !Number.isFinite(entryPrice) || entryPrice <= 0) {
+      if (amount <= 0n) throw new Error("INVALID_TOKEN_AMOUNT");
+      if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
         throw new Error("INVALID_POSITION_AMOUNT_OR_PRICE");
       }
 
