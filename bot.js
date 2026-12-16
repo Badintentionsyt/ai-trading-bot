@@ -285,6 +285,22 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
+    dataQuality: (() => {
+      const discovery = Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [];
+      const market = scan.marketDataCoverage || null;
+      return {
+        discoverySourcesReported: discovery.length,
+        failedDiscoverySources: discovery.filter(item => item.status === "FAILED").length,
+        partialDiscoverySources: discovery.filter(item => item.status === "PARTIAL").length,
+        skippedDiscoverySources: discovery.filter(item =>
+          String(item.status || "").startsWith("SKIPPED") ||
+          item.status === "DISABLED"
+        ).length,
+        marketDataComplete: market ? market.complete === true : null,
+        marketDataFailedBatches: Number.isInteger(market?.failedBatchCount)
+          ? market.failedBatchCount : null
+      };
+    })(),
     performance: (() => {
       const closed = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades : [];
       const wins = closed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
