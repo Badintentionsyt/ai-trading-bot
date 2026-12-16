@@ -136,7 +136,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     rejected,
     state,
     intelligence: brain.snapshot(),
-    discoveryCoverage: tokens?.discoveryCoverage || null
+    discoveryCoverage: tokens?.discoveryCoverage || null,
+    nearMisses: tokens?.nearMisses || []
   };
 }
 
@@ -160,6 +161,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scanned: scan.approved.length + scan.rejected.length,
       intelligence: scan.intelligence || null,
       discoveryCoverage: scan.discoveryCoverage || null,
+      nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       rejectionReasonCounts: Object.entries(
         scan.rejected.reduce((counts, item) => {
           const reasons = String(item.reason || "UNKNOWN_REJECTION")
