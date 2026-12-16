@@ -182,7 +182,7 @@ async function executeLiveSwapCandidates({
       });
       executionSignature = executed.signature || null;
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
-      const quotedTokenAmount = /^\\d+$/.test(String(order.response?.outAmount || "")) &&
+      const quotedTokenAmount = /^\d+$/.test(String(order.response?.outAmount || "")) &&
         BigInt(String(order.response.outAmount)) > 0n ? String(order.response.outAmount) : null;
       const actualOutputRaw = BigInt(tokenAmount);
       const quotedOutputRaw = quotedTokenAmount === null ? null : BigInt(quotedTokenAmount);
