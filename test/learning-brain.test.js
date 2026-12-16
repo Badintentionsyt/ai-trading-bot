@@ -138,3 +138,21 @@ test("invalid persisted model state fails closed", async t => {
   const brain = new PredatorBrain(file);
   await assert.rejects(() => brain.init(), /PREDATOR_BRAIN_STATE_INVALID/);
 });
+
+
+test("extreme finite PnL inputs cannot overflow learning labels or cumulative statistics", async t => {
+  const { brain } = await tempBrain(t);
+  const result = await brain.learnFromClosedTrades([{
+    orderId: "extreme-finite-outcome",
+    costUsd: 0.01,
+    realizedPnlUsd: Number.MAX_VALUE,
+    learningFeatures: sampleFeatures(),
+    learningPrediction: 0.5,
+    learningConfidence: 0.2
+  }]);
+  assert.equal(result.learned, 1);
+  const snapshot = brain.snapshot();
+  assert.ok(Number.isFinite(snapshot.outcomeStats.cumulativeReturnPct));
+  assert.equal(snapshot.recentOutcomeSamples, 1);
+  assert.equal(snapshot.outcomeStats.cumulativeReturnPct, 1000);
+});
