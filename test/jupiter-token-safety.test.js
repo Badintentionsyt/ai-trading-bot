@@ -40,7 +40,7 @@ function splRugCheckReport(mint, overrides = {}) {
   return {
     mint,
     risks: [],
-    topHolders: [{ pct: 12 }, { pct: 8 }, { pct: 5 }],
+    topHolders: [{ address: "holder-account-1", pct: 12 }, { address: "holder-account-2", pct: 8 }, { address: "holder-account-3", pct: 5 }],
     score_normalised: 15,
     ...overrides
   };
@@ -192,7 +192,7 @@ test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted
           tokenMetadata: {}
         },
         risks: [],
-        topHolders: [{ pct: 12 }, { pct: 8 }],
+        topHolders: [{ address: "holder-account-1", pct: 12 }, { address: "holder-account-2", pct: 8 }],
         score_normalised: 18
       });
     },
@@ -223,7 +223,7 @@ test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level Ru
     token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
     token_extensions: {},
     risks: [],
-    topHolders: [{ pct: 10 }],
+    topHolders: [{ address: "holder-account-1", pct: 10 }],
     score_normalised: 20
   };
 
@@ -248,7 +248,7 @@ test("fails closed when RugCheck omits explicit authority or extension fields", 
     token: { freezeAuthority: null, decimals: 6, isInitialized: true },
     token_extensions: {},
     risks: [],
-    topHolders: [{ pct: 10 }],
+    topHolders: [{ address: "holder-account-1", pct: 10 }],
     score_normalised: 20
   };
   const checker = new JupiterTokenSafetyChecker({
@@ -329,4 +329,25 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
   const missing = makeChecker({ mint: MINT_A, risks: [] });
   await missing.checkMints([MINT_A]);
   await assert.rejects(missing.checkMint(MINT_A), /RUGCHECK_TOP_HOLDER_DATA_MISSING/);
+});
+
+
+test("holder analysis fails closed when identities are missing and sorts concentration defensively", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [{ pct: 20 }, { pct: 5 }]
+  }), /IDENTITY_MISSING/);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { address: "same-account", owner: "wallet-a", pct: 15 },
+      { address: "same-account", owner: "wallet-b", pct: 10 }
+    ]
+  }), /DUPLICATE_HOLDER_ACCOUNT/);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { address: "holder-small", pct: 5 },
+      { address: "holder-large", pct: 35 },
+      { address: "holder-mid", pct: 25 }
+    ]
+  }), /TOP_TEN_CONCENTRATION_AT_OR_ABOVE_60_PERCENT/);
 });
