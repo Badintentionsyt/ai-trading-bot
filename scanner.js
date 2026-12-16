@@ -47,7 +47,7 @@ const SETTINGS = {
 
   maxTokensToCheck: 250,
   batchSize: 30,
-  maxTrendingMetasToFetch: 5,
+  maxTrendingMetasToFetch: 10,
 
   requestTimeoutMs: 15_000,
   retryAttempts: 3,
@@ -69,7 +69,9 @@ const SETTINGS = {
   useLatestProfiles: true,
   useLatestBoosts: true,
   useTopBoosts: true,
-  useCommunityTakeovers: true
+  useCommunityTakeovers: true,
+  useRecentProfileUpdates: true,
+  useLatestAds: true
 };
 
 // =======================================================
@@ -317,6 +319,16 @@ async function discoverTokens() {
       "COMMUNITY_TAKEOVERS",
       SETTINGS.useCommunityTakeovers,
       `${API_BASE}/community-takeovers/latest/v1`
+    ),
+    fetchDiscoveryFeed(
+      "RECENT_PROFILE_UPDATES",
+      SETTINGS.useRecentProfileUpdates,
+      `${API_BASE}/token-profiles/recent-updates/v1`
+    ),
+    fetchDiscoveryFeed(
+      "LATEST_ADS",
+      SETTINGS.useLatestAds,
+      `${API_BASE}/ads/latest/v1`
     ),
     fetchTrendingMetaFeed()
   ]);
