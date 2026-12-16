@@ -114,8 +114,8 @@ class JupiterExecutor {
     if (!order.transaction || typeof order.transaction !== "string") {
       throw new Error("Jupiter returned a quote without a signable transaction.");
     }
-    if (!order.requestId || String(order.inAmount) !== rawAmount) {
-      throw new Error("Jupiter order is missing requestId or does not match the requested input amount.");
+    if (!order.requestId) {
+      throw new Error("Jupiter order is missing requestId.");
     }
     if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
@@ -163,7 +163,10 @@ class JupiterExecutor {
       headers: this.headers(true),
       body: JSON.stringify({
         signedTransaction,
-        requestId: order.requestId
+        requestId: order.requestId,
+        ...(order.lastValidBlockHeight != null
+          ? { lastValidBlockHeight: order.lastValidBlockHeight }
+          : {})
       })
     });
 
@@ -173,7 +176,7 @@ class JupiterExecutor {
     }
 
     const result = await response.json();
-    if (!result || result.status !== "Success" || !result.signature) {
+    if (!result || result.status !== "Success" || result.code !== 0 || !result.signature) {
       throw new Error("Swap was not confirmed successful: " + JSON.stringify(result).slice(0, 500));
     }
 
@@ -182,6 +185,7 @@ class JupiterExecutor {
       signature: result.signature,
       inputAmountResult: result.inputAmountResult || null,
       outputAmountResult: result.outputAmountResult || null,
+      totalOutputAmount: result.totalOutputAmount || null,
       solscanUrl: "https://solscan.io/tx/" + result.signature
     };
   }
