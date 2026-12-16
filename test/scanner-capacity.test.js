@@ -849,6 +849,17 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
   };
   await withSettings(settings, async () => {
     await withFetch(async url => {
+      if (String(url).startsWith("https://api.geckoterminal.com/api/v2/networks/solana/new_pools")) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ data: [{
+            relationships: {
+              base_token: { data: { id: "solana_" + validMint } },
+              quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } }
+            }
+          }] })
+        };
+      }
       if (String(url).startsWith("https://api.dexpaprika.com/")) {
         return {
           ok: true, status: 200,
@@ -873,7 +884,7 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
       const found = await discoverTokens();
       assert.equal(found.length, 2);
       assert.equal(found[0].address, validMint);
-      assert.deepEqual(found[0].discoverySources, ["LATEST_PROFILES"]);
+      assert.deepEqual(found[0].discoverySources, ["LATEST_PROFILES", "GECKOTERMINAL_NEW_POOLS"]);
       assert.equal(found[1].address, secondMint);
       assert.deepEqual(found[1].discoverySources, ["DEXPAPRIKA_NEW_POOLS"]);
       assert.ok(found.discoveryCoverage.uniqueBeforeCap >= 1);
