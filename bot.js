@@ -167,8 +167,12 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     risk: state || null,
     safety: {
-      transactionsSubmitted: Number(liveExecution?.submitted || 0) > 0,
-      depositsMade: Number(liveExecution?.submitted || 0) > 0,
+      transactionsSubmitted: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
+        ["OTOCO_ORDER_SUBMITTED", "SUBMISSION_UNKNOWN_RESERVED_NO_RETRY", "SUBMISSION_STATE_UNKNOWN_HOLD"].includes(item.status)
+      ),
+      depositsMade: Array.isArray(liveExecution?.results) && liveExecution.results.some(item =>
+        ["OTOCO_ORDER_SUBMITTED", "SUBMISSION_UNKNOWN_RESERVED_NO_RETRY", "SUBMISSION_STATE_UNKNOWN_HOLD"].includes(item.status)
+      ),
       liveTradingEnabled: CONFIG.liveTradingEnabled
     }
   };
@@ -272,8 +276,8 @@ async function startBot({
   console.log("Take profit target: " + CONFIG.takeProfitPercent + "%");
   console.log("Daily loss shutdown: $" + CONFIG.maxDailyLossUSD);
   console.log("Persistent open positions: " + state.openPositions);
-  console.log("Mode: READ-ONLY SCAN / RISK PREFLIGHT");
-  console.log("Auto buy: OFF | Auto sell: OFF | Live: OFF");
+  console.log("Mode: " + (CONFIG.liveTradingEnabled ? "LIVE JUPITER OTOCO AUTOMATION" : "READ-ONLY SCAN / RISK PREFLIGHT"));
+  console.log("Auto buy: " + (CONFIG.autoBuy ? "ON" : "OFF") + " | Auto sell: " + (CONFIG.autoSell ? "ON (JUPITER OTOCO)" : "OFF") + " | Live: " + (CONFIG.liveTradingEnabled ? "ON" : "OFF"));
   console.log("================================\n");
 
   const scan = await runScanner({ scanner, riskManager });
@@ -306,7 +310,7 @@ async function startBot({
   state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
   const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
   await writeRunReport(report, reportPath);
-  console.log("READ-ONLY RUN REPORT SAVED:", reportPath);
+  console.log("RUN REPORT SAVED:", reportPath);
   return { ...scan, triggerReconciliation, positionMonitoring, preflight, liveExecution, report };
 }
 
