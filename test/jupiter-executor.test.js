@@ -811,3 +811,84 @@ test("Jupiter order timeout propagates abort and response JSON parsing errors", 
     inputMint: SOL, outputMint: USDC, amount: "1"
   }), /invalid json/);
 });
+
+
+test("covers Jupiter request validation and quote response boundary cases", async () => {
+  assert.throws(() => new JupiterExecutor({ timeoutMs: 120_001, fetchImpl: async () => ({}) }),
+    /JUPITER_HTTP_TIMEOUT_INVALID/);
+  assert.throws(() => new JupiterExecutor({ fetchImpl: null }),
+    /fetch implementation is required/);
+
+  let optionsSeen;
+  const executor = new JupiterExecutor({
+    apiKey: "",
+    baseUrl: "https://example.test/swap/v2///",
+    fetchImpl: async (url, options) => {
+      optionsSeen = { url, options };
+      return {
+        ok: true,
+        json: async () => ({
+          requestId: "boundary-quote",
+          inputMint: SOL,
+          outputMint: USDC,
+          inAmount: "1",
+          outAmount: "2",
+          transaction: null
+        })
+      };
+    }
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: SOL, amount: "1" }),
+    /must differ/
+  );
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1", taker: " " }),
+    /taker is required/
+  );
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "0" }),
+    /positive integer/
+  );
+  await executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" });
+  assert.equal(optionsSeen.url.startsWith("https://example.test/swap/v2/order?"), true);
+  assert.equal(Object.hasOwn(optionsSeen.options.headers, "x-api-key"), false);
+  assert.equal(optionsSeen.options.headers.accept, "application/json");
+});
+
+test("rejects each malformed Jupiter execution-envelope field before signing", async () => {
+  const keypair = Keypair.generate();
+  const base = {
+    request: {
+      inputMint: SOL,
+      outputMint: USDC,
+      amount: "1",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL,
+      outputMint: USDC,
+      inAmount: "1",
+      outAmount: "2",
+      requestId: "valid-envelope",
+      transaction: makeOrderTransaction(keypair)
+    }
+  };
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("network must not be reached"); }
+  });
+  const options = { keypair, confirmation: LIVE_CONFIRMATION };
+  const invalidEnvelopes = [
+    { ...base, request: { ...base.request, inputMint: USDC } },
+    { ...base, request: { ...base.request, amount: "0" } },
+    { ...base, response: { ...base.response, outAmount: "0" } },
+    { ...base, response: { ...base.response, requestId: " " } },
+    { ...base, response: { ...base.response, transaction: " " } }
+  ];
+  for (const envelope of invalidEnvelopes) {
+    await assert.rejects(
+      executor.executeOrder(envelope, options),
+      error => /JUPITER_ORDER_ENVELOPE_MISMATCH|positive integer/.test(error.message)
+    );
+  }
+});
