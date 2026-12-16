@@ -122,7 +122,20 @@ jobs:
           git add data/
           if ! git diff --cached --quiet; then
             git commit -m "Update Meme Hunter AI trading data"
-            git push
+            # Documentation or code may be pushed while this scheduled scan runs.
+            # Rebase the data commit onto the latest main before pushing.
+            for attempt in 1 2 3; do
+              git fetch origin main
+              git rebase origin/main
+              if git push origin HEAD:main; then
+                echo "Trading data saved."
+                exit 0
+              fi
+              echo "Push attempt $attempt failed; retrying after refreshing main."
+              sleep $((attempt * 2))
+            done
+            echo "Unable to save trading data after three attempts."
+            exit 1
           else
             echo "No trading data changes to save."
           fi
