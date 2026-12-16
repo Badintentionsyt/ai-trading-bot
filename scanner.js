@@ -730,13 +730,21 @@ function getSelectionBreakdown(token) {
   // Penalize sharp dumps and near-vertical pumps; both can produce poor entries.
   const downsidePenalty = (m5 < -5 ? 6 : 0) + (h1 < -10 ? 6 : 0);
   const chasePenalty = (m5 > 12 ? 5 : 0) + (h1 > 40 ? 5 : 0);
+  const volumeQualityPenalty = volumeLiquidityRatio > 20 ? 8 :
+    volumeLiquidityRatio > 10 ? 5 : 0;
+  const intradaySellPressurePenalty =
+    (number(oneHour.transactions) >= 20 && number(oneHour.buyRatio) < 0.45 ? 6 : 0) +
+    (number(sixHours.transactions) >= 50 && number(sixHours.buyRatio) < 0.45 ? 5 : 0);
+  const trendConflictPenalty = m5 > 5 && h1 < -5 ? 6 :
+    m5 < -3 && h1 > 10 ? 3 : 0;
   const trendAlignmentBonus = m5 > 0 && h1 > 0 ? 5 :
     m5 >= 0 && h1 > 0 ? 3 : 0;
 
   const raw = liquidityScore + volumeScore + activityScore + buyPressureScore +
     fiveMinuteMomentumScore + oneHourMomentumScore + oneHourBuyPressureScore +
     sixHourConfirmationScore + volumeLiquidityScore + pairQualityScore +
-    trendAlignmentBonus - downsidePenalty - chasePenalty;
+    trendAlignmentBonus - downsidePenalty - chasePenalty - volumeQualityPenalty -
+    intradaySellPressurePenalty - trendConflictPenalty;
 
   return {
     liquidity: liquidityScore,
@@ -752,6 +760,9 @@ function getSelectionBreakdown(token) {
     trendAlignmentBonus,
     downsidePenalty,
     chasePenalty,
+    volumeQualityPenalty,
+    intradaySellPressurePenalty,
+    trendConflictPenalty,
     total: clamp(Math.round(raw), 0, 100)
   };
 }
