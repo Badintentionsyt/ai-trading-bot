@@ -464,3 +464,103 @@ test("loads only a 64-byte secret key matching the configured wallet", () => {
 test("rejects executor construction without a fetch implementation", () => {
   assert.throws(() => new JupiterExecutor({ fetchImpl: null }), /fetch implementation is required/);
 });
+
+
+test("covers non-success HTTP responses with throwing and absent text readers", async () => {
+  const throwingText = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false, status: 503,
+      text: async () => { throw new Error("body stream failed"); }
+    })
+  });
+  await assert.rejects(
+    throwingText.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /Jupiter \/order failed \(503\)/
+  );
+
+  const absentText = new JupiterExecutor({
+    fetchImpl: async () => ({ ok: false, status: 502 })
+  });
+  await assert.rejects(
+    absentText.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /Jupiter \/order failed \(502\)/
+  );
+});
+
+test("rejects provider errorCode and errorMessage variants before accepting an order", async () => {
+  for (const payload of [
+    { errorCode: "ROUTE_NOT_FOUND" },
+    { errorMessage: "No route available" }
+  ]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => payload })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+      /Jupiter order rejected/
+    );
+  }
+});
+
+test("rejects taker orders without transactions and quote-only responses containing transactions", async () => {
+  const missingTransaction = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        requestId: "missing-transaction", inputMint: SOL, outputMint: USDC,
+        inAmount: "1", outAmount: "2", transaction: null
+      })
+    })
+  });
+  await assert.rejects(
+    missingTransaction.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET }),
+    /without a signable transaction/
+  );
+
+  const unexpectedTransaction = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        requestId: "unexpected-transaction", inputMint: SOL, outputMint: USDC,
+        inAmount: "1", outAmount: "2", transaction: "unexpected"
+      })
+    })
+  });
+  await assert.rejects(
+    unexpectedTransaction.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /unexpectedly included a transaction/
+  );
+});
+
+test("rejects malformed and zero Jupiter output amounts", async () => {
+  for (const outAmount of ["not-an-integer", "0", "-1"]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          requestId: "bad-output-" + outAmount, inputMint: SOL, outputMint: USDC,
+          inAmount: "1", outAmount, transaction: null
+        })
+      })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+      /invalid output amount/
+    );
+  }
+});
+
+test("rejects incomplete execution envelopes and signing-wallet mismatches before network access", async () => {
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("network must not be called"); }
+  });
+  const opts = { confirmation: LIVE_CONFIRMATION, keypair: { publicKey: { toBase58: () => WALLET } } };
+  await assert.rejects(executor.executeOrder(null, opts), /valid order returned by getOrder/);
+  await assert.rejects(executor.executeOrder({ request: null, response: {} }, opts), /JUPITER_ORDER_ENVELOPE_INVALID/);
+  await assert.rejects(executor.executeOrder({
+    request: { inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET },
+    response: { inputMint: SOL, outputMint: USDC, inAmount: "1", outAmount: "2", requestId: "x", transaction: "AAAA" }
+  }, { ...opts, keypair: {} }), /Signing wallet does not match/);
+  assert.equal(called, false);
+});
