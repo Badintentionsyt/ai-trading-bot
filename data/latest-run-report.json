@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T07:25:30.380Z",
+  "timestamp": "2026-12-16T07:28:00.252Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -12,8 +12,8 @@
   },
   "scan": {
     "approved": 0,
-    "rejected": 401,
-    "scanned": 401,
+    "rejected": 398,
+    "scanned": 398,
     "intelligence": {
       "version": 1,
       "examples": 0,
@@ -32,23 +32,35 @@
     "rejectionReasonCounts": [
       [
         "LOW_24H_VOLUME",
-        213
+        384
       ],
       [
-        "NO_VALID_SOLANA_PAIR",
-        188
+        "LOW_LIQUIDITY",
+        172
       ],
       [
         "LOW_TRANSACTION_ACTIVITY",
-        96
+        170
+      ],
+      [
+        "NO_REPORTED_LIQUIDITY",
+        101
       ],
       [
         "HEAVY_SELL_PRESSURE",
+        42
+      ],
+      [
+        "NO_VALID_SOLANA_PAIR",
         14
       ],
       [
+        "SEVERE_SHORT_TERM_PRICE_DROP",
+        5
+      ],
+      [
         "EXTREME_BUY_IMBALANCE",
-        2
+        4
       ]
     ]
   },
