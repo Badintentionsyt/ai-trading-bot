@@ -768,3 +768,22 @@ test("holder analysis rejects duplicate token accounts even when they share one 
     ]
   }), /RUGCHECK_DUPLICATE_HOLDER_ACCOUNT/);
 });
+
+
+test("checkMint reuses a cached rejection until an explicit refresh is requested", async () => {
+  let calls = 0;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => {
+      calls++;
+      return response([]);
+    }
+  });
+
+  await assert.rejects(checker.checkMint(MINT_A), /TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API/);
+  await assert.rejects(checker.checkMint(MINT_A), /TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API/);
+  assert.equal(calls, 1);
+
+  await assert.rejects(checker.checkMint(MINT_A, { refresh: true }),
+    /TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API/);
+  assert.equal(calls, 2);
+});

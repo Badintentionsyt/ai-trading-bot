@@ -904,3 +904,30 @@ test("signature validation rejects non-canonical and incorrectly sized base58 si
   assert.throws(() => validateSignature("   "),
     /JUPITER_EXECUTION_SIGNATURE_INVALID/);
 });
+
+
+test("order endpoint errors remain bounded when reading an unavailable error body", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false,
+      status: 503,
+      text: async () => { throw new Error("body stream unavailable"); }
+    })
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: USDC, amount: "1" }),
+    /Jupiter \/order failed \(503\)/
+  );
+});
+
+test("rejects identical input and output mints before making a provider request", async () => {
+  let calls = 0;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { calls++; throw new Error("must not fetch"); }
+  });
+  await assert.rejects(
+    executor.getOrder({ inputMint: SOL, outputMint: SOL, amount: "1" }),
+    /Input and output mints must differ/
+  );
+  assert.equal(calls, 0);
+});

@@ -1402,3 +1402,16 @@ test("fetchAllMarketPairs continues later batches after a successful HTTP respon
     }));
   });
 });
+
+
+test("mapWithConcurrency handles empty work and propagates mapper failures", async () => {
+  assert.deepEqual(await mapWithConcurrency([], 3, async value => value), []);
+
+  await assert.rejects(
+    mapWithConcurrency([1, 2, 3], 2, async value => {
+      if (value === 2) throw new Error("mapper failed");
+      return value * 2;
+    }),
+    /mapper failed/
+  );
+});

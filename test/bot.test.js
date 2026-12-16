@@ -1624,3 +1624,67 @@ test("run report supplies safe defaults when every optional subsystem result is 
   assert.deepEqual(report.readiness.blockers, ["MARKET_DATA_INCOMPLETE"]);
   assert.equal(report.safety.transactionsSubmitted, false);
 });
+
+
+test("run report aggregates every independent readiness blocker and execution outcome", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ volumeTier: "PREMIUM" }],
+      rejected: [{ reason: "MARKET_REGIME_RISK_OFF" }],
+      selectionDiagnostics: {
+        candidatesRanked: 2,
+        eligibleBeforePortfolioRisk: 2,
+        rejectedByScanner: 0
+      },
+      marketDataCoverage: { complete: true, failedBatchCount: 0 },
+      marketRegime: { status: "RISK_OFF", entryAllowed: false }
+    },
+    preflight: {
+      checked: -1,
+      skipped: -1,
+      results: [{ mode: "QUOTE_ONLY" }, { mode: "REJECTED" }]
+    },
+    liveExecution: {
+      results: [
+        { status: "SWAP_V2_BUY_CONFIRMED" },
+        { status: "BUY_CONFIRMED_FAILED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" }
+      ]
+    },
+    positionMonitoring: {
+      checked: 1,
+      results: [{ execution: "SWAP_V2_SELL_CONFIRMED" }]
+    },
+    pendingReconciliation: { unresolved: 1 },
+    state: {
+      tradingHalted: true,
+      staleMarkCount: 2,
+      pendingEntriesRequiringReconciliation: 1,
+      stalePendingEntryCount: 1,
+      recentClosedTrades: [
+        { realizedPnlUsd: 5 },
+        { realizedPnlUsd: -2 },
+        { realizedPnlUsd: "invalid" }
+      ]
+    }
+  });
+
+  assert.deepEqual(report.readiness.blockers, [
+    "MARKET_REGIME_RISK_OFF",
+    "RISK_MANAGER_HALTED",
+    "STALE_POSITION_MARKS",
+    "PENDING_ORDER_RECONCILIATION",
+    "STALE_PENDING_ENTRY"
+  ]);
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.equal(report.pipelineFunnel.quotePreflightChecked, 2);
+  assert.equal(report.pipelineFunnel.quotePreflightSkipped, 0);
+  assert.equal(report.pipelineFunnel.liveBuyConfirmed, 1);
+  assert.equal(report.pipelineFunnel.liveBuyFailed, 1);
+  assert.equal(report.pipelineFunnel.liveBuyAmbiguous, 1);
+  assert.equal(report.safety.successfulTransactions, 2);
+  assert.equal(report.safety.failedTransactions, 1);
+  assert.equal(report.safety.ambiguousTransactions, 1);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
+});
