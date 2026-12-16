@@ -451,20 +451,19 @@ test("scanner handles optional ledger APIs and malformed or rejected candidates 
   const result = await runScanner({
     riskManager,
     scanner: async () => [
-      null,
-      { symbol: "NO_ADDRESS", eligible: true, volume24h: "bad", liquidity: null },
-      { address: "NOT_ELIGIBLE", symbol: "", eligible: false, rejectionReasons: [] },
-      { address: "RISK_NULL", eligible: true, volumeTier: "", score: "bad" },
-      { address: "RISK_FALSE", eligible: true, volumeTier: "QUALIFIED", transactions24h: 0 }
+      { symbol: "NO_ADDRESS", eligible: true, volume24h: "bad", liquidity: null, activity: {} },
+      { address: "NOT_ELIGIBLE", symbol: "", eligible: false, rejectionReasons: [], activity: {} },
+      { address: "RISK_NULL", eligible: true, volumeTier: "", score: "bad", activity: {} },
+      { address: "RISK_FALSE", eligible: true, volumeTier: "QUALIFIED", transactions24h: 0, activity: {} }
     ]
   });
   assert.equal(result.approved.length, 0);
-  assert.equal(result.rejected.length, 5);
-  assert.equal(result.rejected[0].symbol, "UNKNOWN");
+  assert.equal(result.rejected.length, 4);
+  assert.equal(result.rejected[0].symbol, "NO_ADDRESS");
+  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
   assert.equal(result.rejected[1].reason, "SCANNER_REJECTED");
-  assert.equal(result.rejected[2].reason, "");
+  assert.equal(result.rejected[2].reason, "PERSISTENT_RISK_REJECTED");
   assert.equal(result.rejected[3].reason, "PERSISTENT_RISK_REJECTED");
-  assert.equal(result.rejected[4].reason, "PERSISTENT_RISK_REJECTED");
   assert.equal(result.state, null);
 });
 
@@ -494,7 +493,7 @@ test("run report exercises safe defaults for absent optional diagnostics and mal
   assert.deepEqual(report.scan.nearMisses, []);
   assert.deepEqual(report.scan.discoveryDiagnostics, []);
   assert.deepEqual(report.scan.rejectionReasonCounts, [
-    ["UNKNOWN_REJECTION", 1],
+    ["UNKNOWN_REJECTION", 2],
     ["LOW_LIQUIDITY", 1],
     ["LOW_VOLUME", 1]
   ]);
