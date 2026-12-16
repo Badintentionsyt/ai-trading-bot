@@ -83,7 +83,7 @@ test("clears an exit lock only when Jupiter explicitly confirms the sell failed"
   assert.equal(f.state.closed.length, 0);
 });
 
-test("does not sell positions that have not reached either threshold", async () => {
+test("automatically sells a position when the Swap V2 quote reaches the take-profit threshold", async () => {
   const f = setup({ quoteValue: "27000000" });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "TAKE_PROFIT");
