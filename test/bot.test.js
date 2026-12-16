@@ -2,6 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 const { CONFIG, validateConfig, runScanner, buildRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
@@ -399,4 +402,40 @@ test("startup refuses persistent position monitoring without an explicitly expec
     startBot({ riskManager, scanner: async () => [] }),
     /EXPECTED_WALLET_REQUIRED/
   );
+});
+
+
+test("startup monitors existing positions before a read-only scan when a wallet is configured", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-bot-monitor-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const previousWallet = process.env.EXPECTED_WALLET;
+  process.env.EXPECTED_WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
+  t.after(() => {
+    if (previousWallet === undefined) delete process.env.EXPECTED_WALLET;
+    else process.env.EXPECTED_WALLET = previousWallet;
+  });
+
+  const riskManager = fakeRiskManager();
+  riskManager.getPositions = async () => [];
+  riskManager.updateMark = async () => {};
+  riskManager.markExitPending = async () => {};
+  riskManager.clearExitPending = async () => {};
+  riskManager.recordClose = async () => {};
+  const tokens = [];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: { requestedTokens: 0, totalBatches: 0, completedBatches: 0, failedBatchCount: 0, complete: false }
+  });
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    reportPath: path.join(dir, "latest-run-report.json"),
+    liveCandidateExecutor: async () => ({
+      mode: "READ_ONLY_DISABLED", submitted: 0, results: [], noTransactionsSubmitted: true
+    })
+  });
+  assert.deepEqual(result.positionMonitoring, {
+    checked: 0, results: [], warning: "NO_OPEN_POSITIONS"
+  });
+  assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
+  assert.equal((await fs.stat(path.join(dir, "latest-run-report.json"))).isFile(), true);
 });
