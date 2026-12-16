@@ -712,6 +712,22 @@ test("fetchAllMarketPairs batches requests and records complete coverage", async
   });
 });
 
+test("fetchAllMarketPairs marks a successful HTTP response with a non-array payload as a failed batch", async () => {
+  await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
+    await withFetch(async () => ({
+      ok: true, status: 200, json: async () => ({ pairs: [] })
+    }), async () => withConsoleLog(async () => {
+      const pairs = await fetchAllMarketPairs([{ address: validMint }]);
+      assert.deepEqual(pairs, []);
+      assert.equal(pairs.marketDataCoverage.requestedTokens, 1);
+      assert.equal(pairs.marketDataCoverage.completedBatches, 0);
+      assert.equal(pairs.marketDataCoverage.failedBatchCount, 1);
+      assert.equal(pairs.marketDataCoverage.complete, false);
+      assert.match(pairs.marketDataCoverage.failedBatches[0].reason, /MARKET_DATA_RESPONSE_NOT_ARRAY/);
+    }));
+  });
+});
+
 test("fetchAllMarketPairs isolates failed batches and retains successful market data", async () => {
   await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
     let calls = 0;
