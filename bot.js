@@ -241,8 +241,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   if (Number.isInteger(state?.staleMarkCount) && state.staleMarkCount > 0) {
     blockers.push("STALE_POSITION_MARKS");
   }
-  if (Number.isInteger(state?.pendingEntriesRequiringReconciliation) &&
-      state.pendingEntriesRequiringReconciliation > 0) {
+  if ((Number.isInteger(state?.pendingEntriesRequiringReconciliation) &&
+      state.pendingEntriesRequiringReconciliation > 0) ||
+      (Number.isInteger(pendingReconciliation?.unresolved) && pendingReconciliation.unresolved > 0)) {
     blockers.push("PENDING_ORDER_RECONCILIATION");
   }
   if (Number.isInteger(state?.stalePendingEntryCount) && state.stalePendingEntryCount > 0) {

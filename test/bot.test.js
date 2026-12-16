@@ -1051,3 +1051,67 @@ test("run report blocks new-entry readiness while pending orders require reconci
   assert.equal(report.dataQuality.stalePendingEntryCount, 1);
   assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, 720);
 });
+
+
+test("startup reconciles pending orders before scanning and blocks entries while outcomes remain uncertain", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-pending-startup-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const riskManager = fakeRiskManager();
+  riskManager.getPendingEntries = async () => [{
+    intentId: "intent-unknown",
+    mint: "mint-unknown",
+    costUsd: 20,
+    status: "SUBMISSION_UNKNOWN",
+    createdAt: "2026-12-16T00:00:00.000Z"
+  }];
+  riskManager.releasePendingEntry = async () => { throw new Error("must not release unknown order"); };
+  riskManager.recordOpen = async () => { throw new Error("must not invent a fill"); };
+  let preflightCalled = false;
+  let liveExecutorCalled = false;
+  const result = await startBot({
+    riskManager,
+    scanner: async () => [],
+    reportPath: path.join(dir, "report.json"),
+    candidatePreflight: async () => { preflightCalled = true; return { results: [] }; },
+    liveCandidateExecutor: async () => {
+      liveExecutorCalled = true;
+      return { submitted: 0, results: [] };
+    }
+  });
+  assert.equal(preflightCalled, false);
+  assert.equal(liveExecutorCalled, false);
+  assert.equal(result.preflight.warning, "PENDING_ORDER_RECONCILIATION_REQUIRED");
+  assert.equal(result.liveExecution.mode, "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION");
+  assert.equal(result.report.pendingOrderReconciliation.unresolved, 1);
+  assert.ok(result.report.readiness.blockers.includes("PENDING_ORDER_RECONCILIATION"));
+  assert.equal(result.report.safety.transactionsSubmitted, false);
+});
+
+test("startup releases a pre-submission reservation before continuing the normal scan", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-pending-reserved-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const riskManager = fakeRiskManager();
+  let released = 0;
+  riskManager.getPendingEntries = async () => [{
+    intentId: "intent-reserved",
+    mint: "mint-reserved",
+    costUsd: 20,
+    status: "RESERVED",
+    createdAt: "2026-12-16T00:00:00.000Z"
+  }];
+  riskManager.releasePendingEntry = async input => {
+    assert.equal(input.reconciliationStatus, "CONFIRMED_NO_ORDER");
+    released += 1;
+  };
+  riskManager.recordOpen = async () => {};
+  const result = await startBot({
+    riskManager,
+    scanner: async () => [],
+    reportPath: path.join(dir, "report.json"),
+    candidatePreflight: async () => ({ mode: "EMPTY_CANDIDATE_SET", results: [] }),
+    liveCandidateExecutor: async () => ({ mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] })
+  });
+  assert.equal(released, 1);
+  assert.equal(result.report.pendingOrderReconciliation.resolved, 1);
+  assert.equal(result.report.pendingOrderReconciliation.entryGateBlocked, false);
+});
