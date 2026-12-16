@@ -903,7 +903,7 @@ function buildNearMissReport(candidates, limit = 20) {
 
 async function scanTokens() {
   console.log("\n========================================");
-  console.log("          PREDATOR X 3.0");
+  console.log("          PREDATOR X 10.0");
   console.log("       SOLANA MARKET SCANNER");
   console.log("========================================");
 
