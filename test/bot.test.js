@@ -406,7 +406,6 @@ test("run report preserves discovery feed diagnostics and market-data batch cove
       status: "INCOMPLETE", complete: false, integrity: "CONSISTENT",
       requestedTokens: 1000, receivedPairs: 812, matchedTokens: null, unresolvedTokens: null,
       failedBatches: 2, recoveredBatches: null, fallbackRequested: null, fallbackResolved: null,
-      fallbackPending: null, fallbackFailed: null, malformedPairCount: null,
       ratios: { pairRowsPerRequestedToken: 0.812, matchedFromRequested: null, fallbackResolution: null },
       anomalies: []
     },
