@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T07:28:00.252Z",
+  "timestamp": "2026-12-16T07:32:03.187Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -12,8 +12,8 @@
   },
   "scan": {
     "approved": 0,
-    "rejected": 398,
-    "scanned": 398,
+    "rejected": 500,
+    "scanned": 500,
     "intelligence": {
       "version": 1,
       "examples": 0,
@@ -29,38 +29,594 @@
         "pairQuality": 0
       }
     },
+    "discoveryCoverage": {
+      "target": 500,
+      "rawEntries": 1116,
+      "uniqueBeforeCap": 735,
+      "selectedUnique": 500,
+      "shortfall": 0,
+      "capReached": true,
+      "sources": [
+        {
+          "source": "LATEST_PROFILES",
+          "rawEntries": 22,
+          "uniqueWithinSource": 22,
+          "newUniqueAddresses": 22,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "LATEST_BOOSTS",
+          "rawEntries": 20,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 17,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "TOP_BOOSTS",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 17
+        },
+        {
+          "source": "COMMUNITY_TAKEOVERS",
+          "rawEntries": 5,
+          "uniqueWithinSource": 5,
+          "newUniqueAddresses": 5,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "RECENT_PROFILE_UPDATES",
+          "rawEntries": 24,
+          "uniqueWithinSource": 24,
+          "newUniqueAddresses": 20,
+          "overlapsWithEarlierSources": 4
+        },
+        {
+          "source": "LATEST_ADS",
+          "rawEntries": 22,
+          "uniqueWithinSource": 14,
+          "newUniqueAddresses": 11,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "TRENDING_META:cat",
+          "rawEntries": 252,
+          "uniqueWithinSource": 209,
+          "newUniqueAddresses": 209,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:pump",
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:meme",
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:bonk",
+          "rawEntries": 2,
+          "uniqueWithinSource": 2,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:pepe",
+          "rawEntries": 15,
+          "uniqueWithinSource": 15,
+          "newUniqueAddresses": 15,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:dog",
+          "rawEntries": 8,
+          "uniqueWithinSource": 8,
+          "newUniqueAddresses": 7,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:cat",
+          "rawEntries": 10,
+          "uniqueWithinSource": 10,
+          "newUniqueAddresses": 9,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:ai",
+          "rawEntries": 1,
+          "uniqueWithinSource": 1,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:wif",
+          "rawEntries": 11,
+          "uniqueWithinSource": 11,
+          "newUniqueAddresses": 11,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:frog",
+          "rawEntries": 15,
+          "uniqueWithinSource": 15,
+          "newUniqueAddresses": 15,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:trump",
+          "rawEntries": 2,
+          "uniqueWithinSource": 2,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:pumpfun",
+          "rawEntries": 30,
+          "uniqueWithinSource": 30,
+          "newUniqueAddresses": 25,
+          "overlapsWithEarlierSources": 5
+        },
+        {
+          "source": "PAIR_SEARCH:solana",
+          "rawEntries": 20,
+          "uniqueWithinSource": 20,
+          "newUniqueAddresses": 20,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:raydium",
+          "rawEntries": 30,
+          "uniqueWithinSource": 30,
+          "newUniqueAddresses": 16,
+          "overlapsWithEarlierSources": 14
+        },
+        {
+          "source": "PAIR_SEARCH:jupiter",
+          "rawEntries": 1,
+          "uniqueWithinSource": 1,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:launch",
+          "rawEntries": 6,
+          "uniqueWithinSource": 6,
+          "newUniqueAddresses": 6,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:solana meme",
+          "rawEntries": 10,
+          "uniqueWithinSource": 10,
+          "newUniqueAddresses": 9,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:new pair solana",
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 10,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:ai agent",
+          "rawEntries": 5,
+          "uniqueWithinSource": 5,
+          "newUniqueAddresses": 5,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:pump.fun",
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 11,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:launchpad",
+          "rawEntries": 16,
+          "uniqueWithinSource": 16,
+          "newUniqueAddresses": 15,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:solana meme coin",
+          "rawEntries": 3,
+          "uniqueWithinSource": 3,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "PAIR_SEARCH:solana token",
+          "rawEntries": 6,
+          "uniqueWithinSource": 6,
+          "newUniqueAddresses": 6,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:new solana token",
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "PAIR_SEARCH:raydium meme",
+          "rawEntries": 3,
+          "uniqueWithinSource": 3,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:pump fun",
+          "rawEntries": 23,
+          "uniqueWithinSource": 23,
+          "newUniqueAddresses": 21,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:pumpfun token",
+          "rawEntries": 1,
+          "uniqueWithinSource": 1,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:bonk ecosystem",
+          "rawEntries": 13,
+          "uniqueWithinSource": 13,
+          "newUniqueAddresses": 9,
+          "overlapsWithEarlierSources": 4
+        },
+        {
+          "source": "PAIR_SEARCH:solana ai",
+          "rawEntries": 22,
+          "uniqueWithinSource": 22,
+          "newUniqueAddresses": 16,
+          "overlapsWithEarlierSources": 6
+        },
+        {
+          "source": "PAIR_SEARCH:ai meme",
+          "rawEntries": 9,
+          "uniqueWithinSource": 9,
+          "newUniqueAddresses": 9,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:cat meme",
+          "rawEntries": 19,
+          "uniqueWithinSource": 19,
+          "newUniqueAddresses": 17,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:dog meme",
+          "rawEntries": 7,
+          "uniqueWithinSource": 7,
+          "newUniqueAddresses": 6,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:frog meme",
+          "rawEntries": 1,
+          "uniqueWithinSource": 1,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:gaming solana",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 3,
+          "overlapsWithEarlierSources": 14
+        },
+        {
+          "source": "PAIR_SEARCH:depin solana",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 17
+        },
+        {
+          "source": "PAIR_SEARCH:defi solana",
+          "rawEntries": 11,
+          "uniqueWithinSource": 11,
+          "newUniqueAddresses": 3,
+          "overlapsWithEarlierSources": 8
+        },
+        {
+          "source": "PAIR_SEARCH:community takeover",
+          "rawEntries": 8,
+          "uniqueWithinSource": 8,
+          "newUniqueAddresses": 8,
+          "overlapsWithEarlierSources": 0
+        },
+        {
+          "source": "PAIR_SEARCH:cto solana",
+          "rawEntries": 9,
+          "uniqueWithinSource": 9,
+          "newUniqueAddresses": 6,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "PAIR_SEARCH:launch token",
+          "rawEntries": 2,
+          "uniqueWithinSource": 2,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:new launch",
+          "rawEntries": 15,
+          "uniqueWithinSource": 15,
+          "newUniqueAddresses": 11,
+          "overlapsWithEarlierSources": 4
+        },
+        {
+          "source": "PAIR_SEARCH:trending solana",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 17
+        },
+        {
+          "source": "PAIR_SEARCH:solana trending",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 17
+        },
+        {
+          "source": "PAIR_SEARCH:wif dog",
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 8,
+          "overlapsWithEarlierSources": 4
+        },
+        {
+          "source": "PAIR_SEARCH:pepe solana",
+          "rawEntries": 11,
+          "uniqueWithinSource": 11,
+          "newUniqueAddresses": 8,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "PAIR_SEARCH:trump solana",
+          "rawEntries": 7,
+          "uniqueWithinSource": 7,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "PAIR_SEARCH:meme launchpad",
+          "rawEntries": 4,
+          "uniqueWithinSource": 4,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 4
+        },
+        {
+          "source": "PAIR_SEARCH:solana coin",
+          "rawEntries": 23,
+          "uniqueWithinSource": 23,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 19
+        },
+        {
+          "source": "PAIR_SEARCH:solana pump",
+          "rawEntries": 29,
+          "uniqueWithinSource": 29,
+          "newUniqueAddresses": 25,
+          "overlapsWithEarlierSources": 4
+        },
+        {
+          "source": "PAIR_SEARCH:raydium token",
+          "rawEntries": 5,
+          "uniqueWithinSource": 5,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:orca solana",
+          "rawEntries": 14,
+          "uniqueWithinSource": 14,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 13
+        },
+        {
+          "source": "PAIR_SEARCH:meteora solana",
+          "rawEntries": 8,
+          "uniqueWithinSource": 8,
+          "newUniqueAddresses": 3,
+          "overlapsWithEarlierSources": 5
+        },
+        {
+          "source": "PAIR_SEARCH:bonk solana",
+          "rawEntries": 13,
+          "uniqueWithinSource": 13,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 12
+        },
+        {
+          "source": "PAIR_SEARCH:slerf",
+          "rawEntries": 2,
+          "uniqueWithinSource": 2,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:bome",
+          "rawEntries": 7,
+          "uniqueWithinSource": 7,
+          "newUniqueAddresses": 5,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:mew",
+          "rawEntries": 21,
+          "uniqueWithinSource": 21,
+          "newUniqueAddresses": 15,
+          "overlapsWithEarlierSources": 6
+        },
+        {
+          "source": "PAIR_SEARCH:popcat",
+          "rawEntries": 6,
+          "uniqueWithinSource": 6,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:myro",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 16,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:goat",
+          "rawEntries": 7,
+          "uniqueWithinSource": 7,
+          "newUniqueAddresses": 6,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:ai16z",
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 10,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:jito",
+          "rawEntries": 5,
+          "uniqueWithinSource": 5,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:jupiter solana",
+          "rawEntries": 11,
+          "uniqueWithinSource": 11,
+          "newUniqueAddresses": 4,
+          "overlapsWithEarlierSources": 7
+        },
+        {
+          "source": "PAIR_SEARCH:launchpad solana",
+          "rawEntries": 14,
+          "uniqueWithinSource": 14,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 14
+        },
+        {
+          "source": "PAIR_SEARCH:community takeover solana",
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 12
+        },
+        {
+          "source": "PAIR_SEARCH:new pair",
+          "rawEntries": 19,
+          "uniqueWithinSource": 19,
+          "newUniqueAddresses": 3,
+          "overlapsWithEarlierSources": 16
+        },
+        {
+          "source": "PAIR_SEARCH:solana pairs",
+          "rawEntries": 17,
+          "uniqueWithinSource": 17,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 17
+        },
+        {
+          "source": "PAIR_SEARCH:trending meme coin",
+          "rawEntries": 3,
+          "uniqueWithinSource": 3,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 3
+        },
+        {
+          "source": "PAIR_SEARCH:solana agent",
+          "rawEntries": 3,
+          "uniqueWithinSource": 3,
+          "newUniqueAddresses": 1,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:agent token",
+          "rawEntries": 1,
+          "uniqueWithinSource": 1,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 1
+        },
+        {
+          "source": "PAIR_SEARCH:meme coin",
+          "rawEntries": 7,
+          "uniqueWithinSource": 7,
+          "newUniqueAddresses": 5,
+          "overlapsWithEarlierSources": 2
+        },
+        {
+          "source": "PAIR_SEARCH:memecoin",
+          "rawEntries": 14,
+          "uniqueWithinSource": 14,
+          "newUniqueAddresses": 8,
+          "overlapsWithEarlierSources": 6
+        },
+        {
+          "source": "PAIR_SEARCH:solana dex",
+          "rawEntries": 12,
+          "uniqueWithinSource": 12,
+          "newUniqueAddresses": 7,
+          "overlapsWithEarlierSources": 5
+        },
+        {
+          "source": "DISCOVERY_QUEUE_78",
+          "rawEntries": 0,
+          "uniqueWithinSource": 0,
+          "newUniqueAddresses": 0,
+          "overlapsWithEarlierSources": 0
+        }
+      ]
+    },
     "rejectionReasonCounts": [
       [
         "LOW_24H_VOLUME",
-        384
+        485
       ],
       [
         "LOW_LIQUIDITY",
-        172
+        254
       ],
       [
         "LOW_TRANSACTION_ACTIVITY",
-        170
+        229
       ],
       [
         "NO_REPORTED_LIQUIDITY",
-        101
+        161
       ],
       [
         "HEAVY_SELL_PRESSURE",
-        42
-      ],
-      [
-        "NO_VALID_SOLANA_PAIR",
-        14
-      ],
-      [
-        "SEVERE_SHORT_TERM_PRICE_DROP",
-        5
+        53
       ],
       [
         "EXTREME_BUY_IMBALANCE",
-        4
+        22
+      ],
+      [
+        "NO_VALID_SOLANA_PAIR",
+        15
+      ],
+      [
+        "SEVERE_SHORT_TERM_PRICE_DROP",
+        9
       ]
     ]
   },
