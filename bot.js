@@ -15,7 +15,7 @@ const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
-const { buildConversionFunnel } = require("./trade-intelligence");
+const { buildConversionFunnel, analyzeMarketDataCoverage, analyzeLiveExecutionHealth } = require("./trade-intelligence");
 const {
   analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
   calibrateSignals, rankExecutionRoutes, buildTradeAutopsy
@@ -441,6 +441,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
+    liveExecutionHealth: analyzeLiveExecutionHealth(liveExecution || {}),
     advancedIntelligence: (() => {
       const routeOptions = results.flatMap(result =>
         Array.isArray(result?.routeOptions) ? result.routeOptions : []);
@@ -537,6 +538,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           item?.status === "DISABLED"
         ).length,
         marketDataComplete: market ? market.complete === true : null,
+        marketCoverageIntelligence: analyzeMarketDataCoverage(market),
         marketDataFailedBatches: nonNegativeInteger(market?.failedBatchCount),
         candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
         regimeEntryGateApplied: scan.marketRegime?.gateApplied === true,
