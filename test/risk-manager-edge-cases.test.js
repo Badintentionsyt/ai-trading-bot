@@ -211,3 +211,55 @@ test("updateMark persists a valid time-exit reference together with the mark", a
   assert.equal(position.timeExitReferenceAt, reference.at);
   assert.equal(position.unrealizedPnlUsd, -2);
 });
+
+
+test("persisted risk-state validator rejects malformed ledger and reservation variants", async t => {
+  const manager = await fixture(t);
+  await open(manager, "validation-position", "validation-order");
+  const valid = structuredClone(manager.state);
+  const cases = [
+    [state => { state.version = 2; }],
+    [state => { state.day = "today"; }],
+    [state => { state.dailyRealizedPnlUsd = Number.NaN; }],
+    [state => { state.openPositions = []; }],
+    [state => { state.processedOrderIds = ["duplicate", "duplicate"]; }],
+    [state => { state.pendingEntries = {}; }],
+    [state => { state.trackedRealizedPnlUsd = Number.NaN; }],
+    [state => { state.trackedRealizedPnlBaselineAt = "bad-date"; }],
+    [state => { state.totalClosedTradeCount = -1; }],
+    [state => { state.closedTrades = [{ mint: "x" }]; }],
+    [state => { state.pendingEntries = [{ intentId: "", mint: "x", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [{ intentId: "x", mint: "", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 21, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 1, status: "UNKNOWN", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 1, status: "SUBMITTED", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [
+      { intentId: "same", mint: "x", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() },
+      { intentId: "same", mint: "y", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }
+    ]; }],
+    [state => { state.pendingEntries = [
+      { intentId: "one", mint: "x", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() },
+      { intentId: "two", mint: "x", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }
+    ]; }],
+    [state => { state.pendingEntries = [{ intentId: "open", mint: "validation-position", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
+    [state => { state.openPositions["validation-position"].symbol = 1; }],
+    [state => { state.openPositions["validation-position"].costUsd = 0; }],
+    [state => { state.openPositions["validation-position"].entryPrice = 0; }],
+    [state => { state.openPositions["validation-position"].unrealizedPnlUsd = Number.NaN; }],
+    [state => { state.openPositions["validation-position"].openedAt = "invalid"; }],
+    [state => { state.openPositions["validation-position"].entryOrderId = "missing-order"; }],
+    [state => { state.openPositions["validation-position"].exitPending = {}; }],
+    [state => { state.openPositions["validation-position"].timeExitReferenceValueUsd = 10; }],
+    [state => { state.openPositions["validation-position"].timeExitReferenceAt = "invalid"; }],
+    [state => { state.openPositions["validation-position"].highWaterValueUsd = 1; }],
+    [state => { state.openPositions["validation-position"].maxDrawdownPercent = 101; }],
+    [state => { state.openPositions["validation-position"].lastMarkedAt = "invalid"; }],
+    [state => { state.openPositions["validation-position"].learningPrediction = 2; }],
+    [state => { state.openPositions["validation-position"].learningConfidence = -1; }]
+  ];
+  for (const [mutate] of cases) {
+    const invalid = structuredClone(valid);
+    mutate(invalid);
+    assert.throws(() => manager.validateState(invalid), /RISK_STATE_CORRUPT/);
+  }
+});
