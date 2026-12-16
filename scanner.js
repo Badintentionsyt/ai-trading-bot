@@ -538,6 +538,7 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   const cursors = queues.map(() => 0);
   const seen = new Set();
   const addresses = [];
+  const selectedByQueue = queues.map(() => 0);
   while (addresses.length < limit) {
     let addedThisRound = false;
     for (let feedIndex = 0; feedIndex < queues.length; feedIndex++) {
@@ -549,6 +550,7 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
         if (!address || seen.has(address)) continue;
         seen.add(address);
         addresses.push(address);
+        selectedByQueue[feedIndex]++;
         addedThisRound = true;
         break;
       }
@@ -556,6 +558,13 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
     }
     if (!addedThisRound) break;
   }
+  Object.defineProperty(addresses, "sourceCounts", {
+    value: Object.freeze(queues.map((queue, index) => Object.freeze({
+      source: queue?.source || queue?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1),
+      selectedCount: selectedByQueue[index]
+    }))),
+    enumerable: false
+  });
   return addresses;
 }
 
@@ -606,9 +615,6 @@ async function discoverTokens() {
   const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
   // Reject malformed public keys before they consume discovery capacity or trigger market-data requests.
   const queues = rawQueues.map(filterValidDiscoveryQueue);
-  const discoveryDiagnostics = queues.map(queue => queue.diagnostic || {
-    source: queue.source || "UNKNOWN", status: "UNKNOWN", count: queue.length, error: null
-  });
   const all = queues.flat();
 
   const sourceMap = new Map();
@@ -639,6 +645,13 @@ async function discoverTokens() {
     queues,
     SETTINGS.maxTokensToCheck
   );
+  const selectedBySource = addresses.sourceCounts || [];
+  const discoveryDiagnostics = queues.map((queue, index) => ({
+    ...(queue.diagnostic || {
+      source: queue.source || "UNKNOWN", status: "UNKNOWN", count: queue.length, error: null
+    }),
+    selectedCount: selectedBySource[index]?.selectedCount || 0
+  }));
 
   console.log(
     `Discovered ${addresses.length} unique token addresses.`
