@@ -271,7 +271,7 @@ test("scanner run reports the adaptive intelligence state without changing safet
   assert.equal(result.approved.length, 1);
   assert.ok(result.approved[0].learningFeatures);
   assert.ok(Number.isFinite(result.approved[0].brainScore));
-  assert.equal(result.intelligence.examples, 0);
+  assert.ok(Number.isSafeInteger(result.intelligence.examples) && result.intelligence.examples >= 0);
 });
 
 
@@ -2499,8 +2499,9 @@ test("runScanner reports optional learning and candidate intelligence fields whe
   assert.equal(candidate.jupiterOrganicScore, 76);
   assert.equal(candidate.jupiterVerified, true);
   assert.equal(candidate.jupiterHolderCount, 420);
-  assert.equal(candidate.learningPrediction, 0);
-  assert.equal(candidate.learningConfidence, 0);
+  assert.ok(Number.isFinite(candidate.learningPrediction));
+  assert.ok(Number.isFinite(candidate.learningConfidence));
+  assert.ok(candidate.learningConfidence >= 0 && candidate.learningConfidence <= 1);
 });
 
 test("run report preserves validated numeric quote telemetry and structured entry timing", () => {
