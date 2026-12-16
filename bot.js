@@ -245,6 +245,27 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       median: medianScore,
       max: eligibleScores[eligibleScores.length - 1]
     } : null,
+    earlyEntryCandidates: rankedTokens
+      .filter(token => token && token.earlyEntry && typeof token.earlyEntry === "object")
+      .map(token => ({
+        symbol: token.symbol || "UNKNOWN",
+        mint: token.address || null,
+        pairAddress: token.pairAddress || null,
+        pairAgeStatus: token.pairAgeStatus || "UNKNOWN",
+        ageHours: Number.isFinite(token.earlyEntry.ageHours) ? token.earlyEntry.ageHours : null,
+        liquidityUsd: Number.isFinite(token.liquidity) ? token.liquidity : null,
+        volume24hUsd: Number.isFinite(token.volume24h) ? token.volume24h : null,
+        evidence: token.earlyEntry.evidence || {},
+        earlyEntryEligible: token.earlyEntry.eligible === true,
+        earlyEntryScore: Number.isFinite(token.earlyEntry.score) ? token.earlyEntry.score : 0,
+        scannerScore: Number.isFinite(token.score) ? token.score : 0,
+        eligible: token.eligible === true,
+        rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [],
+        earlyEntryRejectionReasons: Array.isArray(token.earlyEntry.reasons) ? token.earlyEntry.reasons : []
+      }))
+      .sort((a, b) => Number(b.earlyEntryEligible) - Number(a.earlyEntryEligible) ||
+        b.earlyEntryScore - a.earlyEntryScore || b.scannerScore - a.scannerScore)
+      .slice(0, 50),
     topCandidates: rankedTokens.slice(0, 10).map(token => ({
       mint: token.address || null,
       symbol: token.symbol || "UNKNOWN",
@@ -283,7 +304,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     memoryDiagnostics: tokens?.memoryDiagnostics || null,
     scannerHealth: tokens?.scannerHealth || null,
     marketDataCoverage: tokens?.marketDataCoverage || null,
-    nearMisses: tokens?.nearMisses || []
+    nearMisses: tokens?.nearMisses || [],
+    earlyEntryDiagnostics: tokens?.earlyEntryDiagnostics || []
   };
 }
 
@@ -450,6 +472,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       })(),
       marketDataCoverage: scan.marketDataCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
+      earlyEntryDiagnostics: Array.isArray(scan.earlyEntryDiagnostics) ? scan.earlyEntryDiagnostics.slice(0, 50) : [],
       rejectionReasonCounts: Object.entries(
         rejectedCandidates.reduce((counts, item) => {
           const reasons = String(item?.reason || "UNKNOWN_REJECTION")
