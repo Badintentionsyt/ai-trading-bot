@@ -101,6 +101,8 @@ test("ranking confidence ramps from twenty to sixty new closes and never changes
     orderId: "more-close-" + index,
     costUsd: 20,
     realizedPnlUsd: index % 2 ? -2 : 2,
+    learningPrediction: index % 2 ? -0.5 : 0.5,
+    learningConfidence: 0.2,
     learningFeatures: features
   }));
   await brain.learnFromClosedTrades(more);
