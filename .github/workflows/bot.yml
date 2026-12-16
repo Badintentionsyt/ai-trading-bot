@@ -105,6 +105,11 @@ jobs:
         env:
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+          PREDATOR_X_ENTRY_PULLBACK_PERCENT: "2"
+          PREDATOR_X_PARENT_SLIPPAGE_BPS: "100"
+          PREDATOR_X_TP_SLIPPAGE_BPS: "150"
+          PREDATOR_X_SL_SLIPPAGE_BPS: "200"
+          PREDATOR_X_OTOCO_EXPIRY_HOURS: "24"
         run: npm start
 
       - name: Save trading data
