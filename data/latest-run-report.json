@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:03:36.164Z",
+  "timestamp": "2026-12-16T03:06:14.962Z",
   "mode": "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -11,35 +11,23 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 44,
-    "rejected": 206,
+    "approved": 45,
+    "rejected": 205,
     "scanned": 250
   },
   "preflight": {
     "mode": "OTOCO_QUOTE_ONLY_PREFLIGHT",
     "checked": 6,
-    "skipped": 38,
+    "skipped": 39,
     "results": [
-      {
-        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
-        "symbol": "DMR",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "15975236242",
-        "estimatedUsdcBack": 19.892382,
-        "roundTripLossPercent": 0.54,
-        "otocoPlanStatus": "PLAN_ONLY_READY",
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
       {
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "148063611422960",
-        "estimatedUsdcBack": 19.54565,
-        "roundTripLossPercent": 2.27,
+        "estimatedTokenOut": "148059945049939",
+        "estimatedUsdcBack": 19.543904,
+        "roundTripLossPercent": 2.28,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -49,18 +37,18 @@
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1495993319",
-        "estimatedUsdcBack": 19.912458,
-        "roundTripLossPercent": 0.44,
+        "estimatedTokenOut": "1494954143",
+        "estimatedUsdcBack": 19.901334,
+        "roundTripLossPercent": 0.49,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "61ZExsqwkQdbSBDjkPYya4UFHGvCtDCTAzz34iYuf4A4",
-        "symbol": "ZOGE",
+        "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+        "symbol": "PUMP",
         "mode": "REJECTED",
-        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferfeeconfig",
+        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook",
         "estimatedTokenOut": null,
         "estimatedUsdcBack": null,
         "roundTripLossPercent": null,
@@ -73,9 +61,21 @@
         "symbol": "Bonk",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1100528370000",
-        "estimatedUsdcBack": 19.955244,
-        "roundTripLossPercent": 0.22,
+        "estimatedTokenOut": "1100188710000",
+        "estimatedUsdcBack": 19.948421,
+        "roundTripLossPercent": 0.26,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
+        "symbol": "Chadmas",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "100497890911",
+        "estimatedUsdcBack": 19.469904,
+        "roundTripLossPercent": 2.65,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -85,9 +85,9 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "238770990",
-        "estimatedUsdcBack": 19.917463,
-        "roundTripLossPercent": 0.41,
+        "estimatedTokenOut": "239110650",
+        "estimatedUsdcBack": 19.924704,
+        "roundTripLossPercent": 0.38,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -104,11 +104,6 @@
     "submitted": 0,
     "results": [
       {
-        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
-        "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED:required=3:signatureSlots=3:populatedSignerIndexes=:unsignedSignerIndexes=0,1,2:signerKeys=9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc,5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23,trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg"
-      },
-      {
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "status": "PREPARE_FAILED_NO_ORDER",
         "reason": "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED:required=3:signatureSlots=3:populatedSignerIndexes=:unsignedSignerIndexes=0,1,2:signerKeys=9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc,5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23,trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg"
@@ -120,6 +115,11 @@
       },
       {
         "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "status": "PREPARE_FAILED_NO_ORDER",
+        "reason": "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED:required=3:signatureSlots=3:populatedSignerIndexes=:unsignedSignerIndexes=0,1,2:signerKeys=9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc,5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23,trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg"
+      },
+      {
+        "mint": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
         "status": "PREPARE_FAILED_NO_ORDER",
         "reason": "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED:required=3:signatureSlots=3:populatedSignerIndexes=:unsignedSignerIndexes=0,1,2:signerKeys=9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc,5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23,trfb53BmkHNeoqaa3REgqnrbwUZqAFYdjTkivkJ6aWg"
       },
