@@ -97,7 +97,7 @@ function analyzeOnChainEvents(events = [], now = Date.now(), maxAgeMs = 15 * 60_
     severity: weights[event.type] >= 30 ? "HIGH" : "ELEVATED", weight: weights[event.type] }));
   const riskScore = clamp(accepted.reduce((sum, event) => sum + event.weight, 0), 0, 100);
   return { status: "ANALYZED", eventCount: accepted.length, events: accepted, riskScore,
-    level: riskScore >= 60 ? "HIGH" : riskScore >= 20 ? "ELEVATED" : "LOW" };
+    level: riskScore >= 30 ? "HIGH" : riskScore >= 20 ? "ELEVATED" : "LOW" };
 }
 
 function calibrateSignals(outcomes = [], minimumSamples = 20) {
