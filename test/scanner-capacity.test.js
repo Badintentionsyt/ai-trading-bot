@@ -187,7 +187,7 @@ test("discovery source metrics deduplicate repeated addresses within one source"
     { address: "same", source: "LATEST_PROFILES" },
     { address: "same", source: "LATEST_PROFILES" },
     { address: "other", source: "LATEST_PROFILES" }
-  ]], 500);
+  ]], 1_000);
   assert.equal(coverage.rawEntries, 3);
   assert.equal(coverage.uniqueBeforeCap, 2);
   assert.equal(coverage.sources[0].uniqueWithinSource, 2);
