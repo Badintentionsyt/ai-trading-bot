@@ -45,14 +45,46 @@ class OrderIntentLedger {
     return result;
   }
 
+  validateState(state) {
+    const fail = () => { throw new Error("ORDER_INTENT_LEDGER_CORRUPT: refusing to reset or reuse invalid order history"); };
+    if (!state || typeof state !== "object" || Array.isArray(state) ||
+        state.version !== 1 || !Array.isArray(state.intents)) fail();
+    const seen = new Set();
+    for (const item of state.intents) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) fail();
+      if (typeof item.wallet !== "string" || !item.wallet ||
+          typeof item.mint !== "string" || !item.mint ||
+          !["BUY", "SELL"].includes(item.side) ||
+          typeof item.amount !== "string" || !/^\\d+$/.test(item.amount) || BigInt(item.amount) <= 0n ||
+          typeof item.signalId !== "string" || !item.signalId) fail();
+      if (item.intentId !== makeIntentId(item) || seen.has(item.intentId)) fail();
+      seen.add(item.intentId);
+      if (!STATUSES.includes(item.status) ||
+          typeof item.createdAt !== "string" || !Number.isFinite(Date.parse(item.createdAt)) ||
+          typeof item.updatedAt !== "string" || !Number.isFinite(Date.parse(item.updatedAt))) fail();
+      if (!item.metadata || typeof item.metadata !== "object" || Array.isArray(item.metadata)) fail();
+      if (Object.keys(item.metadata).some(key => !["symbol", "strategy", "source"].includes(key) ||
+          typeof item.metadata[key] !== "string" || item.metadata[key].length > 80)) fail();
+      if (item.details !== undefined) {
+        if (!item.details || typeof item.details !== "object" || Array.isArray(item.details) ||
+            Object.keys(item.details).some(key => !["signature", "reason", "externalOrderId", "reconciledAt"].includes(key) ||
+              typeof item.details[key] !== "string" || item.details[key].length > 256)) fail();
+      }
+    }
+    return state;
+  }
+
   async init() {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     try {
-      const parsed = JSON.parse(await fs.readFile(this.filePath, "utf8"));
-      if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.intents)) {
-        throw new Error("ORDER_INTENT_LEDGER_CORRUPT");
+      const raw = await fs.readFile(this.filePath, "utf8");
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new Error("ORDER_INTENT_LEDGER_CORRUPT: persisted JSON is unreadable; refusing to reset");
       }
-      this.state = parsed;
+      this.state = this.validateState(parsed);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
       this.state = { version: 1, intents: [] };
