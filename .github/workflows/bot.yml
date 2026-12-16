@@ -18,6 +18,11 @@ name: Meme Hunter AI
         required: false
         default: false
         type: boolean
+      verify_otoco_children:
+        description: "Read active/past Jupiter order history and classify possible OTOCO child OCO records"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: '*/5 * * * *'
 
@@ -68,6 +73,14 @@ jobs:
           BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: node trigger-readonly-check.js
+
+      - name: Review OTOCO child orders (manual, read-only)
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_otoco_children
+        env:
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+        run: node trigger-otoco-child-check.js
 
       - name: Register empty Jupiter vault (manual approval only)
         if: github.event_name == 'workflow_dispatch' && inputs.register_empty_vault
