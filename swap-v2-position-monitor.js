@@ -1,6 +1,6 @@
 "use strict";
 
-const { USDC_MINT } = require("./jupiter-trigger-otoco");
+const { USDC_MINT } = require("./trading-constants");
 
 const USDC_DECIMALS = 1_000_000n;
 
