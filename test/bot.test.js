@@ -2522,3 +2522,45 @@ test("emergency shield blocks new preflight and live-entry attempts when discove
   assert.equal(result.emergencyShield.allowNewEntries, false);
   assert.ok(result.emergencyShield.blockers.includes("DISCOVERY_FEEDS_DEGRADED"));
 });
+
+
+test("run report publishes all six advanced intelligence diagnostics without bypassing safety", () => {
+  const now = Date.now();
+  const report = buildRunReport({
+    scan: {
+      approved: [{ address: "mint-a", symbol: "A" }],
+      rejected: [],
+      walletNetwork: {
+        wallets: ["a", "b", "c"].map(address => ({ address })),
+        edges: [{ from: "a", to: "b", type: "SHARED_FUNDER" },
+          { from: "b", to: "c", type: "CO_TRADING" }]
+      },
+      portfolioPositions: [{ valueUsd: 100, exposureGroup: "meme" }],
+      portfolioExposureCandidates: [{ proposedExposureUsd: 20, exposureGroup: "meme" }],
+      correlationPairs: [{ assetA: "A", assetB: "B", correlation: 0.8 }],
+      onChainEvents: [{ type: "MINT_AUTHORITY_ENABLED", timestamp: now - 1000 }],
+      signalOutcomes: Array.from({ length: 20 }, (_, index) => ({
+        signal: "EARLY_VOLUME", profitable: index < 12, pnlPercent: index < 12 ? 5 : -3
+      }))
+    },
+    preflight: { results: [{
+      mint: "mint-a", roundTripLossPercent: 1,
+      routeOptions: [{ routeId: "route-a", outAmountUsd: 20, feeUsd: 0.1, latencyMs: 100,
+        priceImpactPercent: 0.2, successRate: 0.99 }]
+    }] },
+    liveExecution: { results: [{
+      mint: "mint-a", status: "SWAP_V2_BUY_CONFIRMED",
+      executionSlippagePercent: 0.8, realizedPnlPercent: 2
+    }] },
+    state: {}
+  });
+  const intelligence = report.advancedIntelligence;
+  assert.equal(intelligence.walletNetwork.clusterCount, 1);
+  assert.equal(intelligence.portfolioExposure.combinedExposureUsd, 120);
+  assert.equal(intelligence.onChainEvents.level, "HIGH");
+  assert.equal(intelligence.signalCalibration.status, "CALIBRATED");
+  assert.equal(intelligence.executionRoutes.selectedRouteId, "route-a");
+  assert.equal(intelligence.tradeAutopsies[0].outcome, "PROFITABLE");
+  assert.equal(report.safety.transactionsSubmitted, true);
+  assert.equal(report.liveExecution, false);
+});
