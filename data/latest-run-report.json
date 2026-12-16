@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:26:34.509Z",
-  "mode": "SWAP_V2_QUOTE_PREFLIGHT",
-  "liveExecution": false,
+  "timestamp": "2026-12-16T03:27:19.512Z",
+  "mode": "JUPITER_SWAP_V2_AUTOMATION",
+  "liveExecution": true,
   "riskLimits": {
     "tradeSizeUsd": 20,
     "maxOpenPositions": 5,
@@ -11,23 +11,23 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 44,
-    "rejected": 206,
+    "approved": 43,
+    "rejected": 207,
     "scanned": 250
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
     "checked": 5,
-    "skipped": 39,
+    "skipped": 38,
     "results": [
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1500993450",
-        "estimatedUsdcBack": 19.968748,
-        "roundTripLossPercent": 0.16,
+        "estimatedTokenOut": "1499572905",
+        "estimatedUsdcBack": 19.943772,
+        "roundTripLossPercent": 0.28,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -35,9 +35,9 @@
         "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "146507550974740",
-        "estimatedUsdcBack": 19.541608,
-        "roundTripLossPercent": 2.29,
+        "estimatedTokenOut": "144588011628043",
+        "estimatedUsdcBack": 19.539372,
+        "roundTripLossPercent": 2.3,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -45,9 +45,9 @@
         "symbol": "DMR",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "15241174569",
-        "estimatedUsdcBack": 19.622797,
-        "roundTripLossPercent": 1.89,
+        "estimatedTokenOut": "15384069901",
+        "estimatedUsdcBack": 19.619121,
+        "roundTripLossPercent": 1.9,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -55,9 +55,9 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "236991025",
-        "estimatedUsdcBack": 19.930038,
-        "roundTripLossPercent": 0.35,
+        "estimatedTokenOut": "237059371",
+        "estimatedUsdcBack": 19.957006,
+        "roundTripLossPercent": 0.21,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -65,9 +65,9 @@
         "symbol": "Punch",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "17192147369",
-        "estimatedUsdcBack": 19.919982,
-        "roundTripLossPercent": 0.4,
+        "estimatedTokenOut": "17196040884",
+        "estimatedUsdcBack": 19.837259,
+        "roundTripLossPercent": 0.81,
         "execution": "NOT_EXECUTED"
       }
     ]
@@ -78,10 +78,36 @@
     "warning": "NO_OPEN_POSITIONS"
   },
   "liveOrders": {
-    "mode": "LIVE_EXECUTION_DISABLED",
+    "mode": "JUPITER_SWAP_V2_AUTOMATION",
     "submitted": 0,
-    "results": [],
-    "noTransactionsSubmitted": true
+    "results": [
+      {
+        "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+        "status": "BUY_NOT_SUBMITTED",
+        "reason": "Jupiter order rejected: Insufficient funds"
+      },
+      {
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "status": "BUY_NOT_SUBMITTED",
+        "reason": "Jupiter order rejected: Insufficient funds"
+      },
+      {
+        "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+        "status": "BUY_NOT_SUBMITTED",
+        "reason": "Jupiter order rejected: Insufficient funds"
+      },
+      {
+        "mint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+        "status": "BUY_NOT_SUBMITTED",
+        "reason": "Jupiter order rejected: Insufficient funds"
+      },
+      {
+        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+        "status": "BUY_NOT_SUBMITTED",
+        "reason": "Jupiter order rejected: Insufficient funds"
+      }
+    ],
+    "warning": "Buys use Jupiter Swap V2 /order + /execute. Exits are monitored separately by the bot; a scheduled runner is not a guaranteed stop-loss."
   },
   "risk": {
     "day": "2026-12-16",
@@ -101,6 +127,6 @@
   "safety": {
     "transactionsSubmitted": false,
     "swapTransactionsSubmitted": false,
-    "liveTradingEnabled": false
+    "liveTradingEnabled": true
   }
 }
