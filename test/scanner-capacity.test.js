@@ -1359,3 +1359,51 @@ test("HTTP discovery keeps cache bypass enabled after a transient provider failu
     SETTINGS.retryDelayMs = oldDelay;
   }
 });
+
+test("HTTP discovery parses HTTP-date Retry-After values and ignores expired dates", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  const delays = [];
+  const retryDates = [
+    new Date(Date.now() + 5_000).toUTCString(),
+    new Date(Date.now() - 5_000).toUTCString()
+  ];
+  let calls = 0;
+
+  try {
+    SETTINGS.retryAttempts = 3;
+    SETTINGS.retryDelayMs = 0;
+    global.setTimeout = (callback, delay, ...args) => {
+      delays.push(delay);
+      return oldSetTimeout(callback, delay === SETTINGS.requestTimeoutMs ? delay : 0, ...args);
+    };
+    global.fetch = async () => {
+      calls++;
+      if (calls <= 2) {
+        const retryAfter = retryDates[calls - 1];
+        return {
+          ok: false,
+          status: 503,
+          headers: { get: name => name === "retry-after" ? retryAfter : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    };
+
+    assert.deepEqual(
+      await fetchJSON("https://example.invalid/http-date-retry-after"),
+      { recovered: true }
+    );
+    assert.equal(calls, 3);
+    assert.ok(delays.some(delay => delay > 0 && delay <= 30_000));
+    assert.ok(delays.includes(0));
+  } finally {
+    global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+  }
+});
