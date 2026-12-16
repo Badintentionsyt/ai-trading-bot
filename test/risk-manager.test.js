@@ -31,12 +31,18 @@ test("limits positions to five $20 entries", async t => {
 
 test("halts new entries when marked-to-market daily loss reaches $50", async t => {
   const manager = await fixture(t);
-  await manager.recordOpen({
-    mint: "loss-token", costUsd: 20, tokenAmount: "100",
-    entryPrice: 0.2, orderId: "buy-loss"
-  });
-  await manager.updateMark("loss-token", -30);
-  assert.equal(manager.snapshot().dailyLossUsd, 50);
+
+  // A $20 position cannot lose $50 by itself. Mark three separate
+  // $20 positions to zero to model a realistic aggregate drawdown.
+  for (let i = 0; i < 3; i++) {
+    await manager.recordOpen({
+      mint: "loss-token-" + i, costUsd: 20, tokenAmount: "100",
+      entryPrice: 0.2, orderId: "buy-loss-" + i
+    });
+    await manager.updateMark("loss-token-" + i, 0);
+  }
+
+  assert.equal(manager.snapshot().dailyLossUsd, 60);
   assert.equal(manager.snapshot().tradingHalted, true);
   assert.deepEqual(await manager.canOpen({ mint: "another-token", costUsd: 20 }), {
     ok: false, reason: "DAILY_LOSS_LIMIT"
