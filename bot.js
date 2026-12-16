@@ -753,6 +753,22 @@ async function startBot({
     console.log("SWAP V2 POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
   }
 
+  // A dedicated scheduled workflow can run exits without running discovery or
+  // candidate entry logic. Live sells still use the same risk ledger and executor.
+  if (process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true") {
+    const scan = { approved: [], rejected: [], marketDataCoverage: { complete: true } };
+    const preflight = { mode: "POSITION_MONITOR_ONLY", checked: 0, skipped: 0, results: [] };
+    const liveExecution = { mode: "POSITION_MONITOR_ONLY_NO_BUYS", submitted: 0, results: [] };
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
+    report.runtimeMode = "POSITION_MONITOR_ONLY";
+    report.scannerSkipped = true;
+    report.buyExecutionSkipped = true;
+    await writeRunReport(report, reportPath);
+    console.log("POSITION MONITOR-ONLY REPORT SAVED:", reportPath);
+    return { mode: "POSITION_MONITOR_ONLY", positionMonitoring, report };
+  }
+
   if (CONFIG.forceExitAllPositions) {
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
     const scan = { approved: [], rejected: [] };
