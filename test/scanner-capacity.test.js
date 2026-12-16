@@ -1181,3 +1181,47 @@ test("individual discovery tasks retain healthy feeds when a sibling feed throws
   assert.match(results[1].diagnostic.error, /feed unavailable/);
   assert.equal(results[2].diagnostic.status, "OK");
 });
+test("pair-age freshness handles exact launch boundary, seconds, milliseconds and ISO timestamps", () => {
+  const { getTokenAgeDetails, SETTINGS } = require("../scanner");
+  const now = 1_800_000_000_000;
+  const boundary = now - SETTINGS.newTokenHours * 60 * 60 * 1000;
+  assert.equal(getTokenAgeDetails(boundary, now).status, "NEW_LAUNCH");
+  assert.equal(getTokenAgeDetails(boundary - 1, now).status, "ESTABLISHED");
+  assert.equal(getTokenAgeDetails(String(Math.floor((now - 90_000) / 1000)), now).status, "NEW_LAUNCH");
+  assert.equal(getTokenAgeDetails(new Date(now - 90_000).toISOString(), now).status, "NEW_LAUNCH");
+  assert.equal(getTokenAgeDetails(String(now - 90_000), now).status, "NEW_LAUNCH");
+});
+
+test("pair-age freshness rejects timestamps beyond clock-skew tolerance and malformed types", () => {
+  const { getTokenAgeDetails } = require("../scanner");
+  const now = 1_800_000_000_000;
+  assert.equal(getTokenAgeDetails(now + 60_001, now).status, "FUTURE");
+  assert.equal(getTokenAgeDetails(true, now).status, "INVALID");
+  assert.equal(getTokenAgeDetails({}, now).status, "INVALID");
+  assert.equal(getTokenAgeDetails("   ", now).status, "INVALID");
+  assert.equal(getTokenAgeDetails(now - 30 * 24 * 60 * 60 * 1000, now).status, "ESTABLISHED");
+});
+
+test("HTTP discovery recovers from a transient server error without returning stale failure data", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    global.setTimeout = (callback, ms, ...args) => oldSetTimeout(callback, 0, ...args);
+    global.fetch = async () => {
+      calls++;
+      if (calls === 1) return { ok: false, status: 503, headers: { get: () => null } };
+      return { ok: true, status: 200, json: async () => ({ source: "fresh-response" }) };
+    };
+    const result = await fetchJSON("https://example.invalid/recovery-test");
+    assert.deepEqual(result, { source: "fresh-response" });
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
