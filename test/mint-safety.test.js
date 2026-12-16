@@ -81,18 +81,18 @@ test("queries confirmed mint account data through the configured RPC", async () 
     rpcUrl: "https://rpc.example.test",
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
+      const method = request.body.method;
+      const result = method === "getAccountInfo"
+        ? { value: { owner: TOKEN_PROGRAM_ID, data: mintData() } }
+        : method === "getTokenSupply"
+          ? { value: { amount: "1000000000", decimals: 6 } }
+          : { value: [
+              { address: "largest-account-1", amount: "300000000" },
+              { address: "largest-account-2", amount: "200000000" }
+            ] };
       return {
         ok: true,
-        async json() {
-          return {
-            result: {
-              value: {
-                owner: TOKEN_PROGRAM_ID,
-                data: mintData()
-              }
-            }
-          };
-        }
+        async json() { return { result }; }
       };
     }
   });
@@ -101,7 +101,31 @@ test("queries confirmed mint account data through the configured RPC", async () 
   assert.equal(result.safeForPreflight, true);
   assert.equal(request.url, "https://rpc.example.test");
   assert.equal(request.body.method, "getAccountInfo");
+  assert.equal(request.body.method, "getTokenLargestAccounts");
   assert.equal(request.body.params[1].commitment, "confirmed");
+  assert.equal(result.topTenAccountConcentrationPct, 50);
+  assert.equal(result.concentrationWarning !== null, true);
+});
+
+test("rejects inconsistent or missing token supply data", async () => {
+  let call = 0;
+  const checker = new MintSafetyChecker({
+    fetchImpl: async (_url, options) => {
+      const method = JSON.parse(options.body).method;
+      call++;
+      const result = method === "getAccountInfo"
+        ? { value: { owner: TOKEN_PROGRAM_ID, data: mintData() } }
+        : method === "getTokenSupply"
+          ? { value: { amount: "0", decimals: 6 } }
+          : { value: [] };
+      return { ok: true, async json() { return { result }; } };
+    }
+  });
+  await assert.rejects(
+    checker.checkMint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+    /TOKEN_SUPPLY_INVALID/
+  );
+  assert.equal(call, 3);
 });
 
 test("rejects invalid mint addresses before making an RPC request", async () => {
