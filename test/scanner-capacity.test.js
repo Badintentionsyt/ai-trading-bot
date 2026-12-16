@@ -25,6 +25,8 @@ const {
   mapWithConcurrency,
   extractJupiterDiscoveryTokens,
   fetchJupiterDiscoveryFeeds,
+  extractDexPaprikaNewPoolTokens,
+  fetchDexPaprikaNewPoolFeed,
   fetchSearchDiscoveryFeeds,
   fetchTrendingMetaFeed,
   buildDiscoveryCoverage,
@@ -409,6 +411,47 @@ test("Jupiter discovery extraction deduplicates and validates optional metadata"
   assert.deepEqual(extractJupiterDiscoveryTokens({}, "BAD"), []);
 });
 
+test("DexPaprika new-pool extraction validates Solana token ids and excludes quote assets", () => {
+  const extracted = extractDexPaprikaNewPoolTokens({
+    results: [
+      { chain: "solana", tokens: [
+        { id: validMint, chain: "solana", symbol: "FRESH" },
+        { id: "So11111111111111111111111111111111111111112", chain: "solana", symbol: "SOL" }
+      ] },
+      { chain: "ethereum", tokens: [{ id: secondMint, chain: "ethereum" }] },
+      { chain: "solana", tokens: [
+        { id: validMint, chain: "solana" },
+        { id: "bad-address", chain: "solana" }
+      ] }
+    ]
+  });
+  assert.deepEqual(extracted, [{
+    address: validMint,
+    source: "DEXPAPRIKA_NEW_POOLS"
+  }]);
+  assert.deepEqual(extractDexPaprikaNewPoolTokens({ results: "bad" }), []);
+});
+
+test("DexPaprika discovery can be disabled and isolates malformed or failed responses", async () => {
+  await withSettings({ useDexPaprikaDiscovery: false }, async () => {
+    const disabled = await fetchDexPaprikaNewPoolFeed();
+    assert.equal(disabled.diagnostic.status, "DISABLED");
+  });
+  await withSettings({ useDexPaprikaDiscovery: true, retryAttempts: 1 }, async () => {
+    await withFetch(async url => {
+      assert.ok(String(url).startsWith("https://api.dexpaprika.com/networks/solana/pools/search?"));
+      return { ok: true, status: 200, json: async () => ({ unexpected: true }) };
+    }, async () => {
+      const invalid = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(invalid.diagnostic.status, "INVALID_RESPONSE");
+    });
+    await withFetch(async () => ({ ok: false, status: 503, headers: { get: () => null } }), async () => {
+      const failed = await fetchDexPaprikaNewPoolFeed();
+      assert.equal(failed.diagnostic.status, "FAILED");
+    });
+  });
+});
+
 test("Jupiter discovery reports disabled and missing-key states without network calls", async () => {
   const previousKey = process.env.JUPITER_API_KEY;
   delete process.env.JUPITER_API_KEY;
@@ -557,6 +600,7 @@ test("manual watchlist is included in discovery with trimmed valid addresses", a
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
+    useDexPaprikaDiscovery: true,
     searchDiscoveryQueries: []
   }, async () => {
     try {
@@ -689,6 +733,15 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
   };
   await withSettings(settings, async () => {
     await withFetch(async url => {
+      if (String(url).startsWith("https://api.dexpaprika.com/")) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ results: [{ chain: "solana", tokens: [
+            { id: secondMint, chain: "solana", symbol: "ALT" },
+            { id: "So11111111111111111111111111111111111111112", chain: "solana", symbol: "SOL" }
+          ] }] })
+        };
+      }
       if (String(url).endsWith("/token-profiles/latest/v1")) {
         return {
           ok: true, status: 200,
@@ -702,9 +755,11 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
       return { ok: true, status: 200, json: async () => [] };
     }, async () => withConsoleLog(async () => {
       const found = await discoverTokens();
-      assert.equal(found.length, 1);
+      assert.equal(found.length, 2);
       assert.equal(found[0].address, validMint);
       assert.deepEqual(found[0].discoverySources, ["LATEST_PROFILES"]);
+      assert.equal(found[1].address, secondMint);
+      assert.deepEqual(found[1].discoverySources, ["DEXPAPRIKA_NEW_POOLS"]);
       assert.ok(found.discoveryCoverage.uniqueBeforeCap >= 1);
       assert.ok(found.discoveryDiagnostics.some(item => item.source === "LATEST_PROFILES"));
     }));
