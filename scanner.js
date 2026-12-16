@@ -932,6 +932,19 @@ function buildNearMissReport(candidates, limit = 20) {
     .slice(0, limit);
 }
 
+function emptyScanResult(discoveryCoverage = null) {
+  const empty = [];
+  Object.defineProperty(empty, "discoveryCoverage", {
+    value: discoveryCoverage,
+    enumerable: false
+  });
+  Object.defineProperty(empty, "nearMisses", {
+    value: [],
+    enumerable: false
+  });
+  return empty;
+}
+
 async function scanTokens() {
   console.log("\n========================================");
   console.log("          PREDATOR X 10.0");
@@ -942,7 +955,7 @@ async function scanTokens() {
 
   if (!discovered.length) {
     console.log("No tokens discovered.");
-    return [];
+    return emptyScanResult(discovered.discoveryCoverage || null);
   }
 
   const sourceLookup = new Map(
@@ -1085,6 +1098,7 @@ async function scanTokens() {
 
 module.exports = {
   scanTokens,
+  emptyScanResult,
   discoverTokens,
   fetchJSON,
   selectBalancedAddresses,
