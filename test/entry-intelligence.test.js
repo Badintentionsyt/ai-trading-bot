@@ -1,0 +1,49 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  evaluateEntryTiming,
+  evaluateRugRisk,
+  evaluateExecutionQuote
+} = require("../entry-intelligence");
+
+test("entry timing blocks vertical short-term pumps and weak confirmed buying pressure", () => {
+  assert.deepEqual(
+    evaluateEntryTiming({ priceChanges: { fiveMinutes: 13, oneHour: 5 } }).reasons,
+    ["ENTRY_SPIKE_5M"]
+  );
+  assert.deepEqual(
+    evaluateEntryTiming({
+      priceChanges: { fiveMinutes: 1, oneHour: 4 },
+      activity: { oneHour: { buyRatio: 0.3, transactions: 50 } }
+    }).reasons,
+    ["WEAK_ONE_HOUR_BUY_PRESSURE"]
+  );
+  assert.equal(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 8 } }).safe, true);
+});
+
+test("holder concentration at 70 percent blocks preflight while 50 percent warns", () => {
+  assert.equal(evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 70 }).safe, false);
+  const warning = evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 55 });
+  assert.equal(warning.safe, true);
+  assert.equal(warning.warning, "HIGH_HOLDER_CONCENTRATION_WARNING");
+  assert.equal(evaluateRugRisk({ safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED" }).safe, false);
+});
+
+test("execution quote check compares output per input and permits fee-adjusted order size", () => {
+  const preflight = { estimatedTokenOut: "200000000", tradeSizeUsd: 20 };
+  const good = evaluateExecutionQuote({
+    preflight,
+    order: { request: { amount: "19900000" }, response: { outAmount: "199000000" } }
+  });
+  assert.equal(good.safe, true);
+  assert.equal(good.deteriorationPercent, 0);
+
+  const bad = evaluateExecutionQuote({
+    preflight,
+    order: { request: { amount: "20000000" }, response: { outAmount: "195000000" } }
+  });
+  assert.equal(bad.safe, false);
+  assert.equal(bad.reason, "EXECUTION_QUOTE_DETERIORATED_MORE_THAN_2_PERCENT");
+});
