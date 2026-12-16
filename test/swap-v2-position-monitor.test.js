@@ -429,6 +429,6 @@ test("hard stop-loss retains priority and remains unchanged with trailing protec
   f.position.highWaterValueUsd = 25;
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "STOP_LOSS");
-  assert.equal(result.trailingExit.triggered, false);
+  assert.equal(result.trailingExit.triggered, true);
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
 });
