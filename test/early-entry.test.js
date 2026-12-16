@@ -89,3 +89,36 @@ test("scanner preserves twelve-hour data when a provider supplies it and leaves 
   assert.equal(getPriceChanges({ priceChange: { m5: 1, h1: 2, h6: 3, h12: 4, h24: 5 } }).twelveHours, 4);
   assert.equal(getPriceChanges({ priceChange: { m5: 1, h1: 2, h6: 3, h24: 5 } }).twelveHours, null);
 });
+
+test("latest-scan historical near misses remain excluded by age and weak activity", () => {
+  const historicalNearMisses = [
+    { symbol: "BIRB", ageHours: 7738.47, liquidity: 1_573_534.15, volume5m: 896.29,
+      transactions5m: 42, buyRatio5m: 0.5714, volume1h: 27_453.95, transactions1h: 835,
+      buyRatio1h: 0.5329, buyRatio24h: 0.5049, m5: 0.31, h1: 0.95, h6: 3.05, h24: 4.88 },
+    { symbol: "NOAF", ageHours: 114.68, liquidity: 332_863.44, volume5m: 569.98,
+      transactions5m: 23, buyRatio5m: 0.6087, volume1h: 7_110.73, transactions1h: 290,
+      buyRatio1h: 0.5966, buyRatio24h: 0.6002, m5: null, h1: 0.81, h6: 1.71, h24: 4.64 },
+    { symbol: "DOF", ageHours: 60.05, liquidity: 157_390.06, volume5m: 418.49,
+      transactions5m: 26, buyRatio5m: 0.6154, volume1h: 4_028.63, transactions1h: 295,
+      buyRatio1h: 0.5966, buyRatio24h: 0.5997, m5: 0.25, h1: 0.5, h6: 4.78, h24: 22.13 }
+  ];
+  for (const sample of historicalNearMisses) {
+    const result = evaluateEarlyEntry({
+      ageHours: sample.ageHours,
+      liquidity: sample.liquidity,
+      marketMetricsValid: true,
+      buyRatio24h: sample.buyRatio24h,
+      activity: {
+        fiveMinutes: { volume: sample.volume5m, transactions: sample.transactions5m, buyRatio: sample.buyRatio5m },
+        oneHour: { volume: sample.volume1h, transactions: sample.transactions1h, buyRatio: sample.buyRatio1h }
+      },
+      priceChanges: {
+        fiveMinutes: sample.m5, oneHour: sample.h1, sixHours: sample.h6,
+        twelveHours: null, twentyFourHours: sample.h24
+      }
+    });
+    assert.equal(result.eligible, false, sample.symbol);
+    assert.ok(result.reasons.some(reason => reason.includes("PAIR_AGE") ||
+      reason.includes("VOLUME") || reason.includes("MOMENTUM_DATA")), sample.symbol);
+  }
+});
