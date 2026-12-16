@@ -301,7 +301,8 @@ test("run report surfaces discovery and market-data quality failures explicitly"
       discoveryDiagnostics: [
         { source: "DEX_LATEST", status: "FAILED", count: 0, error: "HTTP 503" },
         { source: "JUPITER_RECENT", status: "SKIPPED_NO_API_KEY", count: 0, error: null },
-        { source: "TRENDING_META", status: "PARTIAL", count: 4, error: "1 meta detail request failed" }
+        { source: "TRENDING_META", status: "PARTIAL", count: 4, error: "1 meta detail request failed" },
+        { source: "JUPITER_TOP", status: "INVALID_RESPONSE", count: 0, error: "unexpected payload" }
       ],
       marketDataCoverage: {
         requestedTokens: 100,
