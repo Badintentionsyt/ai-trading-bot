@@ -1,0 +1,166 @@
+"use strict";
+
+const crypto = require("node:crypto");
+const { VersionedTransaction } = require("@solana/web3.js");
+
+const LIVE_CONFIRMATION = "I_APPROVE_THIS_EXACT_PREDATOR_X_OTOCO_ORDER";
+const ALLOWED_DEPOSIT_PROGRAMS = new Set([
+  "11111111111111111111111111111111",
+  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+  "ComputeBudget111111111111111111111111111111",
+  "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+]);
+
+function hashOtocoPlan(plan) {
+  if (!plan || !plan.deposit || !plan.order) throw new Error("OTOCO_PLAN_INVALID");
+  return crypto.createHash("sha256")
+    .update(JSON.stringify({ deposit: plan.deposit, order: plan.order }))
+    .digest("hex");
+}
+
+function validatePlan(plan, walletAddress) {
+  if (!plan || plan.mode !== "OTOCO_PLAN_ONLY" || plan.liveExecution !== false ||
+      plan.requiresExplicitApproval !== true) {
+    throw new Error("OTOCO_PLAN_NOT_APPROVABLE");
+  }
+  if (plan.deposit.userAddress !== walletAddress || plan.order.userPubkey !== walletAddress) {
+    throw new Error("OTOCO_PLAN_WALLET_MISMATCH");
+  }
+  if (plan.deposit.orderType !== "price" || plan.deposit.orderSubType !== "otoco" ||
+      plan.order.orderType !== "otoco") {
+    throw new Error("OTOCO_ORDER_TYPE_MISMATCH");
+  }
+  if (plan.deposit.inputMint !== plan.order.inputMint ||
+      plan.deposit.outputMint !== plan.order.outputMint ||
+      plan.deposit.amount !== plan.order.inputAmount ||
+      plan.order.triggerMint !== plan.order.outputMint ||
+      plan.order.triggerCondition !== "below") {
+    throw new Error("OTOCO_PLAN_FIELDS_MISMATCH");
+  }
+  for (const [value, name] of [
+    [plan.order.slippageBps, "PARENT"],
+    [plan.order.tpSlippageBps, "TP"],
+    [plan.order.slSlippageBps, "SL"]
+  ]) {
+    if (!Number.isInteger(value) || value < 1 || value > 500) {
+      throw new Error("OTOCO_" + name + "_SLIPPAGE_OUT_OF_BOUNDS");
+    }
+  }
+  if (!(plan.order.tpPriceUsd > plan.order.slPriceUsd) ||
+      !Number.isFinite(plan.order.triggerPriceUsd) ||
+      !Number.isSafeInteger(plan.order.expiresAt) ||
+      plan.order.expiresAt <= Date.now()) {
+    throw new Error("OTOCO_PRICE_OR_EXPIRY_INVALID");
+  }
+}
+
+function validateDepositTransaction(deposit, vault, walletAddress, plan) {
+  if (!deposit || typeof deposit !== "object" ||
+      typeof deposit.requestId !== "string" || !deposit.requestId ||
+      typeof deposit.transaction !== "string" || !deposit.transaction) {
+    throw new Error("OTOCO_DEPOSIT_DRAFT_INVALID");
+  }
+  if (deposit.receiverAddress !== vault.vaultPubkey ||
+      deposit.mint !== plan.deposit.inputMint ||
+      String(deposit.amount) !== plan.deposit.amount ||
+      deposit.tokenDecimals !== 6 ||
+      typeof deposit.inputTokenAccount !== "string" ||
+      typeof deposit.outputTokenAccount !== "string") {
+    throw new Error("OTOCO_DEPOSIT_DETAILS_MISMATCH");
+  }
+
+  const transaction = VersionedTransaction.deserialize(
+    Buffer.from(deposit.transaction, "base64")
+  );
+  const message = transaction.message;
+  const payer = message.staticAccountKeys?.[0]?.toBase58?.();
+  if (payer !== walletAddress) throw new Error("OTOCO_DEPOSIT_FEE_PAYER_MISMATCH");
+
+  const compiled = message.compiledInstructions || [];
+  if (!compiled.length) throw new Error("OTOCO_DEPOSIT_HAS_NO_INSTRUCTIONS");
+  for (const instruction of compiled) {
+    const programId = message.staticAccountKeys?.[instruction.programIdIndex]?.toBase58?.();
+    if (!programId || !ALLOWED_DEPOSIT_PROGRAMS.has(programId)) {
+      throw new Error("OTOCO_DEPOSIT_PROGRAM_NOT_ALLOWLISTED");
+    }
+  }
+  return transaction;
+}
+
+class JupiterTriggerOtocoExecutor {
+  constructor({ client, env = process.env } = {}) {
+    if (!client || typeof client.request !== "function" ||
+        typeof client.getVault !== "function" || !client.wallet ||
+        typeof client.walletAddress !== "string") {
+      throw new Error("JUPITER_TRIGGER_AUTHENTICATED_CLIENT_REQUIRED");
+    }
+    this.client = client;
+    this.env = env;
+  }
+
+  async submit(plan, { approvalHash, confirmation = this.env.PREDATOR_X_LIVE_CONFIRMATION } = {}) {
+    if (this.env.PREDATOR_X_LIVE_TRADING_ENABLED !== "true") {
+      throw new Error("LIVE_TRADING_DISABLED");
+    }
+    if (confirmation !== LIVE_CONFIRMATION) {
+      throw new Error("LIVE_OTOCO_CONFIRMATION_REQUIRED");
+    }
+    validatePlan(plan, this.client.walletAddress);
+    const expectedHash = hashOtocoPlan(plan);
+    if (approvalHash !== expectedHash) throw new Error("OTOCO_APPROVAL_HASH_MISMATCH");
+
+    const vault = await this.client.getVault();
+    if (!vault || vault.userPubkey !== this.client.walletAddress ||
+        typeof vault.vaultPubkey !== "string" ||
+        vault.vaultPubkey === this.client.walletAddress) {
+      throw new Error("JUPITER_VAULT_IDENTITY_MISMATCH");
+    }
+
+    // Crafting is unsigned. The deposit lands only when the signed transaction
+    // is included in the subsequent create-order request.
+    const deposit = await this.client.request("/deposit/craft", {
+      method: "POST",
+      body: plan.deposit
+    });
+    const transaction = validateDepositTransaction(
+      deposit, vault, this.client.walletAddress, plan
+    );
+    transaction.sign([this.client.wallet]);
+    const depositSignedTx = Buffer.from(transaction.serialize()).toString("base64");
+
+    // This POST submits the signed deposit and creates the OTOCO order.
+    // Never retry automatically: a timeout can leave the submission outcome unknown.
+    const created = await this.client.request("/orders/price", {
+      method: "POST",
+      body: {
+        ...plan.order,
+        depositRequestId: deposit.requestId,
+        depositSignedTx
+      }
+    });
+    if (!created || typeof created.id !== "string" || !created.id ||
+        typeof created.txSignature !== "string" || !created.txSignature ||
+        created.depositConfirmed !== true) {
+      throw new Error("OTOCO_SUBMISSION_OUTCOME_REQUIRES_RECONCILIATION");
+    }
+    return {
+      status: "SUBMITTED",
+      orderId: created.id,
+      depositSignature: created.txSignature,
+      depositConfirmed: true,
+      planHash: expectedHash,
+      warning: "Order submission is not a fill. Reconcile the parent and child OCO lifecycle before treating the position as protected."
+    };
+  }
+}
+
+module.exports = {
+  JupiterTriggerOtocoExecutor,
+  hashOtocoPlan,
+  validatePlan,
+  validateDepositTransaction,
+  LIVE_CONFIRMATION,
+  ALLOWED_DEPOSIT_PROGRAMS
+};
