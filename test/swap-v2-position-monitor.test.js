@@ -77,6 +77,24 @@ test("automatically sells a position when the Swap V2 quote reaches the stop-los
   assert.equal(f.state.closed[0].orderId, "sell-signature");
 });
 
+test("read-only wallet balance mismatch blocks quote and sell and reports raw amounts", async () => {
+  const f = setup({ quoteValue: "16000000" });
+  f.monitor.tokenBalanceProvider = async ({ walletAddress, mint }) => {
+    assert.equal(walletAddress, WALLET);
+    assert.equal(mint, MINT);
+    return { raw: "900000", decimals: 6, readOnly: true };
+  };
+  const result = await f.monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.equal(result.results[0].error, "POSITION_TOKEN_BALANCE_MISMATCH");
+  assert.deepEqual(result.results[0].balanceDiagnostics, {
+    recordedTokenAmount: "1000000", walletTokenAmount: "900000", tokenDecimals: 6
+  });
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
 test("locks an ambiguous sell and does not automatically retry it", async () => {
   const f = setup({ executeError: new Error("network timeout") });
   const first = await f.monitor.checkPosition(f.position);
