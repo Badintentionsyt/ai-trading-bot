@@ -180,11 +180,12 @@ class RiskManager {
     });
   }
 
-  async markPendingEntryUnknown(intentId) {
+  async markPendingEntryUnknown(intentId, orderId = null) {
     return this.withLock(async () => {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       entry.status = "SUBMISSION_UNKNOWN";
+      if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
       await this.save();
       return { ...entry };
     });
