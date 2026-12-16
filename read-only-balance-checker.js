@@ -5,7 +5,7 @@
 const { PublicKey, Connection } = require("@solana/web3.js");
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const DEFAULT_RPC = "https://api.mainnet-beta.solana.com";
+const DEFAULT_RPC = "https://solana-rpc.publicnode.com";
 
 function publicKey(value, code) {
   try { return new PublicKey(value); }
