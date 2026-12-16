@@ -86,6 +86,14 @@ class OrderIntentLedger {
         throw new Error("ORDER_METADATA_INVALID");
       }
 
+      const safeMetadata = {};
+      for (const key of ["symbol", "strategy", "source"]) {
+        if (metadata[key] !== undefined) {
+          if (typeof metadata[key] !== "string") throw new Error("ORDER_METADATA_FIELD_INVALID");
+          safeMetadata[key] = metadata[key].slice(0, 80);
+        }
+      }
+
       const intentId = makeIntentId({ wallet, mint, side, amount, signalId });
       if (this.state.intents.some(item => item.intentId === intentId)) {
         throw new Error("DUPLICATE_ORDER_INTENT");
@@ -95,7 +103,7 @@ class OrderIntentLedger {
         status: "PREPARED",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        metadata
+        metadata: safeMetadata
       };
       this.state.intents.push(intent);
       await this.save();
