@@ -452,3 +452,28 @@ test("hard stop-loss retains priority and remains unchanged with trailing protec
   assert.equal(result.trailingExit.triggered, true);
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
 });
+
+
+test("manual-exit mint reports executable take-profit alert without requesting or executing a sell", async () => {
+  const f = setup({ quoteValue: "33000000" });
+  f.monitor.manualExitMints.add(MINT);
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "TAKE_PROFIT");
+  assert.equal(result.execution, "MANUAL_EXIT_REQUIRED");
+  assert.equal(result.alert.requiresManualAuthorization, true);
+  assert.equal(result.estimatedPnlPercent, 65);
+  assert.equal(result.highestExecutableValueUsd, 33);
+  assert.equal(result.highestExecutablePnlPercent, 65);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("monitor reports the executable high-water mark on ordinary holds", async () => {
+  const f = setup({ quoteValue: "22000000" });
+  f.position.highWaterValueUsd = 25;
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.highestExecutableValueUsd, 25);
+  assert.equal(result.highestExecutablePnlPercent, 25);
+  assert.equal(f.state.pending.length, 0);
+});
