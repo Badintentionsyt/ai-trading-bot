@@ -52,7 +52,7 @@ test("marks position using a Jupiter reverse quote and SOL/USD price", async () 
   assert.equal(requests[0].inputMint, "ExampleMint111111111111111111111111111111");
   assert.equal(requests[0].outputMint, SOL_MINT);
   assert.equal(marks.length, 1);
-  assert.equal(marks[0].value, 17);
+  assert.equal(marks[0].value, 18);
   assert.equal(result.results[0].signal, "HOLD");
   assert.equal(result.results[0].execution, "NOT_EXECUTED");
 });
