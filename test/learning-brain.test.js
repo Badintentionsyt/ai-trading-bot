@@ -88,6 +88,8 @@ test("ranking confidence ramps from twenty to sixty new closes and never changes
     orderId: "close-" + index,
     costUsd: 20,
     realizedPnlUsd: index % 2 ? -2 : 2,
+    learningPrediction: index % 2 ? -0.5 : 0.5,
+    learningConfidence: 0.2,
     learningFeatures: features
   }));
   await brain.learnFromClosedTrades(trades);
@@ -115,6 +117,8 @@ test("outlier outcomes cannot create unbounded weights or scores", async t => {
     orderId: "outlier-" + index,
     costUsd: 20,
     realizedPnlUsd: index % 2 ? -200 : 200,
+    learningPrediction: index % 2 ? -0.5 : 0.5,
+    learningConfidence: 0.2,
     learningFeatures: features
   }));
   await brain.learnFromClosedTrades(trades);
