@@ -1595,3 +1595,32 @@ test("run report leaves unavailable funnel counts unknown and clamps inconsisten
   });
   assert.equal(inconsistent.pipelineFunnel.riskRejected, 0);
 });
+
+
+test("run report supplies safe defaults when every optional subsystem result is absent", () => {
+  const { buildRunReport } = require("../bot");
+  const report = buildRunReport({
+    scan: null,
+    preflight: null,
+    positionMonitoring: null,
+    liveExecution: null,
+    pendingReconciliation: null,
+    state: null
+  });
+
+  assert.equal(report.scan.approved, 0);
+  assert.equal(report.scan.rejected, 0);
+  assert.equal(report.preflight.mode, "NOT_RUN");
+  assert.deepEqual(report.preflight.results, []);
+  assert.deepEqual(report.positions, {
+    checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN"
+  });
+  assert.equal(report.liveOrders.mode, "LIVE_EXECUTION_DISABLED");
+  assert.equal(report.pendingOrderReconciliation.unresolved, 0);
+  assert.equal(report.dataQuality.marketDataComplete, null);
+  assert.equal(report.performance.recentClosedTradeWinRate, null);
+  assert.equal(report.risk, null);
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, ["MARKET_DATA_INCOMPLETE"]);
+  assert.equal(report.safety.transactionsSubmitted, false);
+});

@@ -892,3 +892,15 @@ test("rejects each malformed Jupiter execution-envelope field before signing", a
     );
   }
 });
+
+
+test("signature validation rejects non-canonical and incorrectly sized base58 signatures", () => {
+  const valid = bs58.encode(Buffer.alloc(64, 7));
+  assert.equal(validateSignature(valid), valid);
+  assert.throws(() => validateSignature(bs58.encode(Buffer.alloc(63, 7))),
+    /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+  assert.throws(() => validateSignature("0OIl-not-base58"),
+    /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+  assert.throws(() => validateSignature("   "),
+    /JUPITER_EXECUTION_SIGNATURE_INVALID/);
+});

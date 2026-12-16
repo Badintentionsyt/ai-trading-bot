@@ -757,3 +757,14 @@ test("holder analysis normalizes blank owner and creator fields without losing c
   assert.equal(result.insiderPercentage, 0);
   assert.equal(result.concentrationWarning, "ELEVATED_CREATOR_OWNER_OR_INSIDER_CONCENTRATION");
 });
+
+
+test("holder analysis rejects duplicate token accounts even when they share one owner", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { address: "same-token-account", owner: "wallet-a", pct: 4 },
+      { address: "same-token-account", owner: "wallet-a", pct: 3 }
+    ]
+  }), /RUGCHECK_DUPLICATE_HOLDER_ACCOUNT/);
+});

@@ -1368,3 +1368,37 @@ test("fetchAllMarketPairs continues healthy batches after a provider batch fails
     }));
   });
 });
+
+
+test("fetchAllMarketPairs continues later batches after a successful HTTP response contains invalid JSON", async () => {
+  await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
+    let calls = 0;
+    await withFetch(async () => {
+      calls++;
+      if (calls === 1) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => { throw new SyntaxError("malformed provider JSON"); }
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [{ chainId: "solana", baseToken: { address: secondMint } }]
+      };
+    }, async () => withConsoleLog(async () => {
+      const pairs = await fetchAllMarketPairs([
+        { address: validMint },
+        { address: secondMint }
+      ]);
+      assert.equal(calls, 2);
+      assert.equal(pairs.length, 1);
+      assert.equal(pairs[0].baseToken.address, secondMint);
+      assert.equal(pairs.marketDataCoverage.completedBatches, 1);
+      assert.equal(pairs.marketDataCoverage.failedBatchCount, 1);
+      assert.equal(pairs.marketDataCoverage.complete, false);
+      assert.equal(pairs.marketDataCoverage.failedBatches.length, 1);
+    }));
+  });
+});
