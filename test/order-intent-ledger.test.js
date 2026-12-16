@@ -25,8 +25,12 @@ const sample = {
 
 test("records a prepared intent without submitting anything", async t => {
   const ledger = await fixture(t);
-  const intent = await ledger.createIntent(sample);
+  const intent = await ledger.createIntent({
+    ...sample,
+    metadata: { symbol: "TEST", privateKey: "must-not-be-stored" }
+  });
   assert.equal(intent.status, "PREPARED");
+  assert.deepEqual(intent.metadata, { symbol: "TEST" });
   assert.equal(intent.amount, "20000000");
   assert.equal((await ledger.getPendingIntents()).length, 1);
 });
