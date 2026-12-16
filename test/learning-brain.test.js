@@ -221,3 +221,43 @@ test("unsupported model versions and malformed migration structures fail closed"
   await fs.writeFile(file, JSON.stringify([]));
   await assert.rejects(new PredatorBrain(file).init(), /PREDATOR_BRAIN_STATE_INVALID/);
 });
+
+
+test("concurrent learning batches serialize rollback and cannot erase a later successful batch", async t => {
+  const { brain, file } = await tempBrain(t);
+  const originalSave = brain.save.bind(brain);
+  let releaseFirstSave;
+  let markFirstSaveStarted;
+  const firstSaveStarted = new Promise(resolve => { markFirstSaveStarted = resolve; });
+  const firstSaveGate = new Promise(resolve => { releaseFirstSave = resolve; });
+  let saveCalls = 0;
+  brain.save = async () => {
+    saveCalls += 1;
+    if (saveCalls === 1) {
+      markFirstSaveStarted();
+      await firstSaveGate;
+      throw new Error("first batch disk failure");
+    }
+    return originalSave();
+  };
+  const makeTrade = orderId => ({
+    orderId,
+    costUsd: 20,
+    realizedPnlUsd: 4,
+    learningFeatures: sampleFeatures(),
+    learningPrediction: 0.2,
+    learningConfidence: 0.1
+  });
+  const first = brain.learnFromClosedTrades([makeTrade("concurrent-fail")]);
+  await firstSaveStarted;
+  const second = brain.learnFromClosedTrades([makeTrade("concurrent-success")]);
+  releaseFirstSave();
+  await assert.rejects(first, /first batch disk failure/);
+  assert.deepEqual(await second, { learned: 1, examples: 1 });
+  assert.deepEqual(brain.state.processedOrderIds, ["concurrent-success"]);
+  assert.equal(brain.state.outcomeStats.wins, 1);
+  const restarted = new PredatorBrain(file);
+  await restarted.init();
+  assert.deepEqual(restarted.state.processedOrderIds, ["concurrent-success"]);
+  assert.equal(restarted.snapshot().examples, 1);
+});
