@@ -455,3 +455,44 @@ test("Jupiter Token API contributes recent, traded, trending and organic discove
     else process.env.JUPITER_API_KEY = originalKey;
   }
 });
+
+
+test("market-data batch failures remain visible in coverage diagnostics", async () => {
+  const { fetchAllMarketPairs } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
+  const oldBatchSize = SETTINGS.batchSize;
+  const oldAttempts = SETTINGS.retryAttempts;
+  try {
+    SETTINGS.batchSize = 1;
+    SETTINGS.retryAttempts = 1;
+    global.setTimeout = (callback, ms) => oldSetTimeout(callback, 0);
+    global.fetch = async url => {
+      if (url.endsWith("/bad-mint")) {
+        return { ok: false, status: 503, headers: { get: () => null } };
+      }
+      return {
+        ok: true,
+        json: async () => [{
+          chainId: "solana", pairAddress: "pair-good",
+          baseToken: { address: "good-mint" }
+        }]
+      };
+    };
+    const pairs = await fetchAllMarketPairs([
+      { address: "bad-mint" }, { address: "good-mint" }
+    ]);
+    assert.equal(pairs.length, 1);
+    assert.equal(pairs.marketDataCoverage.requestedTokens, 2);
+    assert.equal(pairs.marketDataCoverage.totalBatches, 2);
+    assert.equal(pairs.marketDataCoverage.completedBatches, 1);
+    assert.equal(pairs.marketDataCoverage.failedBatchCount, 1);
+    assert.equal(pairs.marketDataCoverage.failedBatches[0].batch, 1);
+    assert.equal(pairs.marketDataCoverage.complete, false);
+  } finally {
+    global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    SETTINGS.batchSize = oldBatchSize;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
