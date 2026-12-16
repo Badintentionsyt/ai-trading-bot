@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "examples": 0,
   "legacyExamples": 0,
   "weights": {
@@ -17,7 +17,10 @@
     "sixHourTransactions": 0,
     "trendAlignment": 0,
     "downsideRisk": 0,
-    "buyPressureConsistency": 0
+    "buyPressureConsistency": 0,
+    "volumeAcceleration": 0,
+    "transactionAcceleration": 0,
+    "liquidityAcceleration": 0
   },
   "outcomeStats": {
     "wins": 0,
