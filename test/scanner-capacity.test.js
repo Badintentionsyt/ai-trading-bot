@@ -675,6 +675,7 @@ test("full scanner integrates discovery, market data, pair selection, eligibilit
 test("full scanner returns a diagnostic empty result when every discovery source is empty", async () => {
   const { scanTokens, SETTINGS } = require("../scanner");
   const oldFetch = global.fetch;
+  const oldWatchlist = process.env.WATCHLIST_TOKENS;
   const previous = {
     latestProfiles: SETTINGS.useLatestProfiles,
     latestBoosts: SETTINGS.useLatestBoosts,
@@ -717,6 +718,8 @@ test("full scanner returns a diagnostic empty result when every discovery source
     SETTINGS.useLatestAds = previous.ads;
     SETTINGS.useJupiterTokenDiscovery = previous.jupiter;
     SETTINGS.searchDiscoveryQueries = previous.queries;
+    if (oldWatchlist === undefined) delete process.env.WATCHLIST_TOKENS;
+    else process.env.WATCHLIST_TOKENS = oldWatchlist;
   }
 });
 
