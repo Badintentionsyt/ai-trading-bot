@@ -1231,6 +1231,7 @@ async function fetchGeckoTerminalMarketMetrics(pairs) {
     const selected = [];
     const seen = new Set();
     for (const pair of candidates) {
+      if (maxPools === 0) break;
       if (seen.has(pair.pairAddress)) continue;
       seen.add(pair.pairAddress);
       selected.push(pair);
@@ -1277,11 +1278,13 @@ async function fetchGeckoTerminalMarketMetrics(pairs) {
       }
     }
   }
-  Object.defineProperty(pairs, "geckoTerminalMarketMetrics", {
-    value: Object.freeze({ ...summary }),
-    enumerable: false,
-    configurable: true
-  });
+  if (Array.isArray(pairs)) {
+    Object.defineProperty(pairs, "geckoTerminalMarketMetrics", {
+      value: Object.freeze({ ...summary }),
+      enumerable: false,
+      configurable: true
+    });
+  }
   console.log("GECKOTERMINAL MARKET METRICS:", JSON.stringify(summary));
   return summary;
 }
