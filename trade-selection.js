@@ -68,6 +68,7 @@ function scoreCandidate(token) {
   const falseBreakout = evaluateFalseBreakout(token);
   const entryTiming = evaluateEntryTiming(token);
   const marketRadar = evaluateMarketRadar(token);
+  const liquidityTrapPenalty = clamp(n(token.liquidityTrap?.penalty), 0, 12);
   const liquidityDurabilityPenalty = acceleration.liquidityGrowthPercent === null ||
     acceleration.liquidityGrowthPercent === undefined ? 0 :
     acceleration.liquidityGrowthPercent <= -15 ? 5 : 0;
