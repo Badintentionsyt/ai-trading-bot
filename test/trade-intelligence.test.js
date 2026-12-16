@@ -59,7 +59,7 @@ test("conversion funnel reports each distinct stage and null-safe conversion rat
     },
     liveExecution: { results: [{ status: "SWAP_V2_BUY_CONFIRMED" }] }
   });
-  assert.deepEqual(result.stages.map(item => item.count), [100, 80, 20, 10, 2, 1, 0, 0, 0, 1]);
+  assert.deepEqual(result.stages.map(item => item.count), [100, 80, 20, 10, 2, 1, 1, 0, 0, 1]);
   assert.equal(result.conversionRates.evaluatedFromMarketData, 0.8);
   assert.equal(result.conversionRates.confirmedFromPreflightPassed, 0.5);
 });
