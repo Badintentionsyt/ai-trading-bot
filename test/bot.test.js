@@ -145,6 +145,41 @@ test("run report records sanitized quote-only outcomes and explicitly records no
 });
 
 
+test("run report exposes auditable recent performance and mark-quality metrics", () => {
+  const { buildRunReport } = require("../bot");
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [] },
+    preflight: { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, skipped: 0, results: [] },
+    positionMonitoring: { checked: 1, results: [] },
+    liveExecution: { submitted: 0, results: [] },
+    state: {
+      openPositions: 1,
+      dailyLossUsd: 1,
+      tradingHalted: false,
+      trackedRealizedPnlUsd: -2.5,
+      trackedRealizedPnlBaselineAt: "2026-12-16T00:00:00.000Z",
+      totalClosedTradeCount: 3,
+      recentClosedTrades: [
+        { realizedPnlUsd: 2 },
+        { realizedPnlUsd: -1 }
+      ],
+      openCostUsd: 20,
+      unrealizedPnlUsd: -0.5,
+      dailyRealizedPlusUnrealizedPnlUsd: -1,
+      staleMarkCount: 0,
+      oldestMarkAgeSeconds: 12,
+      worstOpenPositionDrawdownPercent: 8.5
+    }
+  });
+  assert.equal(report.performance.trackedRealizedPnlUsd, -2.5);
+  assert.equal(report.performance.totalClosedTradeCount, 3);
+  assert.equal(report.performance.recentClosedTradeSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 1);
+  assert.equal(report.performance.worstOpenPositionDrawdownPercent, 8.5);
+  assert.equal(report.performance.staleMarkCount, 0);
+});
+
 test("scanner run reports the adaptive intelligence state without changing safety gates", async () => {
   const riskManager = fakeRiskManager();
   const result = await runScanner({
