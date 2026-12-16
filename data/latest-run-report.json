@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:25:58.865Z",
+  "timestamp": "2026-12-16T03:26:34.509Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -21,23 +21,23 @@
     "skipped": 39,
     "results": [
       {
-        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-        "symbol": "ISO",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "146756784958286",
-        "estimatedUsdcBack": 19.540168,
-        "roundTripLossPercent": 2.3,
-        "execution": "NOT_EXECUTED"
-      },
-      {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1501966615",
-        "estimatedUsdcBack": 19.951727,
-        "roundTripLossPercent": 0.24,
+        "estimatedTokenOut": "1500993450",
+        "estimatedUsdcBack": 19.968748,
+        "roundTripLossPercent": 0.16,
+        "execution": "NOT_EXECUTED"
+      },
+      {
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "symbol": "ISO",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "146507550974740",
+        "estimatedUsdcBack": 19.541608,
+        "roundTripLossPercent": 2.29,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -45,9 +45,9 @@
         "symbol": "DMR",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "15199258398",
-        "estimatedUsdcBack": 19.707971,
-        "roundTripLossPercent": 1.46,
+        "estimatedTokenOut": "15241174569",
+        "estimatedUsdcBack": 19.622797,
+        "roundTripLossPercent": 1.89,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -55,9 +55,9 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "237187713",
-        "estimatedUsdcBack": 19.946416,
-        "roundTripLossPercent": 0.27,
+        "estimatedTokenOut": "236991025",
+        "estimatedUsdcBack": 19.930038,
+        "roundTripLossPercent": 0.35,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -65,8 +65,8 @@
         "symbol": "Punch",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "17190615576",
-        "estimatedUsdcBack": 19.919036,
+        "estimatedTokenOut": "17192147369",
+        "estimatedUsdcBack": 19.919982,
         "roundTripLossPercent": 0.4,
         "execution": "NOT_EXECUTED"
       }
