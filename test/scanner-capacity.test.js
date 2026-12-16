@@ -728,13 +728,18 @@ test("fetchAllMarketPairs batches requests and records complete coverage", async
     const requests = [];
     await withFetch(async url => {
       requests.push(String(url));
-      return { ok: true, status: 200, json: async () => [{ chainId: "solana" }] };
+      const addresses = String(url).split("/").at(-1).split(",");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => addresses.map(address => makePair(address))
+      };
     }, async () => withConsoleLog(async () => {
       const pairs = await fetchAllMarketPairs([
         { address: validMint }, { address: secondMint }, { address: pairAddress }
       ]);
       assert.equal(requests.length, 2);
-      assert.equal(pairs.length, 2);
+      assert.equal(pairs.length, 3);
       assert.equal(pairs.marketDataCoverage.requestedTokens, 3);
       assert.equal(pairs.marketDataCoverage.completedBatches, 2);
       assert.equal(pairs.marketDataCoverage.failedBatchCount, 0);
@@ -1406,7 +1411,7 @@ test("discovery helpers preserve diagnostics for malformed tasks and invalid fee
 
 
 test("fetchAllMarketPairs continues healthy batches after a provider batch fails", async () => {
-  await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
+  await withSettings({ batchSize: 1, retryAttempts: 1, maxFallbackTokenLookups: 0 }, async () => {
     let calls = 0;
     await withFetch(async () => {
       calls++;
@@ -1443,7 +1448,7 @@ test("fetchAllMarketPairs continues healthy batches after a provider batch fails
 
 
 test("fetchAllMarketPairs continues later batches after a successful HTTP response contains invalid JSON", async () => {
-  await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
+  await withSettings({ batchSize: 1, retryAttempts: 1, maxFallbackTokenLookups: 0 }, async () => {
     let calls = 0;
     await withFetch(async () => {
       calls++;
@@ -1976,7 +1981,12 @@ test("market batch requests deduplicate repeated token mints before provider cal
     let requested = "";
     await withFetch(async url => {
       requested = String(url);
-      return { ok: true, status: 200, json: async () => [] };
+      const addresses = requested.split("/").at(-1).split(",");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => addresses.map(address => makePair(address))
+      };
     }, async () => {
       const result = await fetchAllMarketPairs([
         { address: validMint }, { address: validMint }, { address: secondMint }
