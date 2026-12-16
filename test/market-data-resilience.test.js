@@ -49,6 +49,117 @@ function pair(address) {
   };
 }
 
+test("GeckoTerminal market fallback fills only missing short-window metrics for the exact pool", async () => {
+  const candidate = {
+    ...pair(mintA),
+    pairCreatedAt: null,
+    volume: { h24: 900_000 },
+    txns: { h24: { buys: 600, sells: 300 } },
+    priceChange: { h24: 12 }
+  };
+  await withSettings({ retryAttempts: 1, useGeckoTerminalMarketMetrics: true }, async () => {
+    await withFetch(async (url, options) => {
+      assert.equal(String(url),
+        "https://api.geckoterminal.com/api/v2/networks/solana/pools/multi/" + pairAddress);
+      assert.equal(options.headers.accept, "application/json;version=20230203");
+      return response({ data: [{
+        id: "solana_" + pairAddress,
+        attributes: {
+          address: pairAddress,
+          pool_created_at: "2026-12-16T20:00:00Z",
+          reserve_in_usd: "120000",
+          volume_usd: { m5: "5000", h1: "30000", h6: "90000", h24: "1000000" },
+          transactions: {
+            m5: { buys: 12, sells: 3 },
+            h1: { buys: 40, sells: 10 },
+            h6: { buys: 90, sells: 30 },
+            h24: { buys: 700, sells: 300 }
+          },
+          price_change_percentage: { m5: "1.2", h1: "4.5", h6: "8", h24: "15" }
+        }
+      }] });
+    }, async () => {
+      const result = await scanner.fetchGeckoTerminalMarketMetrics([candidate]);
+      assert.equal(result.status, "COMPLETE");
+      assert.equal(result.requestedPools, 1);
+      assert.equal(result.matchedPools, 1);
+      assert.ok(result.fieldsFilled >= 13);
+      assert.equal(candidate.volume.m5, 5000);
+      assert.equal(candidate.volume.h1, 30000);
+      assert.equal(candidate.volume.h24, 900000);
+      assert.equal(candidate.txns.m5.buys, 12);
+      assert.equal(candidate.priceChange.m5, 1.2);
+      assert.equal(candidate.priceChange.h24, 12);
+      assert.equal(Date.parse("2026-12-16T20:00:00Z"), candidate.pairCreatedAt);
+      const built = scanner.buildToken(candidate, ["GECKOTERMINAL_NEW_POOLS"]);
+      assert.equal(scanner.evaluateEarlyEntry(built).eligible, true);
+    });
+  });
+});
+
+test("GeckoTerminal market fallback never overwrites populated fields or accepts another pool's data", async () => {
+  const candidate = {
+    ...pair(mintA),
+    pairCreatedAt: null,
+    volume: { m5: 777 },
+    priceChange: { h1: -3 }
+  };
+  const result = scanner.mergeGeckoTerminalPoolMetrics(candidate, {
+    id: "solana_" + bs58.encode(Buffer.alloc(32, 99)),
+    attributes: {
+      address: bs58.encode(Buffer.alloc(32, 99)),
+      volume_usd: { m5: "9999", h1: "20000" },
+      price_change_percentage: { h1: "5" }
+    }
+  });
+  assert.equal(result, 0);
+  assert.equal(candidate.volume.m5, 777);
+  assert.equal(candidate.priceChange.h1, -3);
+  assert.equal(candidate.volume.h1, undefined);
+});
+
+test("GeckoTerminal market fallback is bounded to 30 fresh or unknown-age liquid pools", async () => {
+  const candidates = Array.from({ length: 35 }, (_, index) => ({
+    ...pair(bs58.encode(Buffer.alloc(32, index + 1))),
+    pairAddress: bs58.encode(Buffer.alloc(32, index + 60)),
+    pairCreatedAt: null
+  }));
+  const old = {
+    ...pair(bs58.encode(Buffer.alloc(32, 120))),
+    pairAddress: bs58.encode(Buffer.alloc(32, 121)),
+    pairCreatedAt: Date.now() - 36 * 60 * 60 * 1000
+  };
+  const lowLiquidity = {
+    ...pair(bs58.encode(Buffer.alloc(32, 122))),
+    pairAddress: bs58.encode(Buffer.alloc(32, 123)),
+    liquidity: { usd: 49_999 },
+    pairCreatedAt: null
+  };
+  await withSettings({ retryAttempts: 1, useGeckoTerminalMarketMetrics: true }, async () => {
+    await withFetch(async url => {
+      const addresses = String(url).split("/pools/multi/")[1].split(",");
+      assert.equal(addresses.length, 30);
+      return response({ data: [] });
+    }, async () => {
+      const result = await scanner.fetchGeckoTerminalMarketMetrics([...candidates, old, lowLiquidity]);
+      assert.equal(result.requestedPools, 30);
+      assert.equal(result.status, "NO_MATCHES");
+    });
+  });
+});
+
+test("GeckoTerminal market fallback fails closed without interrupting the scan", async () => {
+  const candidate = { ...pair(mintA), pairCreatedAt: null };
+  await withSettings({ retryAttempts: 1, useGeckoTerminalMarketMetrics: true }, async () => {
+    await withFetch(async () => response({ error: "unavailable" }, 503), async () => {
+      const result = await scanner.fetchGeckoTerminalMarketMetrics([candidate]);
+      assert.equal(result.status, "FAILED");
+      assert.equal(result.failed, true);
+      assert.equal(candidate.volume, undefined);
+    });
+  });
+});
+
 test("failed market batches receive one bounded recovery pass", async () => {
   await withSettings({
     retryAttempts: 1,
