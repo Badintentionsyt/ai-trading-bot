@@ -895,3 +895,47 @@ test("rejects a closed-trade audit trail larger than its enforced 1000-record bo
   const restarted = new RiskManager(manager.filePath);
   await assert.rejects(restarted.init(), /RISK_STATE_CORRUPT/);
 });
+
+
+test("failed ledger persistence rolls back in-memory entry, mark, exit-lock and close mutations", async t => {
+  const manager = await fixture(t);
+  const originalSave = manager.save.bind(manager);
+  const initialDisk = await fs.readFile(manager.filePath, "utf8");
+  manager.save = async () => { throw new Error("simulated ledger write failure"); };
+
+  await assert.rejects(manager.recordOpen({
+    mint: "atomic-entry", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "atomic-entry-order"
+  }), /simulated ledger write failure/);
+  assert.equal(manager.snapshot().openPositions, 0);
+  assert.deepEqual(manager.state.processedOrderIds, []);
+  assert.equal(await fs.readFile(manager.filePath, "utf8"), initialDisk);
+
+  manager.save = originalSave;
+  await manager.recordOpen({
+    mint: "atomic-entry", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "atomic-entry-order"
+  });
+  const beforeMark = structuredClone(manager.state);
+  manager.save = async () => { throw new Error("simulated mark write failure"); };
+  await assert.rejects(manager.updateMark("atomic-entry", 15), /simulated mark write failure/);
+  assert.deepEqual(manager.state, beforeMark);
+
+  await assert.rejects(
+    manager.markExitPending("atomic-entry", "atomic-exit-request"),
+    /simulated mark write failure/
+  );
+  assert.deepEqual(manager.state, beforeMark);
+
+  manager.save = originalSave;
+  await manager.markExitPending("atomic-entry", "atomic-exit-request");
+  const beforeClose = structuredClone(manager.state);
+  manager.save = async () => { throw new Error("simulated close write failure"); };
+  await assert.rejects(manager.recordClose({
+    mint: "atomic-entry", proceedsUsd: 25,
+    orderId: "atomic-exit-order", exitRequestId: "atomic-exit-request"
+  }), /simulated close write failure/);
+  assert.deepEqual(manager.state, beforeClose);
+  assert.equal(manager.snapshot().openPositions, 1);
+  assert.equal(manager.snapshot().totalClosedTradeCount, 0);
+});
