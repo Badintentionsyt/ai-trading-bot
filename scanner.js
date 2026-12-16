@@ -348,11 +348,13 @@ function extractJupiterDiscoveryTokens(payload, source) {
 }
 
 async function fetchJupiterDiscoveryFeeds() {
-  if (!SETTINGS.useJupiterTokenDiscovery) return [];
+  if (!SETTINGS.useJupiterTokenDiscovery) {
+    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source));
+  }
   const apiKey = process.env.JUPITER_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim()) {
     console.log("Jupiter Token API discovery skipped: JUPITER_API_KEY is not configured.");
-    return [];
+    return JUPITER_DISCOVERY_ENDPOINTS.map(endpoint => tagDiscoveryFeed([], endpoint.source));
   }
 
   const feeds = [];
