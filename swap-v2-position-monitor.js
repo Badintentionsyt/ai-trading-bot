@@ -120,7 +120,7 @@ class SwapV2PositionMonitor {
         ...(this.keypair ? { keypair: this.keypair } : {}),
         confirmation: this.confirmation
       });
-      const proceedsRaw = positiveRaw(sold.totalOutputAmount || sold.outputAmountResult, "SWAP_V2_SELL_PROCEEDS");
+      const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
       const proceedsUsd = Number(BigInt(proceedsRaw)) / Number(USDC_DECIMALS);
       await this.riskManager.recordClose({
         mint: position.mint,
