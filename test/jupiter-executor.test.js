@@ -1018,3 +1018,13 @@ test("executor rejects malformed fetch response envelopes and missing JSON reade
   const missingJson = new JupiterExecutor({ fetchImpl: async () => ({ ok: true }) });
   await assert.rejects(missingJson.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_RESPONSE_BODY_INVALID/);
 });
+
+
+test("executor rejects blank Jupiter base URLs before parsing", () => {
+  for (const baseUrl of ["", "   ", null, 42]) {
+    assert.throws(
+      () => new JupiterExecutor({ baseUrl, fetchImpl: async () => ({ ok: true }) }),
+      /JUPITER_BASE_URL_INVALID/
+    );
+  }
+});

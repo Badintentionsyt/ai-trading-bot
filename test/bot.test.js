@@ -1864,3 +1864,28 @@ test("runScanner only risk-checks and approves the first ranked instance of a mi
   assert.equal(result.approved[0].symbol, "FIRST");
   assert.equal(result.rejected[0].reason, "DUPLICATE_MINT_IN_SCANNER_OUTPUT");
 });
+
+
+test("configuration rejects malformed dependency shapes and non-positive portfolio limits", () => {
+  assert.throws(() => validateConfig({ config: null }), /Invalid bot configuration shape/);
+  assert.throws(() => validateConfig({ config: [] }), /Invalid bot configuration shape/);
+  assert.throws(() => validateConfig({ scannerSettings: null }), /Invalid bot configuration shape/);
+  assert.throws(() => validateConfig({ riskConfig: null }), /Invalid bot configuration shape/);
+  assert.throws(() => validateConfig({ env: null }), /Invalid bot configuration shape/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxOpenPositions: 0 } }), /Invalid positive bot limit/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxDailyLossUSD: 0 } }), /Invalid positive bot limit/);
+});
+
+test("runScanner fails closed when the learning ranker returns a malformed collection", async () => {
+  const { PredatorBrain } = require("../learning-brain");
+  const original = PredatorBrain.prototype.rankCandidates;
+  PredatorBrain.prototype.rankCandidates = () => ({ candidates: [] });
+  try {
+    await assert.rejects(
+      runScanner({ riskManager: fakeRiskManager(), scanner: async () => [] }),
+      /RANKED_TOKEN_COLLECTION_INVALID/
+    );
+  } finally {
+    PredatorBrain.prototype.rankCandidates = original;
+  }
+});

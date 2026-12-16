@@ -65,14 +65,8 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   if (!Number.isInteger(config.maxOpenPositions)) {
     throw new Error("Invalid positive bot limit: maxOpenPositions");
   }
-  if (config.bankrollUSD <= 0 || config.tradeSizeUSD <= 0) {
-    throw new Error("Invalid bankroll or trade size.");
-  }
   if (config.tradeSizeUSD > config.bankrollUSD) {
     throw new Error("Trade size exceeds bankroll.");
-  }
-  if (config.stopLossPercent <= 0 || config.takeProfitPercent <= 0) {
-    throw new Error("Invalid exit thresholds.");
   }
   if (
     config.minLiquidity !== scannerSettings.minLiquidity ||
