@@ -171,3 +171,61 @@ test("discovery task runner converts fulfilled non-array results into invalid-re
   assert.equal(results[0].diagnostic.source, "MALFORMED_TASK");
   assert.equal(results[0].diagnostic.error, "DISCOVERY_TASK_RESPONSE_NOT_ARRAY");
 });
+
+
+test("fetchJSON retries a rate-limited discovery request and bypasses caches", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    SETTINGS.retryDelayMs = 0;
+    global.fetch = async (_url, options) => {
+      calls++;
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.headers["cache-control"], "no-cache");
+      assert.equal(options.headers.pragma, "no-cache");
+      if (calls === 1) {
+        return {
+          ok: false,
+          status: 429,
+          headers: { get: name => name === "retry-after" ? "0" : null }
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ healthy: true }) };
+    };
+
+    const payload = await fetchJSON("https://example.invalid/rate-limited");
+    assert.deepEqual(payload, { healthy: true });
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+  }
+});
+
+test("fetchJSON does not retry permanent client errors", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 3;
+    global.fetch = async () => {
+      calls++;
+      return { ok: false, status: 400, headers: { get: () => null } };
+    };
+
+    await assert.rejects(
+      fetchJSON("https://example.invalid/bad-request"),
+      error => error.message === "HTTP 400" && error.retryable === false
+    );
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
