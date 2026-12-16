@@ -644,3 +644,50 @@ test("risk ledger refuses to close a position without its matching persisted exi
   });
   assert.equal(manager.snapshot().openPositions, 0);
 });
+
+
+test("risk ledger rejects duplicate orders, invalid fills and mismatched exit state", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "validation-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "validation-entry"
+  });
+  await assert.rejects(manager.recordOpen({
+    mint: "duplicate-entry-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "validation-entry"
+  }), /MISSING_OR_DUPLICATE_ORDER_ID/);
+  await assert.rejects(manager.recordOpen({
+    mint: "zero-token-position", costUsd: 20, tokenAmount: "0",
+    entryPrice: 0.2, orderId: "zero-token-entry"
+  }), /INVALID_TOKEN_AMOUNT/);
+  await assert.rejects(manager.recordOpen({
+    mint: "zero-price-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0, orderId: "zero-price-entry"
+  }), /INVALID_POSITION_AMOUNT_OR_PRICE/);
+
+  const first = await manager.markExitPending("validation-position", "exit-request-a");
+  assert.equal(first.idempotent, false);
+  const repeated = await manager.markExitPending("validation-position", "exit-request-a");
+  assert.equal(repeated.idempotent, true);
+  await assert.rejects(
+    manager.markExitPending("validation-position", "exit-request-b"),
+    /EXIT_ALREADY_PENDING/
+  );
+  await assert.rejects(
+    manager.clearExitPending("validation-position", "wrong-request"),
+    /EXIT_REQUEST_ID_MISMATCH/
+  );
+  await assert.rejects(
+    manager.recordClose({
+      mint: "validation-position", proceedsUsd: -1,
+      orderId: "validation-exit-order", exitRequestId: "exit-request-a"
+    }),
+    /INVALID_PROCEEDS/
+  );
+  await manager.clearExitPending("validation-position", "exit-request-a");
+  await assert.rejects(
+    manager.clearExitPending("validation-position", "exit-request-a"),
+    /EXIT_NOT_PENDING/
+  );
+  assert.equal(manager.snapshot().openPositions, 1);
+});
