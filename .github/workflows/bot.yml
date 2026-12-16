@@ -44,6 +44,12 @@ jobs:
       - name: Run risk manager tests
         run: npm test
 
+      - name: Verify Predator X bot wallet (no transaction)
+        env:
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+        run: node wallet-check.js
+
       - name: Run Meme Hunter AI scanner
         env:
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
