@@ -46,6 +46,52 @@ function splRugCheckReport(mint, overrides = {}) {
   };
 }
 
+test("aggregates repeated owner wallets to detect concentration across token accounts", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const report = {
+    topHolders: [
+      { address: "account-1", owner: "wallet-a", pct: 22, insider: false },
+      { address: "account-2", owner: "wallet-a", pct: 21, insider: false },
+      { address: "account-3", owner: "wallet-b", pct: 5, insider: false }
+    ]
+  };
+  assert.throws(() => checker.analyzeHolderRisk(report),
+    /RUGCHECK_AGGREGATED_OWNER_CONCENTRATION_AT_OR_ABOVE_40_PERCENT/);
+});
+
+test("rejects excessive creator and RugCheck insider holdings", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.throws(() => checker.analyzeHolderRisk({
+    creator: "creator-wallet",
+    topHolders: [
+      { owner: "creator-wallet", pct: 21, insider: false },
+      { owner: "wallet-b", pct: 5, insider: false }
+    ]
+  }), /RUGCHECK_CREATOR_HOLDING_AT_OR_ABOVE_20_PERCENT/);
+  assert.throws(() => checker.analyzeHolderRisk({
+    topHolders: [
+      { owner: "wallet-a", pct: 14, insider: true },
+      { owner: "wallet-b", pct: 12, insider: true },
+      { owner: "wallet-c", pct: 4, insider: false }
+    ]
+  }), /RUGCHECK_INSIDER_HOLDINGS_AT_OR_ABOVE_25_PERCENT/);
+});
+
+test("exposes creator and insider metrics without inventing missing ownership links", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const result = checker.analyzeHolderRisk({
+    creator: "creator-wallet",
+    topHolders: [
+      { owner: "creator-wallet", pct: 8, insider: true },
+      { owner: "wallet-b", pct: 6, insider: false }
+    ]
+  });
+  assert.equal(result.creatorPercentage, 8);
+  assert.equal(result.insiderPercentage, 8);
+  assert.equal(result.largestOwnerPercentage, 8);
+  assert.equal(result.concentrationWarning, null);
+});
+
 test("batches known mints into one Jupiter Token API request and caches audits", async () => {
   const calls = [];
   const checker = new JupiterTokenSafetyChecker({
