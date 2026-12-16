@@ -1,7 +1,7 @@
 "use strict";
 
 const { TradeCoordinator } = require("./trade-coordinator");
-const { MintSafetyChecker } = require("./mint-safety");
+const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 
 const DEFAULT_MAX_CANDIDATES = 5;
 const JUPITER_MIN_INTERVAL_MS = 1100;
@@ -37,7 +37,7 @@ async function runCandidatePreflight({
   candidates,
   riskManager,
   executor,
-  mintSafetyChecker = new MintSafetyChecker(),
+  mintSafetyChecker = new JupiterTokenSafetyChecker(),
   solUsdPriceProvider,
   walletAddress = process.env.EXPECTED_WALLET,
   maxCandidates = DEFAULT_MAX_CANDIDATES,
@@ -64,6 +64,27 @@ async function runCandidatePreflight({
 
   const price = Number(await solUsdPriceProvider());
   if (!Number.isFinite(price) || price <= 0) throw new Error("SOL_USD_PRICE_INVALID");
+
+  const selected = eligible.slice(0, maxCandidates);
+  if (typeof mintSafetyChecker.checkMints === "function") {
+    try {
+      await mintSafetyChecker.checkMints(selected.map(token => token.address));
+    } catch (error) {
+      return {
+        mode: "QUOTE_ONLY_PREFLIGHT",
+        checked: selected.length,
+        skipped: Math.max(0, eligible.length - selected.length),
+        results: selected.map(token => ({
+          mint: token.address,
+          symbol: token.symbol || "UNKNOWN",
+          mode: "REJECTED",
+          execution: "NOT_EXECUTED",
+          reason: String(error.message || "TOKEN_AUDIT_UNAVAILABLE").slice(0, 160)
+        })),
+        warning: "Token audit batch failed; no candidate was quoted or executed."
+      };
+    }
+  }
 
   const pacedExecutor = createRateLimitedExecutor(executor, {
     minIntervalMs,
