@@ -23,6 +23,7 @@ function candidate() {
     address: MINT,
     symbol: "PIPE",
     eligible: true,
+    earlyEntry: { eligible: true },
     score: 90,
     priceChanges: { fiveMinutes: 2, oneHour: 8 }
   };
