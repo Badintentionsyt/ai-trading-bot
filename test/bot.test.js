@@ -227,3 +227,25 @@ test("run report persists a bounded near-miss diagnostic without changing approv
   assert.equal(report.scan.nearMisses.length, 1);
   assert.equal(report.scan.nearMisses[0].symbol, "CLOSE");
 });
+
+
+test("zero-token scans preserve discovery coverage through the run report", async () => {
+  const { emptyScanResult } = require("../scanner");
+  const { buildRunReport } = require("../bot");
+  const coverage = {
+    target: 1000, rawEntries: 0, uniqueBeforeCap: 0,
+    selectedUnique: 0, shortfall: 1000, capReached: false, sources: []
+  };
+  const result = await runScanner({
+    riskManager: fakeRiskManager(),
+    scanner: async () => emptyScanResult(coverage)
+  });
+  assert.deepEqual(result.discoveryCoverage, coverage);
+  const report = buildRunReport({
+    scan: result,
+    preflight: { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, skipped: 0, results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: { openPositions: 0 }
+  });
+  assert.deepEqual(report.scan.discoveryCoverage, coverage);
+});
