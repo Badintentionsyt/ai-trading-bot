@@ -156,3 +156,35 @@ test("extreme finite PnL inputs cannot overflow learning labels or cumulative st
   assert.equal(snapshot.recentOutcomeSamples, 1);
   assert.equal(snapshot.outcomeStats.cumulativeReturnPct, 1000);
 });
+
+
+test("model validator rejects invalid weights, outcome statistics, timestamps and recent samples", async t => {
+  const { brain } = await tempBrain(t);
+  const valid = structuredClone(brain.state);
+  const cases = [
+    [state => { state.weights.liquidity = Number.NaN; }, /PREDATOR_BRAIN_WEIGHT_INVALID/],
+    [state => { state.outcomeStats = null; }, /PREDATOR_BRAIN_OUTCOME_STATS_INVALID/],
+    [state => { state.outcomeStats.wins = -1; }, /PREDATOR_BRAIN_OUTCOME_STATS_INVALID/],
+    [state => { state.outcomeStats.cumulativeReturnPct = Number.POSITIVE_INFINITY; }, /PREDATOR_BRAIN_OUTCOME_STATS_INVALID/],
+    [state => { state.lastTrainedAt = "not-a-date"; }, /PREDATOR_BRAIN_TIMESTAMP_INVALID/],
+    [state => { state.recentOutcomes = [{ returnPct: 1, outcome: "UNKNOWN" }]; }, /PREDATOR_BRAIN_RECENT_OUTCOMES_INVALID/],
+    [state => { state.recentOutcomes = [{ returnPct: 1, outcome: "WIN", prediction: 2 }]; }, /PREDATOR_BRAIN_RECENT_OUTCOMES_INVALID/],
+    [state => { state.recentOutcomes = [{ returnPct: 1, outcome: "WIN", entryConfidence: -0.1 }]; }, /PREDATOR_BRAIN_RECENT_OUTCOMES_INVALID/],
+    [state => { state.processedOrderIds = ["duplicate", "duplicate"]; }, /PREDATOR_BRAIN_STATE_INVALID/]
+  ];
+  for (const [mutate, expected] of cases) {
+    const invalid = structuredClone(valid);
+    mutate(invalid);
+    assert.throws(() => brain.validate(invalid), expected);
+  }
+});
+
+test("unsupported model versions and malformed migration structures fail closed", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-version-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "learning.json");
+  await fs.writeFile(file, JSON.stringify({ version: 99 }));
+  await assert.rejects(new PredatorBrain(file).init(), /PREDATOR_BRAIN_VERSION_UNSUPPORTED/);
+  await fs.writeFile(file, JSON.stringify([]));
+  await assert.rejects(new PredatorBrain(file).init(), /PREDATOR_BRAIN_STATE_INVALID/);
+});
