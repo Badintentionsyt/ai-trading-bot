@@ -4,8 +4,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { SETTINGS } = require("../scanner");
 
-test("scanner is configured to discover and market-scan up to 250 unique tokens", () => {
+test("scanner uses a broad discovery pool but advances only volume-qualified leaders", () => {
   assert.equal(SETTINGS.maxTokensToCheck, 250);
+  assert.equal(SETTINGS.minVolume24h, 10_000_000);
+  assert.equal(SETTINGS.maxCandidatesToReturn, 50);
   assert.equal(SETTINGS.batchSize, 30);
   assert.equal(SETTINGS.maxTrendingMetasToFetch, 10);
   assert.equal(SETTINGS.useRecentProfileUpdates, true);
