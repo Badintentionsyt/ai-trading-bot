@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { PositionMonitor } = require("../position-monitor");
+const { PositionMonitor, fetchSolUsdPrice } = require("../position-monitor");
 const { SOL_MINT } = require("../trade-coordinator");
 
 function setup({ outAmount = "85000000", solUsdPrice = 100 } = {}) {
@@ -86,4 +86,40 @@ test("returns a clean result when no positions are open", async () => {
   const result = await monitor.monitorAll();
   assert.equal(result.checked, 0);
   assert.deepEqual(result.results, []);
+});
+
+test("selects the deepest wrapped-SOL USD market for the free SOL price", async () => {
+  const price = await fetchSolUsdPrice({
+    fetchImpl: async url => {
+      assert.match(url, /So11111111111111111111111111111111111111112/);
+      return {
+        ok: true,
+        async json() {
+          return {
+            pairs: [
+              {
+                chainId: "solana",
+                baseToken: { address: SOL_MINT },
+                priceUsd: "99",
+                liquidity: { usd: 1000 }
+              },
+              {
+                chainId: "solana",
+                baseToken: { address: SOL_MINT },
+                priceUsd: "100",
+                liquidity: { usd: 5000 }
+              },
+              {
+                chainId: "ethereum",
+                baseToken: { address: SOL_MINT },
+                priceUsd: "999",
+                liquidity: { usd: 999999 }
+              }
+            ]
+          };
+        }
+      };
+    }
+  });
+  assert.equal(price, 100);
 });
