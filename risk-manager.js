@@ -408,13 +408,16 @@ class RiskManager {
         now - markTimestamp > 600_000;
     });
     if (stalePosition) return { ok: false, reason: "STALE_POSITION_MARKS" };
-    if ((this.state.pendingEntries || []).some(entry =>
-      entry.mint === mint && entry.intentId !== ignorePendingIntentId
-    )) return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
+    const pending = (this.state.pendingEntries || []).filter(entry => entry.intentId !== ignorePendingIntentId);
+    if (pending.some(entry =>
+      entry.status === "SUBMISSION_UNKNOWN" || entry.status === "SUBMITTED"
+    )) return { ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED" };
+    if (pending.some(entry => entry.mint === mint)) {
+      return { ok: false, reason: "ENTRY_ALREADY_PENDING" };
+    }
     if (this.markToMarketLossUsd() >= CONFIG.maxDailyLossUsd) {
       return { ok: false, reason: "DAILY_LOSS_LIMIT" };
     }
-    const pending = (this.state.pendingEntries || []).filter(entry => entry.intentId !== ignorePendingIntentId);
     if (Object.keys(this.state.openPositions).length + pending.length >= CONFIG.maxOpenPositions) {
       return { ok: false, reason: "MAX_OPEN_POSITIONS" };
     }

@@ -1047,3 +1047,38 @@ test("risk snapshot exposes pending-order lifecycle and stale reconciliation bac
   assert.ok(snapshot.oldestPendingEntryAgeSeconds >= 660);
   assert.equal(snapshot.reservedExposureUsd, 60);
 });
+
+
+test("unresolved submissions globally block new entries until authoritative reconciliation", async t => {
+  const manager = await fixture(t);
+
+  await manager.reservePendingEntry({
+    mint: "unknown-order-mint", costUsd: 20, intentId: "unknown-order-intent"
+  });
+  await manager.markPendingEntryUnknown("unknown-order-intent");
+  assert.deepEqual(await manager.canOpen({ mint: "unrelated-mint", costUsd: 20 }), {
+    ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+  });
+
+  await manager.releasePendingEntry({
+    intentId: "unknown-order-intent",
+    reconciliationStatus: "CONFIRMED_NO_ORDER"
+  });
+  assert.deepEqual(await manager.canOpen({ mint: "unrelated-mint", costUsd: 20 }), { ok: true });
+
+  await manager.reservePendingEntry({
+    mint: "submitted-order-mint", costUsd: 20, intentId: "submitted-order-intent"
+  });
+  await manager.markPendingEntryUnknown("submitted-order-intent");
+  await manager.attachPendingEntryOrderId("submitted-order-intent", "submitted-order-signature");
+  assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), {
+    ok: false, reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+  });
+
+  await manager.releasePendingEntry({
+    intentId: "submitted-order-intent",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "submitted-order-signature"
+  });
+  assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), { ok: true });
+});
