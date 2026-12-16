@@ -92,7 +92,7 @@ class TradeCoordinator {
       throw new Error("BUY_QUOTE_INPUT_MISMATCH");
     }
     const tokenOut = String(buy.outAmount || "");
-    if (!/^\\d+$/.test(tokenOut) || BigInt(tokenOut) <= 0n) {
+    if (!/^\d+$/.test(tokenOut) || BigInt(tokenOut) <= 0n) {
       throw new Error("BUY_QUOTE_HAS_INVALID_TOKEN_OUTPUT");
     }
 
@@ -104,7 +104,7 @@ class TradeCoordinator {
       taker: this.walletAddress
     });
     const solOut = String(sellOrder.response.outAmount || "");
-    if (!/^\\d+$/.test(solOut) || BigInt(solOut) <= 0n) {
+    if (!/^\d+$/.test(solOut) || BigInt(solOut) <= 0n) {
       throw new Error("REVERSE_SELL_QUOTE_INVALID");
     }
 
@@ -127,7 +127,7 @@ class TradeCoordinator {
 
   async prepareExit({ mint, tokenAmount }) {
     const validMint = validateMint(mint);
-    if (typeof tokenAmount !== "string" || !/^\\d+$/.test(tokenAmount) || BigInt(tokenAmount) <= 0n) {
+    if (typeof tokenAmount !== "string" || !/^\d+$/.test(tokenAmount) || BigInt(tokenAmount) <= 0n) {
       throw new Error("EXIT_TOKEN_AMOUNT_INVALID");
     }
 
