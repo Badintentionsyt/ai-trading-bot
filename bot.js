@@ -214,15 +214,17 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   // Separate broad scanner/risk approval from the dedicated early-entry gate.
   // Production scanner results always carry earlyEntry metadata.
   const entryCandidates = approved.filter(token =>
-    !isRecord(token.earlyEntry) || token.earlyEntry.eligible === true
+    isRecord(token.earlyEntry) && token.earlyEntry.eligible === true
   );
   const entryGateRejected = approved
-    .filter(token => isRecord(token.earlyEntry) && token.earlyEntry.eligible !== true)
+    .filter(token => !isRecord(token.earlyEntry) || token.earlyEntry.eligible !== true)
     .map(token => ({
       symbol: token.symbol || "UNKNOWN",
       mint: token.address,
-      reason: "EARLY_ENTRY_NOT_QUALIFIED",
-      earlyEntryRejectionReasons: Array.isArray(token.earlyEntry.reasons)
+      reason: !isRecord(token.earlyEntry)
+        ? "EARLY_ENTRY_METADATA_MISSING"
+        : "EARLY_ENTRY_NOT_QUALIFIED",
+      earlyEntryRejectionReasons: Array.isArray(token.earlyEntry?.reasons)
         ? token.earlyEntry.reasons : []
     }));
 
@@ -686,6 +688,11 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scannerRejected,
       riskApproved,
       riskRejected,
+      earlyEntryQualified: Array.isArray(scan.entryCandidates) ? scan.entryCandidates.length : null,
+      earlyEntryRejected: Array.isArray(scan.entryGateRejected) ? scan.entryGateRejected.length : null,
+      earlyEntryMetadataMissing: Array.isArray(scan.entryGateRejected)
+        ? scan.entryGateRejected.filter(item => item?.reason === "EARLY_ENTRY_METADATA_MISSING").length
+        : null,
       marketRegimeBlocked,
       quotePreflightChecked: preflightChecked,
       quotePreflightPassed: preflightPassed,
