@@ -741,3 +741,76 @@ test("pending-entry reconciliation binds discovered order IDs and permits only m
   });
   assert.equal((await manager.getPendingEntries()).length, 0);
 });
+
+
+test("unknown reservations require matching proof for every release path", async t => {
+  const manager = await fixture(t);
+  await assert.rejects(
+    manager.releasePendingEntry({ intentId: "missing", reconciliationStatus: "CONFIRMED_NO_ORDER" }),
+    /PENDING_ENTRY_NOT_FOUND/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({ intentId: "missing", reconciliationStatus: "UNKNOWN" }),
+    /PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND/
+  );
+
+  await manager.reservePendingEntry({
+    mint: "unknown-with-order", costUsd: 20, intentId: "unknown-with-order-intent"
+  });
+  await manager.markPendingEntryUnknown("unknown-with-order-intent", "order-bound");
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-with-order-intent",
+      reconciliationStatus: "CONFIRMED_NO_ORDER"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-with-order-intent",
+      reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+      orderId: "wrong-order"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
+  await manager.releasePendingEntry({
+    intentId: "unknown-with-order-intent",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "order-bound"
+  });
+
+  await manager.reservePendingEntry({
+    mint: "unknown-without-order", costUsd: 20, intentId: "unknown-without-order-intent"
+  });
+  await manager.markPendingEntryUnknown("unknown-without-order-intent");
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-without-order-intent",
+      reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+      orderId: "unbound-order"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
+  await manager.releasePendingEntry({
+    intentId: "unknown-without-order-intent",
+    reconciliationStatus: "CONFIRMED_NO_ORDER"
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
+
+test("confirmed fills must match the exact mint and stay within their pending reservation", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "reserved-mint", costUsd: 19.5, intentId: "exact-reservation"
+  });
+  await assert.rejects(manager.recordOpen({
+    mint: "different-mint", costUsd: 19, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "wrong-mint-order", intentId: "exact-reservation"
+  }), /PENDING_ENTRY_POSITION_MISMATCH/);
+  await assert.rejects(manager.recordOpen({
+    mint: "reserved-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "over-reservation-order", intentId: "exact-reservation"
+  }), /PENDING_ENTRY_POSITION_MISMATCH/);
+  assert.equal((await manager.getPendingEntries()).length, 1);
+  assert.equal(Object.keys(manager.state.openPositions).length, 0);
+});
