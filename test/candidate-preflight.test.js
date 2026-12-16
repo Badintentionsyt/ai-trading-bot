@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("../candidate-preflight");
-const { USDC_MINT } = require("../jupiter-trigger-otoco");
+const { USDC_MINT } = require("../trading-constants");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const TOKEN = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
