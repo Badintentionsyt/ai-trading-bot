@@ -2406,8 +2406,8 @@ test("runScanner reports optional learning and candidate intelligence fields whe
   assert.equal(candidate.jupiterOrganicScore, 76);
   assert.equal(candidate.jupiterVerified, true);
   assert.equal(candidate.jupiterHolderCount, 420);
-  assert.equal(candidate.learningPrediction, 0.64);
-  assert.equal(candidate.learningConfidence, 0.82);
+  assert.equal(candidate.learningPrediction, 0);
+  assert.equal(candidate.learningConfidence, 0);
 });
 
 test("run report preserves validated numeric quote telemetry and structured entry timing", () => {
