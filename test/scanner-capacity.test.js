@@ -981,6 +981,8 @@ test("candidate ranking only returns eligible tokens and handles malformed limit
   assert.deepEqual(rankEligibleCandidates([rejected, eligible], 10).map(item => item.address), [eligible.address]);
   assert.throws(() => rankEligibleCandidates(null, 10), /CANDIDATE_RANKING_INPUT_INVALID/);
   assert.throws(() => rankEligibleCandidates([eligible], 0), /CANDIDATE_RANKING_INPUT_INVALID/);
+  const manyEligible = Array.from({ length: 75 }, (_, index) => ({ ...eligible, address: String(index + 1) }));
+  assert.equal(rankEligibleCandidates(manyEligible).length, 75);
 });
 
 test("near-miss report filters unusable candidates, sorts by rejection count and validates limits", () => {
@@ -1084,7 +1086,7 @@ test("scanTokens records candidates with no valid Solana pair and reports near m
   });
 });
 
-test("scanTokens marks eligible candidates beyond the rank cap as rejected", async () => {
+test("scanTokens keeps every eligible candidate without a rank cap", async () => {
   const thirdMint = bs58.encode(Buffer.alloc(32, 10));
   const discovered = [
     { address: validMint, discoverySources: [] },
@@ -1623,7 +1625,7 @@ test("scanTokens blocks a shallow pool after a fresh severe liquidity withdrawal
 });
 
 test("scanTokens reports discovery feed failures without imposing a candidate shortlist cap", async () => {
-  await (async () => {
+  {
     const discovered = [
       { address: validMint, discoverySources: ["PROFILE"] },
       { address: secondMint, discoverySources: ["BOOST"] }
@@ -1646,7 +1648,7 @@ test("scanTokens reports discovery feed failures without imposing a candidate sh
       assert.equal(result.filter(token => token.eligible).length, 2);
       assert.ok(result.every(token => !token.rejectionReasons.includes("VOLUME_RANK_LIMIT")));
     });
-  });
+  }
 });
 
 test("scanTokens rejects a non-array market-pair response with a stable validation error", async () => {
