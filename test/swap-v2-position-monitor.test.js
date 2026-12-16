@@ -202,3 +202,57 @@ test("future-dated openedAt metadata fails closed without submitting a sell", as
   assert.equal(f.state.pending.length, 0);
   assert.equal(f.state.closed.length, 0);
 });
+
+
+test("position monitor constructor rejects incomplete dependencies and unsafe threshold combinations", () => {
+  const validRisk = {
+    getPositions() {}, updateMark() {}, markExitPending() {},
+    clearExitPending() {}, recordClose() {}
+  };
+  const validExecutor = { getOrder() {}, executeOrder() {} };
+  const base = { riskManager: validRisk, executor: validExecutor, walletAddress: WALLET };
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: null }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: { ...validRisk, recordClose: null } }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({
+    ...base, executor: { getOrder() {} }, autoSell: true
+  }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, walletAddress: " " }), /EXPECTED_WALLET_REQUIRED/);
+  for (const value of [0, -1, 100, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => new SwapV2PositionMonitor({ ...base, stopLossPercent: value }), /EXIT_THRESHOLDS_INVALID/);
+  }
+  assert.throws(() => new SwapV2PositionMonitor({ ...base, takeProfitPercent: 0 }), /EXIT_THRESHOLDS_INVALID/);
+  for (const settings of [
+    { steadyCheckHours: 0 },
+    { steadyCheckHours: Number.NaN },
+    { steadyCheckHours: 6, maxHoldHours: 5 },
+    { steadyCheckHours: 6, maxHoldHours: Number.POSITIVE_INFINITY },
+    { steadyBandPercent: -1 },
+    { steadyBandPercent: Number.NaN }
+  ]) {
+    assert.throws(() => new SwapV2PositionMonitor({ ...base, ...settings }), /TIME_EXIT_THRESHOLDS_INVALID/);
+  }
+  const monitor = new SwapV2PositionMonitor({
+    ...base, executor: { getOrder() {} }, autoSell: false, forceExitAll: "true"
+  });
+  assert.equal(monitor.forceExitAll, false);
+});
+
+test("position monitor fails closed on malformed quote bindings and invalid position amounts", async () => {
+  const f = setup();
+  await assert.rejects(
+    f.monitor.checkPosition({ ...f.position, tokenAmount: "1.5" }),
+    /POSITION_TOKEN_AMOUNT_INVALID/
+  );
+  f.monitor.executor.getOrder = async request => ({
+    request: { ...request, amount: "different-amount" },
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: "17000000",
+      transaction: null
+    }
+  });
+  await assert.rejects(f.monitor.checkPosition(f.position), /POSITION_MARK_QUOTE_MISMATCH/);
+});
