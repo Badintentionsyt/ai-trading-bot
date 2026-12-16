@@ -1589,3 +1589,29 @@ test("scanTokens merges duplicate discovery mints and retains valid source metad
   assert.equal(result[0].jupiterVerified, true);
   assert.equal(result[0].jupiterHolderCount, 100);
 });
+
+
+test("scanTokens rejects invalid Jupiter metadata and preserves valid metadata from duplicate feeds", async () => {
+  const discovered = [
+    { address: validMint, discoverySources: ["FIRST"], jupiterMetadata: {
+      organicScore: -1, isVerified: "yes", holderCount: -5
+    }},
+    { address: validMint, discoverySources: ["SECOND"], jupiterMetadata: {
+      organicScore: 91, isVerified: true, holderCount: 0
+    }}
+  ];
+  const result = await withConsoleLog(async () => scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async () => {
+      const pairs = [makePair(validMint)];
+      Object.defineProperty(pairs, "marketDataCoverage", {
+        value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+      });
+      return pairs;
+    }
+  }));
+  assert.deepEqual(result[0].discoverySources, ["FIRST", "SECOND"]);
+  assert.equal(result[0].jupiterOrganicScore, 91);
+  assert.equal(result[0].jupiterVerified, true);
+  assert.equal(result[0].jupiterHolderCount, 0);
+});

@@ -652,6 +652,17 @@ async function runDiscoveryGroup(source, task) {
   }
 }
 
+function normalizeJupiterMetadata(metadata) {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  return {
+    organicScore: Number.isFinite(metadata.organicScore) && metadata.organicScore >= 0 && metadata.organicScore <= 100
+      ? metadata.organicScore : null,
+    isVerified: typeof metadata.isVerified === "boolean" ? metadata.isVerified : null,
+    holderCount: Number.isInteger(metadata.holderCount) && metadata.holderCount >= 0
+      ? metadata.holderCount : null
+  };
+}
+
 async function discoverTokens() {
   console.log("\nDISCOVERING SOLANA TOKENS...");
 
@@ -688,11 +699,14 @@ async function discoverTokens() {
   const jupiterMetadataMap = new Map();
   for (const item of jupiterFeeds.flat()) {
     if (!item?.address) continue;
-    const existing = jupiterMetadataMap.get(item.address) || {};
+    const existing = jupiterMetadataMap.get(item.address) || {
+      organicScore: null, isVerified: null, holderCount: null
+    };
+    const incoming = normalizeJupiterMetadata(item);
     jupiterMetadataMap.set(item.address, {
-      organicScore: Number.isFinite(item.organicScore) ? item.organicScore : existing.organicScore ?? null,
-      isVerified: typeof item.isVerified === "boolean" ? item.isVerified : existing.isVerified ?? null,
-      holderCount: Number.isFinite(item.holderCount) ? item.holderCount : existing.holderCount ?? null
+      organicScore: incoming.organicScore ?? existing.organicScore,
+      isVerified: incoming.isVerified ?? existing.isVerified,
+      holderCount: incoming.holderCount ?? existing.holderCount
     });
   }
 
@@ -1192,8 +1206,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     const sources = Array.isArray(item.discoverySources)
       ? item.discoverySources.filter(source => typeof source === "string" && source.trim())
       : [];
-    const metadata = item.jupiterMetadata && typeof item.jupiterMetadata === "object" &&
-      !Array.isArray(item.jupiterMetadata) ? item.jupiterMetadata : null;
+    const metadata = normalizeJupiterMetadata(item.jupiterMetadata);
     const existing = discoveredByAddress.get(item.address);
     if (!existing) {
       const normalized = {
@@ -1208,10 +1221,11 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     existing.discoverySources = [...new Set([...existing.discoverySources, ...sources])];
     if (metadata) {
       const prior = existing.jupiterMetadata || {};
+      const normalizedPrior = normalizeJupiterMetadata(prior);
       existing.jupiterMetadata = {
-        organicScore: Number.isFinite(prior.organicScore) ? prior.organicScore : metadata.organicScore ?? null,
-        isVerified: typeof prior.isVerified === "boolean" ? prior.isVerified : metadata.isVerified ?? null,
-        holderCount: Number.isFinite(prior.holderCount) ? prior.holderCount : metadata.holderCount ?? null
+        organicScore: normalizedPrior.organicScore ?? metadata.organicScore,
+        isVerified: normalizedPrior.isVerified ?? metadata.isVerified,
+        holderCount: normalizedPrior.holderCount ?? metadata.holderCount
       };
     }
   }

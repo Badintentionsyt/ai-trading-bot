@@ -167,8 +167,10 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       continue;
     }
 
+    // Use the same canonical mint identity for deduplication, risk checks,
+    // and downstream approval. Whitespace must never create a second ledger key.
     const risk = await riskManager.canOpen({
-      mint: token.address,
+      mint,
       costUsd: CONFIG.tradeSizeUSD
     });
 
@@ -186,6 +188,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
     approved.push({
       ...token,
+      address: mint,
       suggestedPositionSize: CONFIG.tradeSizeUSD,
       executionStatus: "NOT_EXECUTED"
     });

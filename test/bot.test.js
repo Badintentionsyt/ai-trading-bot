@@ -1889,3 +1889,24 @@ test("runScanner fails closed when the learning ranker returns a malformed colle
     PredatorBrain.prototype.rankCandidates = original;
   }
 });
+
+
+test("runScanner uses one trimmed mint identity for risk checks and approved candidates", async () => {
+  const checkedMints = [];
+  const riskManager = fakeRiskManager();
+  riskManager.canOpen = async ({ mint }) => {
+    checkedMints.push(mint);
+    return { ok: true };
+  };
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      { address: "  canonical-mint  ", symbol: "FIRST", eligible: true, score: 95 },
+      { address: "canonical-mint", symbol: "DUPLICATE", eligible: true, score: 90 }
+    ]
+  });
+  assert.deepEqual(checkedMints, ["canonical-mint"]);
+  assert.equal(result.approved.length, 1);
+  assert.equal(result.approved[0].address, "canonical-mint");
+  assert.equal(result.rejected[0].reason, "DUPLICATE_MINT_IN_SCANNER_OUTPUT");
+});
