@@ -290,3 +290,70 @@ test("missing or malformed price-change windows are unknown and block scanner el
   });
   assert.ok(malformed.includes("MISSING_PRICE_CHANGE_DATA_1H"));
 });
+
+
+test("discovery retries transient server errors but does not retry permanent client errors", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const originalFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  try {
+    SETTINGS.retryAttempts = 3;
+    SETTINGS.retryDelayMs = 0;
+    let clientCalls = 0;
+    global.fetch = async () => {
+      clientCalls++;
+      return { ok: false, status: 400, headers: { get: () => null } };
+    };
+    await assert.rejects(fetchJSON("https://example.invalid/client-error"), /HTTP 400/);
+    assert.equal(clientCalls, 1);
+
+    let serverCalls = 0;
+    global.fetch = async () => {
+      serverCalls++;
+      if (serverCalls < 3) {
+        return { ok: false, status: 503, headers: { get: () => null } };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    };
+    assert.deepEqual(await fetchJSON("https://example.invalid/transient"), { ok: true });
+    assert.equal(serverCalls, 3);
+  } finally {
+    global.fetch = originalFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+  }
+});
+
+test("discovery honors a bounded Retry-After delay on rate limits", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const originalFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldDelay = SETTINGS.retryDelayMs;
+  const originalSetTimeout = global.setTimeout;
+  const waits = [];
+  try {
+    SETTINGS.retryAttempts = 2;
+    SETTINGS.retryDelayMs = 0;
+    global.setTimeout = (callback, ms) => {
+      waits.push(ms);
+      return originalSetTimeout(callback, 0);
+    };
+    let calls = 0;
+    global.fetch = async () => {
+      calls++;
+      if (calls === 1) {
+        return { ok: false, status: 429, headers: { get: name => name === "retry-after" ? "45" : null } };
+      }
+      return { ok: true, status: 200, json: async () => ["ok"] };
+    };
+    assert.deepEqual(await fetchJSON("https://example.invalid/rate-limit"), ["ok"]);
+    assert.equal(calls, 2);
+    assert.ok(waits.includes(30_000));
+  } finally {
+    global.fetch = originalFetch;
+    global.setTimeout = originalSetTimeout;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.retryDelayMs = oldDelay;
+  }
+});
