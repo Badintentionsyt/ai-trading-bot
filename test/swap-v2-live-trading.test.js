@@ -46,7 +46,12 @@ function setup({ executeError } = {}) {
 function input(f) {
   return {
     candidates: [{ address: MINT, symbol: "TEST", eligible: true }],
-    preflight: { results: [{ mint: MINT, mode: "QUOTE_ONLY", roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20 }] },
+    preflight: { results: [{
+      mint: MINT, mode: "QUOTE_ONLY", liveExecution: false,
+      mintSafety: "PASSED_PREFLIGHT_ONLY",
+      entryTiming: { safe: true }, rugRisk: { safe: true },
+      roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20
+    }] },
     riskManager: f.riskManager,
     mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, decimals: 6 }; } },
     walletAddress: WALLET,
@@ -159,4 +164,23 @@ test("deduplicates repeated preflight results for the same mint", async () => {
   assert.equal(result.submitted, 1);
   assert.equal(f.state.reserved.length, 1);
   assert.equal(f.calls.filter(call => call.method === "execute").length, 1);
+});
+
+
+test("rejects forged or incomplete preflight attestations before reserving or signing", async () => {
+  for (const patch of [
+    { entryTiming: { safe: false } },
+    { rugRisk: { safe: false } },
+    { mintSafety: "UNKNOWN" },
+    { liveExecution: true },
+    { roundTripLossPercent: -1 }
+  ]) {
+    const f = setup();
+    const args = input(f);
+    args.preflight.results[0] = { ...args.preflight.results[0], ...patch };
+    const result = await executeLiveSwapCandidates(args);
+    assert.equal(result.submitted, 0);
+    assert.equal(f.state.reserved.length, 0);
+    assert.equal(f.calls.length, 0);
+  }
 });
