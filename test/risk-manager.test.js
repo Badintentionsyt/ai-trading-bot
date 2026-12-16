@@ -939,3 +939,82 @@ test("failed ledger persistence rolls back in-memory entry, mark, exit-lock and 
   assert.equal(manager.snapshot().openPositions, 1);
   assert.equal(manager.snapshot().totalClosedTradeCount, 0);
 });
+
+
+test("failed persistence rolls back pending-entry reservation, submission and release mutations", async t => {
+  const manager = await fixture(t);
+  const originalSave = manager.save.bind(manager);
+
+  manager.save = async () => { throw new Error("simulated reservation write failure"); };
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "atomic-pending", costUsd: 20, intentId: "atomic-pending-intent"
+  }), /simulated reservation write failure/);
+  assert.deepEqual(manager.state.pendingEntries, []);
+
+  manager.save = originalSave;
+  await manager.reservePendingEntry({
+    mint: "atomic-pending", costUsd: 20, intentId: "atomic-pending-intent"
+  });
+  const reserved = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated unknown-state write failure"); };
+  await assert.rejects(
+    manager.markPendingEntryUnknown("atomic-pending-intent", "atomic-pending-order"),
+    /simulated unknown-state write failure/
+  );
+  assert.deepEqual(manager.state, reserved);
+
+  manager.save = originalSave;
+  await manager.markPendingEntryUnknown("atomic-pending-intent");
+  const unknown = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated attach-order write failure"); };
+  await assert.rejects(
+    manager.attachPendingEntryOrderId("atomic-pending-intent", "atomic-pending-order"),
+    /simulated attach-order write failure/
+  );
+  assert.deepEqual(manager.state, unknown);
+
+  manager.save = originalSave;
+  await manager.attachPendingEntryOrderId("atomic-pending-intent", "atomic-pending-order");
+  const submitted = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated release write failure"); };
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "atomic-pending-intent",
+    reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "atomic-pending-order"
+  }), /simulated release write failure/);
+  assert.deepEqual(manager.state, submitted);
+  assert.equal(manager.state.pendingEntries.length, 1);
+  assert.equal(manager.state.pendingEntries[0].status, "SUBMITTED");
+});
+
+test("failed persistence rolls back direct submission and UTC day-roll mutations", async t => {
+  const manager = await fixture(t);
+  const originalSave = manager.save.bind(manager);
+  await manager.reservePendingEntry({
+    mint: "atomic-direct-submit", costUsd: 20, intentId: "atomic-direct-submit-intent"
+  });
+  const reserved = structuredClone(manager.state);
+
+  manager.save = async () => { throw new Error("simulated direct submission write failure"); };
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("atomic-direct-submit-intent", "atomic-direct-order"),
+    /simulated direct submission write failure/
+  );
+  assert.deepEqual(manager.state, reserved);
+
+  manager.save = originalSave;
+  manager.state.day = "2000-01-01";
+  manager.state.dailyRealizedPnlUsd = -12;
+  await originalSave();
+  const beforeRoll = structuredClone(manager.state);
+  manager.utcDay = () => "2000-01-02";
+  manager.save = async () => { throw new Error("simulated day-roll write failure"); };
+  await assert.rejects(
+    manager.canOpen({ mint: "day-roll-check", costUsd: 20 }),
+    /simulated day-roll write failure/
+  );
+  assert.deepEqual(manager.state, beforeRoll);
+});
