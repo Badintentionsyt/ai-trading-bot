@@ -61,6 +61,10 @@ test("requests a Jupiter V2 order without submitting a transaction", async () =>
   assert.equal(requestedOptions.method, "GET");
   assert.equal(requestedOptions.headers["x-api-key"], "test-key");
   assert.equal(order.response.requestId, "request-123");
+  assert.equal(order.telemetry.requestType, "QUOTE");
+  assert.equal(order.telemetry.attemptCount, 1);
+  assert.equal(Number.isFinite(order.telemetry.durationMs), true);
+  assert.equal(order.telemetry.httpStatus, 200);
 });
 
 test("refuses live execution unless the explicit confirmation is present", async () => {
@@ -306,6 +310,12 @@ test("signs and executes a structurally valid order whose transaction fee payer 
 
   assert.equal(result.status, "Success");
   assert.equal(result.signature, signature);
+  assert.equal(result.requestId, "valid-order-1");
+  assert.equal(result.executionTelemetry.requestType, "EXECUTE");
+  assert.equal(result.executionTelemetry.attemptCount, 1);
+  assert.equal(Number.isFinite(result.executionTelemetry.durationMs), true);
+  assert.equal(result.executionTelemetry.httpStatus, 200);
+  assert.equal(result.executionTelemetry.retryPolicy, "NO_AUTOMATIC_RETRY_AFTER_SUBMISSION");
   assert.equal(submittedBody.requestId, "valid-order-1");
   const signed = VersionedTransaction.deserialize(Buffer.from(submittedBody.signedTransaction, "base64"));
   assert.ok(signed.signatures[0].some(byte => byte !== 0));
