@@ -47,6 +47,13 @@ const SETTINGS = {
   minVolume24h: 10_000_000,
   // Qualified tier admits $2M-$10M volume only with materially stronger depth/activity.
   minQualifiedVolume24h: 2_000_000,
+  // Exploratory tier expands coverage down to $1M with strict depth and activity requirements.
+  minExploratoryVolume24h: 1_000_000,
+  minExploratoryLiquidity: 75_000,
+  minExploratoryTransactions24h: 200,
+  minExploratoryBuyRatio24h: 0.52,
+  minExploratoryOneHourTransactions: 25,
+  minExploratoryOneHourBuyRatio: 0.52,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
   minQualifiedBuyRatio24h: 0.55,
@@ -57,7 +64,7 @@ const SETTINGS = {
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
-  maxTokensToCheck: 500,
+  maxTokensToCheck: 1_000,
   maxCandidatesToReturn: 50,
   batchSize: 30,
   maxTrendingMetasToFetch: 30,
@@ -795,6 +802,7 @@ function getVolumeTier(volume24h) {
   const volume = number(volume24h);
   if (volume >= SETTINGS.minVolume24h) return "PREMIUM";
   if (volume >= SETTINGS.minQualifiedVolume24h) return "QUALIFIED";
+  if (volume >= SETTINGS.minExploratoryVolume24h) return "EXPLORATORY";
   return "REJECTED";
 }
 
@@ -808,7 +816,7 @@ function getRejectionReasons(token) {
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
-  if (number(token.volume24h) < SETTINGS.minQualifiedVolume24h) reasons.push("LOW_24H_VOLUME");
+  if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h) reasons.push("LOW_24H_VOLUME");
   if (number(token.transactions24h) < SETTINGS.minTransactions24h) reasons.push("LOW_TRANSACTION_ACTIVITY");
 
   if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
@@ -839,6 +847,32 @@ function getRejectionReasons(token) {
     }
     if (number(sixHours.buyRatio) < SETTINGS.minQualifiedSixHourBuyRatio) {
       reasons.push("QUALIFIED_TIER_WEAK_6H_BUY_PRESSURE");
+    }
+  }
+
+  // Exploratory $1M-$2M tier: deeper liquidity and sustained buy activity.
+  // Retain the existing six-hour confirmation checks used by QUALIFIED.
+  if (volumeTier === "EXPLORATORY") {
+    if (number(token.liquidity) < SETTINGS.minExploratoryLiquidity) {
+      reasons.push("EXPLORATORY_TIER_LIQUIDITY_BELOW_75000");
+    }
+    if (number(token.transactions24h) < SETTINGS.minExploratoryTransactions24h) {
+      reasons.push("EXPLORATORY_TIER_TRANSACTIONS_BELOW_200");
+    }
+    if (number(token.buyRatio24h) < SETTINGS.minExploratoryBuyRatio24h) {
+      reasons.push("EXPLORATORY_TIER_WEAK_24H_BUY_PRESSURE");
+    }
+    if (number(oneHour.transactions) < SETTINGS.minExploratoryOneHourTransactions) {
+      reasons.push("EXPLORATORY_TIER_LOW_1H_ACTIVITY");
+    }
+    if (number(oneHour.buyRatio) < SETTINGS.minExploratoryOneHourBuyRatio) {
+      reasons.push("EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE");
+    }
+    if (number(sixHours.transactions) < SETTINGS.minQualifiedSixHourTransactions) {
+      reasons.push("EXPLORATORY_TIER_LOW_6H_ACTIVITY");
+    }
+    if (number(sixHours.buyRatio) < SETTINGS.minQualifiedSixHourBuyRatio) {
+      reasons.push("EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE");
     }
   }
 

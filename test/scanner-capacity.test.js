@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { SETTINGS } = require("../scanner");
 
 test("scanner uses a broad discovery pool but advances only volume-qualified leaders", () => {
-  assert.equal(SETTINGS.maxTokensToCheck, 500);
+  assert.equal(SETTINGS.maxTokensToCheck, 1_000);
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.maxCandidatesToReturn, 50);
   assert.equal(SETTINGS.batchSize, 30);
@@ -13,7 +13,7 @@ test("scanner uses a broad discovery pool but advances only volume-qualified lea
   assert.ok(SETTINGS.searchDiscoveryQueries.length >= 60);
   assert.equal(SETTINGS.useRecentProfileUpdates, true);
   assert.equal(SETTINGS.useLatestAds, true);
-  assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 17);
+  assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 34);
 });
 
 
@@ -42,10 +42,10 @@ test("distributes discovery slots across feeds and deduplicates token addresses"
 test("balanced discovery stops at the requested cap", () => {
   const { selectBalancedAddresses } = require("../scanner");
   const selected = selectBalancedAddresses([
-    Array.from({ length: 400 }, (_, i) => "a-" + i),
-    Array.from({ length: 200 }, (_, i) => "b-" + i)
-  ], 500);
-  assert.equal(selected.length, 500);
+    Array.from({ length: 800 }, (_, i) => "a-" + i),
+    Array.from({ length: 400 }, (_, i) => "b-" + i)
+  ], 1_000);
+  assert.equal(selected.length, 1_000);
 });
 
 
@@ -152,7 +152,7 @@ test("pair selection rejects non-Solana, unpriced, or incomplete pair records", 
 });
 
 
-test("discovery coverage reports per-source contribution, overlap, and distance from the 500 cap", () => {
+test("discovery coverage reports per-source contribution, overlap, and distance from the requested cap", () => {
   const { buildDiscoveryCoverage } = require("../scanner");
   const coverage = buildDiscoveryCoverage([
     [
@@ -167,13 +167,13 @@ test("discovery coverage reports per-source contribution, overlap, and distance 
     [
       { address: "meta-a", source: "TRENDING_META:solana" }
     ]
-  ], 500);
+  ], 1_000);
 
-  assert.equal(coverage.target, 500);
+  assert.equal(coverage.target, 1_000);
   assert.equal(coverage.rawEntries, 6);
   assert.equal(coverage.uniqueBeforeCap, 5);
   assert.equal(coverage.selectedUnique, 5);
-  assert.equal(coverage.shortfall, 495);
+  assert.equal(coverage.shortfall, 995);
   assert.equal(coverage.capReached, false);
   assert.equal(coverage.sources[0].newUniqueAddresses, 2);
   assert.equal(coverage.sources[1].newUniqueAddresses, 2);
@@ -187,7 +187,7 @@ test("discovery source metrics deduplicate repeated addresses within one source"
     { address: "same", source: "LATEST_PROFILES" },
     { address: "same", source: "LATEST_PROFILES" },
     { address: "other", source: "LATEST_PROFILES" }
-  ]], 500);
+  ]], 1_000);
   assert.equal(coverage.rawEntries, 3);
   assert.equal(coverage.uniqueBeforeCap, 2);
   assert.equal(coverage.sources[0].uniqueWithinSource, 2);
@@ -227,4 +227,36 @@ test("near-miss report lists the closest rejected pair-backed tokens with gate p
   assert.equal(report[0].volumeVsMinimum, 0.8);
   assert.equal(report[0].liquidityVsMinimum, 0.9);
   assert.deepEqual(report[0].rejectionReasons, ["LOW_LIQUIDITY", "LOW_24H_VOLUME"]);
+});
+
+
+test("classifies $1M-$2M volume as exploratory while preserving higher tiers", () => {
+  const { getVolumeTier } = require("../scanner");
+  assert.equal(getVolumeTier(999_999), "REJECTED");
+  assert.equal(getVolumeTier(1_000_000), "EXPLORATORY");
+  assert.equal(getVolumeTier(1_999_999), "EXPLORATORY");
+  assert.equal(getVolumeTier(2_000_000), "QUALIFIED");
+  assert.equal(getVolumeTier(10_000_000), "PREMIUM");
+});
+
+test("exploratory tier enforces requested depth, activity, buy pressure and six-hour confirmation", () => {
+  const { getRejectionReasons, SETTINGS } = require("../scanner");
+  const token = {
+    address: "exploratory-mint", pairAddress: "exploratory-pair",
+    price: 0.01, volume24h: 1_500_000, liquidity: 75_000,
+    transactions24h: 200, buyRatio24h: 0.52,
+    activity: {
+      oneHour: { transactions: 25, buyRatio: 0.52 },
+      sixHours: { transactions: SETTINGS.minQualifiedSixHourTransactions, buyRatio: SETTINGS.minQualifiedSixHourBuyRatio }
+    },
+    priceChanges: { fiveMinutes: 0 }
+  };
+  assert.deepEqual(getRejectionReasons(token), []);
+  assert.ok(getRejectionReasons({ ...token, liquidity: 74_999 }).includes("EXPLORATORY_TIER_LIQUIDITY_BELOW_75000"));
+  assert.ok(getRejectionReasons({ ...token, transactions24h: 199 }).includes("EXPLORATORY_TIER_TRANSACTIONS_BELOW_200"));
+  assert.ok(getRejectionReasons({ ...token, buyRatio24h: 0.51 }).includes("EXPLORATORY_TIER_WEAK_24H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, oneHour: { transactions: 24, buyRatio: 0.6 } } }).includes("EXPLORATORY_TIER_LOW_1H_ACTIVITY"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, oneHour: { transactions: 25, buyRatio: 0.51 } } }).includes("EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, sixHours: { transactions: 99, buyRatio: 0.6 } } }).includes("EXPLORATORY_TIER_LOW_6H_ACTIVITY"));
+  assert.ok(getRejectionReasons({ ...token, activity: { ...token.activity, sixHours: { transactions: 100, buyRatio: 0.49 } } }).includes("EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE"));
 });

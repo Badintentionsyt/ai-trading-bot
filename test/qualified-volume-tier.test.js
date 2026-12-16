@@ -25,7 +25,8 @@ function candidate(overrides = {}) {
 test("volume tiers classify premium, qualified and rejected markets", () => {
   assert.equal(getVolumeTier(10_000_000), "PREMIUM");
   assert.equal(getVolumeTier(2_000_000), "QUALIFIED");
-  assert.equal(getVolumeTier(1_999_999), "REJECTED");
+  assert.equal(getVolumeTier(1_999_999), "EXPLORATORY");
+  assert.equal(getVolumeTier(999_999), "REJECTED");
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.minQualifiedVolume24h, 2_000_000);
 });
@@ -62,8 +63,8 @@ test("qualified candidate is rejected when liquidity, volume or activity is insu
   assert.ok(weakSixHour.includes("QUALIFIED_TIER_LOW_6H_ACTIVITY"));
 });
 
-test("below $2M remains rejected and premium tier keeps original eligibility gates", () => {
-  const belowFloor = getRejectionReasons(candidate({ volume24h: 1_999_999 }));
+test("below $1M remains rejected and premium tier keeps original eligibility gates", () => {
+  const belowFloor = getRejectionReasons(candidate({ volume24h: 999_999 }));
   assert.ok(belowFloor.includes("LOW_24H_VOLUME"));
 
   const premium = candidate({
