@@ -26,7 +26,8 @@ const CONFIG = Object.freeze({
   minTransactions24h: 50,
   autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
   autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
-  liveTradingEnabled: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true"
+  liveTradingEnabled: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
+  forceExitAllPositions: process.env.PREDATOR_X_FORCE_EXIT_ALL === "true"
 });
 
 function validateConfig() {
@@ -210,11 +211,29 @@ async function startBot({
       stopLossPercent: CONFIG.stopLossPercent,
       takeProfitPercent: CONFIG.takeProfitPercent,
       autoSell: CONFIG.liveTradingEnabled,
+      forceExitAll: CONFIG.forceExitAllPositions,
       confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION
     });
     positionMonitoring = await monitor.monitorAll();
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
     console.log("SWAP V2 POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
+  }
+
+  if (CONFIG.forceExitAllPositions) {
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+    const scan = { approved: [], rejected: [] };
+    const preflight = { mode: "EXIT_ALL_ONLY", checked: 0, skipped: 0, results: [] };
+    const liveExecution = {
+      mode: "EXIT_ALL_ONLY_NO_BUYS",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "FORCE_EXIT_ALL_MODE"
+    };
+    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
+    await writeRunReport(report, reportPath);
+    console.log("EXIT-ALL-ONLY REPORT SAVED:", reportPath);
+    return { ...scan, positionMonitoring, preflight, liveExecution, report };
   }
 
   console.log("\n================================");

@@ -22,7 +22,8 @@ class SwapV2PositionMonitor {
     confirmation,
     steadyCheckHours = 6,
     maxHoldHours = 12,
-    steadyBandPercent = 2
+    steadyBandPercent = 2,
+    forceExitAll = false
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
@@ -53,6 +54,7 @@ class SwapV2PositionMonitor {
       throw new Error("TIME_EXIT_THRESHOLDS_INVALID");
     }
     this.autoSell = autoSell;
+    this.forceExitAll = forceExitAll === true;
     this.keypair = keypair;
     this.steadyCheckMs = steadyCheckHours * 60 * 60 * 1000;
     this.maxHoldMs = maxHoldHours * 60 * 60 * 1000;
@@ -108,7 +110,8 @@ class SwapV2PositionMonitor {
     }
 
     let signal = "HOLD";
-    if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
+    if (this.forceExitAll) signal = "MANUAL_EXIT_ALL";
+    else if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
     else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
     else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
     else if (nowMs - referenceAtMs >= this.steadyCheckMs) {

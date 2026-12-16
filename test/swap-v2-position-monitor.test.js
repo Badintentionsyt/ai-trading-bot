@@ -7,7 +7,7 @@ const { SwapV2PositionMonitor } = require("../swap-v2-position-monitor");
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-function setup({ quoteValue = "17000000", executeError, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
+function setup({ quoteValue = "17000000", executeError, forceExitAll = false, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
   const state = { marks: [], pending: [], cleared: [], closed: [] };
   const position = {
@@ -50,7 +50,8 @@ function setup({ quoteValue = "17000000", executeError, openedAt = new Date().to
   };
   const monitor = new SwapV2PositionMonitor({
     riskManager, executor, walletAddress: WALLET, autoSell: true,
-    confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+    confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK",
+    forceExitAll
   });
   return { monitor, position, calls, state };
 }
@@ -142,4 +143,12 @@ test("resets the six-hour reference when movement exceeds two percent", async ()
   assert.equal(result.steadyDriftPercent, 5);
   assert.equal(f.position.timeExitReferenceValueUsd, 21);
   assert.equal(f.position.timeExitReferenceAt, new Date(BASE_TIME + SIX_HOURS).toISOString());
+});
+
+test("force-exit-all sells a position regardless of its current PnL signal", async () => {
+  const f = setup({ quoteValue: "22000000", forceExitAll: true });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "MANUAL_EXIT_ALL");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.state.closed[0].proceedsUsd, 16.8);
 });
