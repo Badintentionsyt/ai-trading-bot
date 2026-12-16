@@ -36,7 +36,7 @@ Base URL: `https://api.jup.ag/trigger/v2`
 
 - `buildOtocoPreview()` displays the wallet, token mint, USDC amount, entry/TP/SL trigger prices, slippage values, expiry, and custody model without creating a transaction.
 - `reconcileOtocoHistory()` matches history by wallet, OTOCO type, and output mint; it distinguishes pending, open, executing, filled, cancelled, expired, and failed parents.
-- Parent fill does not prove that both child exits are active. The reconciler intentionally reports exit protection as `UNVERIFIED` until a separate child-order verification is implemented.
+- Parent fill does not prove that both child exits are active. The reconciler classifies successful fill events by Jupiter's documented `orderContext` values (`buy_below` / `buy_above`, `take_profit`, `stop_loss`). It reports TP/SL fill observations separately and never treats a parent fill as proof of active exit protection. Parent history alone cannot establish that both child OCO legs are currently active.
 
 ## Custody and operational risks
 
