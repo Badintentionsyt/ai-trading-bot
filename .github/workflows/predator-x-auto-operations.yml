@@ -34,16 +34,16 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Snapshot Phantom cash (read-only)
-        continue-on-error: true
+        
         env:
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
           SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
           HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
-          PHANTOM_CASH_HISTORY_LIMIT: "0"
+          PHANTOM_CASH_HISTORY_LIMIT: "100"
         run: node scripts/phantom-cash-tracker.js
 
       - name: Verify every open position against Phantom (read-only)
-        continue-on-error: true
+        
         env:
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
           SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
