@@ -1,0 +1,40 @@
+name: Predator X Sell Exit Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: predator-x-sell-exit-test
+  cancel-in-progress: false
+
+jobs:
+  sell-exit-test:
+    name: Verify auto-sell at +30% / -15% (mock execution)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SELL_TEST_MODE: "true"
+      SELL_TEST_AUTO_SELL: "true"
+      SELL_TEST_LIVE_EXECUTION: "true"
+      STOP_LOSS_PERCENT: "15"
+      TAKE_PROFIT_PERCENT: "30"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify test flags and run mocked sell-exit tests
+        run: |
+          test "$SELL_TEST_MODE" = "true"
+          test "$SELL_TEST_AUTO_SELL" = "true"
+          test "$SELL_TEST_LIVE_EXECUTION" = "true"
+          test "$STOP_LOSS_PERCENT" = "15"
+          test "$TAKE_PROFIT_PERCENT" = "30"
+          node --test test/sell-exit-thresholds.test.js
