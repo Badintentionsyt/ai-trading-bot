@@ -156,19 +156,43 @@ class JupiterExecutor {
     }
 
     const { request, response: order } = orderEnvelope;
+    if (!request || typeof request !== "object" || !order || typeof order !== "object") {
+      throw new Error("JUPITER_ORDER_ENVELOPE_INVALID");
+    }
     if (!request.taker) {
       throw new Error("Quote-only orders cannot be executed.");
     }
-    if (keypair.publicKey.toBase58() !== request.taker) {
+    const inputMint = validateMint(request.inputMint, "request.inputMint");
+    const outputMint = validateMint(request.outputMint, "request.outputMint");
+    const amount = validateAmount(request.amount);
+    const taker = validateMint(request.taker, "request.taker");
+    if (inputMint === outputMint || taker !== request.taker ||
+        order.inputMint !== inputMint || order.outputMint !== outputMint ||
+        String(order.inAmount || "") !== amount ||
+        !/^\\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
+        typeof order.requestId !== "string" || !order.requestId.trim() ||
+        typeof order.transaction !== "string" || !order.transaction.trim()) {
+      throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
+    }
+    if (keypair?.publicKey?.toBase58?.() !== taker) {
       throw new Error("Signing wallet does not match the order taker.");
     }
-    if (!order.transaction || !order.requestId) {
-      throw new Error("Order transaction or requestId is missing.");
+    // Buffer.from(base64) is permissive; reject malformed encodings before
+    // deserializing so truncated or substituted transaction bytes cannot pass.
+    if (order.transaction.length > 4096 ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(order.transaction)) {
+      throw new Error("JUPITER_TRANSACTION_BASE64_INVALID");
     }
-
-    const transaction = VersionedTransaction.deserialize(
-      Buffer.from(order.transaction, "base64")
-    );
+    const transactionBytes = Buffer.from(order.transaction, "base64");
+    if (!transactionBytes.length || transactionBytes.length > 1232 ||
+        transactionBytes.toString("base64") !== order.transaction) {
+      throw new Error("JUPITER_TRANSACTION_SIZE_OR_ENCODING_INVALID");
+    }
+    const transaction = VersionedTransaction.deserialize(transactionBytes);
+    const feePayer = transaction.message?.staticAccountKeys?.[0]?.toBase58?.();
+    if (feePayer !== taker) {
+      throw new Error("JUPITER_TRANSACTION_FEE_PAYER_MISMATCH");
+    }
     transaction.sign([keypair]);
 
     const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
