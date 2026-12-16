@@ -188,6 +188,37 @@ test("fetchJSON returns parsed JSON and sends no-cache request options", async (
   }));
 });
 
+test("fetchJSON caps an excessive numeric Retry-After delay at thirty seconds", async () => {
+  await withSettings({ retryAttempts: 2, retryDelayMs: 0 }, async () => {
+    let calls = 0;
+    const delays = [];
+    const originalSetTimeout = global.setTimeout;
+    global.setTimeout = (callback, delay, ...args) => {
+      delays.push(delay);
+      return originalSetTimeout(callback, 0, ...args);
+    };
+    try {
+      await withFetch(async () => {
+        calls++;
+        if (calls === 1) {
+          return {
+            ok: false,
+            status: 429,
+            headers: { get: name => name === "retry-after" ? "90" : null }
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+      }, async () => {
+        assert.deepEqual(await fetchJSON("https://unit.test/retry-after-cap"), { recovered: true });
+        assert.equal(calls, 2);
+      });
+      assert.ok(delays.includes(30_000), "retry delay should be capped at 30 seconds");
+    } finally {
+      global.setTimeout = originalSetTimeout;
+    }
+  });
+});
+
 test("fetchJSON retries rate limits and honors a bounded Retry-After value", async () => {
   await withSettings({ retryAttempts: 2, retryDelayMs: 0 }, async () => {
     let calls = 0;
