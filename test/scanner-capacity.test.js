@@ -982,12 +982,16 @@ test("candidate ranking only returns eligible tokens and handles malformed limit
 test("near-miss report filters unusable candidates, sorts by rejection count and validates limits", () => {
   const near = buildNearMissReport([
     { eligible: true, address: validMint, pairAddress, price: 1 },
-    { eligible: false, address: secondMint, pairAddress, price: 1, symbol: "NEAR", volume24h: 1_000_000, liquidity: 50_000, transactions24h: 100, score: 80, rejectionReasons: ["ONE"] },
+    { eligible: false, address: secondMint, pairAddress, price: 1, symbol: "NEAR", volume24h: 1_000_000, liquidity: 50_000, transactions24h: 100, buyRatio24h: 0.45, score: 80, rejectionReasons: ["ONE"] },
     { eligible: false, address: validMint, pairAddress, price: 1, symbol: "FAR", volume24h: 1, liquidity: 1, transactions24h: 1, score: 10, rejectionReasons: ["A", "B"] },
     { eligible: false, address: "", pairAddress, price: 1 }
   ], 10);
   assert.deepEqual(near.map(item => item.symbol), ["NEAR", "FAR"]);
   assert.equal(near[0].rejectionCount, 1);
+  assert.equal(near[0].watchlistTier, "WATCH_B");
+  assert.equal(near[0].watchlistOnly, true);
+  assert.equal(near[0].executionEligible, false);
+  assert.equal(near[1].watchlistTier, null);
   assert.throws(() => buildNearMissReport(null), /NEAR_MISS_CANDIDATES_OR_LIMIT_INVALID/);
   assert.throws(() => buildNearMissReport([], 0), /NEAR_MISS_CANDIDATES_OR_LIMIT_INVALID/);
 });
@@ -2119,4 +2123,21 @@ test("market period metrics reject malformed sell counts independently", () => {
   assert.equal(metrics.buys, 10);
   assert.equal(metrics.sells, 0);
   assert.equal(metrics.transactions, 10);
+});
+
+test("watchlist tiers surface near-misses without relaxing execution eligibility", () => {
+  const candidate = {
+    eligible: false, address: validMint, pairAddress, price: 1, symbol: "WATCH",
+    volume24h: 1_100_000, liquidity: 60_000, transactions24h: 160,
+    buyRatio24h: 0.48, score: 75,
+    rejectionReasons: ["EXPLORATORY_TIER_TRANSACTIONS_BELOW_200"]
+  };
+  const report = buildNearMissReport([candidate]);
+  assert.equal(report[0].watchlistTier, "WATCH_A");
+  assert.equal(report[0].watchlistOnly, true);
+  assert.equal(report[0].executionEligible, false);
+  assert.equal(candidate.eligible, false);
+
+  const unsafe = { ...candidate, rejectionReasons: ["SEVERE_SHORT_TERM_PRICE_DROP"] };
+  assert.equal(buildNearMissReport([unsafe])[0].watchlistTier, null);
 });
