@@ -186,10 +186,6 @@ test("run report exposes auditable recent performance and mark-quality metrics",
   assert.equal(report.performance.totalClosedTradeCount, 3);
   assert.equal(report.performance.recentClosedTradeSampleSize, 2);
   assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
-  assert.equal(report.performance.recentClosedTradeSampleSize, 2);
-  assert.equal(report.performance.recentClosedTradeValidSampleSize, 1);
-  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
-  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 3);
   assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 1);
   assert.equal(report.performance.worstOpenPositionDrawdownPercent, 8.5);
   assert.equal(report.performance.staleMarkCount, 0);
@@ -575,6 +571,10 @@ test("run report sanitizes partial preflight records and classifies all safety o
   assert.equal(report.dataQuality.skippedDiscoverySources, 2);
   assert.equal(report.dataQuality.marketDataFailedBatches, null);
   assert.equal(report.performance.recentClosedTradeWinRate, 1);
+  assert.equal(report.performance.recentClosedTradeSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 1);
+  assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 3);
   assert.equal(report.performance.recentClosedTradeSampleSize, 2);
   assert.equal(report.performance.recentClosedTradeValidSampleSize, 1);
   assert.equal(report.performance.recentClosedTradeInvalidSampleCount, 1);
