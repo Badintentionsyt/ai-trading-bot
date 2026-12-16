@@ -377,6 +377,24 @@ test("records every confirmed close and keeps tracked realized P&L across UTC da
   assert.equal(snapshot.totalClosedTradeCount, 1);
 });
 
+test("learning export includes the full bounded close ledger beyond the 20-trade display window", async t => {
+  const manager = await fixture(t);
+  for (let i = 0; i < 25; i++) {
+    const mint = "learning-history-" + i;
+    await manager.recordOpen({
+      mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+      orderId: "learning-history-buy-" + i
+    });
+    await manager.recordClose({
+      mint, proceedsUsd: 21, orderId: "learning-history-sell-" + i
+    });
+  }
+  assert.equal(manager.snapshot().recentClosedTrades.length, 20);
+  const trades = await manager.getClosedTradesForLearning();
+  assert.equal(trades.length, 25);
+  assert.equal(trades[0].orderId, "learning-history-sell-0");
+});
+
 test("migrates an older risk ledger without inventing historical closed trades", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-ledger-migration-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
