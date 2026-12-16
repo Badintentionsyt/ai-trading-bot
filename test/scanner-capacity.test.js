@@ -833,7 +833,7 @@ test("candidate ranking only returns eligible tokens and handles malformed limit
   const rejected = { ...eligible, address: secondMint, eligible: false };
   assert.deepEqual(rankEligibleCandidates([rejected, eligible], 10).map(item => item.address), [eligible.address]);
   assert.throws(() => rankEligibleCandidates(null, 10), /CANDIDATE_RANKING_INPUT_INVALID/);
-  assert.throws(() => rankEligibleCandidates([eligible], 0), /CANDIDATES_OR_LIMIT_INVALID/);
+  assert.throws(() => rankEligibleCandidates([eligible], 0), /CANDIDATE_RANKING_INPUT_INVALID/);
 });
 
 test("near-miss report filters unusable candidates, sorts by rejection count and validates limits", () => {
