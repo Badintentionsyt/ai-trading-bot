@@ -136,7 +136,7 @@ test("run report records sanitized quote-only outcomes and explicitly records no
     timestamp: "2026-12-16T00:00:00.000Z"
   });
 
-  assert.equal(report.mode, "READ_ONLY_QUOTE_PREFLIGHT");
+  assert.equal(report.mode, "SWAP_V2_QUOTE_PREFLIGHT");
   assert.equal(report.scan.scanned, 2);
   assert.equal(report.preflight.results[0].execution, "NOT_EXECUTED");
   assert.equal(report.safety.transactionsSubmitted, false);
