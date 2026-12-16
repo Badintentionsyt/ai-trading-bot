@@ -50,7 +50,7 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
 
   assert.equal(result.mode, "OTOCO_QUOTE_ONLY_PREFLIGHT");
   assert.equal(result.checked, 1);
-  assert.equal(result.results[0].mode, "QUOTE_ONLY");
+  assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
   assert.equal(result.results[0].execution, "NOT_EXECUTED");
   assert.equal(result.results[0].roundTripLossPercent, 5);
   assert.equal(deps.calls.length, 2);
@@ -79,7 +79,7 @@ test("caps candidate preflight and reports skipped eligible candidates", async (
       { address: "So11111111111111111111111111111111111111112", symbol: "BAD", eligible: true }
     ]
   });
-  assert.equal(result.checked, 1);
+  assert.equal(result.checked, 1, JSON.stringify(result.results));
   assert.equal(result.skipped, 1);
 });
 
@@ -164,7 +164,7 @@ test("continues past unsafe candidates until it finds the requested number of qu
   });
   assert.equal(result.checked, 2);
   assert.equal(result.results[0].mode, "REJECTED");
-  assert.equal(result.results[1].mode, "QUOTE_ONLY");
+  assert.equal(result.results[1].mode, "QUOTE_ONLY", JSON.stringify(result.results[1]));
   assert.equal(result.skipped, 0);
 });
 
