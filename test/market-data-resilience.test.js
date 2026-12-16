@@ -105,6 +105,39 @@ test("malformed pair rows are isolated and do not suppress fallback recovery", a
   });
 });
 
+test("fallback no-pair accounting excludes malformed-price batch rows from matched tokens", async () => {
+  await withSettings({
+    retryAttempts: 1,
+    batchSize: 30,
+    batchRecoveryAttempts: 0,
+    maxFallbackTokenLookups: 2,
+    fallbackLookupConcurrency: 2
+  }, async () => {
+    await withFetch(async url => {
+      if (String(url).includes("/tokens/v1/")) {
+        return response([{
+          ...pair(mintA),
+          priceUsd: "not-a-price"
+        }]);
+      }
+      if (String(url).includes("/token-pairs/v1/")) return response([]);
+      throw new Error("UNEXPECTED_MARKET_ENDPOINT");
+    }, async () => {
+      const pairs = await scanner.fetchAllMarketPairs([{ address: mintA }, { address: mintB }]);
+      const coverage = pairs.marketDataCoverage;
+      assert.equal(coverage.fallbackRequested, 2);
+      assert.equal(coverage.fallbackCheckedTokens, 2);
+      assert.equal(coverage.fallbackResolvedTokens, 0);
+      assert.equal(coverage.fallbackNoPairTokens, 2);
+      assert.equal(coverage.matchedTokens, 0);
+      assert.equal(coverage.noPairTokens, 2);
+      assert.equal(coverage.unresolvedTokens, 0);
+      assert.equal(coverage.fallbackAccountingConsistent, true);
+      assert.equal(coverage.complete, true);
+    });
+  });
+});
+
 test("Jupiter price corroboration records large cross-provider divergence without inventing pair data", async () => {
   const candidate = { address: mintA, eligible: true, priceUsd: "1" };
   const result = await scanner.crossCheckJupiterPrices([candidate], {
