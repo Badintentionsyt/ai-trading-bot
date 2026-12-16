@@ -134,3 +134,78 @@ test("validates manager and clock inputs", async () => {
   rm.getPendingEntries = async () => null;
   await assert.rejects(reconcilePendingOrders({ riskManager: rm }), /SNAPSHOT_INVALID/);
 });
+
+
+test("malformed entries and unsupported statuses are reported without mutation", async () => {
+  const rm = manager([null, {}, { intentId: "", status: "RESERVED" }, { intentId: "future", status: "FUTURE" }]);
+  const result = await reconcilePendingOrders({ riskManager: rm });
+  assert.equal(result.checked, 4);
+  assert.equal(result.unresolved, 4);
+  assert.deepEqual(result.results.map(item => item.reason), [
+    "PENDING_ENTRY_ID_INVALID",
+    "PENDING_ENTRY_ID_INVALID",
+    "PENDING_ENTRY_ID_INVALID",
+    "PENDING_ENTRY_STATUS_UNSUPPORTED"
+  ]);
+  assert.equal(rm.released.length, 0);
+});
+
+test("reservation release failures remain blocked and sanitize missing error messages", async () => {
+  const rm = manager([reserved]);
+  rm.releasePendingEntry = async () => { throw undefined; };
+  const result = await reconcilePendingOrders({ riskManager: rm });
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(result.results[0].reason, "RECONCILIATION_FAILED");
+});
+
+test("lookup receives a frozen entry with the configured wallet fallback", async () => {
+  const rm = manager([unknown]);
+  let received;
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    walletAddress: "wallet-from-config",
+    lookupOrder: async entry => {
+      received = entry;
+      assert.equal(Object.isFrozen(entry), true);
+      return { status: "OPEN" };
+    }
+  });
+  assert.equal(received.walletAddress, "wallet-from-config");
+  assert.equal(result.results[0].status, "ACTIVE");
+});
+
+test("rejects array provider responses and unrecognized provider statuses", async () => {
+  for (const response of [[], { status: "MAYBE" }]) {
+    const rm = manager([unknown]);
+    const result = await reconcilePendingOrders({ riskManager: rm, lookupOrder: async () => response });
+    assert.equal(result.entryGateBlocked, true);
+    assert.equal(result.results[0].status, "UNRESOLVED");
+  }
+});
+
+test("reconstructs fill using the reserved order id when provider omits one", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FILLED",
+      fill: { costUsd: 19, tokenAmount: "2", entryPrice: 9.5 }
+    })
+  });
+  assert.equal(result.results[0].status, "FILLED_RECONCILED");
+  assert.equal(rm.opened[0].orderId, "sig-1");
+});
+
+test("terminal refund release persistence failures remain unresolved", async () => {
+  const rm = manager([submitted]);
+  rm.releasePendingEntry = async () => { throw new Error("ledger unavailable"); };
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true
+    })
+  });
+  assert.equal(result.entryGateBlocked, true);
+  assert.match(result.results[0].reason, /ledger unavailable/);
+  assert.equal(rm.state.length, 1);
+});
