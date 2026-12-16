@@ -204,3 +204,52 @@ test("quote-only Jupiter results cannot be executed", async () => {
     /Quote-only orders cannot be executed/
   );
 });
+
+
+test("refuses a forged or internally inconsistent order envelope before transaction signing", async () => {
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("Network must not be called"); }
+  });
+  await assert.rejects(
+    executor.executeOrder({
+      request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: WALLET },
+      response: {
+        inputMint: USDC,
+        outputMint: SOL,
+        inAmount: "20000000",
+        outAmount: "123456",
+        transaction: "AAAA",
+        requestId: "forged-request"
+      }
+    }, {
+      keypair: { publicKey: { toBase58: () => WALLET } },
+      confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+    }),
+    /JUPITER_ORDER_ENVELOPE_MISMATCH/
+  );
+  assert.equal(called, false);
+});
+
+test("rejects malformed base64 transaction data before deserialization", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { throw new Error("Network must not be called"); }
+  });
+  await assert.rejects(
+    executor.executeOrder({
+      request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: WALLET },
+      response: {
+        inputMint: SOL,
+        outputMint: USDC,
+        inAmount: "20000000",
+        outAmount: "123456",
+        transaction: "not base64!",
+        requestId: "malformed-request"
+      }
+    }, {
+      keypair: { publicKey: { toBase58: () => WALLET } },
+      confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
+    }),
+    /JUPITER_TRANSACTION_BASE64_INVALID/
+  );
+});
