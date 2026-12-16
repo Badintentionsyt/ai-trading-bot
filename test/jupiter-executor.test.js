@@ -557,7 +557,7 @@ test("rejects incomplete execution envelopes and signing-wallet mismatches befor
   });
   const opts = { confirmation: LIVE_CONFIRMATION, keypair: { publicKey: { toBase58: () => WALLET } } };
   await assert.rejects(executor.executeOrder(null, opts), /valid order returned by getOrder/);
-  await assert.rejects(executor.executeOrder({ request: null, response: {} }, opts), /JUPITER_ORDER_ENVELOPE_INVALID/);
+  await assert.rejects(executor.executeOrder({ request: "not-an-object", response: {} }, opts), /JUPITER_ORDER_ENVELOPE_INVALID/);
   await assert.rejects(executor.executeOrder({
     request: { inputMint: SOL, outputMint: USDC, amount: "1", taker: WALLET },
     response: { inputMint: SOL, outputMint: USDC, inAmount: "1", outAmount: "2", requestId: "x", transaction: "AAAA" }
