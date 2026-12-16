@@ -1389,10 +1389,15 @@ function getRejectionReasons(token) {
   const oneHour = token.activity?.oneHour || {};
   const sixHours = token.activity?.sixHours || {};
   const changes = token.priceChanges || {};
+  const earlyEntry = evaluateEarlyEntry(token);
   for (const [field, label] of [
     ["fiveMinutes", "5M"], ["oneHour", "1H"], ["sixHours", "6H"], ["twentyFourHours", "24H"]
   ]) {
-    if (optionalNumber(changes[field]) === null) {
+    // A genuinely new pair may not have a meaningful 24h price-change window.
+    // The dedicated early-entry evaluator requires verified 5m/1h/6h momentum
+    // and explicitly treats missing 24h momentum as unknown, not as a failure.
+    if (optionalNumber(changes[field]) === null &&
+        !(field === "twentyFourHours" && earlyEntry.eligible)) {
       reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
     }
   }
@@ -1409,11 +1414,14 @@ function getRejectionReasons(token) {
   }
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
-  const earlyEntry = evaluateEarlyEntry(token);
   if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h && !earlyEntry.eligible) {
     reasons.push("LOW_24H_VOLUME", ...earlyEntry.reasons);
   }
-  if (number(token.transactions24h) < SETTINGS.minTransactions24h) reasons.push("LOW_TRANSACTION_ACTIVITY");
+  // Early launches use their own strict 5m/1h activity and buy-pressure checks.
+  // Do not make them wait for arbitrary accumulated 24h transaction totals.
+  if (number(token.transactions24h) < SETTINGS.minTransactions24h && !earlyEntry.eligible) {
+    reasons.push("LOW_TRANSACTION_ACTIVITY");
+  }
 
   if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
@@ -1428,7 +1436,7 @@ function getRejectionReasons(token) {
 
   // The $2M-$10M tier must compensate for lower turnover with deeper,
   // more active markets and sustained buying pressure across multiple windows.
-  if (volumeTier === "QUALIFIED") {
+  if (volumeTier === "QUALIFIED" && !earlyEntry.eligible) {
     if (number(token.liquidity) < SETTINGS.minQualifiedLiquidity) {
       reasons.push("QUALIFIED_TIER_LIQUIDITY_BELOW_50000");
     }
@@ -1454,7 +1462,7 @@ function getRejectionReasons(token) {
 
   // Exploratory $1M-$2M tier: deeper liquidity and sustained buy activity.
   // Retain the existing six-hour confirmation checks used by QUALIFIED.
-  if (volumeTier === "EXPLORATORY") {
+  if (volumeTier === "EXPLORATORY" && !earlyEntry.eligible) {
     if (number(token.liquidity) < SETTINGS.minExploratoryLiquidity) {
       reasons.push("EXPLORATORY_TIER_LIQUIDITY_BELOW_75000");
     }
