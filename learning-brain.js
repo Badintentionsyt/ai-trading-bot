@@ -274,7 +274,11 @@ class PredatorBrain {
 
   async learnFromClosedTrades(trades) {
     if (!Array.isArray(trades)) return { learned: 0, examples: this.state.examples };
+    // Treat a learning batch as one persisted transaction. A failed disk
+    // write must not leave the in-memory model ahead of durable state.
+    const previousState = structuredClone(this.state);
     let learned = 0;
+    try {
     for (const trade of trades) {
       const features = normalizeStoredFeatures(trade?.learningFeatures);
       if (!trade || typeof trade.orderId !== "string" || !trade.orderId ||
@@ -338,6 +342,10 @@ class PredatorBrain {
     }
     if (learned) await this.save();
     return { learned, examples: this.state.examples };
+    } catch (error) {
+      this.state = previousState;
+      throw error;
+    }
   }
 
   snapshot() {

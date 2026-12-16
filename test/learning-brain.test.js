@@ -112,6 +112,29 @@ test("ranking confidence ramps from twenty to sixty new closes and never changes
   assert.ok(Math.abs(ranked[0].brainBonus) <= 10);
 });
 
+test("failed learning persistence rolls back all in-memory model mutations", async t => {
+  const { brain, file } = await tempBrain(t);
+  const before = structuredClone(brain.state);
+  const originalSave = brain.save.bind(brain);
+  brain.save = async () => { throw new Error("learning disk unavailable"); };
+  const trade = {
+    orderId: "rollback-learning-1",
+    costUsd: 20,
+    realizedPnlUsd: 5,
+    learningFeatures: sampleFeatures(),
+    learningPrediction: 0.25,
+    learningConfidence: 0.1
+  };
+  await assert.rejects(brain.learnFromClosedTrades([trade]), /learning disk unavailable/);
+  assert.deepEqual(brain.state, before);
+  brain.save = originalSave;
+  assert.deepEqual(await brain.learnFromClosedTrades([trade]), { learned: 1, examples: 1 });
+  const restarted = new PredatorBrain(file);
+  await restarted.init();
+  assert.equal(restarted.snapshot().examples, 1);
+  assert.equal(restarted.snapshot().outcomeStats.wins, 1);
+});
+
 test("outlier outcomes cannot create unbounded weights or scores", async t => {
   const { brain } = await tempBrain(t);
   const features = sampleFeatures();
