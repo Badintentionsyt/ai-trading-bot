@@ -187,7 +187,7 @@ class JupiterTokenSafetyChecker {
         throw new Error("RUGCHECK_TOKEN_PROGRAM_MISMATCH");
       }
       if (!report.token || report.token.isInitialized !== true ||
-          report.token.mintAuthority != null || report.token.freezeAuthority != null ||
+          report.token.mintAuthority !== null || report.token.freezeAuthority !== null ||
           report.token.decimals !== token.decimals) {
         throw new Error("RUGCHECK_TOKEN_AUTHORITY_OR_MINT_STATE_UNSAFE");
       }
@@ -197,6 +197,9 @@ class JupiterTokenSafetyChecker {
       );
       if (dangerousRisks.length) throw new Error("RUGCHECK_DANGER_RISK_FLAGGED");
 
+      if (!Object.prototype.hasOwnProperty.call(report, "token_extensions")) {
+        throw new Error("RUGCHECK_TOKEN_EXTENSIONS_MISSING");
+      }
       const extensions = report.token_extensions;
       if (extensions != null && (typeof extensions !== "object" || Array.isArray(extensions))) {
         throw new Error("RUGCHECK_TOKEN_EXTENSIONS_INVALID");
