@@ -141,6 +141,15 @@ test("reduces the requested USDC amount when Jupiter charges the input mint so t
   assert.ok(input + fee <= 20000000n);
 });
 
+test("records confirmed execution slippage against the quoted output amount", async () => {
+  const f=setup();
+  f.executor.executeOrder=async()=>({status:"Success",signature:"slippage-check",totalInputAmount:"20000000",totalOutputAmount:"198000000",solscanUrl:"https://solscan.io/tx/slippage-check"});
+  const result=await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted,1);
+  assert.equal(result.results[0].quotedTokenAmount,"200000000");
+  assert.equal(result.results[0].executionSlippagePercent,1);
+});
+
 test("does not sign a live buy when the executable quote is over 2 percent worse", async () => {
   const f = setup();
   const originalGetOrder = f.executor.getOrder.bind(f.executor);

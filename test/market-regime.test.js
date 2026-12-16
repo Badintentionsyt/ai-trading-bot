@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { analyzeMarketRegime, MIN_SAMPLE_SIZE } = require("../market-regime");
+const { analyzeMarketRegime, getRegimeRankingPenalty, MIN_SAMPLE_SIZE } = require("../market-regime");
 
 function candidates(count, { oneHour = -7, sixHours = -12, buyRatio = 0.42 } = {}) {
   return Array.from({ length: count }, (_, index) => ({
@@ -58,6 +58,12 @@ test("mixed market conditions do not trigger a broad entry veto", () => {
   assert.equal(result.status, "MIXED");
   assert.equal(result.entryAllowed, true);
   assert.equal(result.gateApplied, false);
+});
+
+test("mixed regime tightens candidate ranking without loosening eligibility", () => {
+  assert.equal(getRegimeRankingPenalty({liquidity:50000,volumeLiquidityRatio:10,buyRatio24h:.5},{status:"MIXED"}),6);
+  assert.equal(getRegimeRankingPenalty({liquidity:500000,volumeLiquidityRatio:2,buyRatio24h:.65},{status:"MIXED"}),0);
+  assert.equal(getRegimeRankingPenalty({liquidity:50000,volumeLiquidityRatio:10,buyRatio24h:.5},{status:"CONSTRUCTIVE"}),0);
 });
 
 test("invalid analyzer inputs are rejected explicitly", () => {

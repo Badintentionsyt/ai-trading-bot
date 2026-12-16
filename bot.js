@@ -13,7 +13,7 @@ const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidat
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
-const { analyzeMarketRegime } = require("./market-regime");
+const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
@@ -116,10 +116,16 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
   const marketRegime = analyzeMarketRegime(tokens);
-  const rankedTokens = brain.rankCandidates(tokens);
-  if (!Array.isArray(rankedTokens)) {
+  const rawRankedTokens = brain.rankCandidates(tokens);
+  if (!Array.isArray(rawRankedTokens)) {
     throw new Error("RANKED_TOKEN_COLLECTION_INVALID");
   }
+  const rankedTokens = rawRankedTokens.map(token => {
+    const regimeRankingPenalty = getRegimeRankingPenalty(token, marketRegime);
+    return { ...token, regimeRankingPenalty,
+      brainScore: Number((Number(token.brainScore || 0) - regimeRankingPenalty).toFixed(2)) };
+  }).sort((a, b) => b.brainScore - a.brainScore ||
+    Number(b.liquidity || 0) - Number(a.liquidity || 0));
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
@@ -268,6 +274,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     discoveryCoverage: tokens?.discoveryCoverage || null,
     discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
     memoryDiagnostics: tokens?.memoryDiagnostics || null,
+    scannerHealth: tokens?.scannerHealth || null,
     marketDataCoverage: tokens?.marketDataCoverage || null,
     nearMisses: tokens?.nearMisses || []
   };
@@ -398,6 +405,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       marketRegime: scan.marketRegime || null,
       discoveryCoverage: scan.discoveryCoverage || null,
       discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
+      scannerHealth: isRecord(scan.scannerHealth) ? scan.scannerHealth : null,
       candidateMemory: isRecord(scan.memoryDiagnostics) ? scan.memoryDiagnostics : null,
       marketAcceleration: (() => {
         const values = approvedCandidates.map(token => token?.marketAcceleration).filter(isRecord);
@@ -458,6 +466,27 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    executionQuality: (() => {
+      const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED");
+      const slippage = confirmed.map(item => item?.executionSlippagePercent)
+        .filter(value => Number.isFinite(value));
+      const quoteMetrics = liveResults.map(item => item?.executionQuote).filter(isRecord);
+      const average = values => values.length
+        ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4)) : null;
+      const deterioration = quoteMetrics.map(item => item.deteriorationPercent)
+        .filter(value => Number.isFinite(value));
+      const impact = quoteMetrics.map(item => item.priceImpactPercent)
+        .filter(value => Number.isFinite(value));
+      return {
+        confirmedFills: confirmed.length,
+        measuredFillSlippageSamples: slippage.length,
+        averageFillSlippagePercent: average(slippage),
+        worstFillSlippagePercent: slippage.length ? Number(Math.max(...slippage).toFixed(4)) : null,
+        executionQuoteSamples: quoteMetrics.length,
+        averageQuoteDeteriorationPercent: average(deterioration),
+        averagePriceImpactPercent: average(impact)
+      };
+    })(),
     liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     pendingOrderReconciliation: pendingReconciliation || { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] },
     dataQuality: (() => {

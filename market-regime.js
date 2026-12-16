@@ -22,6 +22,17 @@ function finiteMetric(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function getRegimeRankingPenalty(token, regime) {
+  if (!token || typeof token !== "object" || !regime || regime.status !== "MIXED") return 0;
+  const liquidity = finiteMetric(token.liquidity) ? token.liquidity : 0;
+  const turnover = finiteMetric(token.volumeLiquidityRatio) ? token.volumeLiquidityRatio : 0;
+  const buyRatio = finiteMetric(token.buyRatio24h) ? token.buyRatio24h : 0;
+  return Math.min(6,
+    (liquidity < 100_000 ? 2 : 0) +
+    (turnover > 8 ? 2 : 0) +
+    (buyRatio < 0.55 ? 2 : 0));
+}
+
 function analyzeMarketRegime(tokens, { minimumSampleSize = MIN_SAMPLE_SIZE } = {}) {
   if (!Array.isArray(tokens) || !Number.isInteger(minimumSampleSize) || minimumSampleSize < 1) {
     throw new Error("MARKET_REGIME_INPUT_INVALID");
@@ -88,4 +99,4 @@ function analyzeMarketRegime(tokens, { minimumSampleSize = MIN_SAMPLE_SIZE } = {
   };
 }
 
-module.exports = { analyzeMarketRegime, MIN_SAMPLE_SIZE, RISK_OFF };
+module.exports = { analyzeMarketRegime, getRegimeRankingPenalty, MIN_SAMPLE_SIZE, RISK_OFF };

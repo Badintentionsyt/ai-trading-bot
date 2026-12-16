@@ -28,6 +28,14 @@ function candidate(overrides = {}) {
   };
 }
 
+test("activity anomalies and liquidity deterioration reduce ranking scores", () => {
+  const clean=candidate();
+  const noisy=candidate({activityQuality:{penalty:8},marketAcceleration:{liquidityGrowthPercent:-20}});
+  assert.ok(calculateScore(clean)>calculateScore(noisy));
+  assert.equal(getSelectionBreakdown(noisy).activityQualityPenalty,8);
+  assert.equal(getSelectionBreakdown(noisy).liquidityDurabilityPenalty,5);
+});
+
 test("risk-adjusted score rewards aligned momentum, buying pressure and liquidity", () => {
   const strong = candidate();
   const weak = candidate({
