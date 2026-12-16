@@ -66,6 +66,11 @@ class RiskManager {
       if (typeof p.openedAt !== "string" || !Number.isFinite(Date.parse(p.openedAt))) fail();
       if (typeof p.entryOrderId !== "string" || !p.entryOrderId) fail();
       if (!state.processedOrderIds.includes(p.entryOrderId)) fail();
+      if (p.exitPending !== undefined &&
+          (!p.exitPending || typeof p.exitPending !== "object" ||
+           typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
+           typeof p.exitPending.createdAt !== "string" ||
+           !Number.isFinite(Date.parse(p.exitPending.createdAt)))) fail();
     }
     return state;
   }
@@ -318,6 +323,32 @@ class RiskManager {
       p.lastMarkedAt = new Date().toISOString();
       await this.save();
       return this.snapshot();
+    });
+  }
+
+  async markExitPending(mint, requestId) {
+    return this.withLock(async () => {
+      const position = this.state.openPositions[mint];
+      if (!position) throw new Error("POSITION_NOT_FOUND");
+      if (position.exitPending) {
+        if (position.exitPending.requestId !== requestId) throw new Error("EXIT_ALREADY_PENDING");
+        return { ...position.exitPending, idempotent: true };
+      }
+      if (typeof requestId !== "string" || !requestId.trim()) throw new Error("EXIT_REQUEST_ID_REQUIRED");
+      position.exitPending = { requestId, createdAt: new Date().toISOString() };
+      await this.save();
+      return { ...position.exitPending, idempotent: false };
+    });
+  }
+
+  async clearExitPending(mint, requestId) {
+    return this.withLock(async () => {
+      const position = this.state.openPositions[mint];
+      if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
+      if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
+      delete position.exitPending;
+      await this.save();
+      return { cleared: true };
     });
   }
 
