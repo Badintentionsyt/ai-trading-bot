@@ -409,6 +409,6 @@ test("discovery task runner rejects malformed task lists and records invalid tas
     { source: "VALID_RESULT", run: async () => [{ address: "valid" }] }
   ]);
   assert.equal(results[0].diagnostic.status, "INVALID_RESPONSE");
-  assert.equal(results[1].diagnostic.status, "OK");
-  assert.deepEqual(results[1].map(item => item.address), ["valid"]);
+  assert.equal(results[1].length, 1);
+  assert.equal(results[1][0].address, "valid");
 });

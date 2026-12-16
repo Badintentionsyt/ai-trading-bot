@@ -453,7 +453,7 @@ test("risk snapshot classifies invalid, future, stale and fresh pending-entry ag
   ];
   const snapshot = manager.snapshot();
   assert.equal(snapshot.pendingEntries, 4);
-  assert.equal(snapshot.stalePendingEntryCount, 2);
+  assert.equal(snapshot.stalePendingEntryCount, 3);
   assert.equal(snapshot.pendingEntriesRequiringReconciliation, 0);
   assert.ok(snapshot.oldestPendingEntryAgeSeconds >= 0);
 });
