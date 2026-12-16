@@ -131,7 +131,7 @@ class MintSafetyChecker {
       throw new Error("TOKEN_SUPPLY_INVALID");
     }
     const topAccounts = largest.map(item => {
-      if (!item || !/^\\d+$/.test(String(item.amount || ""))) {
+      if (!item || !/^\d+$/.test(String(item.amount || ""))) {
         throw new Error("TOKEN_ACCOUNT_BALANCE_INVALID");
       }
       return {
