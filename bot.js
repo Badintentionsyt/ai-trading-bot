@@ -228,6 +228,37 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
+  const selection = scan.selectionDiagnostics || {};
+  const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
+  const liveStatuses = liveResults.map(item => item?.status).filter(value => typeof value === "string");
+  const marketDataComplete = scan.marketDataCoverage?.complete === true;
+  const blockers = [];
+  if (!marketDataComplete) blockers.push("MARKET_DATA_INCOMPLETE");
+  if (scan.marketRegime?.entryAllowed === false) blockers.push("MARKET_REGIME_RISK_OFF");
+  if (state?.tradingHalted === true) blockers.push("RISK_MANAGER_HALTED");
+  if (Number.isInteger(state?.staleMarkCount) && state.staleMarkCount > 0) {
+    blockers.push("STALE_POSITION_MARKS");
+  }
+  const rankedCandidates = Number.isInteger(selection.candidatesRanked)
+    ? selection.candidatesRanked : null;
+  const scannerEligible = Number.isInteger(selection.eligibleBeforePortfolioRisk)
+    ? selection.eligibleBeforePortfolioRisk : null;
+  const scannerRejected = Number.isInteger(selection.rejectedByScanner)
+    ? selection.rejectedByScanner : null;
+  const riskApproved = Array.isArray(scan.approved) ? scan.approved.length : 0;
+  const riskRejected = scannerEligible === null
+    ? null : Math.max(0, scannerEligible - riskApproved);
+  const preflightChecked = Number.isInteger(preflight?.checked) && preflight.checked >= 0
+    ? preflight.checked : results.length;
+  const preflightSkipped = Number.isInteger(preflight?.skipped) && preflight.skipped >= 0
+    ? preflight.skipped : 0;
+  const preflightPassed = results.filter(result => result?.mode === "QUOTE_ONLY").length;
+  const preflightRejected = results.filter(result => result?.mode === "REJECTED").length;
+  const liveConfirmed = liveStatuses.filter(value => value === "SWAP_V2_BUY_CONFIRMED").length;
+  const liveFailed = liveStatuses.filter(value =>
+    ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED"].includes(value)
+  ).length;
+  const liveAmbiguous = liveStatuses.filter(value => value === "BUY_SUBMISSION_UNKNOWN_HOLD").length;
   return {
     version: 1,
     timestamp,
@@ -355,6 +386,32 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           ? state.worstOpenPositionDrawdownPercent : null
       };
     })(),
+    pipelineFunnel: {
+      rankedCandidates,
+      scannerEligible,
+      scannerRejected,
+      riskApproved,
+      riskRejected,
+      quotePreflightChecked: preflightChecked,
+      quotePreflightPassed: preflightPassed,
+      quotePreflightRejected: preflightRejected,
+      quotePreflightSkipped: preflightSkipped,
+      liveBuyConfirmed: liveConfirmed,
+      liveBuyFailed: liveFailed,
+      liveBuyAmbiguous: liveAmbiguous,
+      positionChecks: Number.isInteger(positionMonitoring?.checked)
+        ? positionMonitoring.checked : null
+    },
+    readiness: {
+      status: blockers.length ? "BLOCKED" : "READY_FOR_PREFLIGHT",
+      scope: "NEW_ENTRIES_ONLY",
+      blockers,
+      marketDataComplete,
+      marketRegime: scan.marketRegime?.status || "UNKNOWN",
+      riskManagerHalted: state?.tradingHalted === true,
+      staleMarkCount: Number.isInteger(state?.staleMarkCount) ? state.staleMarkCount : null,
+      liveAutomationConfigured: CONFIG.liveTradingEnabled
+    },
     risk: state || null,
     safety: (() => {
       const buyResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];

@@ -854,3 +854,92 @@ test("run report exposes candidate-universe regime diagnostics and whether the e
   assert.equal(report.dataQuality.candidateUniverseRegime, "RISK_OFF");
   assert.equal(report.dataQuality.regimeEntryGateApplied, true);
 });
+
+
+test("run report builds a stage-by-stage candidate funnel without inventing missing counts", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ address: "a" }, { address: "b" }, { address: "c" }],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: 100,
+        eligibleBeforePortfolioRisk: 20,
+        rejectedByScanner: 80
+      },
+      marketDataCoverage: { complete: true },
+      marketRegime: { status: "CONSTRUCTIVE", entryAllowed: true }
+    },
+    preflight: {
+      checked: 3,
+      skipped: 0,
+      results: [
+        { mode: "QUOTE_ONLY" },
+        { mode: "QUOTE_ONLY" },
+        { mode: "REJECTED" }
+      ]
+    },
+    liveExecution: {
+      submitted: 2,
+      results: [
+        { status: "SWAP_V2_BUY_CONFIRMED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" },
+        { status: "BUY_CONFIRMED_FAILED" }
+      ]
+    },
+    positionMonitoring: { checked: 4, results: [] },
+    state: { tradingHalted: false, staleMarkCount: 0 }
+  });
+  assert.deepEqual(report.pipelineFunnel, {
+    rankedCandidates: 100,
+    scannerEligible: 20,
+    scannerRejected: 80,
+    riskApproved: 3,
+    riskRejected: 17,
+    quotePreflightChecked: 3,
+    quotePreflightPassed: 2,
+    quotePreflightRejected: 1,
+    quotePreflightSkipped: 0,
+    liveBuyConfirmed: 1,
+    liveBuyFailed: 1,
+    liveBuyAmbiguous: 1,
+    positionChecks: 4
+  });
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.deepEqual(report.readiness.blockers, []);
+  assert.equal(report.readiness.liveAutomationConfigured, false);
+});
+
+test("run report names every known entry-readiness blocker without implying live permission", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      marketDataCoverage: { complete: false },
+      marketRegime: { status: "RISK_OFF", entryAllowed: false }
+    },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: { tradingHalted: true, staleMarkCount: 2 }
+  });
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, [
+    "MARKET_DATA_INCOMPLETE",
+    "MARKET_REGIME_RISK_OFF",
+    "RISK_MANAGER_HALTED",
+    "STALE_POSITION_MARKS"
+  ]);
+  assert.equal(report.readiness.scope, "NEW_ENTRIES_ONLY");
+  assert.equal(report.readiness.liveAutomationConfigured, false);
+});
+
+test("run report marks unknown market-data coverage as blocked rather than ready", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [] },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {}
+  });
+  assert.equal(report.readiness.marketDataComplete, false);
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, ["MARKET_DATA_INCOMPLETE"]);
+});
