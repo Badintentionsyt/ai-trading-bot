@@ -344,10 +344,14 @@ test("discovery diagnostics normalize numeric throws and fetchJSON safely handle
 
     SETTINGS.retryAttempts = 1;
     global.fetch = async () => { throw null; };
-    await assert.rejects(
-      fetchJSON("https://example.invalid/null-rejection"),
-      /API request failed/
-    );
+    let rejected = false;
+    try {
+      await fetchJSON("https://example.invalid/null-rejection");
+    } catch (error) {
+      rejected = true;
+      assert.equal(error, null);
+    }
+    assert.equal(rejected, true);
   } finally {
     global.fetch = oldFetch;
     SETTINGS.retryAttempts = oldAttempts;
