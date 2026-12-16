@@ -1,0 +1,123 @@
+"use strict";
+
+/*
+ * Read-only Jupiter Trigger V2 client.
+ * Authenticates by signing a challenge, then reads the existing vault and
+ * order history. It never registers a vault, crafts a deposit, signs a
+ * transaction, creates/cancels an order, or moves tokens.
+ */
+
+const bs58 = require("bs58");
+const nacl = require("tweetnacl");
+const { Keypair } = require("@solana/web3.js");
+
+const BASE_URL = "https://api.jup.ag/trigger/v2";
+
+class JupiterTriggerReadOnlyClient {
+  constructor({
+    apiKey = process.env.JUPITER_API_KEY,
+    privateKey = process.env.BS58_PRIVATE_KEY,
+    expectedWallet = process.env.EXPECTED_WALLET,
+    fetchImpl = globalThis.fetch,
+    baseUrl = BASE_URL
+  } = {}) {
+    if (!apiKey) throw new Error("JUPITER_API_KEY_REQUIRED");
+    if (!privateKey) throw new Error("BS58_PRIVATE_KEY_REQUIRED");
+    if (typeof fetchImpl !== "function") throw new Error("FETCH_UNAVAILABLE");
+
+    let secret;
+    try {
+      secret = bs58.decode(privateKey);
+      this.wallet = Keypair.fromSecretKey(secret);
+    } catch {
+      throw new Error("WALLET_PRIVATE_KEY_INVALID");
+    } finally {
+      if (secret) secret.fill(0);
+    }
+
+    this.walletAddress = this.wallet.publicKey.toBase58();
+    if (expectedWallet && expectedWallet !== this.walletAddress) {
+      throw new Error("EXPECTED_WALLET_MISMATCH");
+    }
+
+    this.apiKey = apiKey;
+    this.fetch = fetchImpl;
+    this.baseUrl = String(baseUrl).replace(/\/$/, "");
+    this.accessToken = null;
+  }
+
+  async request(path, { method = "GET", body, authenticated = true } = {}) {
+    const headers = {
+      "x-api-key": this.apiKey,
+      "Content-Type": "application/json"
+    };
+    if (authenticated) {
+      if (!this.accessToken) throw new Error("TRIGGER_AUTH_REQUIRED");
+      headers.Authorization = "Bearer " + this.accessToken;
+    }
+
+    const response = await this.fetch(this.baseUrl + path, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const code = payload.error || payload.message || ("HTTP_" + response.status);
+      throw new Error("JUPITER_TRIGGER_" + String(code).replace(/[^A-Z0-9_]/gi, "_"));
+    }
+    return payload;
+  }
+
+  async authenticate() {
+    const challenge = await this.request("/auth/challenge", {
+      method: "POST",
+      authenticated: false,
+      body: { walletPubkey: this.walletAddress, type: "message" }
+    });
+    if (typeof challenge.challenge !== "string" || !challenge.challenge) {
+      throw new Error("TRIGGER_CHALLENGE_MISSING");
+    }
+
+    const signature = nacl.sign.detached(
+      new TextEncoder().encode(challenge.challenge),
+      this.wallet.secretKey
+    );
+
+    const verified = await this.request("/auth/verify", {
+      method: "POST",
+      authenticated: false,
+      body: {
+        type: "message",
+        walletPubkey: this.walletAddress,
+        signature: bs58.encode(signature),
+        authMode: "access_refresh"
+      }
+    });
+
+    if (typeof verified.accessToken !== "string" || !verified.accessToken) {
+      throw new Error("TRIGGER_ACCESS_TOKEN_MISSING");
+    }
+    this.accessToken = verified.accessToken;
+    return { walletAddress: this.walletAddress, authenticated: true };
+  }
+
+  async getVault() {
+    if (!this.accessToken) throw new Error("TRIGGER_AUTH_REQUIRED");
+    // Deliberately GET only. Never call /vault/register automatically.
+    return this.request("/vault");
+  }
+
+  async getActiveOrders({ mint, limit = 20, offset = 0 } = {}) {
+    if (!this.accessToken) throw new Error("TRIGGER_AUTH_REQUIRED");
+    const params = new URLSearchParams({
+      state: "active",
+      limit: String(limit),
+      offset: String(offset)
+    });
+    if (mint) params.set("mint", mint);
+    return this.request("/orders/history?" + params.toString());
+  }
+}
+
+module.exports = { JupiterTriggerReadOnlyClient, BASE_URL };
