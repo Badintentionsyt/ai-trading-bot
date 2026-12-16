@@ -185,7 +185,7 @@ async function startBot({
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
 } = {}) {
   validateConfig();
-  const state = await riskManager.init();
+  let state = await riskManager.init();
   let positionMonitoring = null;
   if (typeof riskManager.getPositions === "function") {
     const walletAddress = process.env.EXPECTED_WALLET;
@@ -199,6 +199,7 @@ async function startBot({
       takeProfitPercent: CONFIG.takeProfitPercent
     });
     positionMonitoring = await monitor.monitorAll();
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
     console.log("POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
   }
 
