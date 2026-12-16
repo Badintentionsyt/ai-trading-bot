@@ -68,7 +68,7 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, now = Date.now
         ? fill.orderId : entry.orderId;
       if (!orderId || !Number.isFinite(fill?.costUsd) || fill.costUsd <= 0 ||
           fill.costUsd > entry.costUsd + 0.000001 ||
-          typeof fill.tokenAmount !== "string" || !/^\\d+$/.test(fill.tokenAmount) ||
+          typeof fill.tokenAmount !== "string" || !/^\d+$/.test(fill.tokenAmount) ||
           BigInt(fill.tokenAmount) <= 0n ||
           !Number.isFinite(fill.entryPrice) || fill.entryPrice <= 0) {
         results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "CONFIRMED_FILL_DETAILS_INCOMPLETE" });
