@@ -391,3 +391,67 @@ test("discovery normalizes whitespace and rejects blank token addresses across s
   assert.deepEqual(search.map(item => item.address), ["mint-b"]);
   assert.deepEqual(selectBalancedAddresses([[" mint-c ", "  "]], 10), ["mint-c"]);
 });
+
+
+test("Jupiter Token API contributes recent, traded, trending and organic discovery feeds at free-tier pace", async () => {
+  const {
+    fetchJupiterDiscoveryFeeds,
+    extractJupiterDiscoveryTokens,
+    JUPITER_DISCOVERY_ENDPOINTS,
+    SETTINGS
+  } = require("../scanner");
+  const originalFetch = global.fetch;
+  const originalSetTimeout = global.setTimeout;
+  const originalKey = process.env.JUPITER_API_KEY;
+  const originalAttempts = SETTINGS.retryAttempts;
+  const waits = [];
+  const calls = [];
+  let active = 0;
+  let maxActive = 0;
+  try {
+    process.env.JUPITER_API_KEY = "unit-test-jupiter-key";
+    SETTINGS.retryAttempts = 1;
+    global.setTimeout = (callback, ms) => {
+      waits.push(ms);
+      return originalSetTimeout(callback, 0);
+    };
+    global.fetch = async (url, options) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      calls.push({ url, options });
+      await Promise.resolve();
+      active--;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [
+          { id: "  mint-jupiter-a  " },
+          { id: "mint-jupiter-a" },
+          { id: "mint-jupiter-b" },
+          { symbol: "NO_MINT" }
+        ]
+      };
+    };
+    const feeds = await fetchJupiterDiscoveryFeeds();
+    assert.equal(JUPITER_DISCOVERY_ENDPOINTS.length, 13);
+    assert.equal(calls.length, 13);
+    assert.equal(feeds.length, 13);
+    assert.equal(maxActive, 1);
+    assert.ok(waits.filter(ms => ms === 1000).length >= 12);
+    assert.ok(calls.every(call => call.options.headers["x-api-key"] === "unit-test-jupiter-key"));
+    assert.deepEqual(feeds[0].map(item => item.address), ["mint-jupiter-a", "mint-jupiter-b"]);
+    assert.ok(JUPITER_DISCOVERY_ENDPOINTS.some(item => item.path === "/toptraded/1h?limit=100"));
+    assert.ok(JUPITER_DISCOVERY_ENDPOINTS.some(item => item.path === "/toptrending/5m?limit=100"));
+    assert.ok(JUPITER_DISCOVERY_ENDPOINTS.some(item => item.path === "/toporganicscore/24h?limit=100"));
+    assert.deepEqual(
+      extractJupiterDiscoveryTokens([{ id: " mint-x " }, { id: "mint-x" }], "TEST").map(item => item.address),
+      ["mint-x"]
+    );
+  } finally {
+    global.fetch = originalFetch;
+    global.setTimeout = originalSetTimeout;
+    SETTINGS.retryAttempts = originalAttempts;
+    if (originalKey === undefined) delete process.env.JUPITER_API_KEY;
+    else process.env.JUPITER_API_KEY = originalKey;
+  }
+});
