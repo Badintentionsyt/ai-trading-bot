@@ -291,6 +291,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       return {
         discoverySourcesReported: discovery.length,
         failedDiscoverySources: discovery.filter(item => item.status === "FAILED").length,
+        invalidDiscoverySources: discovery.filter(item => item.status === "INVALID_RESPONSE").length,
         partialDiscoverySources: discovery.filter(item => item.status === "PARTIAL").length,
         skippedDiscoverySources: discovery.filter(item =>
           String(item.status || "").startsWith("SKIPPED") ||
