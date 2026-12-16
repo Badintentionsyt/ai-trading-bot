@@ -1,0 +1,11 @@
+"use strict";
+const test=require("node:test");const assert=require("node:assert/strict");
+const {evaluateFakeVolume,evaluateMicrostructure,evaluateDeployerReputation,evaluateMomentumExhaustion,calculateRiskBudget}=require("../predator-elite-intelligence");
+test("fake-volume checks flag suspicious aggregate patterns without asserting fraud",()=>{const r=evaluateFakeVolume({volume24h:9000000,transactions24h:80,liquidity:100000,activity:{twentyFourHours:{buys:99,sells:1}}});assert.ok(r.penalty>0);assert.equal(r.verdict,"NOT_A_FRAUD_DETERMINATION");});
+test("fake-volume checks remain neutral with missing data",()=>assert.equal(evaluateFakeVolume({}).penalty,0));
+test("microstructure detects sell pressure and shallow depth",()=>{const r=evaluateMicrostructure({liquidity:10000,activity:{oneHour:{buys:2,sells:18,volume:50000}}});assert.ok(r.flags.includes("SELL_PRESSURE"));assert.ok(r.flags.includes("THIN_LIQUIDITY"));});
+test("deployer reputation stays unknown without verified history",()=>assert.equal(evaluateDeployerReputation({}).status,"UNKNOWN"));
+test("deployer warnings require explicit evidence",()=>assert.ok(evaluateDeployerReputation({priorLaunches:6,abandonedLaunches:4,confirmedRugEvents:1}).penalty>=7));
+test("momentum exhaustion detects reversal after positive six-hour run",()=>assert.ok(evaluateMomentumExhaustion({priceChanges:{fiveMinutes:-8,oneHour:-3,sixHours:35}}).flags.includes("MULTI_WINDOW_MOMENTUM_REVERSAL")));
+test("risk budget only scales down and never exceeds the supplied cap",()=>{const r=calculateRiskBudget({baseBudgetUsd:100,volatilityPercent:60,liquidityUsd:20000,executionUncertaintyPercent:20,correlationPercent:50});assert.ok(r.budgetUsd>0&&r.budgetUsd<=100);assert.equal(r.canIncreaseBudget,false);});
+test("risk budget reports unknown when no base budget exists",()=>assert.equal(calculateRiskBudget({}).status,"UNKNOWN"));
