@@ -2165,6 +2165,7 @@ test("watchlist tiers surface near-misses without relaxing execution eligibility
   assert.equal(buildNearMissReport([unsafe])[0].watchlistTier, null);
 });
 
+test("scanTokens marks eligible candidates beyond the rank cap as rejected", async () => {
   const thirdMint = bs58.encode(Buffer.alloc(32, 10));
   const discovered = [
     { address: validMint, discoverySources: [] },
@@ -2172,9 +2173,9 @@ test("watchlist tiers surface near-misses without relaxing execution eligibility
     { address: thirdMint, discoverySources: [] }
   ];
   const pairs = [
-    makePair(validMint, { volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 12_000_000 } }),
-    makePair(secondMint, { volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 13_000_000 } }),
-    makePair(thirdMint, { volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 14_000_000 } })
+    makePair(validMint, { pairAddress: bs58.encode(Buffer.alloc(32, 112)), volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 12_000_000 } }),
+    makePair(secondMint, { pairAddress: bs58.encode(Buffer.alloc(32, 113)), volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 13_000_000 } }),
+    makePair(thirdMint, { pairAddress: bs58.encode(Buffer.alloc(32, 114)), volume: { m5: 20_000, h1: 150_000, h6: 1_200_000, h24: 14_000_000 } })
   ];
   await withSettings({ maxCandidatesToReturn: 1 }, async () => withConsoleLog(async () => {
     const result = await scanTokens({
