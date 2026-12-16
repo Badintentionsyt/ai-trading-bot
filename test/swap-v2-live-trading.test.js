@@ -338,7 +338,8 @@ test("reports reconciliation when a definitive failed buy cannot release its res
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
   assert.equal(result.results[0].reservationCleanupError, "risk ledger write unavailable");
-  assert.equal(f.state.unknown.length, 0);
+  // The pre-submit unknown marker remains durable when definitive-failure cleanup fails.
+  assert.equal(f.state.unknown.length, 1);
   assert.equal(f.state.opened.length, 0);
 });
 
