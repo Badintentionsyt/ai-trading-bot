@@ -494,3 +494,25 @@ test("partial pending reservations survive restart and submitted state cannot do
   );
   assert.equal((await restarted.getPendingEntries())[0].status, "SUBMITTED");
 });
+
+
+test("stale open-position marks block new exposure until a fresh mark is recorded", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "stale-position",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "stale-position-buy"
+  });
+  manager.state.openPositions["stale-position"].openedAt =
+    new Date(Date.now() - 11 * 60 * 1000).toISOString();
+  await manager.save();
+  const blocked = await manager.canOpen({ mint: "new-position", costUsd: 20 });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, "STALE_POSITION_MARKS");
+
+  await manager.updateMark("stale-position", 20);
+  const allowed = await manager.canOpen({ mint: "new-position", costUsd: 20 });
+  assert.equal(allowed.ok, true);
+});
