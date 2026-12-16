@@ -634,7 +634,7 @@ test("force-exit-only startup writes its report and never invokes scanner or buy
     }
   });
   assert.equal(child.status, 0, child.stderr || child.stdout);
-  const marker = child.stdout.split("\\n").find(line => line.startsWith("FORCE_EXIT_RESULT="));
+  const marker = child.stdout.split(/\\r?\\n/).find(line => line.startsWith("FORCE_EXIT_RESULT="));
   assert.ok(marker, child.stdout);
   assert.deepEqual(JSON.parse(marker.slice("FORCE_EXIT_RESULT=".length)), {
     approved: 0,
