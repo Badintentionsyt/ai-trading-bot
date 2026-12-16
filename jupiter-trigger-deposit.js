@@ -52,17 +52,141 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
   return transaction;
 }
 
+function associatedTokenAddress(owner, mint, tokenProgramId) {
+  const [address] = PublicKey.findProgramAddressSync([
+    new PublicKey(owner).toBuffer(),
+    new PublicKey(tokenProgramId).toBuffer(),
+    new PublicKey(mint).toBuffer()
+  ], new PublicKey(ASSOCIATED_TOKEN_PROGRAM_ID));
+  return address.toBase58();
+}
+
+function staticAccount(message, index) {
+  const key = message.staticAccountKeys?.[index];
+  if (!key) throw new Error("DEPOSIT_INSTRUCTION_ACCOUNT_LOOKUP_UNSUPPORTED");
+  return key.toBase58();
+}
+
+function validateComputeBudgetInstruction(data) {
+  if (!data.length) throw new Error("DEPOSIT_COMPUTE_BUDGET_INSTRUCTION_INVALID");
+  const opcode = data[0];
+  if (opcode === 1) {
+    if (data.length !== 5 || data.readUInt32LE(1) > 262144) throw new Error("DEPOSIT_HEAP_FRAME_OUT_OF_BOUNDS");
+    return;
+  }
+  if (opcode === 2) {
+    if (data.length !== 5 || data.readUInt32LE(1) > 1400000) throw new Error("DEPOSIT_COMPUTE_UNIT_LIMIT_OUT_OF_BOUNDS");
+    return;
+  }
+  if (opcode === 3) {
+    if (data.length !== 9 || data.readBigUInt64LE(1) > 1000000n) throw new Error("DEPOSIT_COMPUTE_UNIT_PRICE_OUT_OF_BOUNDS");
+    return;
+  }
+  if (opcode === 4) {
+    if (data.length !== 5 || data.readUInt32LE(1) > 67108864) throw new Error("DEPOSIT_LOADED_ACCOUNT_DATA_LIMIT_OUT_OF_BOUNDS");
+    return;
+  }
+  throw new Error("DEPOSIT_COMPUTE_BUDGET_OPCODE_UNSUPPORTED");
+}
+
+function validateDepositInstructions(transaction, {
+  walletAddress, vaultAddress, inputTokenAccount, outputTokenAccount,
+  outputMint, outputTokenProgramId, amountRaw
+}) {
+  const message = transaction.message;
+  const compiled = message.compiledInstructions || [];
+  if (!compiled.length) throw new Error("DEPOSIT_TRANSACTION_HAS_NO_INSTRUCTIONS");
+  const vaultUsdcAccount = associatedTokenAddress(vaultAddress, USDC_MINT, SPL_TOKEN_PROGRAM_ID);
+  const expectedOutputAccount = associatedTokenAddress(vaultAddress, outputMint, outputTokenProgramId);
+  if (outputTokenAccount !== expectedOutputAccount) throw new Error("DEPOSIT_OUTPUT_ACCOUNT_DERIVATION_MISMATCH");
+
+  let usdcTransferCount = 0;
+  for (const instruction of compiled) {
+    const programId = staticAccount(message, instruction.programIdIndex);
+    const data = Buffer.from(instruction.data || []);
+
+    if (programId === SPL_TOKEN_PROGRAM_ID) {
+      if (data.length !== 10 || data[0] !== 12) throw new Error("DEPOSIT_TOKEN_INSTRUCTION_UNSUPPORTED");
+      const indexes = instruction.accountKeyIndexes || [];
+      if (indexes.length < 4) throw new Error("DEPOSIT_TRANSFER_ACCOUNT_LAYOUT_INVALID");
+      const source = staticAccount(message, indexes[0]);
+      const mint = staticAccount(message, indexes[1]);
+      const destination = staticAccount(message, indexes[2]);
+      const authority = staticAccount(message, indexes[3]);
+      if (source !== inputTokenAccount || mint !== USDC_MINT ||
+          destination !== vaultUsdcAccount || authority !== walletAddress ||
+          data.readBigUInt64LE(1) !== BigInt(amountRaw) || data[9] !== 6) {
+        throw new Error("DEPOSIT_USDC_TRANSFER_DETAILS_MISMATCH");
+      }
+      usdcTransferCount++;
+      continue;
+    }
+
+    if (programId === TOKEN_2022_PROGRAM_ID) {
+      throw new Error("DEPOSIT_UNEXPECTED_TOKEN_2022_INSTRUCTION");
+    }
+
+    if (programId === ASSOCIATED_TOKEN_PROGRAM_ID) {
+      if (!(data.length === 0 || (data.length === 1 && data[0] === 1))) {
+        throw new Error("DEPOSIT_ASSOCIATED_TOKEN_INSTRUCTION_UNSUPPORTED");
+      }
+      const indexes = instruction.accountKeyIndexes || [];
+      if (indexes.length < 6) throw new Error("DEPOSIT_ASSOCIATED_TOKEN_ACCOUNT_LAYOUT_INVALID");
+      const payer = staticAccount(message, indexes[0]);
+      const associated = staticAccount(message, indexes[1]);
+      const owner = staticAccount(message, indexes[2]);
+      const mint = staticAccount(message, indexes[3]);
+      const systemProgram = staticAccount(message, indexes[4]);
+      const tokenProgram = staticAccount(message, indexes[5]);
+      if (payer !== walletAddress || owner !== vaultAddress ||
+          systemProgram !== "11111111111111111111111111111111" ||
+          ![SPL_TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].includes(tokenProgram)) {
+        throw new Error("DEPOSIT_ASSOCIATED_TOKEN_IDENTITY_MISMATCH");
+      }
+      if (mint === USDC_MINT) {
+        if (tokenProgram !== SPL_TOKEN_PROGRAM_ID || associated !== vaultUsdcAccount) {
+          throw new Error("DEPOSIT_VAULT_USDC_ACCOUNT_MISMATCH");
+        }
+      } else if (mint === outputMint) {
+        if (tokenProgram !== outputTokenProgramId || associated !== outputTokenAccount) {
+          throw new Error("DEPOSIT_OUTPUT_ATA_MISMATCH");
+        }
+      } else {
+        throw new Error("DEPOSIT_ASSOCIATED_TOKEN_MINT_UNEXPECTED");
+      }
+      continue;
+    }
+
+    if (programId === COMPUTE_BUDGET_PROGRAM_ID) {
+      validateComputeBudgetInstruction(data);
+      continue;
+    }
+    if (programId === MEMO_PROGRAM_ID && data.length <= 256) continue;
+
+    // Reject direct SystemProgram transfers and every unknown program.
+    throw new Error("DEPOSIT_INSTRUCTION_PROGRAM_UNSUPPORTED");
+  }
+  if (usdcTransferCount !== 1) throw new Error("DEPOSIT_USDC_TRANSFER_COUNT_INVALID");
+  return { usdcTransferCount, vaultUsdcAccount, outputTokenAccount };
+}
+
 function validateOtocoDepositCraftResponse(response, {
   walletAddress,
   vaultAddress,
   inputMint = USDC_MINT,
+  outputMint,
+  outputTokenProgramId,
   amountRaw
 } = {}) {
   const wallet = publicKey(walletAddress, "WALLET");
   const vault = publicKey(vaultAddress, "VAULT");
   const mint = publicKey(inputMint, "INPUT_MINT");
+  const output = publicKey(outputMint, "OUTPUT_MINT");
+  const outputProgram = publicKey(outputTokenProgramId, "OUTPUT_TOKEN_PROGRAM");
 
   if (mint !== USDC_MINT) throw new Error("OTOCO_INPUT_MUST_BE_USDC");
+  if (output === USDC_MINT) throw new Error("OTOCO_OUTPUT_MUST_DIFFER_FROM_USDC");
+  if (![SPL_TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].includes(outputProgram)) throw new Error("OTOCO_OUTPUT_TOKEN_PROGRAM_UNSUPPORTED");
   const amount = String(amountRaw == null ? "" : amountRaw);
   if (!/^\d+$/.test(amount) || BigInt(amount) < 10000000n || BigInt(amount) > 20000000n) {
     throw new Error("OTOCO_AMOUNT_OUTSIDE_10_TO_20_USD_LIMIT");
@@ -85,6 +209,10 @@ function validateOtocoDepositCraftResponse(response, {
   const inputTokenAccount = publicKey(response.inputTokenAccount, "INPUT_TOKEN_ACCOUNT");
   const outputTokenAccount = publicKey(response.outputTokenAccount, "OUTPUT_TOKEN_ACCOUNT");
   const transaction = decodeUnsignedTransaction(response.transaction, wallet);
+  const instructionValidation = validateDepositInstructions(transaction, {
+    walletAddress: wallet, vaultAddress: vault, inputTokenAccount,
+    outputTokenAccount, outputMint: output, outputTokenProgramId: outputProgram, amountRaw: amount
+  });
 
   return Object.freeze({
     status: "CRAFT_RESPONSE_VALIDATED_UNSIGNED",
@@ -92,17 +220,21 @@ function validateOtocoDepositCraftResponse(response, {
     signed: false,
     submitted: false,
     orderCreated: false,
+    instructionsValidated: true,
     requestId: response.requestId,
     walletAddress: wallet,
     vaultAddress: vault,
     inputMint: mint,
+    outputMint: output,
+    outputTokenProgramId: outputProgram,
     amountRaw: amount,
     tokenDecimals: 6,
     inputTokenAccount,
     outputTokenAccount,
+    instructionValidation,
     transaction,
     warning: "Validated unsigned transaction only. Inspect exact instructions and obtain explicit approval before any wallet signing. Passing this result does not authorize signing or order creation."
   });
 }
 
-module.exports = { USDC_MINT, decodeUnsignedTransaction, validateOtocoDepositCraftResponse };
+module.exports = { USDC_MINT, SPL_TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID, associatedTokenAddress, decodeUnsignedTransaction, validateDepositInstructions, validateOtocoDepositCraftResponse };
