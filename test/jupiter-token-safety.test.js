@@ -426,3 +426,65 @@ test("token safety checker rejects invalid HTTP timeout settings", () => {
     timeoutMs: 5000, rugCheckMinIntervalMs: -1, fetchImpl: async () => response([])
   }), /TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID/);
 });
+
+
+test("Jupiter audit validation rejects decimal, freeze-authority and holder-percentage edge values", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  const base = token(MINT_A);
+  for (const decimals of [-1, 19, 1.5, Number.NaN]) {
+    assert.throws(() => checker.validateJupiterAudit({ ...base, decimals }), /TOKEN_DECIMALS_INVALID/);
+  }
+  assert.throws(() => checker.validateJupiterAudit({
+    ...base, audit: { ...base.audit, freezeAuthorityDisabled: false }
+  }), /FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED/);
+  for (const topHoldersPercentage of [-0.01, 100.01, Number.NaN]) {
+    assert.throws(() => checker.validateJupiterAudit({
+      ...base, audit: { ...base.audit, topHoldersPercentage }
+    }), /TOP_HOLDER_AUDIT_INVALID/);
+  }
+});
+
+test("RugCheck endpoint rejects HTTP failures and non-object JSON payloads", async () => {
+  const failed = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response({ error: "unavailable" }, false, 503),
+    rugCheckMinIntervalMs: 0
+  });
+  await assert.rejects(failed.fetchRugCheckReport(MINT_A), /RUGCHECK_HTTP_503/);
+
+  for (const payload of [null, [], "not-an-object"]) {
+    const malformed = new JupiterTokenSafetyChecker({
+      fetchImpl: async () => response(payload),
+      rugCheckMinIntervalMs: 0
+    });
+    await assert.rejects(malformed.fetchRugCheckSummary(MINT_A), /RUGCHECK_REPORT_INVALID/);
+  }
+});
+
+test("Token-2022 audit rejects mismatched program identifiers and malformed extension containers", async () => {
+  const makeChecker = report => new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_B, { tokenProgram: TOKEN_2022 })])
+      : url.endsWith("/report/summary")
+        ? response(splRugCheckSummary(MINT_B))
+        : response({
+            mint: MINT_B,
+            tokenProgram: TOKEN_2022,
+            token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
+            token_extensions: {},
+            risks: [],
+            topHolders: [{ address: "holder-account-1", pct: 10 }],
+            ...report
+          }),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  const wrongProgram = makeChecker({ tokenProgram: "unexpected-program" });
+  await wrongProgram.checkMints([MINT_B]);
+  await assert.rejects(wrongProgram.checkMint(MINT_B), /RUGCHECK_TOKEN_PROGRAM_MISMATCH/);
+
+  for (const token_extensions of [[], "malformed"]) {
+    const malformed = makeChecker({ token_extensions });
+    await malformed.checkMints([MINT_B]);
+    await assert.rejects(malformed.checkMint(MINT_B), /RUGCHECK_TOKEN_EXTENSIONS_INVALID/);
+  }
+});
