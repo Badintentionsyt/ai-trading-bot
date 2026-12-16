@@ -1,6 +1,7 @@
 "use strict";
 
 const { buildOtocoPlan, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
+const { SPL_TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } = require("./jupiter-token-safety");
 
 const USDC_DECIMALS = 6;
 const DEFAULT_EXPIRY_HOURS = 24;
@@ -20,9 +21,13 @@ function buildCandidateOtocoPlan({
   token,
   walletAddress,
   env = process.env,
-  now = Date.now()
+  now = Date.now(),
+  tokenProgram = SPL_TOKEN_PROGRAM_ID
 }) {
   if (!token || typeof token !== "object") throw new Error("TOKEN_REQUIRED");
+  if (![SPL_TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].includes(tokenProgram)) {
+    throw new Error("TOKEN_PROGRAM_UNSUPPORTED_FOR_OTOCO");
+  }
   const marketPrice = Number(token.price);
   if (!Number.isFinite(marketPrice) || marketPrice <= 0) {
     throw new Error("TOKEN_MARKET_PRICE_INVALID");
@@ -47,7 +52,7 @@ function buildCandidateOtocoPlan({
 
   const triggerPriceUsd = Number((marketPrice * (1 - pullback / 100)).toPrecision(12));
   const usdcAmountRaw = String(MAX_TRADE_USD * (10 ** USDC_DECIMALS));
-  return buildOtocoPlan({
+  const plan = buildOtocoPlan({
     walletAddress,
     tokenMint: token.address,
     usdcAmountRaw,
@@ -57,6 +62,7 @@ function buildCandidateOtocoPlan({
     tpSlippageBps: takeProfitSlippageBps,
     slSlippageBps: stopLossSlippageBps
   });
+  return Object.freeze({ ...plan, tokenProgram });
 }
 
 module.exports = { buildCandidateOtocoPlan, DEFAULT_EXPIRY_HOURS, USDC_DECIMALS };
