@@ -83,15 +83,36 @@ function reconcileOtocoHistory({ history, walletAddress, tokenMint }) {
     const fillEvents = Array.isArray(order.events)
       ? order.events.filter(event => event && event.type === "fill" && event.state === "success")
       : [];
+    const contexts = fillEvents
+      .map(event => typeof event.orderContext === "string" ? event.orderContext : "")
+      .filter(Boolean);
+    const entryFillEventObserved = contexts.some(context =>
+      context === "buy_below" || context === "buy_above"
+    );
+    const takeProfitFillObserved = contexts.includes("take_profit");
+    const stopLossFillObserved = contexts.includes("stop_loss");
+    const exitFillStatus = takeProfitFillObserved && stopLossFillObserved
+      ? "CONFLICTING_TP_AND_SL_FILL_EVENTS"
+      : takeProfitFillObserved
+        ? "TAKE_PROFIT_FILL_OBSERVED"
+        : stopLossFillObserved
+          ? "STOP_LOSS_FILL_OBSERVED"
+          : "NO_EXIT_FILL_OBSERVED";
+
     return Object.freeze({
       id: typeof order.id === "string" ? order.id : null,
       parentStatus,
       rawState: typeof order.rawState === "string" ? order.rawState : "unknown",
-      entryFillEventObserved: fillEvents.length > 0,
+      entryFillEventObserved,
+      takeProfitFillObserved,
+      stopLossFillObserved,
+      exitFillStatus,
       outputAmount: order.outputAmount == null ? null : String(order.outputAmount),
       updatedAt: order.updatedAt == null ? null : order.updatedAt,
-      exitProtection: "UNVERIFIED",
-      note: "A filled OTOCO parent is not sufficient proof that both child exit orders are active. Verify the child OCO records separately before treating the position as protected."
+      exitProtection: takeProfitFillObserved || stopLossFillObserved
+        ? "EXIT_TRIGGERED"
+        : "UNVERIFIED",
+      note: "Jupiter's documented history events can identify successful take-profit and stop-loss fills, but parent history alone does not prove both child OCO legs are currently active. Never mark the position protected from a parent fill alone."
     });
   });
   return Object.freeze({
