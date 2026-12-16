@@ -7,6 +7,9 @@ const { SETTINGS } = require("../scanner");
 test("scanner is configured to discover and market-scan up to 250 unique tokens", () => {
   assert.equal(SETTINGS.maxTokensToCheck, 250);
   assert.equal(SETTINGS.batchSize, 30);
+  assert.equal(SETTINGS.maxTrendingMetasToFetch, 10);
+  assert.equal(SETTINGS.useRecentProfileUpdates, true);
+  assert.equal(SETTINGS.useLatestAds, true);
   assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 9);
 });
 
