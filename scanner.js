@@ -1118,7 +1118,7 @@ function selectBestPair(pairs) {
     const age = getTokenAgeDetails(pair.pairCreatedAt);
     return age.status === "NEW_LAUNCH" &&
       age.ageHours !== null && age.ageHours <= 24 &&
-      number(pair.liquidity?.usd) >= 50_000;
+      number(pair.liquidity?.usd) >= SETTINGS.minQualifiedLiquidity;
   });
   const selectionPool = freshExecutablePairs.length ? freshExecutablePairs : pool;
 
