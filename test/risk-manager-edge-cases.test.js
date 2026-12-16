@@ -263,3 +263,41 @@ test("persisted risk-state validator rejects malformed ledger and reservation va
     assert.throws(() => manager.validateState(invalid), /RISK_STATE_CORRUPT/);
   }
 });
+
+
+test("risk ledger saves from concurrent manager instances use isolated private atomic files", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-risk-concurrent-save-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const managers = Array.from({ length: 12 }, () => new RiskManager(file));
+  await Promise.all(managers.map(async manager => {
+    manager.state = {
+      version: 1,
+      day: "2026-12-16",
+      dailyRealizedPnlUsd: 0,
+      trackedRealizedPnlUsd: 0,
+      trackedRealizedPnlBaselineAt: new Date().toISOString(),
+      totalClosedTradeCount: 0,
+      closedTrades: [],
+      openPositions: {},
+      pendingEntries: [],
+      processedOrderIds: []
+    };
+    await manager.save();
+  }));
+  const saved = JSON.parse(await fs.readFile(file, "utf8"));
+  assert.equal(saved.version, 1);
+  assert.deepEqual(await fs.readdir(dir), ["risk.json"]);
+  assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+});
+
+test("risk ledger save cleans up its unique temporary file after filesystem failures", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-risk-save-failure-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const blocked = path.join(dir, "blocked");
+  await fs.writeFile(blocked, "not a directory");
+  const manager = new RiskManager(path.join(blocked, "risk.json"));
+  manager.state = {};
+  await assert.rejects(manager.save(), error => ["ENOTDIR", "EEXIST"].includes(error.code));
+  assert.deepEqual(await fs.readdir(dir), ["blocked"]);
+});

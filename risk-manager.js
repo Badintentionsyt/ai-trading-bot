@@ -3,6 +3,7 @@
 // Predator X risk ledger. Durable risk state only; no transaction signing.
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 
 const CONFIG = Object.freeze({
   tradeSizeUsd: 20,
@@ -192,9 +193,18 @@ class RiskManager {
   }
 
   async save() {
-    const temp = this.filePath + ".tmp";
-    await fs.writeFile(temp, JSON.stringify(this.state, null, 2), { mode: 0o600 });
-    await fs.rename(temp, this.filePath);
+    // Separate processes and manager instances must not share a temporary file.
+    const temp = `${this.filePath}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(temp, JSON.stringify(this.state, null, 2), {
+        flag: "wx",
+        mode: 0o600
+      });
+      await fs.rename(temp, this.filePath);
+    } catch (error) {
+      await fs.rm(temp, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 
   pruneProcessedOrderIds() {
