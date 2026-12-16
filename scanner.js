@@ -150,6 +150,16 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+function tagDiscoveryFeed(items, source) {
+  const feed = Array.isArray(items) ? items : [];
+  Object.defineProperty(feed, "source", {
+    value: source,
+    enumerable: false,
+    configurable: true
+  });
+  return feed;
+}
+
 function getTokenAgeHours(createdAt) {
   if (!createdAt) return null;
 
@@ -254,7 +264,7 @@ async function fetchJSON(url, extraHeaders = {}) {
 // =======================================================
 
 async function fetchDiscoveryFeed(name, enabled, url) {
-  if (!enabled) return [];
+  if (!enabled) return tagDiscoveryFeed([], name);
 
   try {
     const result = await fetchJSON(url);
@@ -272,6 +282,7 @@ async function fetchDiscoveryFeed(name, enabled, url) {
         address: item.tokenAddress.trim(),
         source: name
       }));
+    tagDiscoveryFeed(tokens, name);
 
   } catch (error) {
     console.error(
@@ -360,10 +371,10 @@ async function fetchJupiterDiscoveryFeeds() {
         JUPITER_TOKENS_API_BASE + endpoint.path,
         { "x-api-key": apiKey.trim() }
       );
-      feeds.push(extractJupiterDiscoveryTokens(payload, endpoint.source));
+      feeds.push(tagDiscoveryFeed(extractJupiterDiscoveryTokens(payload, endpoint.source), endpoint.source));
     } catch (error) {
       console.error("Jupiter discovery feed failed:", endpoint.source, error.message);
-      feeds.push([]);
+      feeds.push(tagDiscoveryFeed([], endpoint.source));
     }
   }
   return feeds;
