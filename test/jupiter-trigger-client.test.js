@@ -219,3 +219,43 @@ test("validates bounded history pagination settings", async () => {
   await assert.rejects(client.getAllOrderHistory({ pageSize: 0 }), /ORDER_HISTORY_PAGE_SIZE_MUST_BE_1_TO_100/);
   await assert.rejects(client.getAllOrderHistory({ maxPages: 101 }), /ORDER_HISTORY_MAX_PAGES_MUST_BE_1_TO_100/);
 });
+
+
+test("validates documented order-history sort and direction values", async () => {
+  const wallet = Keypair.generate();
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async () => response({})
+  });
+  client.accessToken = "test-token";
+  await assert.rejects(client.getOrderHistory({ sort: "random" }), /ORDER_HISTORY_SORT_INVALID/);
+  await assert.rejects(client.getOrderHistory({ dir: "sideways" }), /ORDER_HISTORY_DIRECTION_INVALID/);
+});
+
+test("uses Jupiter pagination total and fails if the total changes mid-read", async () => {
+  const wallet = Keypair.generate();
+  let call = 0;
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async () => {
+      call++;
+      if (call === 1) return response({
+        orders: [{ id: "one" }, { id: "two" }],
+        pagination: { total: 3, limit: 2, offset: 0 }
+      });
+      return response({
+        orders: [{ id: "three" }],
+        pagination: { total: 4, limit: 2, offset: 2 }
+      });
+    }
+  });
+  client.accessToken = "test-token";
+  await assert.rejects(
+    client.getAllOrderHistory({ pageSize: 2, maxPages: 3 }),
+    /ORDER_HISTORY_TOTAL_CHANGED_DURING_PAGINATION/
+  );
+});
