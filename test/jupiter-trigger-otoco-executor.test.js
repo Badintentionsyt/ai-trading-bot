@@ -93,6 +93,30 @@ function makeUnsignedDepositTx(wallet, vaultPubkey, inputTokenAccount, outputTok
   return Buffer.from(new VersionedTransaction(message).serialize()).toString("base64");
 }
 
+function addUnusedRequiredSigners(encoded) {
+  const transaction = VersionedTransaction.deserialize(Buffer.from(encoded, "base64"));
+  const message = transaction.message;
+  const extraSigners = [Keypair.generate().publicKey, Keypair.generate().publicKey];
+  const shift = index => index >= 1 ? index + extraSigners.length : index;
+  message.staticAccountKeys = [
+    message.staticAccountKeys[0],
+    ...extraSigners,
+    ...message.staticAccountKeys.slice(1)
+  ];
+  message.compiledInstructions = message.compiledInstructions.map(instruction => ({
+    ...instruction,
+    programIdIndex: shift(instruction.programIdIndex),
+    accountKeyIndexes: instruction.accountKeyIndexes.map(shift)
+  }));
+  message.header = {
+    ...message.header,
+    numRequiredSignatures: 3,
+    numReadonlySignedAccounts: 2
+  };
+  transaction.signatures = [new Uint8Array(64), new Uint8Array(64), new Uint8Array(64)];
+  return Buffer.from(transaction.serialize()).toString("base64");
+}
+
 function fakeClient({ wallet, vaultUser, depositOverrides = {}, createResult, createError } = {}) {
   const actualWallet = wallet || Keypair.generate();
   const walletAddress = actualWallet.publicKey.toBase58();
@@ -161,6 +185,19 @@ async function prepare(fixture, env = ENV) {
   const prepared = await executor.prepare(plan);
   return { executor, plan, prepared };
 }
+
+test("normalizes extra required signer slots only when those signer keys are unused", async () => {
+  const fixture = fakeClient();
+  fixture.deposit.transaction = addUnusedRequiredSigners(fixture.deposit.transaction);
+  const { executor, prepared } = await prepare(fixture);
+  assert.equal(prepared.status, "PREPARED_REQUIRES_EXPLICIT_APPROVAL");
+  const result = await executor.submitPrepared(prepared.handle, {
+    approvalHash: prepared.approvalHash,
+    confirmation: LIVE_CONFIRMATION
+  });
+  assert.equal(result.status, "SUBMITTED");
+  assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft", "/orders/price"]);
+});
 
 test("prepares a review without signing or creating an order when live switch is off", async () => {
   const fixture = fakeClient();
