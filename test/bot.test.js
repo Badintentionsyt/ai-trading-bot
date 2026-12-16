@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { CONFIG, validateConfig, runScanner, startBot } = require("../bot");
+const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 
 function fakeRiskManager({ rejectMint } = {}) {
   let initialized = false;
@@ -37,6 +38,9 @@ test("configuration matches persistent risk limits and keeps live execution off"
   assert.equal(CONFIG.tradeSizeUSD, 20);
   assert.equal(CONFIG.maxOpenPositions, 5);
   assert.equal(CONFIG.maxDailyLossUSD, 50);
+  assert.equal(SCANNER_SETTINGS.minLiquidity, CONFIG.minLiquidity);
+  assert.equal(SCANNER_SETTINGS.minVolume24h, CONFIG.minVolume24h);
+  assert.equal(SCANNER_SETTINGS.minTransactions24h, CONFIG.minTransactions24h);
   assert.equal(CONFIG.liveTradingEnabled, false);
   assert.equal(CONFIG.autoBuy, false);
   assert.equal(CONFIG.autoSell, false);
