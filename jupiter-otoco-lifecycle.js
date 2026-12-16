@@ -50,7 +50,7 @@ async function reconcileSubmittedOtocoEntries({
   const results = [];
 
   for (const reservation of pending) {
-    if (reservation.status !== "SUBMITTED" || !reservation.orderId) {
+    if (!["SUBMITTED", "SUBMISSION_UNKNOWN"].includes(reservation.status) || !reservation.orderId) {
       results.push({ intentId: reservation.intentId, status: "WAITING_FOR_ORDER_ID" });
       continue;
     }
