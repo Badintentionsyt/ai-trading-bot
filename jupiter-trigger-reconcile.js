@@ -1,0 +1,108 @@
+"use strict";
+
+/*
+ * Predator X — read-only OTOCO preview and history reconciliation.
+ * This module never signs, deposits, submits, cancels, or withdraws.
+ */
+
+function requiredString(value, name) {
+  if (typeof value !== "string" || !value.trim()) throw new Error(name + "_REQUIRED");
+  return value;
+}
+
+function buildOtocoPreview(plan) {
+  if (!plan || plan.mode !== "OTOCO_PLAN_ONLY" || plan.liveExecution !== false) {
+    throw new Error("UNSAFE_OR_INVALID_PLAN");
+  }
+  if (!plan.deposit || !plan.order || plan.deposit.orderSubType !== "otoco" ||
+      plan.order.orderType !== "otoco") {
+    throw new Error("OTOCO_PLAN_FIELDS_INVALID");
+  }
+  const wallet = requiredString(plan.order.userPubkey, "WALLET");
+  const tokenMint = requiredString(plan.tokenMint, "TOKEN_MINT");
+  const amount = requiredString(plan.usdcAmountRaw, "USDC_AMOUNT");
+  const prices = plan.prices || {};
+  for (const key of ["referenceEntryPriceUsd", "slPriceUsd", "tpPriceUsd"]) {
+    if (!Number.isFinite(prices[key]) || prices[key] <= 0) {
+      throw new Error("PLAN_PRICE_INVALID_" + key.toUpperCase());
+    }
+  }
+  if (plan.order.inputAmount !== amount || plan.order.outputMint !== tokenMint ||
+      plan.deposit.userAddress !== wallet || plan.deposit.outputMint !== tokenMint) {
+    throw new Error("PLAN_FIELDS_MISMATCH");
+  }
+  return Object.freeze({
+    mode: "READ_ONLY_PREVIEW",
+    liveExecution: false,
+    wallet,
+    tokenMint,
+    inputMint: plan.order.inputMint,
+    usdcAmountRaw: amount,
+    estimatedOrderValueUsd: plan.estimatedOrderValueUsd,
+    entryTriggerPriceUsd: prices.referenceEntryPriceUsd,
+    stopLossTriggerPriceUsd: prices.slPriceUsd,
+    takeProfitTriggerPriceUsd: prices.tpPriceUsd,
+    slippageBps: Object.freeze({
+      parent: plan.order.slippageBps,
+      takeProfit: plan.order.tpSlippageBps,
+      stopLoss: plan.order.slSlippageBps
+    }),
+    expiresAt: plan.order.expiresAt,
+    custody: plan.custody,
+    approvalRequired: true,
+    transactionCreated: false,
+    transactionSigned: false,
+    fundsMoved: false,
+    orderSubmitted: false
+  });
+}
+
+function reconcileOtocoHistory({ history, walletAddress, tokenMint }) {
+  const wallet = requiredString(walletAddress, "WALLET");
+  const mint = requiredString(tokenMint, "TOKEN_MINT");
+  if (!history || !Array.isArray(history.orders)) {
+    throw new Error("ORDER_HISTORY_RESPONSE_INVALID");
+  }
+  const matching = history.orders.filter(order =>
+    order && order.userPubkey === wallet &&
+    order.orderType === "otoco" &&
+    order.outputMint === mint
+  );
+  const orders = matching.map(order => {
+    const state = String(order.orderState || "unknown");
+    let parentStatus = "UNKNOWN";
+    if (state === "pending") parentStatus = "PENDING_DEPOSIT";
+    else if (state === "open") parentStatus = "WAITING_FOR_ENTRY";
+    else if (state === "executing") parentStatus = "EXECUTING";
+    else if (state === "filled") parentStatus = "PARENT_FILLED";
+    else if (state === "pending_withdraw") parentStatus = "WITHDRAWAL_ACTION_REQUIRED";
+    else if (state === "cancelled") parentStatus = "CANCELLED";
+    else if (state === "expired") parentStatus = "EXPIRED";
+    else if (state === "failed") parentStatus = "FAILED";
+
+    const fillEvents = Array.isArray(order.events)
+      ? order.events.filter(event => event && event.type === "fill" && event.state === "success")
+      : [];
+    return Object.freeze({
+      id: typeof order.id === "string" ? order.id : null,
+      parentStatus,
+      rawState: typeof order.rawState === "string" ? order.rawState : "unknown",
+      entryFillEventObserved: fillEvents.length > 0,
+      outputAmount: order.outputAmount == null ? null : String(order.outputAmount),
+      updatedAt: order.updatedAt == null ? null : order.updatedAt,
+      exitProtection: "UNVERIFIED",
+      note: "A filled OTOCO parent is not sufficient proof that both child exit orders are active. Verify the child OCO records separately before treating the position as protected."
+    });
+  });
+  return Object.freeze({
+    mode: "READ_ONLY_RECONCILIATION",
+    liveExecution: false,
+    wallet,
+    tokenMint: mint,
+    matchingOrderCount: orders.length,
+    orders: Object.freeze(orders),
+    noTransactionsSubmitted: true
+  });
+}
+
+module.exports = { buildOtocoPreview, reconcileOtocoHistory };
