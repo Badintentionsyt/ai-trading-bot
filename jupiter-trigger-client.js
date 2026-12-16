@@ -154,7 +154,7 @@ class JupiterTriggerReadOnlyClient {
     return this.request("/vault");
   }
 
-  async getOrderHistory({ state = "active", mint, limit = 20, offset = 0 } = {}) {
+  async getOrderHistory({ state = "active", mint, limit = 20, offset = 0, sort = "updated_at", dir = "desc" } = {}) {
     if (!this.accessToken) throw new Error("TRIGGER_AUTH_REQUIRED");
     if (!["active", "past"].includes(state)) throw new Error("ORDER_HISTORY_STATE_INVALID");
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -163,10 +163,18 @@ class JupiterTriggerReadOnlyClient {
     if (!Number.isInteger(offset) || offset < 0) {
       throw new Error("ORDER_HISTORY_OFFSET_INVALID");
     }
+    if (!["updated_at", "created_at", "expires_at"].includes(sort)) {
+      throw new Error("ORDER_HISTORY_SORT_INVALID");
+    }
+    if (!["asc", "desc"].includes(dir)) {
+      throw new Error("ORDER_HISTORY_DIRECTION_INVALID");
+    }
     const params = new URLSearchParams({
       state,
       limit: String(limit),
-      offset: String(offset)
+      offset: String(offset),
+      sort,
+      dir
     });
     if (mint) params.set("mint", mint);
     return this.request("/orders/history?" + params.toString());
@@ -181,15 +189,36 @@ class JupiterTriggerReadOnlyClient {
     }
 
     const orders = [];
+    let reportedTotal = null;
     for (let page = 0; page < maxPages; page++) {
       const response = await this.getOrderHistory({
-        state, mint, limit: pageSize, offset: page * pageSize
+        state, mint, limit: pageSize, offset: page * pageSize,
+        sort: "created_at", dir: "asc"
       });
       if (!response || !Array.isArray(response.orders)) {
         throw new Error("ORDER_HISTORY_RESPONSE_INVALID");
       }
+      const total = response.pagination && response.pagination.total;
+      if (total !== undefined && (!Number.isInteger(total) || total < 0)) {
+        throw new Error("ORDER_HISTORY_TOTAL_INVALID");
+      }
+      if (total !== undefined) {
+        if (reportedTotal !== null && reportedTotal !== total) {
+          throw new Error("ORDER_HISTORY_TOTAL_CHANGED_DURING_PAGINATION");
+        }
+        reportedTotal = total;
+      }
       orders.push(...response.orders);
+      if (reportedTotal !== null && orders.length >= reportedTotal) {
+        if (orders.length !== reportedTotal) {
+          throw new Error("ORDER_HISTORY_RESULT_COUNT_MISMATCH");
+        }
+        return { ...response, orders, pagesRead: page + 1, complete: true };
+      }
       if (response.orders.length < pageSize) {
+        if (reportedTotal !== null && orders.length !== reportedTotal) {
+          throw new Error("ORDER_HISTORY_RESULT_COUNT_MISMATCH");
+        }
         return { ...response, orders, pagesRead: page + 1, complete: true };
       }
     }
