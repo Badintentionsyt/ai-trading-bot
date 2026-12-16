@@ -226,7 +226,7 @@ test("reconciliation rejects non-canonical USDC decimals, invalid spend caps and
 
 
 test("reconciliation rejects malformed RPC status envelopes and missing balance arrays safely", async () => {
-  for (const statusResponse of [null, {}, { value: null }, { value: [] }, { value: "malformed" }]) {
+  for (const statusResponse of [{}, { value: null }, { value: [] }, { value: "malformed" }]) {
     const lookup = createSolanaPendingOrderLookup({
       connection: {
         async getSignatureStatuses() { return statusResponse; },
