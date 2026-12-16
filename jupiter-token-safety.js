@@ -124,14 +124,6 @@ class JupiterTokenSafetyChecker {
     const audit = token.audit;
     if (!audit || typeof audit !== "object") throw new Error("TOKEN_AUDIT_DATA_MISSING");
     if (audit.isSus === true) throw new Error("JUPITER_FLAGGED_SUSPICIOUS");
-    // An explicit false is affirmative evidence that the authority is active;
-    // only absent/unknown provider fields may use the independent on-chain check.
-    if (audit.mintAuthorityDisabled === false) {
-      throw new Error("MINT_AUTHORITY_NOT_CONFIRMED_DISABLED");
-    }
-    if (audit.freezeAuthorityDisabled === false) {
-      throw new Error("FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED");
-    }
     if (!Number.isFinite(audit.topHoldersPercentage) ||
         audit.topHoldersPercentage < 0 || audit.topHoldersPercentage > 100) {
       throw new Error("TOP_HOLDER_AUDIT_INVALID");
@@ -147,6 +139,15 @@ class JupiterTokenSafetyChecker {
     if (onChain.tokenProgram !== TOKEN_PROGRAM_ID || onChain.decimals !== token.decimals ||
         onChain.mintAuthority !== null || onChain.freezeAuthority !== null) {
       throw new Error("ONCHAIN_MINT_AUTHORITY_VERIFICATION_FAILED");
+    }
+    // A provider's explicit active-authority flag remains a hard rejection,
+    // even if a later RPC snapshot appears revoked. Preserve specific RPC
+    // rejection errors when the independent check itself detects the authority.
+    if (audit.mintAuthorityDisabled === false) {
+      throw new Error("MINT_AUTHORITY_NOT_REVOKED");
+    }
+    if (audit.freezeAuthorityDisabled === false) {
+      throw new Error("FREEZE_AUTHORITY_NOT_REVOKED");
     }
     return Object.freeze({ mintAuthorityDisabled: true, freezeAuthorityDisabled: true, source: "SOLANA_ONCHAIN_RPC" });
   }
