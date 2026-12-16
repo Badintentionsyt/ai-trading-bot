@@ -328,3 +328,53 @@ test("converts a $20 reservation into a position using the confirmed actual inpu
   assert.equal(position.costUsd, 19.9);
   assert.equal(manager.snapshot().exposureUsd, 19.9);
 });
+
+
+test("records every confirmed close and keeps tracked realized P&L across UTC day rollover", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "ledger-mint", symbol: "LEDGER", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "ledger-buy"
+  });
+  await manager.recordClose({
+    mint: "ledger-mint", proceedsUsd: 23.5, orderId: "ledger-sell"
+  });
+
+  let snapshot = manager.snapshot();
+  assert.equal(snapshot.dailyRealizedPnlUsd, 3.5);
+  assert.equal(snapshot.trackedRealizedPnlUsd, 3.5);
+  assert.equal(snapshot.totalClosedTradeCount, 1);
+  assert.equal(snapshot.recentClosedTrades.length, 1);
+  assert.equal(snapshot.recentClosedTrades[0].symbol, "LEDGER");
+  assert.equal(snapshot.recentClosedTrades[0].realizedPnlUsd, 3.5);
+  assert.equal(snapshot.recentClosedTrades[0].orderId, "ledger-sell");
+
+  manager.state.day = "2000-01-01";
+  await manager.save();
+  await manager.canOpen({ mint: "next-day-mint", costUsd: 20 });
+  snapshot = manager.snapshot();
+  assert.equal(snapshot.dailyRealizedPnlUsd, 0);
+  assert.equal(snapshot.trackedRealizedPnlUsd, 3.5);
+  assert.equal(snapshot.totalClosedTradeCount, 1);
+});
+
+test("migrates an older risk ledger without inventing historical closed trades", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-ledger-migration-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const oldState = {
+    version: 1,
+    day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: -6.56,
+    openPositions: {},
+    processedOrderIds: [],
+    pendingEntries: []
+  };
+  await fs.writeFile(file, JSON.stringify(oldState));
+  const manager = new RiskManager(file);
+  await manager.init();
+  const snapshot = manager.snapshot();
+  assert.equal(snapshot.trackedRealizedPnlUsd, -6.56);
+  assert.equal(snapshot.totalClosedTradeCount, 0);
+  assert.deepEqual(snapshot.recentClosedTrades, []);
+});
