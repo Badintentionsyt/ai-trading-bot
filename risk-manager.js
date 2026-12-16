@@ -59,7 +59,7 @@ class RiskManager {
 
     for (const [mint, p] of Object.entries(state.openPositions)) {
       if (!mint || !p || typeof p !== "object" || Array.isArray(p) || p.mint !== mint) fail();
-      if (typeof p.symbol !== "string" || !Number.isFinite(p.costUsd) || p.costUsd <= 0) fail();
+      if (typeof p.symbol !== "string" || !Number.isFinite(p.costUsd) || p.costUsd <= 0 || p.costUsd > CONFIG.tradeSizeUsd) fail();
       if (typeof p.tokenAmount !== "string" || !/^\d+$/.test(p.tokenAmount) || BigInt(p.tokenAmount) <= 0n) fail();
       if (!Number.isFinite(p.entryPrice) || p.entryPrice <= 0) fail();
       if (!Number.isFinite(p.unrealizedPnlUsd)) fail();
@@ -267,8 +267,8 @@ class RiskManager {
     if (Object.keys(this.state.openPositions).length + pending.length >= CONFIG.maxOpenPositions) {
       return { ok: false, reason: "MAX_OPEN_POSITIONS" };
     }
-    if (!Number.isFinite(costUsd) || Math.abs(costUsd - CONFIG.tradeSizeUsd) > 0.01) {
-      return { ok: false, reason: "TRADE_SIZE_MUST_BE_20_USD" };
+    if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > CONFIG.tradeSizeUsd + 0.000001) {
+      return { ok: false, reason: "TRADE_SIZE_MUST_NOT_EXCEED_20_USD" };
     }
     const exposure = Object.values(this.state.openPositions).reduce((sum, p) => sum + p.costUsd, 0) +
       pending.reduce((sum, entry) => sum + entry.costUsd, 0);
@@ -282,7 +282,7 @@ class RiskManager {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
       const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
-      if (intentId && (!pending || pending.mint !== mint || pending.costUsd !== costUsd)) {
+      if (intentId && (!pending || pending.mint !== mint || costUsd > pending.costUsd + 0.000001)) {
         throw new Error("PENDING_ENTRY_POSITION_MISMATCH");
       }
       const check = this.checkCanOpen({ mint, costUsd, ignorePendingIntentId: intentId });
