@@ -183,7 +183,7 @@ test("requires the exact confirmation and exact plan hash before any deposit req
 test("validates wallet identity and vault identity before deposit crafting", async () => {
   const wallet = Keypair.generate();
   const fixture = fakeClient({ wallet, vaultUser: "DifferentWallet111111111111111111111111111" });
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -194,7 +194,7 @@ test("validates wallet identity and vault identity before deposit crafting", asy
 
 test("rejects a deposit draft whose amount or receiver differs from the approved plan", async () => {
   const fixture = fakeClient({ depositOverrides: { amount: "19000000" } });
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -231,7 +231,7 @@ test("rejects a pre-signed deposit draft before creating an order", async () => 
   signed.sign([fixture.client.wallet]);
   fixture.deposit.transaction = Buffer.from(signed.serialize()).toString("base64");
 
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
   await assert.rejects(executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -242,7 +242,7 @@ test("rejects a pre-signed deposit draft before creating an order", async () => 
 
 test("submits only an approved, validated OTOCO plan and returns its order identity", async () => {
   const fixture = fakeClient();
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
   const result = await executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -290,7 +290,7 @@ test("fails closed when the source USDC account is not owned by the wallet", asy
 
 test("does not retry an uncertain create-order submission", async () => {
   const fixture = fakeClient({ createError: new Error("network timeout") });
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
   const result = await executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
@@ -305,7 +305,7 @@ test("requires a fully confirmed order response before reporting submission succ
   const fixture = fakeClient({
     createResult: { id: "order-pending", txSignature: "sig-pending", depositConfirmed: false }
   });
-  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, connection: fixture.connection, env: ENV });
   const plan = makePlan(fixture.walletAddress);
   const result = await executor.submit(plan, {
     approvalHash: hashOtocoPlan(plan),
