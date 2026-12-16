@@ -184,7 +184,9 @@ async function executeLiveSwapCandidates({
         entryPrice,
         orderId: executed.signature,
         intentId,
-        learningFeatures: token.learningFeatures || null
+        learningFeatures: token.learningFeatures || null,
+        learningPrediction: token.learningPrediction,
+        learningConfidence: token.learningConfidence
       });
       reserved = false;
       results.push({
