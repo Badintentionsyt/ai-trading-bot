@@ -160,3 +160,35 @@ test("scanner run reports the adaptive intelligence state without changing safet
   assert.ok(Number.isFinite(result.approved[0].brainScore));
   assert.equal(result.intelligence.examples, 0);
 });
+
+
+test("run report persists a bounded near-miss diagnostic without changing approvals", () => {
+  const { buildRunReport } = require("../bot");
+  const nearMisses = [{
+    symbol: "CLOSE",
+    address: "mint-close",
+    liquidityUsd: 9000,
+    volume24hUsd: 8000000,
+    transactions24h: 100,
+    buyRatio24h: 0.6,
+    fiveMinuteChangePercent: 1,
+    score: 75,
+    rejectionCount: 2,
+    rejectionReasons: ["LOW_LIQUIDITY", "LOW_24H_VOLUME"],
+    volumeVsMinimum: 0.8,
+    liquidityVsMinimum: 0.9,
+    transactionsVsMinimum: 2
+  }];
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [{ symbol: "CLOSE", reason: "LOW_LIQUIDITY, LOW_24H_VOLUME" }], nearMisses },
+    preflight: { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, skipped: 0, results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    liveExecution: { submitted: 0, results: [] },
+    state: { openPositions: 0, dailyLossUsd: 0, tradingHalted: false },
+    timestamp: "2026-12-16T00:00:00.000Z"
+  });
+
+  assert.equal(report.scan.approved, 0);
+  assert.equal(report.scan.nearMisses.length, 1);
+  assert.equal(report.scan.nearMisses[0].symbol, "CLOSE");
+});
