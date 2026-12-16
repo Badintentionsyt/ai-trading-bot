@@ -227,3 +227,27 @@ test("run report persists a bounded near-miss diagnostic without changing approv
   assert.equal(report.scan.nearMisses.length, 1);
   assert.equal(report.scan.nearMisses[0].symbol, "CLOSE");
 });
+
+test("scanner run emits explainable top-candidate diagnostics and frozen model signals", async () => {
+  const riskManager = fakeRiskManager();
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      {
+        address: "diagnostic-mint", symbol: "DIAG", eligible: true, score: 80,
+        liquidity: 250000, volume24h: 5000000, volumeLiquidityRatio: 2,
+        buyRatio24h: 0.62, transactions24h: 900, pairQuality: 80,
+        priceChanges: { fiveMinutes: 1, oneHour: 3, sixHours: 5 },
+        activity: {
+          oneHour: { buyRatio: 0.62, transactions: 80 },
+          sixHours: { buyRatio: 0.58, transactions: 300 }
+        }
+      }
+    ]
+  });
+  assert.equal(result.selectionDiagnostics.candidatesRanked, 1);
+  assert.equal(result.selectionDiagnostics.eligibleBeforePortfolioRisk, 1);
+  assert.equal(result.selectionDiagnostics.topCandidates[0].mint, "diagnostic-mint");
+  assert.ok(Number.isFinite(result.selectionDiagnostics.topCandidates[0].learningPrediction));
+  assert.equal(result.selectionDiagnostics.topCandidates[0].learningConfidence, 0);
+});
