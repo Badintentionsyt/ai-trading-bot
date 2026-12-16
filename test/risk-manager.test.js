@@ -505,14 +505,17 @@ test("stale open-position marks block new exposure until a fresh mark is recorde
     entryPrice: 0.2,
     orderId: "stale-position-buy"
   });
+  assert.equal(manager.snapshot().staleMarkCount, 0);
   manager.state.openPositions["stale-position"].openedAt =
     new Date(Date.now() - 11 * 60 * 1000).toISOString();
   await manager.save();
+  assert.equal(manager.snapshot().staleMarkCount, 1);
   const blocked = await manager.canOpen({ mint: "new-position", costUsd: 20 });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.reason, "STALE_POSITION_MARKS");
 
   await manager.updateMark("stale-position", 20);
+  assert.equal(manager.snapshot().staleMarkCount, 0);
   const allowed = await manager.canOpen({ mint: "new-position", costUsd: 20 });
   assert.equal(allowed.ok, true);
 });
