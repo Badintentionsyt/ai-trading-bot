@@ -41,6 +41,27 @@ class RiskManager {
         new Set(state.processedOrderIds).size !== state.processedOrderIds.length) fail();
     if (state.pendingEntries === undefined) state.pendingEntries = [];
     if (!Array.isArray(state.pendingEntries)) fail();
+    // The tracked P&L baseline starts at the first ledger-aware run. Older
+    // state only retained the current day's realized P&L, not lifetime history.
+    if (state.trackedRealizedPnlUsd === undefined) {
+      state.trackedRealizedPnlUsd = state.dailyRealizedPnlUsd;
+    }
+    if (!Number.isFinite(state.trackedRealizedPnlUsd)) fail();
+    if (state.trackedRealizedPnlBaselineAt === undefined) {
+      state.trackedRealizedPnlBaselineAt = new Date().toISOString();
+    }
+    if (typeof state.trackedRealizedPnlBaselineAt !== "string" ||
+        !Number.isFinite(Date.parse(state.trackedRealizedPnlBaselineAt))) fail();
+    if (state.totalClosedTradeCount === undefined) state.totalClosedTradeCount = 0;
+    if (!Number.isInteger(state.totalClosedTradeCount) || state.totalClosedTradeCount < 0) fail();
+    if (state.closedTrades === undefined) state.closedTrades = [];
+    if (!Array.isArray(state.closedTrades) || state.closedTrades.some(trade =>
+      !trade || typeof trade !== "object" || typeof trade.mint !== "string" ||
+      typeof trade.symbol !== "string" || !Number.isFinite(trade.costUsd) ||
+      !Number.isFinite(trade.proceedsUsd) || !Number.isFinite(trade.realizedPnlUsd) ||
+      typeof trade.orderId !== "string" || typeof trade.closedAt !== "string" ||
+      !Number.isFinite(Date.parse(trade.closedAt))
+    )) fail();
     const pendingIds = new Set();
     const pendingMints = new Set();
     for (const entry of state.pendingEntries) {
@@ -143,6 +164,11 @@ class RiskManager {
     const loss = this.markToMarketLossUsd();
     return {
       day: this.state.day,
+      dailyRealizedPnlUsd: Number(this.state.dailyRealizedPnlUsd.toFixed(6)),
+      trackedRealizedPnlUsd: Number(this.state.trackedRealizedPnlUsd.toFixed(6)),
+      trackedRealizedPnlBaselineAt: this.state.trackedRealizedPnlBaselineAt,
+      totalClosedTradeCount: this.state.totalClosedTradeCount,
+      recentClosedTrades: this.state.closedTrades.slice(-20),
       openPositions: positions.length,
       pendingEntries: pending.length,
       reservedExposureUsd: Number(pending.reduce((sum, entry) => sum + entry.costUsd, 0).toFixed(2)),
@@ -377,7 +403,26 @@ class RiskManager {
         throw new Error("INVALID_PROCEEDS");
       }
       this.state.processedOrderIds.push(orderId);
-      this.state.dailyRealizedPnlUsd += proceedsUsd - p.costUsd;
+      const realizedPnlUsd = proceedsUsd - p.costUsd;
+      const closedAt = new Date().toISOString();
+      this.state.dailyRealizedPnlUsd += realizedPnlUsd;
+      this.state.trackedRealizedPnlUsd += realizedPnlUsd;
+      this.state.totalClosedTradeCount += 1;
+      this.state.closedTrades.push({
+        mint,
+        symbol: p.symbol || "UNKNOWN",
+        costUsd: p.costUsd,
+        proceedsUsd,
+        realizedPnlUsd,
+        entryOrderId: p.entryOrderId,
+        orderId,
+        openedAt: p.openedAt,
+        closedAt
+      });
+      // Keep a bounded audit trail; aggregate totals/count remain cumulative.
+      if (this.state.closedTrades.length > 1000) {
+        this.state.closedTrades = this.state.closedTrades.slice(-1000);
+      }
       delete this.state.openPositions[mint];
       this.pruneProcessedOrderIds();
       await this.save();
