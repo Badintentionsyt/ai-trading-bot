@@ -434,7 +434,7 @@ test("rejects a zero-output confirmed buy without recording an invalid entry pri
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
   assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
-  assert.match(result.results[0].reason, /SWAP_V2_ENTRY_PRICE_INVALID/);
+  assert.match(result.results[0].reason, /SWAP_V2_BUY_OUTPUT_INVALID/);
   assert.equal(f.state.unknown.length, 1);
   assert.equal(f.state.opened.length, 0);
 });
