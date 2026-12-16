@@ -27,10 +27,41 @@ function sumTokenAccounts(response, decimalsExpected = 6) {
   return { raw: raw.toString(), amount: Number(raw) / (10 ** decimalsExpected) };
 }
 
+function sumMintTokenAccounts(response) {
+  if (!response || !Array.isArray(response.value)) throw new Error("TOKEN_BALANCE_RESPONSE_INVALID");
+  if (response.value.length === 0) return { raw: "0", decimals: null, amount: 0 };
+  let raw = 0n;
+  let decimals = null;
+  for (const account of response.value) {
+    const tokenAmount = account?.account?.data?.parsed?.info?.tokenAmount;
+    if (!tokenAmount || !/^\d+$/.test(String(tokenAmount.amount)) ||
+        !Number.isInteger(tokenAmount.decimals) || tokenAmount.decimals < 0 ||
+        tokenAmount.decimals > 18) {
+      throw new Error("TOKEN_ACCOUNT_DATA_INVALID");
+    }
+    if (decimals !== null && decimals !== tokenAmount.decimals) {
+      throw new Error("TOKEN_ACCOUNT_DECIMALS_MISMATCH");
+    }
+    decimals = tokenAmount.decimals;
+    raw += BigInt(tokenAmount.amount);
+  }
+  return { raw: raw.toString(), decimals, amount: Number(raw) / (10 ** decimals) };
+}
+
 class ReadOnlyBalanceChecker {
   constructor({ rpcUrl = process.env.SOLANA_RPC_URL || DEFAULT_RPC, connection, usdcMint = USDC_MINT } = {}) {
     this.connection = connection || new Connection(rpcUrl, "confirmed");
     this.usdcMint = publicKey(usdcMint, "USDC_MINT_INVALID");
+  }
+
+  async getTokenBalance(ownerAddress, mintAddress) {
+    const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
+    const mint = publicKey(mintAddress, "TOKEN_MINT_INVALID");
+    const accounts = await this.connection.getParsedTokenAccountsByOwner(
+      owner, { mint }, "confirmed"
+    );
+    const balance = sumMintTokenAccounts(accounts);
+    return { owner: owner.toBase58(), mint: mint.toBase58(), ...balance, readOnly: true };
   }
 
   async getOwnerBalances(ownerAddress) {
@@ -84,4 +115,6 @@ class ReadOnlyBalanceChecker {
   }
 }
 
-module.exports = { ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, sumTokenAccounts };
+module.exports = {
+  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, sumTokenAccounts, sumMintTokenAccounts
+};
