@@ -27,6 +27,8 @@ const {
   fetchJupiterDiscoveryFeeds,
   extractDexPaprikaNewPoolTokens,
   fetchDexPaprikaNewPoolFeed,
+  extractGeckoTerminalNewPoolTokens,
+  fetchGeckoTerminalNewPoolFeed,
   fetchSearchDiscoveryFeeds,
   fetchTrendingMetaFeed,
   buildDiscoveryCoverage,
@@ -493,6 +495,65 @@ test("DexPaprika discovery classifies disabled and malformed first-page response
       assert.equal(failed.diagnostic.status, "FAILED");
     });
   });
+});
+
+test("GeckoTerminal new-pool extraction validates Solana relationship ids and excludes quote assets", () => {
+  const extracted = extractGeckoTerminalNewPoolTokens({
+    data: [
+      { relationships: {
+        base_token: { data: { id: "solana_" + validMint } },
+        quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } }
+      } },
+      { relationships: {
+        base_token: { data: { id: "ethereum_" + secondMint } },
+        quote_token: { data: { id: "solana_" + secondMint } }
+      } },
+      { relationships: {
+        base_token: { data: { id: "solana_" + validMint } },
+        quote_token: { data: { id: "solana_" + secondMint } }
+      } }
+    ]
+  });
+  assert.deepEqual(extracted, [
+    { address: validMint, source: "GECKOTERMINAL_NEW_POOLS" },
+    { address: secondMint, source: "GECKOTERMINAL_NEW_POOLS" }
+  ]);
+  assert.deepEqual(extractGeckoTerminalNewPoolTokens({ data: "bad" }), []);
+});
+
+test("GeckoTerminal discovery requests one bounded page and isolates disabled, malformed and failed states", async () => {
+  await withSettings({ useGeckoTerminalDiscovery: false }, async () => {
+    const disabled = await fetchGeckoTerminalNewPoolFeed();
+    assert.equal(disabled.diagnostic.status, "DISABLED");
+  });
+  await withSettings({ useGeckoTerminalDiscovery: true, retryAttempts: 1 }, async () => {
+    await withFetch(async (url, options) => {
+      assert.equal(String(url),
+        "https://api.geckoterminal.com/api/v2/networks/solana/new_pools?page=1&include=base_token,quote_token");
+      assert.equal(options.headers.Accept, "application/json;version=20230203");
+      return { ok: true, status: 200, json: async () => ({ data: [] }) };
+    }, async () => {
+      const healthy = await fetchGeckoTerminalNewPoolFeed();
+      assert.equal(healthy.diagnostic.status, "OK");
+    });
+    await withFetch(async () => ({ ok: true, status: 200, json: async () => ({ malformed: true }) }), async () => {
+      const invalid = await fetchGeckoTerminalNewPoolFeed();
+      assert.equal(invalid.diagnostic.status, "INVALID_RESPONSE");
+    });
+    await withFetch(async () => ({ ok: false, status: 503, headers: { get: () => null } }), async () => {
+      const failed = await fetchGeckoTerminalNewPoolFeed();
+      assert.equal(failed.diagnostic.status, "FAILED");
+    });
+  });
+});
+
+test("fresh independent pool feeds receive priority without breaking round-robin fairness", () => {
+  const generic = tagDiscoveryFeed([pairAddress], "PAIR_SEARCH:generic");
+  const gecko = tagDiscoveryFeed([validMint], "GECKOTERMINAL_NEW_POOLS");
+  const dexPaprika = tagDiscoveryFeed([secondMint], "DEXPAPRIKA_NEW_POOLS");
+  const selected = selectBalancedAddresses([generic, gecko, dexPaprika], 2);
+  assert.deepEqual(selected, [validMint, secondMint]);
+  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [0, 1, 1]);
 });
 
 test("Jupiter discovery reports disabled and missing-key states without network calls", async () => {
