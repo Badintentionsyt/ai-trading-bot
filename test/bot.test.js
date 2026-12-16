@@ -2677,3 +2677,37 @@ test("early-entry qualification rejects stale, thin, weakly bought, or extended 
   assert.equal(evaluateEarlyEntry({ ...base, marketMetricsValid: false }).eligible, false);
 });
 
+
+
+test("only early-entry-qualified risk approvals reach quote preflight and live execution", async () => {
+  const riskManager = fakeRiskManager();
+  const tokens = [
+    { address: "mint-established", symbol: "EST", eligible: true, score: 95,
+      earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_12H_OR_UNKNOWN"] } },
+    { address: "mint-early", symbol: "EARLY", eligible: true, score: 80,
+      earlyEntry: { eligible: true, reasons: [] } }
+  ];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: { complete: true, requestedTokens: 2, totalBatches: 1, completedBatches: 1, failedBatchCount: 0 }
+  });
+  let preflightMints = null;
+  let executionMints = null;
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    candidatePreflight: async input => {
+      preflightMints = input.candidates.map(item => item.address);
+      return { mode: "QUOTE_ONLY_PREFLIGHT", checked: 1, skipped: 0,
+        results: [{ mint: "mint-early", mode: "QUOTE_ONLY", execution: "NOT_EXECUTED" }] };
+    },
+    liveCandidateExecutor: async input => {
+      executionMints = input.candidates.map(item => item.address);
+      return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [], noTransactionsSubmitted: true };
+    }
+  });
+  assert.deepEqual(result.approved.map(item => item.address), ["mint-established", "mint-early"]);
+  assert.deepEqual(result.entryCandidates.map(item => item.address), ["mint-early"]);
+  assert.deepEqual(result.entryGateRejected.map(item => item.mint), ["mint-established"]);
+  assert.deepEqual(preflightMints, ["mint-early"]);
+  assert.deepEqual(executionMints, ["mint-early"]);
+});
