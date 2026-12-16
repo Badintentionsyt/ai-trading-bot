@@ -179,7 +179,14 @@ class SwapV2PositionMonitor {
         ...(this.keypair ? { keypair: this.keypair } : {}),
         confirmation: this.confirmation
       });
+      const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
+      if (BigInt(soldInputRaw) !== BigInt(tokenAmount)) {
+        // Never mark the entire position closed when the confirmed swap did
+        // not consume the entire recorded token balance. Keep the exit lock
+        // until an operator reconciles the on-chain residual.
+        throw new Error("SWAP_V2_SELL_PARTIAL_INPUT_REQUIRES_RECONCILIATION");
+      }
       const proceedsUsd = Number(BigInt(proceedsRaw)) / Number(USDC_DECIMALS);
       await this.riskManager.recordClose({
         mint: position.mint,
