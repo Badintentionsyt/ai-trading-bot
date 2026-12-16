@@ -16,6 +16,16 @@ Jupiter documents OTOCO as a parent trigger that executes first and then activat
 
 The OTOCO planner in `jupiter-trigger-otoco.js` uses the user's fixed $20 maximum order and computes the existing +30% take-profit / -15% stop-loss from the configured trigger price. These are reference levels based on the trigger price, not a promise that the actual parent fill occurs at exactly that price. Slippage settings are deliberately not guessed; they must be chosen and reviewed before any live order.
 
+
+## Deposit-craft response validation (local only)
+
+- `jupiter-trigger-deposit.js` validates the response shape returned by Jupiter's OTOCO `POST /deposit/craft` without making that request itself.
+- It binds the response to the expected wallet fee payer, already-registered vault receiver, USDC mint, exact raw amount, six USDC decimals, request ID, and both token-account addresses.
+- It deserializes the returned base64 VersionedTransaction and rejects an unexpected fee payer, unsupported signer count, malformed transaction, or any transaction that is already signed.
+- The module returns the parsed unsigned transaction for a future, separately reviewed signing step. It never signs, serializes a signed transaction, submits a deposit, or creates an order.
+- Unit tests use generated local keypairs and a synthetic transaction; they do not contact Jupiter or use the configured wallet.
+- Important: structural validation is not a substitute for instruction-level transaction review. Before any future signing, the exact compiled instructions, program IDs, account metas, token transfer amount, and destination must be decoded and checked against the approved intent.
+
 ## OCO alternative
 
 A standalone OCO sells tokens already held in the vault into USDC. It is suitable for protecting an existing position that is already in the vault, but buying in Phantom first and then transferring/depositing leaves an unprotected interval. Do not use the separate-buy-then-deposit flow as the bot's default entry path.
