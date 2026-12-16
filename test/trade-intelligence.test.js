@@ -73,14 +73,14 @@ test("trailing exit activates only after a profit cushion and triggers on peak d
   const notActivated = evaluateTrailingExit({
     costUsd: 20, currentValueUsd: 20.5, highWaterValueUsd: 21
   });
-  const protected = evaluateTrailingExit({
+  const trailingResult = evaluateTrailingExit({
     costUsd: 20, currentValueUsd: 22.4, highWaterValueUsd: 25
   });
   assert.equal(notActivated.activated, false);
   assert.equal(notActivated.triggered, false);
-  assert.equal(protected.activated, true);
-  assert.equal(protected.triggered, true);
-  assert.ok(protected.drawdownFromPeakPercent >= 8);
+  assert.equal(trailingResult.activated, true);
+  assert.equal(trailingResult.triggered, true);
+  assert.ok(trailingResult.drawdownFromPeakPercent >= 8);
 });
 
 test("trailing exit validates inputs and cannot alter the hard stop-loss threshold", () => {
