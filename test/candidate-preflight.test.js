@@ -1,0 +1,109 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { runCandidatePreflight, createRateLimitedExecutor } = require("../candidate-preflight");
+const { SOL_MINT } = require("../trade-coordinator");
+
+const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
+const TOKEN = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGkGZwyTDt1v";
+
+function dependencies({ rejectRisk = false } = {}) {
+  const calls = [];
+  const executor = {
+    async getOrder(request) {
+      calls.push(request);
+      return {
+        request,
+        response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
+          inAmount: request.amount,
+          outAmount: request.inputMint === SOL_MINT ? "1000000" : "95000000",
+          requestId: "quote-" + calls.length,
+          transaction: "unsigned-placeholder"
+        }
+      };
+    }
+  };
+  return {
+    calls,
+    executor,
+    riskManager: {
+      async canOpen() { return rejectRisk ? { ok: false, reason: "DAILY_LOSS_LIMIT" } : { ok: true }; }
+    },
+    mintSafetyChecker: {
+      async checkMint() { return { safeForPreflight: true, decimals: 6 }; }
+    },
+    solUsdPriceProvider: async () => 200,
+    walletAddress: WALLET,
+    minIntervalMs: 0,
+    waitImpl: async () => {}
+  };
+}
+
+test("preflights eligible candidates with buy and reverse quotes only", async () => {
+  const deps = dependencies();
+  const result = await runCandidatePreflight({
+    ...deps,
+    candidates: [{ address: TOKEN, symbol: "TEST", score: 88, eligible: true }]
+  });
+
+  assert.equal(result.mode, "QUOTE_ONLY_PREFLIGHT");
+  assert.equal(result.checked, 1);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY");
+  assert.equal(result.results[0].execution, "NOT_EXECUTED");
+  assert.equal(result.results[0].roundTripLossPercent, 5);
+  assert.equal(deps.calls.length, 2);
+  assert.equal(deps.calls[0].inputMint, SOL_MINT);
+  assert.equal(deps.calls[1].outputMint, SOL_MINT);
+});
+
+test("does not request quotes when persistent risk controls reject a candidate", async () => {
+  const deps = dependencies({ rejectRisk: true });
+  const result = await runCandidatePreflight({
+    ...deps,
+    candidates: [{ address: TOKEN, symbol: "TEST", eligible: true }]
+  });
+  assert.equal(result.results[0].mode, "REJECTED");
+  assert.match(result.results[0].reason, /DAILY_LOSS_LIMIT/);
+  assert.equal(deps.calls.length, 0);
+});
+
+test("caps candidate preflight and reports skipped eligible candidates", async () => {
+  const deps = dependencies();
+  const result = await runCandidatePreflight({
+    ...deps,
+    maxCandidates: 1,
+    candidates: [
+      { address: TOKEN, symbol: "ONE", eligible: true },
+      { address: "So11111111111111111111111111111111111111112", symbol: "BAD", eligible: true }
+    ]
+  });
+  assert.equal(result.checked, 1);
+  assert.equal(result.skipped, 1);
+});
+
+test("does not fetch a SOL price when no candidates are eligible", async () => {
+  let priceCalled = false;
+  const result = await runCandidatePreflight({
+    candidates: [{ address: TOKEN, eligible: false }],
+    solUsdPriceProvider: async () => { priceCalled = true; return 200; }
+  });
+  assert.equal(result.checked, 0);
+  assert.equal(priceCalled, false);
+});
+
+test("paces concurrent Jupiter requests through a single queue", async () => {
+  let clock = 0;
+  const times = [];
+  const paced = createRateLimitedExecutor({
+    async getOrder() { times.push(clock); return {}; }
+  }, {
+    minIntervalMs: 100,
+    now: () => clock,
+    waitImpl: async ms => { clock += ms; }
+  });
+  await Promise.all([paced.getOrder({}), paced.getOrder({}), paced.getOrder({})]);
+  assert.deepEqual(times, [0, 100, 200]);
+});
