@@ -57,7 +57,7 @@ const SETTINGS = {
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
-  maxTokensToCheck: 500,
+  maxTokensToCheck: 1_000,
   maxCandidatesToReturn: 50,
   batchSize: 30,
   maxTrendingMetasToFetch: 30,
