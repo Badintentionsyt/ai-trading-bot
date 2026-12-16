@@ -292,8 +292,9 @@ function extractSolanaSearchTokens(searchResponse, query) {
   const seen = new Set();
   const tokens = [];
   for (const pair of searchResponse.pairs) {
-    const address = pair?.baseToken?.address;
-    if (pair?.chainId !== "solana" || typeof address !== "string" || !address || seen.has(address)) continue;
+    const rawAddress = pair?.baseToken?.address;
+    const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
+    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
