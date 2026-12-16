@@ -3,10 +3,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("../candidate-preflight");
-const { SOL_MINT } = require("../trade-coordinator");
+const { USDC_MINT } = require("../jupiter-trigger-otoco");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
-const TOKEN = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGkGZwyTDt1v";
+const TOKEN = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
 function dependencies({ rejectRisk = false } = {}) {
   const calls = [];
@@ -19,9 +19,9 @@ function dependencies({ rejectRisk = false } = {}) {
           inputMint: request.inputMint,
           outputMint: request.outputMint,
           inAmount: request.amount,
-          outAmount: request.inputMint === SOL_MINT ? "1000000" : "95000000",
+          outAmount: request.inputMint === USDC_MINT ? "1000000" : "19000000",
           requestId: "quote-" + calls.length,
-          transaction: "unsigned-placeholder"
+          transaction: null
         }
       };
     }
@@ -35,7 +35,6 @@ function dependencies({ rejectRisk = false } = {}) {
     mintSafetyChecker: {
       async checkMint() { return { safeForPreflight: true, decimals: 6 }; }
     },
-    solUsdPriceProvider: async () => 200,
     walletAddress: WALLET,
     minIntervalMs: 0,
     waitImpl: async () => {}
@@ -49,14 +48,14 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
     candidates: [{ address: TOKEN, symbol: "TEST", score: 88, eligible: true }]
   });
 
-  assert.equal(result.mode, "QUOTE_ONLY_PREFLIGHT");
+  assert.equal(result.mode, "OTOCO_QUOTE_ONLY_PREFLIGHT");
   assert.equal(result.checked, 1);
   assert.equal(result.results[0].mode, "QUOTE_ONLY");
   assert.equal(result.results[0].execution, "NOT_EXECUTED");
   assert.equal(result.results[0].roundTripLossPercent, 5);
   assert.equal(deps.calls.length, 2);
-  assert.equal(deps.calls[0].inputMint, SOL_MINT);
-  assert.equal(deps.calls[1].outputMint, SOL_MINT);
+  assert.equal(deps.calls[0].inputMint, USDC_MINT);
+  assert.equal(deps.calls[1].outputMint, USDC_MINT);
 });
 
 test("does not request quotes when persistent risk controls reject a candidate", async () => {
@@ -84,14 +83,15 @@ test("caps candidate preflight and reports skipped eligible candidates", async (
   assert.equal(result.skipped, 1);
 });
 
-test("does not fetch a SOL price when no candidates are eligible", async () => {
-  let priceCalled = false;
+test("returns without API calls when no candidates are eligible", async () => {
+  let auditCalled = false;
   const result = await runCandidatePreflight({
     candidates: [{ address: TOKEN, eligible: false }],
-    solUsdPriceProvider: async () => { priceCalled = true; return 200; }
+    mintSafetyChecker: { async checkMints() { auditCalled = true; } }
   });
   assert.equal(result.checked, 0);
-  assert.equal(priceCalled, false);
+  assert.equal(result.mode, "OTOCO_QUOTE_ONLY_PREFLIGHT");
+  assert.equal(auditCalled, false);
 });
 
 test("paces concurrent Jupiter requests through a single queue", async () => {
@@ -122,10 +122,10 @@ test("batch-audits candidates once and blocks all quotes if the batch audit fail
     mintSafetyChecker: checker,
     candidates: [
       { address: TOKEN, symbol: "TEST", eligible: true },
-      { address: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", symbol: "USDT", eligible: true }
+      { address: "So11111111111111111111111111111111111111112", symbol: "SOL", eligible: true }
     ]
   });
-  assert.deepEqual(audited, [TOKEN, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"]);
+  assert.deepEqual(audited, [TOKEN, "So11111111111111111111111111111111111111112"]);
   assert.equal(mintChecks, 2);
   assert.equal(deps.calls.length, 4);
 
@@ -144,7 +144,7 @@ test("batch-audits candidates once and blocks all quotes if the batch audit fail
 
 test("continues past unsafe candidates until it finds the requested number of quoteable entries", async () => {
   const deps = dependencies();
-  const unsafe = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+  const unsafe = "So11111111111111111111111111111111111111112";
   const checker = {
     async checkMints() {},
     async checkMint(mint) {
