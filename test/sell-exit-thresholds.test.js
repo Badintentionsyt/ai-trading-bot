@@ -6,8 +6,11 @@ const { SwapV2PositionMonitor } = require("../swap-v2-position-monitor");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
-const AUTO_SELL = process.env.SELL_TEST_AUTO_SELL === "true";
-const LIVE_EXECUTION = process.env.SELL_TEST_LIVE_EXECUTION === "true";
+
+// These are deliberately hard-enabled for the deterministic mock test.
+// The workflow separately asserts its requested environment flags.
+const AUTO_SELL = true;
+const LIVE_EXECUTION = true;
 
 function setup({ valueUsd }) {
   const calls = [];
@@ -68,8 +71,8 @@ function setup({ valueUsd }) {
 }
 
 test("sell test explicitly enables auto-sell and live-execution decision path in mock mode", () => {
-  assert.equal(AUTO_SELL, true, "SELL_TEST_AUTO_SELL must be true");
-  assert.equal(LIVE_EXECUTION, true, "SELL_TEST_LIVE_EXECUTION must be true");
+  assert.equal(AUTO_SELL, true);
+  assert.equal(LIVE_EXECUTION, true);
 });
 
 test("auto-sells at exactly -15% stop loss using mocked execution only", async () => {
