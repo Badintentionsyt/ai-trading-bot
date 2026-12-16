@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { USDC_MINT } = require("../jupiter-trigger-otoco");
-const { reconcileSubmittedOtocoEntries } = require("../jupiter-otoco-lifecycle");
+const { reconcileSubmittedOtocoEntries, reconcileOpenOtocoExits } = require("../jupiter-otoco-lifecycle");
 
 const wallet = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const mint = "TokenMintExample111111111111111111111111111111";
@@ -120,4 +120,136 @@ test("requires a complete history snapshot and matching wallet identity", async 
   });
   assert.equal(result.results[0].status, "ORDER_IDENTITY_MISMATCH_HOLD");
   assert.equal(risk.opened.length, 0);
+});
+
+
+function exitManager(position) {
+  const positions = [{ ...position }];
+  const closed = [];
+  return {
+    closed,
+    async getPositions() { return positions.map(item => ({ ...item })); },
+    async recordClose(args) {
+      closed.push(args);
+      const index = positions.findIndex(item => item.mint === args.mint);
+      if (index >= 0) positions.splice(index, 1);
+    }
+  };
+}
+
+function filledParentForExit() {
+  return parent({
+    privyWalletPubkey: "vault-1",
+    updatedAt: 1000,
+    events: [{
+      type: "fill",
+      state: "success",
+      timestamp: 1000,
+      orderContext: "buy_below",
+      outputMint: mint,
+      outputAmount: "500000000"
+    }]
+  });
+}
+
+function filledChildExit(overrides = {}) {
+  return {
+    id: "child-1",
+    userPubkey: wallet,
+    privyWalletPubkey: "vault-1",
+    orderType: "oco",
+    orderState: "filled",
+    rawState: "fill_success",
+    inputMint: mint,
+    outputMint: USDC_MINT,
+    initialInputAmount: "500000000",
+    outputAmount: "26000000",
+    createdAt: 1001,
+    events: [{
+      type: "fill",
+      state: "success",
+      timestamp: 2000,
+      orderContext: "take_profit",
+      outputMint: USDC_MINT,
+      outputAmount: "26000000"
+    }],
+    ...overrides
+  };
+}
+
+test("records a close only for one uniquely matched OCO child with a successful USDC exit fill", async () => {
+  const risk = exitManager({
+    mint,
+    costUsd: 20,
+    tokenAmount: "500000000",
+    entryOrderId: "order-1"
+  });
+  const result = await reconcileOpenOtocoExits({
+    history: { complete: true, orders: [filledParentForExit(), filledChildExit()] },
+    walletAddress: wallet,
+    riskManager: risk
+  });
+  assert.equal(result.results[0].status, "POSITION_CLOSED_FROM_CONFIRMED_CHILD_FILL");
+  assert.equal(result.results[0].exit, "take_profit");
+  assert.equal(result.results[0].proceedsUsd, 26);
+  assert.equal(risk.closed.length, 1);
+  assert.equal(risk.closed[0].orderId, "child-1");
+});
+
+test("does not close a position when multiple OCO records could match the parent", async () => {
+  const risk = exitManager({
+    mint,
+    costUsd: 20,
+    tokenAmount: "500000000",
+    entryOrderId: "order-1"
+  });
+  const result = await reconcileOpenOtocoExits({
+    history: {
+      complete: true,
+      orders: [filledParentForExit(), filledChildExit(), filledChildExit({ id: "child-2" })]
+    },
+    walletAddress: wallet,
+    riskManager: risk
+  });
+  assert.equal(result.results[0].status, "AMBIGUOUS_CHILD_ORDERS_HOLD");
+  assert.equal(risk.closed.length, 0);
+});
+
+test("does not close a position for an unfilled or non-USDC child order", async () => {
+  const risk = exitManager({
+    mint,
+    costUsd: 20,
+    tokenAmount: "500000000",
+    entryOrderId: "order-1"
+  });
+  const result = await reconcileOpenOtocoExits({
+    history: {
+      complete: true,
+      orders: [
+        filledParentForExit(),
+        filledChildExit({
+          orderState: "open",
+          events: []
+        })
+      ]
+    },
+    walletAddress: wallet,
+    riskManager: risk
+  });
+  assert.equal(result.results[0].status, "CHILD_EXIT_NOT_CONFIRMED");
+  assert.equal(risk.closed.length, 0);
+});
+
+test("requires complete history before reconciling exits", async () => {
+  const risk = exitManager({
+    mint,
+    costUsd: 20,
+    tokenAmount: "500000000",
+    entryOrderId: "order-1"
+  });
+  await assert.rejects(() => reconcileOpenOtocoExits({
+    history: { complete: false, orders: [] },
+    walletAddress: wallet,
+    riskManager: risk
+  }), /COMPLETE_TRIGGER_HISTORY_REQUIRED/);
 });
