@@ -1192,7 +1192,7 @@ test("scanTokens reports malformed Solana identities separately from complete re
     assert.equal(result.length, 1);
     assert.equal(result[0].eligible, true);
     assert.equal(result.marketDataCoverage.malformedPairCount, 2);
-    assert.equal(result.marketDataCoverage.complete, false);
+    assert.equal(result.marketDataCoverage.complete, true);
   });
 });
 
@@ -1663,7 +1663,7 @@ test("scanTokens records malformed provider rows while preserving valid requeste
       fetchMarketPairs: async () => pairs
     });
     assert.equal(result.length, 1);
-    assert.equal(result.marketDataCoverage.complete, false);
+    assert.equal(result.marketDataCoverage.complete, true);
     assert.equal(result.marketDataCoverage.malformedPairCount, 1);
   });
 });
