@@ -176,3 +176,14 @@ test("does not close the full position when a confirmed sell consumes only part 
   assert.equal(f.state.closed.length, 0);
   assert.equal(f.state.pending.length, 1);
 });
+
+
+test("invalid or zero mark quotes never trigger a sell or mutate the position ledger", async () => {
+  const f = setup({ quoteValue: "0" });
+  const report = await f.monitor.monitorAll();
+  assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
+  assert.equal(report.results[0].execution, "NOT_EXECUTED");
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
