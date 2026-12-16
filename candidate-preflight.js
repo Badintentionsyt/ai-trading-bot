@@ -5,7 +5,7 @@ const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 const { evaluateEntryTiming, evaluateRugRisk } = require("./entry-intelligence");
 
 const DEFAULT_MAX_CANDIDATES = 5;
-const DEFAULT_MAX_ATTEMPTS = 15;
+const DEFAULT_MAX_ATTEMPTS = 25;
 const JUPITER_MIN_INTERVAL_MS = 1100;
 const USDC_AMOUNT_RAW = String(MAX_TRADE_USD * 1_000_000);
 const MAX_ROUND_TRIP_LOSS_PERCENT = 5;

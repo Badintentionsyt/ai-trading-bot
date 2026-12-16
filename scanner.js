@@ -3,6 +3,7 @@
 
 const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./trade-selection");
 const bs58 = require("bs58");
+const { MarketMemory } = require("./market-memory");
 
 /*
 =========================================================
@@ -80,6 +81,10 @@ const SETTINGS = {
   maxTokensToCheck: 1_000,
   maxCandidatesToReturn: 50,
   batchSize: 30,
+  // Bounded per-token fallback recovers pools omitted by the 30-mint batch endpoint.
+  // The 80-request cap stays below DexScreener's 300 RPM tier alongside batch calls.
+  maxFallbackTokenLookups: 80,
+  fallbackLookupConcurrency: 4,
   maxTrendingMetasToFetch: 30,
   searchDiscoveryQueries: [
     "pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump",
@@ -784,7 +789,7 @@ async function fetchTokenBatch(addresses) {
   return data;
 }
 
-async function fetchAllMarketPairs(tokens) {
+async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {}) {
   if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
   if (tokens.some(token => !token || typeof token !== "object" || Array.isArray(token))) {
     throw new Error("MARKET_DATA_TOKEN_ENTRY_INVALID");
@@ -824,6 +829,78 @@ async function fetchAllMarketPairs(tokens) {
     if (i < batches.length - 1) await wait(300);
   }
 
+  // The batch endpoint can omit pools for a mint even when the token has
+  // indexed liquidity. Recover a bounded number through DexScreener's
+  // documented per-token pools endpoint; never infer a pair or price.
+  const matchedMints = new Set(allPairs
+    .filter(pair => pair?.chainId === "solana" &&
+      isValidSolanaAddress(pair?.baseToken?.address))
+    .map(pair => pair.baseToken.address));
+  const unresolved = uniqueTokens.filter(token => !matchedMints.has(token.address));
+  const fallbackLimit = Number.isSafeInteger(SETTINGS.maxFallbackTokenLookups) &&
+    SETTINGS.maxFallbackTokenLookups > 0 ? SETTINGS.maxFallbackTokenLookups : 0;
+  const fallbackTokens = typeof selectFallbackTokens === "function"
+    ? await selectFallbackTokens(unresolved, fallbackLimit)
+    : unresolved.slice(0, fallbackLimit);
+  if (!Array.isArray(fallbackTokens) || fallbackTokens.length > fallbackLimit ||
+      fallbackTokens.some(token => !unresolved.some(item => item.address === token?.address)) ||
+      new Set(fallbackTokens.map(token => token.address)).size !== fallbackTokens.length) {
+    throw new Error("MARKET_DATA_FALLBACK_SELECTION_INVALID");
+  }
+  const fallbackFailures = [];
+  let fallbackResolvedTokens = 0;
+
+  if (fallbackTokens.length) {
+    console.log(`Running per-token market fallback for ${fallbackTokens.length} unresolved mints...`);
+    const fallbackResults = await mapWithConcurrency(
+      fallbackTokens,
+      Math.max(1, Math.min(
+        Number.isSafeInteger(SETTINGS.fallbackLookupConcurrency)
+          ? SETTINGS.fallbackLookupConcurrency : 1,
+        fallbackTokens.length
+      )),
+      async token => {
+        try {
+          const pairs = await fetchJSON(
+            `${API_BASE}/token-pairs/v1/solana/${token.address}`
+          );
+          if (!Array.isArray(pairs)) {
+            throw new Error("MARKET_DATA_FALLBACK_RESPONSE_NOT_ARRAY");
+          }
+          const validPairs = pairs.filter(pair =>
+            pair?.chainId === "solana" &&
+            pair?.baseToken?.address === token.address &&
+            isValidSolanaAddress(pair?.pairAddress) &&
+            number(pair?.priceUsd) > 0
+          );
+          return { token, pairs: validPairs, error: null };
+        } catch (error) {
+          return {
+            token,
+            pairs: [],
+            error: getErrorMessage(error, "MARKET_DATA_FALLBACK_FAILED")
+          };
+        }
+      }
+    );
+
+    for (const result of fallbackResults) {
+      if (result.error) {
+        fallbackFailures.push({
+          address: result.token.address,
+          reason: result.error
+        });
+      } else if (result.pairs.length) {
+        allPairs.push(...result.pairs);
+        fallbackResolvedTokens++;
+      }
+    }
+  }
+
+  const fallbackPendingCount = unresolved.length - fallbackTokens.length;
+  const fallbackCoverageComplete =
+    fallbackPendingCount === 0 && fallbackFailures.length === 0;
+
   Object.defineProperty(allPairs, "marketDataCoverage", {
     value: Object.freeze({
       requestedTokens: uniqueTokens.length,
@@ -832,8 +909,13 @@ async function fetchAllMarketPairs(tokens) {
       completedBatches,
       failedBatchCount: failedBatches.length,
       failedBatches,
+      fallbackRequested: fallbackTokens.length,
+      fallbackResolvedTokens,
+      fallbackFailedCount: fallbackFailures.length,
+      fallbackFailures,
+      fallbackPendingCount,
       receivedPairs: allPairs.length,
-      complete: failedBatches.length === 0
+      complete: failedBatches.length === 0 && fallbackCoverageComplete
     }),
     enumerable: false
   });
@@ -1010,6 +1092,12 @@ function getRejectionReasons(token) {
   if (number(token.transactions24h) < SETTINGS.minTransactions24h) reasons.push("LOW_TRANSACTION_ACTIVITY");
 
   if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
+  if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
+    reasons.push("CONFIRMED_1H_SELL_PRESSURE");
+  }
+  if (number(sixHours.transactions) >= 100 && number(sixHours.buyRatio) < 0.43) {
+    reasons.push("CONFIRMED_6H_SELL_PRESSURE");
+  }
   if (number(token.buyRatio24h) > 0.90) reasons.push("EXTREME_BUY_IMBALANCE");
   if (number(token.priceChanges?.fiveMinutes) < -15) reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
   if (number(token.liquidity) <= 0) reasons.push("NO_REPORTED_LIQUIDITY");
@@ -1227,7 +1315,7 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
   return empty;
 }
 
-async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs } = {}) {
+async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs, marketMemory = new MarketMemory() } = {}) {
   console.log("\n========================================");
   console.log("          PREDATOR X 10.0");
   console.log("       SOLANA MARKET SCANNER");
@@ -1292,7 +1380,10 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     discovered.map(token => [token.address, token.discoverySources])
   );
 
-  const pairs = await fetchMarketPairs(discovered);
+  const pairs = await fetchMarketPairs(discovered, {
+    selectFallbackTokens: (unresolved, limit) =>
+      marketMemory.selectFallbackTokens(unresolved, limit)
+  });
 
   // Validate the collection before reading length or attached coverage metadata.
   // A malformed provider adapter response must fail with a stable, actionable
@@ -1359,6 +1450,13 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
 
     candidates.push(token);
   }
+
+  // Persist bounded cross-scan observations. This adds acceleration context
+  // without skipping live market-data refreshes or changing eligibility gates.
+  if (!marketMemory || typeof marketMemory.observe !== "function") {
+    throw new Error("MARKET_MEMORY_STORE_REQUIRED");
+  }
+  const memoryDiagnostics = await marketMemory.observe(candidates);
 
   // Advance the strongest risk-adjusted candidates, not simply the largest
   // raw-volume pairs. Eligibility gates remain unchanged.
@@ -1436,6 +1534,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   Object.defineProperty(candidates, "discoveryDiagnostics", {
     value: discovered.discoveryDiagnostics || [], enumerable: false
   });
+  Object.defineProperty(candidates, "memoryDiagnostics", {
+    value: memoryDiagnostics, enumerable: false
+  });
   const marketDataCoverage = malformedMarketPairCount > 0
     ? {
         ...(pairs.marketDataCoverage || {}),
@@ -1491,5 +1592,6 @@ module.exports = {
   classifyToken,
   buildNearMissReport,
   selectBestPair,
-  SETTINGS
+  SETTINGS,
+  MarketMemory
 };

@@ -250,6 +250,55 @@ test("scanner run reports the adaptive intelligence state without changing safet
 });
 
 
+test("run report summarizes round-trip quote quality without changing execution decisions", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: {
+      mode: "QUOTE_ONLY", checked: 2, skipped: 0,
+      results: [
+        { mode: "QUOTE_ONLY", roundTripLossPercent: 1.25 },
+        { mode: "REJECTED", reason: "ROUND_TRIP_QUOTE_COST_EXCEEDS_5_PERCENT", roundTripLossPercent: 5.5 }
+      ]
+    },
+    liveExecution: { results: [], submitted: 0 },
+    state: {}
+  });
+  assert.equal(report.preflight.quoteQuality.resultCount, 2);
+  assert.equal(report.preflight.quoteQuality.roundTripLossSamples, 2);
+  assert.equal(report.preflight.quoteQuality.averageRoundTripLossPercent, 3.375);
+  assert.equal(report.preflight.quoteQuality.worstRoundTripLossPercent, 5.5);
+  assert.equal(report.preflight.quoteQuality.quoteRejections, 1);
+  assert.equal(report.preflight.quoteQuality.roundTripRejected, 1);
+});
+
+test("run report exposes bounded candidate-memory and acceleration diagnostics", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{
+        marketAcceleration: {
+          sampleAgeSeconds: 60,
+          volumeGrowthPercent: 25,
+          transactionGrowthPercent: 50,
+          liquidityGrowthPercent: 10
+        }
+      }],
+      rejected: [],
+      memoryDiagnostics: { observed: 20, compared: 8, unchangedRejected: 4, retainedTokens: 20 }
+    },
+    preflight: { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, skipped: 0, results: [] },
+    state: { openPositions: 0 }
+  });
+  assert.deepEqual(report.scan.candidateMemory, {
+    observed: 20, compared: 8, unchangedRejected: 4, retainedTokens: 20
+  });
+  assert.deepEqual(report.scan.marketAcceleration, {
+    candidatesWithHistory: 1,
+    averageVolumeGrowthPercent: 25,
+    averageTransactionGrowthPercent: 50,
+    averageLiquidityGrowthPercent: 10
+  });
+});
+
 test("run report persists a bounded near-miss diagnostic without changing approvals", () => {
   const { buildRunReport } = require("../bot");
   const nearMisses = [{

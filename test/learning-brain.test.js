@@ -37,6 +37,24 @@ test("brain extracts finite, bounded market features", () => {
   }
 });
 
+test("learning features capture bounded market acceleration for closed-trade attribution", () => {
+  const features = extractLearningFeatures({
+    liquidity: 100000, volumeLiquidityRatio: 2, buyRatio24h: 0.6,
+    transactions24h: 1000, pairQuality: 80,
+    priceChanges: { fiveMinutes: 2, oneHour: 4, sixHours: 8 },
+    activity: { oneHour: { buyRatio: 0.6, transactions: 100 },
+      sixHours: { buyRatio: 0.58, transactions: 300 } },
+    marketAcceleration: {
+      volumeGrowthPercent: 50,
+      transactionGrowthPercent: -200,
+      liquidityGrowthPercent: 25
+    }
+  });
+  assert.equal(features.volumeAcceleration, 0.5);
+  assert.equal(features.transactionAcceleration, -1);
+  assert.equal(features.liquidityAcceleration, 0.25);
+});
+
 test("v1 state migrates without fabricating historical outcomes", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-migrate-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -53,14 +71,14 @@ test("v1 state migrates without fabricating historical outcomes", async t => {
   }));
   const brain = new PredatorBrain(file);
   const snapshot = await brain.init();
-  assert.equal(snapshot.version, 3);
+  assert.equal(snapshot.version, 4);
   assert.equal(snapshot.examples, 0);
   assert.equal(snapshot.legacyExamples, 4);
   assert.equal(snapshot.outcomeSamples, 0);
   assert.equal(snapshot.confidence, 0);
   assert.equal(snapshot.weights.liquidity, 0.1);
   const saved = JSON.parse(await fs.readFile(file, "utf8"));
-  assert.equal(saved.version, 3);
+  assert.equal(saved.version, 4);
 });
 
 test("brain learns only from confirmed, valid, unique closed trades and persists", async t => {

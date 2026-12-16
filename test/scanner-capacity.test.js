@@ -728,19 +728,86 @@ test("fetchAllMarketPairs batches requests and records complete coverage", async
     const requests = [];
     await withFetch(async url => {
       requests.push(String(url));
-      return { ok: true, status: 200, json: async () => [{ chainId: "solana" }] };
+      const addresses = String(url).split("/").at(-1).split(",");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => addresses.map(address => makePair(address))
+      };
     }, async () => withConsoleLog(async () => {
       const pairs = await fetchAllMarketPairs([
         { address: validMint }, { address: secondMint }, { address: pairAddress }
       ]);
       assert.equal(requests.length, 2);
-      assert.equal(pairs.length, 2);
+      assert.equal(pairs.length, 3);
       assert.equal(pairs.marketDataCoverage.requestedTokens, 3);
       assert.equal(pairs.marketDataCoverage.completedBatches, 2);
       assert.equal(pairs.marketDataCoverage.failedBatchCount, 0);
       assert.equal(pairs.marketDataCoverage.complete, true);
     }));
   });
+});
+
+test("fetchAllMarketPairs falls back to per-token pools for unresolved mints within a bounded budget", async () => {
+  const tokens = Array.from({ length: 30 }, (_, index) => ({
+    address: bs58.encode(Buffer.alloc(32, index + 10))
+  }));
+  const fallbackMint = tokens[1].address;
+  const fallbackPairAddress = bs58.encode(Buffer.alloc(32, 99));
+  const requests = [];
+  await withSettings({
+    batchSize: 30,
+    maxFallbackTokenLookups: 2,
+    fallbackLookupConcurrency: 2,
+    retryAttempts: 1
+  }, async () => withFetch(async url => {
+    const requested = String(url);
+    requests.push(requested);
+    if (requested.includes("/tokens/v1/")) {
+      return {
+        ok: true, status: 200,
+        json: async () => [makePair(tokens[0].address)]
+      };
+    }
+    if (requested.includes("/token-pairs/v1/")) {
+      return {
+        ok: true, status: 200,
+        json: async () => requested.endsWith(fallbackMint)
+          ? [makePair(fallbackMint, { pairAddress: fallbackPairAddress })]
+          : []
+      };
+    }
+    throw new Error("UNEXPECTED_MARKET_ENDPOINT");
+  }, async () => withConsoleLog(async () => {
+    const pairs = await fetchAllMarketPairs(tokens);
+    assert.equal(pairs.some(pair => pair.baseToken.address === fallbackMint), true);
+    assert.equal(pairs.marketDataCoverage.fallbackRequested, 2);
+    assert.equal(pairs.marketDataCoverage.fallbackResolvedTokens, 1);
+    assert.equal(pairs.marketDataCoverage.fallbackPendingCount, 27);
+    assert.equal(pairs.marketDataCoverage.complete, false);
+    assert.equal(requests.filter(url => url.includes("/token-pairs/v1/")).length, 2);
+  })));
+});
+
+test("fetchAllMarketPairs rotates bounded fallback lookups across scans", async () => {
+  const { MarketMemory } = require("../market-memory");
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "predator-fallback-"));
+  const memory = new MarketMemory(path.join(directory, "memory.json"));
+  const unresolved = Array.from({ length: 5 }, (_, index) => ({
+    address: bs58.encode(Buffer.alloc(32, index + 40))
+  }));
+  try {
+    assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), unresolved.slice(0, 2));
+    assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), unresolved.slice(2, 4));
+    assert.deepEqual(await memory.selectFallbackTokens(unresolved, 2), [unresolved[4], unresolved[0]]);
+    const restarted = new MarketMemory(path.join(directory, "memory.json"));
+    assert.deepEqual(await restarted.selectFallbackTokens(unresolved, 2), [unresolved[1], unresolved[2]]);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("fetchAllMarketPairs marks a successful HTTP response with a non-array payload as a failed batch", async () => {
@@ -1365,7 +1432,7 @@ test("discovery helpers preserve diagnostics for malformed tasks and invalid fee
 
 
 test("fetchAllMarketPairs continues healthy batches after a provider batch fails", async () => {
-  await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
+  await withSettings({ batchSize: 1, retryAttempts: 1, maxFallbackTokenLookups: 0 }, async () => {
     let calls = 0;
     await withFetch(async () => {
       calls++;
@@ -1402,7 +1469,7 @@ test("fetchAllMarketPairs continues healthy batches after a provider batch fails
 
 
 test("fetchAllMarketPairs continues later batches after a successful HTTP response contains invalid JSON", async () => {
-  await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
+  await withSettings({ batchSize: 1, retryAttempts: 1, maxFallbackTokenLookups: 0 }, async () => {
     let calls = 0;
     await withFetch(async () => {
       calls++;
@@ -1935,7 +2002,12 @@ test("market batch requests deduplicate repeated token mints before provider cal
     let requested = "";
     await withFetch(async url => {
       requested = String(url);
-      return { ok: true, status: 200, json: async () => [] };
+      const addresses = requested.split("/").at(-1).split(",");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => addresses.map(address => makePair(address))
+      };
     }, async () => {
       const result = await fetchAllMarketPairs([
         { address: validMint }, { address: validMint }, { address: secondMint }
