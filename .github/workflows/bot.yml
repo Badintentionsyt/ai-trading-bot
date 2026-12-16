@@ -7,22 +7,6 @@ name: Meme Hunter AI
     paths-ignore:
       - 'data/**'
   workflow_dispatch:
-    inputs:
-      register_empty_vault:
-        description: "Register the empty Jupiter vault only (no deposits or trades)"
-        required: false
-        default: false
-        type: boolean
-      verify_balances:
-        description: "Read wallet and Jupiter vault SOL/USDC balances only"
-        required: false
-        default: false
-        type: boolean
-      verify_otoco_children:
-        description: "Read active/past Jupiter order history and classify possible OTOCO child OCO records"
-        required: false
-        default: false
-        type: boolean
   schedule:
     - cron: '*/5 * * * *'
 
@@ -60,7 +44,8 @@ jobs:
       - name: Run automated tests and syntax checks
         run: |
           npm test
-          node --check trigger-otoco-child-check.js
+          node --check swap-v2-live-trading.js
+          node --check swap-v2-position-monitor.js
 
       - name: Verify Predator X bot wallet (no transaction)
         env:
@@ -68,51 +53,13 @@ jobs:
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: node wallet-check.js
 
-      - name: Optional read-only Jupiter Trigger account check
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
-          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
-          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
-        run: node trigger-readonly-check.js
-
-      - name: Review OTOCO child orders (manual, read-only)
-        if: github.event_name != 'workflow_dispatch' || inputs.verify_otoco_children
-        env:
-          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
-          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
-          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
-        run: node trigger-otoco-child-check.js
-
-      - name: Register empty Jupiter vault (manual approval only)
-        if: github.event_name == 'workflow_dispatch' && inputs.register_empty_vault
-        env:
-          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
-          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
-          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
-        run: node trigger-register-vault.js
-
-      - name: Read wallet and Jupiter vault balances (manual, read-only)
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_balances
-        env:
-          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
-          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
-          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
-          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
-        run: node trigger-balance-check.js
-
-      - name: Run Meme Hunter AI scanner and position monitor
+      - name: Run Meme Hunter AI scanner and Jupiter Swap V2 automation
         env:
           BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
           PREDATOR_X_LIVE_TRADING_ENABLED: "true"
-          PREDATOR_X_LIVE_CONFIRMATION: "I_APPROVE_THIS_EXACT_PREDATOR_X_OTOCO_ORDER"
-          PREDATOR_X_ENTRY_PULLBACK_PERCENT: "2"
-          PREDATOR_X_PARENT_SLIPPAGE_BPS: "100"
-          PREDATOR_X_TP_SLIPPAGE_BPS: "150"
-          PREDATOR_X_SL_SLIPPAGE_BPS: "200"
-          PREDATOR_X_OTOCO_EXPIRY_HOURS: "24"
+          PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
         run: npm start
 
       - name: Save trading data
