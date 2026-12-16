@@ -161,7 +161,8 @@ test("entry timing treats threshold values as allowed and malformed or absent me
   assert.equal(malformed.safe, true);
   assert.deepEqual(malformed.metrics, {
     fiveMinuteChangePercent: null,
-    oneHourChangePercent: 0,
+    oneHourChangePercent: null,
+    sixHourChangePercent: null,
     oneHourBuyRatio: null,
     oneHourTransactions: null
   });
@@ -213,7 +214,7 @@ test("rug-risk checks each available holder concentration source and omits unkno
     largestOwnerPercentage: undefined
   });
   assert.equal(unknown.safe, true);
-  assert.equal(unknown.topHoldersPercentage, 0); // null is Number(null) in the current finite() helper
+  assert.equal(unknown.topHoldersPercentage, null); // unknown concentration data stays unknown
   assert.equal(unknown.warning, null);
 });
 
