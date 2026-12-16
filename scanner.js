@@ -1007,11 +1007,20 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
   const fallbackCoverageComplete =
     fallbackPendingCount === 0 && fallbackFailures.length === 0;
 
+  const finalMatchedMints = new Set(allPairs
+    .filter(pair => pair?.chainId === "solana" &&
+      isValidSolanaAddress(pair?.baseToken?.address) &&
+      isValidSolanaAddress(pair?.pairAddress) &&
+      uniqueTokens.some(token => token.address === pair.baseToken.address))
+    .map(pair => pair.baseToken.address));
+  const unresolvedCoverageCount = fallbackPendingCount + fallbackFailures.length;
+
   Object.defineProperty(allPairs, "marketDataCoverage", {
     value: Object.freeze({
       requestedTokens: uniqueTokens.length,
-      matchedTokens: matchedMints.size,
-      unresolvedTokens: unresolved.length,
+      matchedTokens: finalMatchedMints.size,
+      noPairTokens: fallbackCheckedTokens - fallbackResolvedTokens,
+      unresolvedTokens: unresolvedCoverageCount,
       batchSize: SETTINGS.batchSize,
       totalBatches: batches.length,
       completedBatches,
