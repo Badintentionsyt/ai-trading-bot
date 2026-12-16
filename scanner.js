@@ -818,8 +818,10 @@ function selectBestPair(pairs) {
   const validPairs = pairs.filter(pair =>
     pair?.chainId === "solana" &&
     number(pair?.priceUsd) > 0 &&
-    isValidSolanaAddress(pair?.baseToken?.address) &&
-    isValidSolanaAddress(pair?.pairAddress)
+    typeof pair?.baseToken?.address === "string" &&
+    pair.baseToken.address.length > 0 &&
+    typeof pair?.pairAddress === "string" &&
+    pair.pairAddress.length > 0
   );
 
   if (!validPairs.length) return null;
