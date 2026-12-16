@@ -19,7 +19,10 @@ class SwapV2PositionMonitor {
     takeProfitPercent = 30,
     autoSell = false,
     keypair,
-    confirmation
+    confirmation,
+    steadyCheckHours = 6,
+    maxHoldHours = 12,
+    steadyBandPercent = 2
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
@@ -44,12 +47,20 @@ class SwapV2PositionMonitor {
     this.walletAddress = walletAddress;
     this.stopLossPercent = stopLossPercent;
     this.takeProfitPercent = takeProfitPercent;
+    if (!Number.isFinite(steadyCheckHours) || steadyCheckHours <= 0 ||
+        !Number.isFinite(maxHoldHours) || maxHoldHours < steadyCheckHours ||
+        !Number.isFinite(steadyBandPercent) || steadyBandPercent < 0) {
+      throw new Error("TIME_EXIT_THRESHOLDS_INVALID");
+    }
     this.autoSell = autoSell;
     this.keypair = keypair;
+    this.steadyCheckMs = steadyCheckHours * 60 * 60 * 1000;
+    this.maxHoldMs = maxHoldHours * 60 * 60 * 1000;
+    this.steadyBandPercent = steadyBandPercent;
     this.confirmation = confirmation;
   }
 
-  async checkPosition(position) {
+  async checkPosition(position, nowMs = Date.now()) {
     if (position.exitPending) {
       return {
         mint: position.mint,
@@ -80,10 +91,37 @@ class SwapV2PositionMonitor {
     if (!Number.isFinite(valueUsd) || valueUsd <= 0) throw new Error("POSITION_MARK_VALUE_INVALID");
 
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
-    await this.riskManager.updateMark(position.mint, valueUsd);
+    const openedAtMs = Date.parse(position.openedAt);
+    if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs)) {
+      throw new Error("POSITION_TIME_METADATA_INVALID");
+    }
+    const heldMs = Math.max(0, nowMs - openedAtMs);
+    let referenceValueUsd = Number(position.timeExitReferenceValueUsd);
+    let referenceAtMs = Date.parse(position.timeExitReferenceAt);
+    let timeExitReference = null;
+    let steadyDriftPercent = null;
+    if (!Number.isFinite(referenceValueUsd) || referenceValueUsd <= 0 ||
+        !Number.isFinite(referenceAtMs)) {
+      referenceValueUsd = valueUsd;
+      referenceAtMs = nowMs;
+      timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
+    }
+
     let signal = "HOLD";
     if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
     else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
+    else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
+    else if (nowMs - referenceAtMs >= this.steadyCheckMs) {
+      steadyDriftPercent = ((valueUsd - referenceValueUsd) / referenceValueUsd) * 100;
+      if (Math.abs(steadyDriftPercent) <= this.steadyBandPercent) {
+        signal = "STEADY_TIME_EXIT";
+      } else {
+        referenceValueUsd = valueUsd;
+        referenceAtMs = nowMs;
+        timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
+      }
+    }
+    await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
 
     if (!this.autoSell || signal === "HOLD") {
       return {
@@ -93,6 +131,8 @@ class SwapV2PositionMonitor {
         estimatedValueUsd: Number(valueUsd.toFixed(4)),
         estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
         estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
+        heldHours: Number((heldMs / 3600000).toFixed(2)),
+        steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         signal,
         execution: "NOT_EXECUTED"
       };
