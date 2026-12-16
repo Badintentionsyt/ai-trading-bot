@@ -180,7 +180,8 @@ async function executeLiveSwapCandidates({
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
       const actualInputRaw = amountString(executed.totalInputAmount, "SWAP_V2_BUY_INPUT");
       const actualCostUsd = Number(BigInt(actualInputRaw)) / 1_000_000;
-      if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 || actualCostUsd > MAX_TRADE_USD + 0.000001) {
+      if (!Number.isFinite(actualCostUsd) || actualCostUsd <= 0 ||
+          BigInt(actualInputRaw) > BigInt(USDC_RAW)) {
         throw new Error("SWAP_V2_ACTUAL_INPUT_EXCEEDED_20_USD_OR_UNVERIFIED");
       }
       const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
