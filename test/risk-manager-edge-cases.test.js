@@ -176,3 +176,38 @@ test("recordClose requires an exact exit reservation and valid unique settlement
     exitRequestId: "duplicate-close-request"
   }), /MISSING_OR_DUPLICATE_ORDER_ID/);
 });
+
+
+test("checkCanOpen rejects every invalid spend boundary and legacy overexposure", async t => {
+  const manager = await fixture(t);
+  for (const costUsd of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 20.000002]) {
+    assert.equal(
+      manager.checkCanOpen({ mint: "cost-" + String(costUsd), costUsd }).reason,
+      "TRADE_SIZE_MUST_NOT_EXCEED_20_USD"
+    );
+  }
+  // A persisted ledger can outlive a configuration change. It must not be
+  // allowed to authorize another entry when its recorded exposure is already
+  // above today's hard ceiling.
+  manager.state.pendingEntries.push({
+    intentId: "legacy-overexposure",
+    mint: "legacy-mint",
+    costUsd: 100,
+    status: "RESERVED",
+    createdAt: new Date().toISOString()
+  });
+  assert.deepEqual(manager.checkCanOpen({ mint: "new-mint", costUsd: 20 }), {
+    ok: false, reason: "MAX_EXPOSURE"
+  });
+});
+
+test("updateMark persists a valid time-exit reference together with the mark", async t => {
+  const manager = await fixture(t);
+  await open(manager, "valid-reference-edge");
+  const reference = { valueUsd: 19.5, at: new Date().toISOString() };
+  await manager.updateMark("valid-reference-edge", 18, reference);
+  const position = manager.state.openPositions["valid-reference-edge"];
+  assert.equal(position.timeExitReferenceValueUsd, 19.5);
+  assert.equal(position.timeExitReferenceAt, reference.at);
+  assert.equal(position.unrealizedPnlUsd, -2);
+});
