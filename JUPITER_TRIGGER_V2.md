@@ -1,6 +1,6 @@
 # Predator X — Jupiter Trigger V2 integration notes
 
-Status: read-only authentication and empty vault registration are verified. OCO and OTOCO modules are planners only. No order funding, transaction signing, order creation, cancellation, or withdrawal is enabled by these planners.
+Status: read-only authentication and empty vault registration are verified. OCO and OTOCO modules are planners only. The read-only preview and history reconciler do not sign, deposit, create, cancel, or withdraw orders.
 
 ## Preferred entry/exit design: OTOCO
 
@@ -28,8 +28,15 @@ Base URL: `https://api.jup.ag/trigger/v2`
 - Resolve the vault with `GET /vault`; register only if absent.
 - Craft deposit with `POST /deposit/craft`; the response includes an unsigned transaction and single-use `requestId`.
 - Sign client-side, then pass `depositRequestId` and `depositSignedTx` to `POST /orders/price`.
-- Monitor using `GET /orders/history?state=active`.
+- Monitor using `GET /orders/history?state=active` and reconcile completed records using `state=past`. The read-only client validates pagination and only permits the documented `active` / `past` filters.
+- Use `jupiter-trigger-reconcile.js` to render a plan preview and classify matching parent OTOCO history. A filled parent is deliberately **not** marked protected: child OCO activation must be independently verified.
 - Cancellation and withdrawal require a separate two-step signed flow.
+
+## Read-only preview and reconciliation
+
+- `buildOtocoPreview()` displays the wallet, token mint, USDC amount, entry/TP/SL trigger prices, slippage values, expiry, and custody model without creating a transaction.
+- `reconcileOtocoHistory()` matches history by wallet, OTOCO type, and output mint; it distinguishes pending, open, executing, filled, cancelled, expired, and failed parents.
+- Parent fill does not prove that both child exits are active. The reconciler intentionally reports exit protection as `UNVERIFIED` until a separate child-order verification is implemented.
 
 ## Custody and operational risks
 
