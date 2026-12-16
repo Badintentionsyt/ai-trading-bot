@@ -46,7 +46,7 @@ test("reconciliation distinguishes a filled parent from verified child protectio
       id: "parent-1", userPubkey: wallet, orderType: "otoco",
       outputMint: mint, orderState: "filled", rawState: "fill_success",
       outputAmount: "12345", updatedAt: 123,
-      events: [{ type: "fill", state: "success" }]
+      events: [{ type: "fill", state: "success", orderContext: "buy_below" }]
     }] }
   });
   assert.equal(result.matchingOrderCount, 1);
