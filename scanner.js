@@ -616,8 +616,8 @@ async function fetchTokenBatch(addresses) {
     addresses.join(",");
 
   const data = await fetchJSON(url);
-
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) throw new Error("MARKET_DATA_RESPONSE_NOT_ARRAY");
+  return data;
 }
 
 async function fetchAllMarketPairs(tokens) {
