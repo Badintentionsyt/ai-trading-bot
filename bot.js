@@ -4,7 +4,7 @@ const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
 const { JupiterExecutor } = require("./jupiter-executor");
 const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
-const { MintSafetyChecker } = require("./mint-safety");
+const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
 
 const CONFIG = Object.freeze({
@@ -123,7 +123,7 @@ async function startBot({
   riskManager = new RiskManager(),
   executor = new JupiterExecutor(),
   solUsdPriceProvider = fetchSolUsdPrice,
-  mintSafetyChecker = new MintSafetyChecker(),
+  mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight
 } = {}) {
   validateConfig();
