@@ -173,3 +173,21 @@ test("requires the exact live automation authorization string", async () => {
     now: f.now
   }), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/);
 });
+
+
+test("fails closed with a clear status when the live workflow does not pass the signing secret", async () => {
+  const f = setup();
+  const result = await executeLiveOtocoCandidates({
+    candidates: [f.token],
+    preflight: f.preflight,
+    riskManager: f.riskManager,
+    mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, tokenProgram: SPL_TOKEN_PROGRAM_ID }; } },
+    walletAddress: wallet,
+    connection: {},
+    env,
+    now: f.now
+  });
+  assert.equal(result.mode, "LIVE_EXECUTION_BLOCKED_MISSING_SIGNING_SECRET");
+  assert.equal(result.noTransactionsSubmitted, true);
+  assert.equal(f.reservations.length, 0);
+});
