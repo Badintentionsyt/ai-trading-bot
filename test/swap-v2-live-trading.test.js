@@ -184,3 +184,56 @@ test("rejects forged or incomplete preflight attestations before reserving or si
     assert.equal(f.calls.length, 0);
   }
 });
+
+
+test("live execution validates every required dependency and hard limit before proceeding", async () => {
+  const f = setup();
+  const args = input(f);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, env: {
+    PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+    PREDATOR_X_LIVE_CONFIRMATION: "wrong"
+  }}), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, candidates: null }), /LIVE_CANDIDATE_PREFLIGHT_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, preflight: null }), /LIVE_CANDIDATE_PREFLIGHT_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, riskManager: null }), /PERSISTENT_RISK_LEDGER_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, mintSafetyChecker: null }), /TOKEN_SAFETY_CHECKER_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, walletAddress: "" }), /EXPECTED_WALLET_REQUIRED/);
+  await assert.rejects(executeLiveSwapCandidates({ ...args, maxOrdersPerRun: 0 }), /MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5/);
+  await assert.rejects(executeLiveSwapCandidates({
+    ...args,
+    keypairFactory: () => ({ publicKey: { toBase58: () => "different-wallet" } })
+  }), /SWAP_SIGNER_WALLET_MISMATCH/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
+
+test("fresh token-audit failure releases its reservation without requesting an order", async () => {
+  const f = setup();
+  const args = input(f);
+  args.mintSafetyChecker = {
+    async checkMint() {
+      return { safeForPreflight: false, rejectionReason: "fresh audit rejected" };
+    }
+  };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /TOKEN_SAFETY_RECHECK_FAILED/);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+test("an existing idempotent pending reservation is held without a duplicate order", async () => {
+  const f = setup();
+  f.riskManager.reservePendingEntry = async value => ({
+    ...value, status: "RESERVED", idempotent: true
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "EXISTING_RESERVATION_HOLD");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.released.length, 0);
+});
