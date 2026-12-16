@@ -198,17 +198,49 @@ function tagDiscoveryFeed(items, source, status = "OK", error = null) {
   return feed;
 }
 
-function getTokenAgeHours(createdAt) {
-  if (!createdAt) return null;
+function getTokenAgeDetails(createdAt, now = Date.now()) {
+  if (createdAt === null || createdAt === undefined || createdAt === "") {
+    return { status: "UNKNOWN", ageHours: null, timestamp: null };
+  }
 
-  const timestamp = Number(createdAt);
+  let timestamp;
+  if (typeof createdAt === "number") {
+    timestamp = createdAt;
+  } else if (typeof createdAt === "string" && createdAt.trim()) {
+    const numeric = Number(createdAt);
+    timestamp = Number.isFinite(numeric) ? numeric : Date.parse(createdAt);
+  } else {
+    timestamp = NaN;
+  }
 
-  if (!Number.isFinite(timestamp)) return null;
+  if (!Number.isFinite(timestamp) || timestamp <= 0) {
+    return { status: "INVALID", ageHours: null, timestamp: null };
+  }
 
-  return Math.max(
-    0,
-    (Date.now() - timestamp) / 3_600_000
-  );
+  // Some providers encode Unix seconds; DexScreener normally uses milliseconds.
+  if (timestamp >= 1_000_000_000 && timestamp < 1_000_000_000_000) {
+    timestamp *= 1000;
+  }
+  if (timestamp < 946_684_800_000) {
+    return { status: "INVALID", ageHours: null, timestamp: null };
+  }
+  if (!Number.isFinite(now) || now <= 0) {
+    return { status: "INVALID", ageHours: null, timestamp: null };
+  }
+  if (timestamp > now + 60_000) {
+    return { status: "FUTURE", ageHours: null, timestamp };
+  }
+
+  const ageHours = Math.max(0, (now - timestamp) / 3_600_000);
+  return {
+    status: ageHours <= SETTINGS.newTokenHours ? "NEW_LAUNCH" : "ESTABLISHED",
+    ageHours,
+    timestamp
+  };
+}
+
+function getTokenAgeHours(createdAt, now = Date.now()) {
+  return getTokenAgeDetails(createdAt, now).ageHours;
 }
 
 function classifyToken(ageHours) {
@@ -888,6 +920,8 @@ function getRejectionReasons(token) {
 
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
+  if (token.pairAgeStatus === "FUTURE") reasons.push("FUTURE_PAIR_CREATED_AT");
+  if (token.pairAgeStatus === "INVALID") reasons.push("INVALID_PAIR_CREATED_AT");
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
   if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h) reasons.push("LOW_24H_VOLUME");
@@ -967,9 +1001,8 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
 
   const liquidityData = getLiquidityMetrics(pair);
 
-  const ageHours = getTokenAgeHours(
-    pair.pairCreatedAt
-  );
+  const pairAge = getTokenAgeDetails(pair.pairCreatedAt);
+  const ageHours = pairAge.ageHours;
 
   const token = {
     name: pair.baseToken?.name || "Unknown",
@@ -1021,6 +1054,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
       pair.pairCreatedAt || null,
 
     ageHours,
+    pairAgeStatus: pairAge.status,
 
     category: classifyToken(ageHours),
 
@@ -1300,6 +1334,7 @@ module.exports = {
   getLiquidityMetrics,
   buildToken,
   getTokenAgeHours,
+  getTokenAgeDetails,
   classifyToken,
   buildNearMissReport,
   selectBestPair,
