@@ -599,6 +599,24 @@ test("writeRunReport creates parent directories and atomically writes a private 
   await assert.rejects(fs.stat(target + ".tmp"), { code: "ENOENT" });
 });
 
+test("writeRunReport isolates concurrent temporary files and leaves one complete report", async t => {
+  const { writeRunReport } = require("../bot");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-report-concurrent-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const target = path.join(dir, "run.json");
+  const reports = Array.from({ length: 12 }, (_, index) => ({
+    writer: index,
+    payload: "x".repeat(20_000 + index)
+  }));
+  const returned = await Promise.all(reports.map(report => writeRunReport(report, target)));
+  assert.deepEqual(returned, reports.map(() => target));
+  const saved = JSON.parse(await fs.readFile(target, "utf8"));
+  assert.ok(reports.some(report => JSON.stringify(report) === JSON.stringify(saved)));
+  const files = await fs.readdir(dir);
+  assert.deepEqual(files, ["run.json"]);
+  assert.equal((await fs.stat(target)).mode & 0o777, 0o600);
+});
+
 
 test("force-exit-only startup writes its report and never invokes scanner or buy preflight", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-exit-only-"));

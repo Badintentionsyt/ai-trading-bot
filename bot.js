@@ -1,5 +1,6 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
@@ -367,10 +368,20 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
 
 async function writeRunReport(report, reportPath = path.join(process.cwd(), "data", "latest-run-report.json")) {
   await fs.mkdir(path.dirname(reportPath), { recursive: true });
-  const temporaryPath = reportPath + ".tmp";
-  await fs.writeFile(temporaryPath, JSON.stringify(report, null, 2), { mode: 0o600 });
-  await fs.rename(temporaryPath, reportPath);
-  return reportPath;
+  // Concurrent bot invocations must never share a temporary report path.
+  // Exclusive creation also prevents accidental reuse of an existing file.
+  const temporaryPath = `${reportPath}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporaryPath, JSON.stringify(report, null, 2), {
+      flag: "wx",
+      mode: 0o600
+    });
+    await fs.rename(temporaryPath, reportPath);
+    return reportPath;
+  } catch (error) {
+    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function startBot({
