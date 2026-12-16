@@ -35,7 +35,8 @@ class SwapV2PositionMonitor {
     trailingStopActivationPercent = 12,
     trailingStopDrawdownPercent = 8,
     forceExitAll = false,
-    tokenBalanceProvider
+    tokenBalanceProvider,
+    pendingExitReconciler
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
@@ -83,17 +84,37 @@ class SwapV2PositionMonitor {
       throw new Error("TOKEN_BALANCE_PROVIDER_INVALID");
     }
     this.tokenBalanceProvider = tokenBalanceProvider || null;
+    if (pendingExitReconciler !== undefined && typeof pendingExitReconciler !== "function") {
+      throw new Error("PENDING_EXIT_RECONCILER_INVALID");
+    }
+    this.pendingExitReconciler = pendingExitReconciler || null;
   }
 
   async checkPosition(position, nowMs = Date.now()) {
     if (position.exitPending) {
-      return {
-        mint: position.mint,
-        symbol: position.symbol,
-        signal: "EXIT_SUBMISSION_UNKNOWN",
-        execution: "HELD_NO_RETRY",
-        requestId: position.exitPending.requestId
-      };
+      let reconciliation = { status: "UNRESOLVED" };
+      if (this.pendingExitReconciler) {
+        try {
+          reconciliation = await this.pendingExitReconciler({ position, exitPending: position.exitPending });
+        } catch {
+          reconciliation = { status: "UNRESOLVED" };
+        }
+      }
+      if (reconciliation?.status !== "CONFIRMED_EXPIRED_NO_FILL") {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: reconciliation?.status || "UNRESOLVED",
+          retryBlocked: true
+        };
+      }
+      // Retry is permitted only after finalized-chain expiry is proven and
+      // the wallet still holds the exact original token amount.
+      await this.riskManager.clearExitPending(position.mint, position.exitPending.requestId);
+      position.exitPending = undefined;
     }
 
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
@@ -184,6 +205,18 @@ class SwapV2PositionMonitor {
       }
     }
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
+    const takeProfitAlert = pnlPercent >= this.takeProfitPercent
+      ? {
+          type: "TAKE_PROFIT_THRESHOLD_REACHED",
+          mint: position.mint,
+          symbol: position.symbol,
+          thresholdPercent: this.takeProfitPercent,
+          executableValueUsd: Number(valueUsd.toFixed(4)),
+          pnlPercent: Number(pnlPercent.toFixed(2)),
+          status: this.autoSell ? "AUTO_EXIT_ATTEMPTED" : "ALERT_ONLY"
+        }
+      : null;
+    if (takeProfitAlert) console.log("PREDATOR X TAKE-PROFIT ALERT:", JSON.stringify(takeProfitAlert));
 
     if (!this.autoSell || signal === "HOLD") {
       return {
@@ -198,6 +231,11 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         trailingExit,
+        takeProfitAlert,
+        highestExecutableSellValueUsd: Number(Math.max(
+          Number(position.highestExecutableSellValueUsd || position.highWaterValueUsd || position.costUsd),
+          valueUsd
+        ).toFixed(4)),
         signal,
         execution: "NOT_EXECUTED"
       };
@@ -222,7 +260,13 @@ class SwapV2PositionMonitor {
     const sellPriceImpactPercent = quotePriceImpactPercent(sellOrder.response);
     const sellLiquidityWarning = sellPriceImpactPercent !== null && sellPriceImpactPercent > 2
       ? "SELL_QUOTE_PRICE_IMPACT_OVER_2_PERCENT" : null;
-    await this.riskManager.markExitPending(position.mint, sellOrder.response.requestId);
+    const estimatedSellValueUsd = Number(BigInt(sellOrder.response.outAmount)) / Number(USDC_DECIMALS);
+    await this.riskManager.markExitPending(position.mint, sellOrder.response.requestId, {
+      ...(Number.isSafeInteger(sellOrder.response.lastValidBlockHeight)
+        ? { lastValidBlockHeight: sellOrder.response.lastValidBlockHeight } : {}),
+      ...(Number.isFinite(estimatedSellValueUsd) && estimatedSellValueUsd > 0
+        ? { estimatedOutputUsd: estimatedSellValueUsd } : {})
+    });
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
         ...(this.keypair ? { keypair: this.keypair } : {}),
@@ -248,6 +292,11 @@ class SwapV2PositionMonitor {
         symbol: position.symbol,
         signal,
         trailingExit,
+        takeProfitAlert,
+        highestExecutableSellValueUsd: Number(Math.max(
+          Number(position.highestExecutableSellValueUsd || position.highWaterValueUsd || position.costUsd),
+          valueUsd
+        ).toFixed(4)),
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         execution: "SWAP_V2_SELL_CONFIRMED",
@@ -301,7 +350,9 @@ class SwapV2PositionMonitor {
     return {
       checked: positions.length,
       results,
-      warning: "Swap V2 exits are bot-managed and checked on each scheduled run. GitHub's free schedule is not continuous and cannot guarantee a stop price. An ambiguous sell is locked against automatic retry until reconciled."
+      takeProfitAlerts: results.map(result => result?.takeProfitAlert).filter(Boolean),
+      unresolvedExits: results.filter(result => result?.execution === "HELD_NO_RETRY").length,
+      warning: "Swap V2 exits are checked on each scheduled run. GitHub Actions scheduled workflows have a five-minute minimum cadence and are not continuous. Ambiguous sells are retried only after finalized block-height expiry and an unchanged wallet token balance prove the prior attempt did not fill."
     };
   }
 }
