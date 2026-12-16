@@ -108,7 +108,11 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     if (!risk || risk.ok !== true) {
       rejected.push({
         symbol: token.symbol || "UNKNOWN",
-        reason: risk?.reason || "PERSISTENT_RISK_REJECTED"
+        reason: risk?.reason || "PERSISTENT_RISK_REJECTED",
+        volumeTier: token.volumeTier || "UNKNOWN",
+        volume24h: Number(token.volume24h) || 0,
+        liquidity: Number(token.liquidity) || 0,
+        transactions24h: Number(token.transactions24h) || 0
       });
       continue;
     }
@@ -144,6 +148,10 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   return {
     approved,
     rejected,
+    tierCounts: {
+      premium: approved.filter(token => token.volumeTier === "PREMIUM").length,
+      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length
+    },
     state,
     intelligence: brain.snapshot(),
     discoveryCoverage: tokens?.discoveryCoverage || null,
