@@ -302,6 +302,7 @@ test("releases a submitted pending reservation only after an expired order has a
   const released = [];
   const riskManager = {
     async getPendingEntries() { return pending.map(item => ({ ...item })); },
+    async recordOpen() {},
     async releasePendingEntry(args) { released.push(args); }
   };
   const expired = parent({
