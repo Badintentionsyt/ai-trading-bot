@@ -198,7 +198,7 @@ async function reconcilePendingTriggerEntries({ riskManager, triggerClient, wait
     };
   }
 
-  const client = triggerClient || new JupiterTriggerReadOnlyClient();
+  const client = triggerClient || new JupiterTriggerReadOnlyClient({ minRequestIntervalMs: 1100 });
   await client.authenticate();
   const active = await client.getAllOrderHistory({ state: "active", pageSize: 100, maxPages: 10 });
   await waitImpl(1100);
