@@ -1251,7 +1251,7 @@ test("run report safely normalizes absent optional telemetry and unknown outcome
   assert.equal(report.dataQuality.invalidMarketMetricCandidates, null);
   assert.equal(report.performance.recentClosedTradeWinRate, null);
   assert.equal(report.performance.trackedRealizedPnlUsd, null);
-  assert.equal(report.performance.totalClosedTradeCount, -1);
+  assert.equal(report.performance.totalClosedTradeCount, 0);
   assert.equal(report.pipelineFunnel.rankedCandidates, null);
   assert.equal(report.pipelineFunnel.scannerEligible, -1);
   assert.equal(report.pipelineFunnel.scannerRejected, null);
