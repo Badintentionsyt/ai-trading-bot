@@ -2188,3 +2188,51 @@ test("run report excludes absent, blank and non-finite PnL while retaining numer
   assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
   assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 1.5);
 });
+
+
+test("run report blocks entries when reconciliation explicitly closes the entry gate", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    pendingReconciliation: { checked: 0, unresolved: 0, entryGateBlocked: true }
+  });
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, ["PENDING_ORDER_RECONCILIATION"]);
+});
+
+test("run report treats a positive submitted counter as evidence of transaction submission", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    liveExecution: { submitted: 2, results: [] }
+  });
+  assert.equal(report.safety.transactionsSubmitted, true);
+  assert.equal(report.safety.swapTransactionsSubmitted, true);
+});
+
+test("run report preserves unknown PnL when finite ledger values overflow in aggregate", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    state: { recentClosedTrades: [
+      { realizedPnlUsd: Number.MAX_VALUE }, { realizedPnlUsd: Number.MAX_VALUE }
+    ] }
+  });
+  assert.equal(report.performance.recentClosedTradeValidSampleSize, 2);
+  assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, null);
+});
+
+test("run report does not treat a negative submitted counter as transaction evidence", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    liveExecution: { submitted: -1, results: [] }
+  });
+  assert.equal(report.safety.transactionsSubmitted, false);
+});
+
+test("run report keeps readiness clear when reconciliation gate and unresolved count are clear", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    pendingReconciliation: { checked: 0, unresolved: 0, entryGateBlocked: false },
+    state: { tradingHalted: false, staleMarkCount: 0, stalePendingEntryCount: 0 }
+  });
+  assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
+  assert.deepEqual(report.readiness.blockers, []);
+});

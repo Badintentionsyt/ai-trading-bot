@@ -1822,3 +1822,47 @@ test("best-pair selection safely handles malformed collections and falls back on
   const deepPair = makePair(secondMint, { liquidity: { usd: SETTINGS.minLiquidity + 1 } });
   assert.equal(selectBestPair([lowLiquidity, deepPair]), deepPair);
 });
+
+
+test("mapWithConcurrency rejects invalid work collections, limits and mapper callbacks", async () => {
+  await assert.rejects(mapWithConcurrency(null, 2, async value => value), /CONCURRENCY_ITEMS_INVALID/);
+  await assert.rejects(mapWithConcurrency([1], 0, async value => value), /CONCURRENCY_LIMIT_INVALID/);
+  await assert.rejects(mapWithConcurrency([1], 1.5, async value => value), /CONCURRENCY_LIMIT_INVALID/);
+  await assert.rejects(mapWithConcurrency([1], 1, null), /CONCURRENCY_MAPPER_INVALID/);
+});
+
+test("mapWithConcurrency returns an empty ordered result without invoking the mapper", async () => {
+  let calls = 0;
+  const result = await mapWithConcurrency([], 3, async value => { calls++; return value; });
+  assert.deepEqual(result, []);
+  assert.equal(calls, 0);
+});
+
+test("market period metrics reject booleans and object-shaped provider numbers", () => {
+  const metrics = getPeriodMetrics({
+    volume: { h1: true },
+    txns: { h1: { buys: {}, sells: 2 } }
+  }, "h1");
+  assert.equal(metrics.valid, false);
+  assert.equal(metrics.volume, 0);
+  assert.equal(metrics.buys, 0);
+});
+
+test("market period metrics fail closed when transaction totals exceed safe integer precision", () => {
+  const metrics = getPeriodMetrics({
+    volume: { h1: 100 },
+    txns: { h1: { buys: Number.MAX_SAFE_INTEGER, sells: 1 } }
+  }, "h1");
+  assert.equal(metrics.valid, false);
+  assert.equal(metrics.buyRatio, 0);
+});
+
+test("buildToken normalizes source labels and rejects out-of-range Jupiter organic scores", () => {
+  const token = buildToken(makePair(), [" PROFILE ", "", 4, "PROFILE", "JUPITER"], {
+    organicScore: 101, isVerified: true, holderCount: 0
+  });
+  assert.deepEqual(token.discoverySources, ["PROFILE", "JUPITER"]);
+  assert.equal(token.jupiterOrganicScore, null);
+  assert.equal(token.jupiterVerified, true);
+  assert.equal(token.jupiterHolderCount, 0);
+});

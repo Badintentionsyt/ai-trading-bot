@@ -396,6 +396,9 @@ function extractSolanaSearchTokens(searchResponse, query) {
 }
 
 async function mapWithConcurrency(items, limit, mapper) {
+  if (!Array.isArray(items)) throw new Error("CONCURRENCY_ITEMS_INVALID");
+  if (!Number.isInteger(limit) || limit < 1) throw new Error("CONCURRENCY_LIMIT_INVALID");
+  if (typeof mapper !== "function") throw new Error("CONCURRENCY_MAPPER_INVALID");
   const results = new Array(items.length);
   let cursor = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -879,6 +882,8 @@ function selectBestPair(pairs) {
 
 function hasInvalidProviderMetric(value) {
   if (value === null || value === undefined || value === "") return false;
+  if (typeof value !== "number" && typeof value !== "string") return true;
+  if (typeof value === "string" && value.trim() === "") return false;
   const parsed = Number(value);
   return !Number.isFinite(parsed) || parsed < 0;
 }
@@ -894,14 +899,15 @@ function getPeriodMetrics(pair, period) {
   const buys = number(rawBuys);
   const sells = number(rawSells);
   const transactions = buys + sells;
+  const totalsValid = Number.isSafeInteger(transactions) && transactions >= 0;
 
   return {
     volume,
     buys,
     sells,
     transactions,
-    valid,
-    buyRatio: transactions > 0 ? buys / transactions : 0
+    valid: valid && totalsValid,
+    buyRatio: transactions > 0 && totalsValid ? buys / transactions : 0
   };
 }
 
@@ -1126,8 +1132,9 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
 
     pairQuality: getPairQuality(pair),
 
-    discoverySources,
-    jupiterOrganicScore: Number.isFinite(jupiterMetadata?.organicScore)
+    discoverySources: normalizeDiscoverySources(discoverySources),
+    jupiterOrganicScore: Number.isFinite(jupiterMetadata?.organicScore) &&
+      jupiterMetadata.organicScore >= 0 && jupiterMetadata.organicScore <= 100
       ? jupiterMetadata.organicScore : null,
     jupiterVerified: typeof jupiterMetadata?.isVerified === "boolean"
       ? jupiterMetadata.isVerified : null,

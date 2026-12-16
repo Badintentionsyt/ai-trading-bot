@@ -296,7 +296,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   if ((nonNegativeInteger(state?.staleMarkCount) ?? 0) > 0) {
     blockers.push("STALE_POSITION_MARKS");
   }
-  if ((nonNegativeInteger(state?.pendingEntriesRequiringReconciliation) ?? 0) > 0 ||
+  if (pendingReconciliation?.entryGateBlocked === true ||
+      (nonNegativeInteger(state?.pendingEntriesRequiringReconciliation) ?? 0) > 0 ||
       (nonNegativeInteger(pendingReconciliation?.unresolved) ?? 0) > 0) {
     blockers.push("PENDING_ORDER_RECONCILIATION");
   }
@@ -434,7 +435,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
       });
       const wins = validClosed.filter(trade => Number(trade.realizedPnlUsd) > 0).length;
-      const recentPnl = validClosed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd), 0);
+      const recentPnlTotal = validClosed.reduce((sum, trade) => sum + Number(trade.realizedPnlUsd), 0);
+      // Individually finite ledger values can still overflow when aggregated.
+      const recentPnl = Number.isFinite(recentPnlTotal) ? Number(recentPnlTotal.toFixed(6)) : null;
       return {
         trackedRealizedPnlUsd: Number.isFinite(state?.trackedRealizedPnlUsd) ? state.trackedRealizedPnlUsd : null,
         trackedPnlBaselineAt: state?.trackedRealizedPnlBaselineAt || null,
@@ -443,7 +446,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         recentClosedTradeValidSampleSize: validClosed.length,
         recentClosedTradeInvalidSampleCount: closed.length - validClosed.length,
         recentClosedTradeWinRate: validClosed.length ? Number((wins / validClosed.length).toFixed(3)) : null,
-        recentClosedTradeRealizedPnlUsd: Number(recentPnl.toFixed(6)),
+        recentClosedTradeRealizedPnlUsd: recentPnl,
         openCostUsd: Number.isFinite(state?.openCostUsd) ? state.openCostUsd : null,
         unrealizedPnlUsd: Number.isFinite(state?.unrealizedPnlUsd) ? state.unrealizedPnlUsd : null,
         dailyRealizedPlusUnrealizedPnlUsd: Number.isFinite(state?.dailyRealizedPlusUnrealizedPnlUsd)
@@ -499,9 +502,11 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       const ambiguous = outcomes.filter(value =>
         ["BUY_SUBMISSION_UNKNOWN_HOLD", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(value)
       ).length;
+      const reportedSubmitted = nonNegativeInteger(liveExecution?.submitted) ?? 0;
+      const transactionsSubmitted = reportedSubmitted > 0 || successful + failed + ambiguous > 0;
       return {
-        transactionsSubmitted: successful + failed + ambiguous > 0,
-        swapTransactionsSubmitted: successful + failed + ambiguous > 0,
+        transactionsSubmitted,
+        swapTransactionsSubmitted: transactionsSubmitted,
         successfulTransactions: successful,
         failedTransactions: failed,
         ambiguousTransactions: ambiguous,
