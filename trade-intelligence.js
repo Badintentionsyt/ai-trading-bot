@@ -158,6 +158,7 @@ function analyzeMarketDataCoverage(coverage = {}) {
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const requested = count(coverage.requestedTokens), received = count(coverage.receivedPairs);
   const matched = count(coverage.matchedTokens), unresolved = count(coverage.unresolvedTokens);
+  const noPair = count(coverage.noPairTokens);
   const fallbackRequested = count(coverage.fallbackRequested ?? coverage.fallbackCheckedTokens);
   const fallbackResolved = count(coverage.fallbackResolved ?? coverage.fallbackResolvedTokens ?? coverage.fallbackNoPairTokens);
   const fallbackPending = count(coverage.fallbackPendingCount), fallbackFailed = count(coverage.fallbackFailedCount);
@@ -165,7 +166,8 @@ function analyzeMarketDataCoverage(coverage = {}) {
   const anomalies = [];
   if (requested !== null && received !== null && received > requested * 20) anomalies.push("PAIR_COUNT_OUTLIER");
   if (requested !== null && matched !== null && matched > requested) anomalies.push("MATCHED_EXCEEDS_REQUESTED");
-  if (requested !== null && matched !== null && unresolved !== null && matched + unresolved !== requested) anomalies.push("REQUESTED_MINT_ACCOUNTING_MISMATCH");
+  if (requested !== null && matched !== null && unresolved !== null && noPair !== null &&
+      matched + unresolved + noPair !== requested) anomalies.push("REQUESTED_MINT_ACCOUNTING_MISMATCH");
   if (fallbackRequested !== null && fallbackResolved !== null && fallbackResolved > fallbackRequested) anomalies.push("FALLBACK_RESOLVED_EXCEEDS_REQUESTED");
   const ratio = (n, d) => n !== null && d !== null && d > 0 ? Number((n / d).toFixed(4)) : null;
   const complete = coverage.complete === true && anomalies.length === 0 &&
@@ -174,7 +176,7 @@ function analyzeMarketDataCoverage(coverage = {}) {
   const status = !complete ? "INCOMPLETE" : (failedBatches > 0 || (recoveredBatches || 0) > 0 ? "COMPLETE_WITH_RECOVERY" : "COMPLETE");
   return {
     status, complete, integrity: anomalies.length ? "ANOMALOUS" : "CONSISTENT",
-    requestedTokens: requested, receivedPairs: received, matchedTokens: matched, unresolvedTokens: unresolved,
+    requestedTokens: requested, receivedPairs: received, matchedTokens: matched, noPairTokens: noPair, unresolvedTokens: unresolved,
     failedBatches, recoveredBatches, fallbackRequested, fallbackResolved, fallbackPending, fallbackFailed,
     malformedPairCount: count(coverage.malformedPairCount),
     ratios: { pairRowsPerRequestedToken: ratio(received, requested),
