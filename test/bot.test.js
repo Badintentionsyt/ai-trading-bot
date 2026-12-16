@@ -966,3 +966,53 @@ test("run report highlights unknown, submitted and stale pending-entry reconcili
   assert.equal(report.dataQuality.stalePendingEntryCount, 1);
   assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, 720);
 });
+
+
+test("risk-off regime propagates through startup, prevents quote and live entry candidates, and reports the funnel", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-regime-pipeline-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const riskManager = fakeRiskManager();
+  let riskChecks = 0;
+  riskManager.canOpen = async () => { riskChecks += 1; return { ok: true }; };
+  const tokens = Array.from({ length: 20 }, (_, index) => ({
+    address: "startup-risk-off-" + index,
+    symbol: "WEAK" + index,
+    eligible: true,
+    score: 90 - index,
+    liquidity: 100000,
+    volume24h: 3000000,
+    transactions24h: 500,
+    buyRatio24h: 0.42,
+    priceChanges: { oneHour: -7 - (index % 3), sixHours: -11 - (index % 4) }
+  }));
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: { requestedTokens: 20, totalBatches: 1, completedBatches: 1,
+      failedBatchCount: 0, receivedPairs: 20, complete: true }
+  });
+  let preflightCandidates = null;
+  let liveCandidates = null;
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    reportPath: path.join(dir, "report.json"),
+    candidatePreflight: async input => {
+      preflightCandidates = input.candidates;
+      return { mode: "EMPTY_CANDIDATE_SET", checked: 0, skipped: 0, results: [] };
+    },
+    liveCandidateExecutor: async input => {
+      liveCandidates = input.candidates;
+      return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [], noTransactionsSubmitted: true };
+    }
+  });
+
+  assert.equal(result.marketRegime.status, "RISK_OFF");
+  assert.equal(result.approved.length, 0);
+  assert.equal(riskChecks, 0);
+  assert.deepEqual(preflightCandidates, []);
+  assert.deepEqual(liveCandidates, []);
+  assert.deepEqual(result.report.readiness.blockers, ["MARKET_REGIME_RISK_OFF"]);
+  assert.equal(result.report.pipelineFunnel.scannerEligible, 20);
+  assert.equal(result.report.pipelineFunnel.riskApproved, 0);
+  assert.equal(result.report.pipelineFunnel.riskRejected, 20);
+  assert.equal(result.report.safety.transactionsSubmitted, false);
+});
