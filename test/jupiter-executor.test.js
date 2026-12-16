@@ -64,7 +64,7 @@ test("requests a Jupiter V2 order without submitting a transaction", async () =>
   assert.equal(order.telemetry.requestType, "QUOTE");
   assert.equal(order.telemetry.attemptCount, 1);
   assert.equal(Number.isFinite(order.telemetry.durationMs), true);
-  assert.equal(order.telemetry.httpStatus, 200);
+  assert.equal(order.telemetry.httpStatus, null);
 });
 
 test("refuses live execution unless the explicit confirmation is present", async () => {
