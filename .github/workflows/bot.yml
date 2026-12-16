@@ -117,25 +117,31 @@ jobs:
 
       - name: Save trading data
         run: |
+          set -e
           git config user.name "Meme Hunter AI"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/
-          if ! git diff --cached --quiet; then
+          # Preserve this run's generated reports, then rebuild the data-only
+          # commit on top of the newest main to avoid JSON rebase conflicts.
+          snapshot="$(mktemp -d)"
+          mkdir -p "$snapshot/data"
+          cp -a data/. "$snapshot/data/"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p data
+            cp -a "$snapshot/data/." data/
+            git add data/
+            if git diff --cached --quiet; then
+              echo "No trading data changes to save."
+              exit 0
+            fi
             git commit -m "Update Meme Hunter AI trading data"
-            # Documentation or code may be pushed while this scheduled scan runs.
-            # Rebase the data commit onto the latest main before pushing.
-            for attempt in 1 2 3; do
-              git fetch origin main
-              git rebase origin/main
-              if git push origin HEAD:main; then
-                echo "Trading data saved."
-                exit 0
-              fi
-              echo "Push attempt $attempt failed; retrying after refreshing main."
-              sleep $((attempt * 2))
-            done
-            echo "Unable to save trading data after three attempts."
-            exit 1
-          else
-            echo "No trading data changes to save."
-          fi
+            if git push origin HEAD:main; then
+              echo "Trading data saved."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; refreshing main and retrying."
+            sleep $((attempt * 2))
+          done
+          echo "Unable to save trading data after three attempts."
+          exit 1
