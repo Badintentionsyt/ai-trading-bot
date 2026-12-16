@@ -185,6 +185,12 @@ class RiskManager {
     }
   }
 
+  async persistDayRoll() {
+    if (this.state.day !== this.utcDay()) {
+      await this.persistMutation(() => this.rollDay());
+    }
+  }
+
   async save() {
     const temp = this.filePath + ".tmp";
     await fs.writeFile(temp, JSON.stringify(this.state, null, 2), { mode: 0o600 });
@@ -261,7 +267,7 @@ class RiskManager {
 
   async canOpen({ mint, costUsd }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       return this.checkCanOpen({ mint, costUsd });
     });
   }
@@ -272,7 +278,7 @@ class RiskManager {
 
   async reservePendingEntry({ mint, symbol, costUsd, intentId }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       if (typeof intentId !== "string" || !intentId.trim()) throw new Error("PENDING_INTENT_ID_REQUIRED");
       const existing = (this.state.pendingEntries || []).find(entry => entry.intentId === intentId);
       if (existing) {
@@ -282,9 +288,10 @@ class RiskManager {
       const check = this.checkCanOpen({ mint, costUsd });
       if (!check.ok) throw new Error(check.reason);
       const entry = { intentId, mint, symbol: symbol || "UNKNOWN", costUsd, status: "RESERVED", createdAt: new Date().toISOString() };
-      this.state.pendingEntries.push(entry);
-      await this.save();
-      return { ...entry, idempotent: false };
+      return this.persistMutation(() => {
+        this.state.pendingEntries.push(entry);
+        return { ...entry, idempotent: false };
+      });
     });
   }
 
@@ -293,10 +300,11 @@ class RiskManager {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
-      entry.status = "SUBMISSION_UNKNOWN";
-      if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
-      await this.save();
-      return { ...entry };
+      return this.persistMutation(() => {
+        entry.status = "SUBMISSION_UNKNOWN";
+        if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
+        return { ...entry };
+      });
     });
   }
 
@@ -307,10 +315,11 @@ class RiskManager {
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
       if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
-      entry.orderId = orderId;
-      entry.status = "SUBMITTED";
-      await this.save();
-      return { ...entry };
+      return this.persistMutation(() => {
+        entry.orderId = orderId;
+        entry.status = "SUBMITTED";
+        return { ...entry };
+      });
     });
   }
 
@@ -324,10 +333,11 @@ class RiskManager {
         if (entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
         return { ...entry, idempotent: true };
       }
-      entry.status = "SUBMITTED";
-      entry.orderId = orderId;
-      await this.save();
-      return { ...entry, idempotent: false };
+      return this.persistMutation(() => {
+        entry.status = "SUBMITTED";
+        entry.orderId = orderId;
+        return { ...entry, idempotent: false };
+      });
     });
   }
 
@@ -349,9 +359,10 @@ class RiskManager {
             (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" && orderId && pending.orderId === orderId))) {
         throw new Error("UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND");
       }
-      const [removed] = this.state.pendingEntries.splice(index, 1);
-      await this.save();
-      return { ...removed, released: true };
+      return this.persistMutation(() => {
+        const [removed] = this.state.pendingEntries.splice(index, 1);
+        return { ...removed, released: true };
+      });
     });
   }
 
@@ -391,7 +402,7 @@ class RiskManager {
 
   async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures, learningPrediction, learningConfidence }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
       if (intentId && (!pending || pending.mint !== mint || costUsd > pending.costUsd + 0.000001)) {
         throw new Error("PENDING_ENTRY_POSITION_MISMATCH");
@@ -494,7 +505,7 @@ class RiskManager {
 
   async recordClose({ mint, proceedsUsd, orderId, exitRequestId }) {
     return this.withLock(async () => {
-      if (this.rollDay()) await this.save();
+      await this.persistDayRoll();
       const p = this.state.openPositions[mint];
       if (!p) throw new Error("POSITION_NOT_FOUND");
       if (!p.exitPending || typeof exitRequestId !== "string" ||
