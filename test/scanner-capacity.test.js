@@ -5,14 +5,14 @@ const assert = require("node:assert/strict");
 const { SETTINGS } = require("../scanner");
 
 test("scanner uses a broad discovery pool but advances only volume-qualified leaders", () => {
-  assert.equal(SETTINGS.maxTokensToCheck, 250);
+  assert.equal(SETTINGS.maxTokensToCheck, 500);
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.maxCandidatesToReturn, 50);
   assert.equal(SETTINGS.batchSize, 30);
   assert.equal(SETTINGS.maxTrendingMetasToFetch, 10);
   assert.equal(SETTINGS.useRecentProfileUpdates, true);
   assert.equal(SETTINGS.useLatestAds, true);
-  assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 9);
+  assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 17);
 });
 
 
@@ -41,10 +41,10 @@ test("distributes discovery slots across feeds and deduplicates token addresses"
 test("balanced discovery stops at the requested cap", () => {
   const { selectBalancedAddresses } = require("../scanner");
   const selected = selectBalancedAddresses([
-    Array.from({ length: 200 }, (_, i) => "a-" + i),
-    Array.from({ length: 100 }, (_, i) => "b-" + i)
-  ], 250);
-  assert.equal(selected.length, 250);
+    Array.from({ length: 400 }, (_, i) => "a-" + i),
+    Array.from({ length: 200 }, (_, i) => "b-" + i)
+  ], 500);
+  assert.equal(selected.length, 500);
 });
 
 
