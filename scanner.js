@@ -35,6 +35,16 @@ true real-time transaction stream.
 */
 
 const API_BASE = "https://api.dexscreener.com";
+const JUPITER_TOKENS_API_BASE = "https://api.jup.ag/tokens/v2";
+const JUPITER_DISCOVERY_ENDPOINTS = Object.freeze([
+  { source: "JUPITER_RECENT", path: "/recent" },
+  ...["toptraded", "toptrending", "toporganicscore"].flatMap(category =>
+    ["5m", "1h", "6h", "24h"].map(interval => ({
+      source: "JUPITER_" + category.toUpperCase() + "_" + interval.toUpperCase(),
+      path: "/" + category + "/" + interval + "?limit=100"
+    }))
+  )
+]);
 
 // =======================================================
 // 1. SETTINGS
@@ -107,7 +117,8 @@ const SETTINGS = {
   useTopBoosts: true,
   useCommunityTakeovers: true,
   useRecentProfileUpdates: true,
-  useLatestAds: true
+  useLatestAds: true,
+  useJupiterTokenDiscovery: true
 };
 
 // =======================================================
@@ -166,7 +177,7 @@ function classifyToken(ageHours) {
 // 3. HTTP ENGINE WITH RETRIES
 // =======================================================
 
-async function fetchJSON(url) {
+async function fetchJSON(url, extraHeaders = {}) {
   let lastError;
 
   for (
@@ -186,7 +197,8 @@ async function fetchJSON(url) {
         signal: controller.signal,
         headers: {
           accept: "application/json",
-          "user-agent": "PredatorX/1.0"
+          "user-agent": "PredatorX/1.0",
+          ...extraHeaders
         }
       });
 
@@ -313,6 +325,48 @@ async function mapWithConcurrency(items, limit, mapper) {
   });
   await Promise.all(workers);
   return results;
+}
+
+
+function extractJupiterDiscoveryTokens(payload, source) {
+  if (!Array.isArray(payload)) return [];
+  const seen = new Set();
+  const tokens = [];
+  for (const item of payload) {
+    const address = typeof item?.id === "string" ? item.id.trim() : "";
+    if (!address || seen.has(address)) continue;
+    seen.add(address);
+    tokens.push({ address, source });
+  }
+  return tokens;
+}
+
+async function fetchJupiterDiscoveryFeeds() {
+  if (!SETTINGS.useJupiterTokenDiscovery) return [];
+  const apiKey = process.env.JUPITER_API_KEY;
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    console.log("Jupiter Token API discovery skipped: JUPITER_API_KEY is not configured.");
+    return [];
+  }
+
+  const feeds = [];
+  // Jupiter's free production tier starts at 1 request/second. Keep this
+  // provider serial and paced so discovery does not burst past the free limit.
+  for (let index = 0; index < JUPITER_DISCOVERY_ENDPOINTS.length; index++) {
+    if (index > 0) await wait(1_000);
+    const endpoint = JUPITER_DISCOVERY_ENDPOINTS[index];
+    try {
+      const payload = await fetchJSON(
+        JUPITER_TOKENS_API_BASE + endpoint.path,
+        { "x-api-key": apiKey.trim() }
+      );
+      feeds.push(extractJupiterDiscoveryTokens(payload, endpoint.source));
+    } catch (error) {
+      console.error("Jupiter discovery feed failed:", endpoint.source, error.message);
+      feeds.push([]);
+    }
+  }
+  return feeds;
 }
 
 async function fetchSearchDiscoveryFeeds() {
@@ -445,7 +499,7 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
 async function discoverTokens() {
   console.log("\nDISCOVERING SOLANA TOKENS...");
 
-  const [feeds, searchFeeds] = await Promise.all([
+  const [feeds, searchFeeds, jupiterFeeds] = await Promise.all([
     Promise.all([
       fetchDiscoveryFeed(
         "LATEST_PROFILES",
@@ -479,13 +533,14 @@ async function discoverTokens() {
       ),
       fetchTrendingMetaFeed()
     ]),
-    fetchSearchDiscoveryFeeds()
+    fetchSearchDiscoveryFeeds(),
+    fetchJupiterDiscoveryFeeds()
   ]);
 
-  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })) }));
+  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
-  const queues = [...feeds, ...searchFeeds, watchlist];
+  const queues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
   const all = queues.flat();
 
   const sourceMap = new Map();
