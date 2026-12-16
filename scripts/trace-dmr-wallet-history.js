@@ -25,7 +25,7 @@ function tokenBalances(items, accountKeys) {
   }));
 }
 
-function parsedDmrInstructions(tx) {
+function parsedDmrInstructions(tx, dmrTokenAccounts) {
   const groups = [
     ...(tx?.transaction?.message?.instructions || []).map((ix) => ({ ix, inner: false })),
     ...((tx?.meta?.innerInstructions || []).flatMap((group) =>
@@ -35,9 +35,8 @@ function parsedDmrInstructions(tx) {
   return groups.filter(({ ix }) => {
     const info = ix?.parsed?.info || {};
     return info.mint === DMR_MINT ||
-      (info.tokenAmount && info.mint === DMR_MINT) ||
       (ix?.program === "spl-token" || ix?.program === "spl-token-2022") &&
-        (info.source || info.destination || info.account);
+        [info.source, info.destination, info.account].some((address) => address && dmrTokenAccounts.has(address));
   }).map(({ ix, inner }) => ({
     program: ix.program || null,
     programId: ix.programId?.toBase58?.() || null,
@@ -132,7 +131,8 @@ async function main() {
           decimals: afterBalance?.decimals ?? beforeBalance?.decimals ?? null
         };
       }).filter((change) => change.rawDelta !== "0" || change.ownerBefore !== change.ownerAfter);
-      const instructions = parsedDmrInstructions(tx);
+      const dmrTokenAccounts = new Set([...pre, ...post].map((balance) => balance.tokenAccount).filter(Boolean));
+      const instructions = parsedDmrInstructions(tx, dmrTokenAccounts);
       if (changes.length || instructions.length) {
         transactions.push({
           signature: item.signature,
