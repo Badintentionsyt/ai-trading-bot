@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:13:52.316Z",
+  "timestamp": "2026-12-16T03:14:43.051Z",
   "mode": "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -11,27 +11,15 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 43,
-    "rejected": 207,
+    "approved": 44,
+    "rejected": 206,
     "scanned": 250
   },
   "preflight": {
     "mode": "OTOCO_QUOTE_ONLY_PREFLIGHT",
     "checked": 7,
-    "skipped": 36,
+    "skipped": 37,
     "results": [
-      {
-        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-        "symbol": "ISO",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "147187635357753",
-        "estimatedUsdcBack": 19.540554,
-        "roundTripLossPercent": 2.3,
-        "otocoPlanStatus": "PLAN_ONLY_READY",
-        "otocoPlanReason": null,
-        "execution": "NOT_EXECUTED"
-      },
       {
         "mint": "61ZExsqwkQdbSBDjkPYya4UFHGvCtDCTAzz34iYuf4A4",
         "symbol": "ZOGE",
@@ -45,13 +33,25 @@
         "execution": "NOT_EXECUTED"
       },
       {
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "symbol": "ISO",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "147116870702974",
+        "estimatedUsdcBack": 19.540575,
+        "roundTripLossPercent": 2.3,
+        "otocoPlanStatus": "PLAN_ONLY_READY",
+        "otocoPlanReason": null,
+        "execution": "NOT_EXECUTED"
+      },
+      {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1503682136",
-        "estimatedUsdcBack": 19.93957,
-        "roundTripLossPercent": 0.3,
+        "estimatedTokenOut": "1499007022",
+        "estimatedUsdcBack": 19.889592,
+        "roundTripLossPercent": 0.55,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -69,13 +69,13 @@
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "DtcicPCKTKeAh7TDEzTym3hXeoHAoMiBdYJhMYxZpump",
-        "symbol": "CBUCKS",
+        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+        "symbol": "Punch",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "9709908491",
-        "estimatedUsdcBack": 19.55547,
-        "roundTripLossPercent": 2.22,
+        "estimatedTokenOut": "16792159511",
+        "estimatedUsdcBack": 19.861987,
+        "roundTripLossPercent": 0.69,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -85,9 +85,9 @@
         "symbol": "DMR",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "16106188092",
-        "estimatedUsdcBack": 19.737058,
-        "roundTripLossPercent": 1.31,
+        "estimatedTokenOut": "16392761686",
+        "estimatedUsdcBack": 19.656875,
+        "roundTripLossPercent": 1.72,
         "otocoPlanStatus": "PLAN_ONLY_READY",
         "otocoPlanReason": null,
         "execution": "NOT_EXECUTED"
@@ -97,7 +97,7 @@
         "symbol": "PENGUIN",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "29922277057",
+        "estimatedTokenOut": "29925394857",
         "estimatedUsdcBack": 19.5804,
         "roundTripLossPercent": 2.1,
         "otocoPlanStatus": "PLAN_ONLY_READY",
@@ -118,27 +118,27 @@
       {
         "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
         "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=1:key=5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23:uses=[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"8oWiqHh6LHqj2fjMJYc4Z79vtNSikLJGQkewZYndAgFX\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a420000000000000006132623538353839356535613539356436633232653533353"
+        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"programIdUses\":[],\"instructionUses\":[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"94tTBj3pw6Rrq7qMNZSe2vANysiTEeSNA4AnuktCijeN\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a4200000000000000033"
       },
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=1:key=5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23:uses=[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"4qDVMFQc7YC8VXAvo345s92kRtaoLQYd2eD6eMvch34Z\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a420000000000000003963626538656165313932343137303133623239356131356"
+        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"programIdUses\":[],\"instructionUses\":[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"8n7n4xfH9UwGXRbkqHyDrWkfHrMFhtzzanezyZM5RqMj\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a4200000000000000031"
       },
       {
-        "mint": "DtcicPCKTKeAh7TDEzTym3hXeoHAoMiBdYJhMYxZpump",
+        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
         "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=1:key=5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23:uses=[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"BtWQ3EogE9QkVgSwzSVFK9fi8fHvT7hmNAa82nR5xac1\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a420000000000000003230303533313636396461363736326465313339333561323"
+        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"programIdUses\":[],\"instructionUses\":[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"Dr1YqBrrQ4rSHswtHBcfQDCe3VcMGXoz5L1JLZnVGewq\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a4200000000000000034"
       },
       {
         "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
         "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=1:key=5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23:uses=[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"CPpNreGeTKKWfXL7RZRUL95EuwTVAnrcW192BLWsgrSW\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a420000000000000006363353366313337656161316134656239323537316132623"
+        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"programIdUses\":[],\"instructionUses\":[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"7a9b2XZq1fmvGuooMR7XHePYmeT3CMCniooAardVByt4\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a4200000000000000033"
       },
       {
         "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
         "status": "PREPARE_FAILED_NO_ORDER",
-        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=1:key=5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23:uses=[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"HFXPaxV8zQy8R34NkLLgLTSot9hJhaXa4bMphEuCj3ga\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a420000000000000003630306132316365326239643535303332613330383331646"
+        "reason": "DEPOSIT_TRANSACTION_EXTRA_SIGNERS_IN_USE:[{\"signerIndex\":1,\"signer\":\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\",\"programIdUses\":[],\"instructionUses\":[{\"instructionIndex\":3,\"programId\":\"11111111111111111111111111111111\",\"accountPosition\":2,\"accountKeys\":[\"9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc\",\"7sYK1p3CNpcCYreEp9zCJvP2TiZAY12aZiL42YrNLuif\",\"5U258UKFvnt76GLSDAdMxNVg8z21vgcex3JsBL7s9K23\"],\"dataHex\":\"03000000425aa407d8a32fc311233e92f90ee64b05f697d22332bbdc8e93b5cbee8228a4200000000000000062"
       }
     ],
     "warning": "An OTOCO order is a conditional entry, not an immediate market buy. Jupiter activates its TP/SL OCO after the parent fills. Orders with ambiguous submission outcomes remain reserved and are never retried automatically."
