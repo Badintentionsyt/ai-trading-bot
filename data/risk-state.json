@@ -2,7 +2,28 @@
   "version": 1,
   "day": "2026-12-16",
   "dailyRealizedPnlUsd": -6.559776999999993,
-  "openPositions": {},
+  "openPositions": {
+    "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump": {
+      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+      "symbol": "DMR",
+      "costUsd": 19.980018,
+      "tokenAmount": "16438258491",
+      "entryPrice": 0.0012166738958965795,
+      "unrealizedPnlUsd": 0,
+      "openedAt": "2026-12-16T07:45:50.720Z",
+      "entryOrderId": "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
+      "learningFeatures": {
+        "liquidity": -0.18011821000764217,
+        "volumeLiquidityRatio": 0.895168709824588,
+        "buyRatio24h": 0.12182715602601601,
+        "fiveMinuteMomentum": -0.0775,
+        "oneHourMomentum": 0.46475,
+        "oneHourBuyRatio": 0.10055248618784529,
+        "transactions24h": 0.9995445358923751,
+        "pairQuality": 0.9435432591963316
+      }
+    }
+  },
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -13,7 +34,8 @@
     "3JNpZZch9cLxyVYJisfLBNJTnNjUtyQgDTGsF418xQ9HRw5Y8164ntWJxZ8htWD7CbmAnJSHk6f4tXW3e2MqAngr",
     "3KRBRs8nnQ5uBXAJQhHaFP8aoVeMBBWFUrtttgZwG9UgcE9TQo3at9iU5EEWaR6ppGTuYTWWTRyGf4ZDg2b3dZX2",
     "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
-    "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G"
+    "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G",
+    "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF"
   ],
   "pendingEntries": [],
   "trackedRealizedPnlUsd": -6.559776999999993,
