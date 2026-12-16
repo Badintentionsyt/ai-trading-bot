@@ -128,7 +128,7 @@ test("child reconciliation reports a possible OCO candidate but never claims the
   const parent = {
     id: "parent-otoco", userPubkey: wallet, privyWalletPubkey: "vault-1",
     orderType: "otoco", orderState: "filled", rawState: "fill_success",
-    inputMint: "USDC_MINT", outputMint: mint, updatedAt: 200
+    inputMint: "USDC_MINT", outputMint: mint, outputAmount: "12345", updatedAt: 200
   };
   const result = reconcileOtocoChildren({
     parentOrder: parent,
@@ -137,22 +137,22 @@ test("child reconciliation reports a possible OCO candidate but never claims the
       {
         id: "possible-child", userPubkey: wallet, privyWalletPubkey: "vault-1",
         orderType: "oco", orderState: "open", rawState: "open",
-        inputMint: mint, outputMint: "USDC_MINT", createdAt: 201, updatedAt: 202
+        inputMint: mint, outputMint: "USDC_MINT", initialInputAmount: "12345", createdAt: 201, updatedAt: 202
       },
       {
         id: "wrong-vault", userPubkey: wallet, privyWalletPubkey: "other-vault",
         orderType: "oco", orderState: "open",
-        inputMint: mint, outputMint: "USDC_MINT", createdAt: 201
+        inputMint: mint, outputMint: "USDC_MINT", initialInputAmount: "12345", createdAt: 201
       },
       {
         id: "too-early", userPubkey: wallet, privyWalletPubkey: "vault-1",
         orderType: "oco", orderState: "open",
-        inputMint: mint, outputMint: "USDC_MINT", createdAt: 100
+        inputMint: mint, outputMint: "USDC_MINT", initialInputAmount: "12345", createdAt: 100
       },
       {
         id: "wrong-direction", userPubkey: wallet, privyWalletPubkey: "vault-1",
         orderType: "oco", orderState: "open",
-        inputMint: "USDC_MINT", outputMint: mint, createdAt: 201
+        inputMint: "USDC_MINT", outputMint: mint, initialInputAmount: "12345", createdAt: 201
       }
     ] }
   });
@@ -186,13 +186,13 @@ test("child reconciliation does not treat missing timestamps or vault ids as pro
     parentOrder: {
       id: "parent-no-time", userPubkey: wallet, privyWalletPubkey: "vault-1",
       orderType: "otoco", orderState: "filled",
-      inputMint: "USDC_MINT", outputMint: mint
+      inputMint: "USDC_MINT", outputMint: mint, outputAmount: "12345"
     },
     walletAddress: wallet,
     history: { orders: [{
       id: "unlinked", userPubkey: wallet, privyWalletPubkey: "vault-1",
       orderType: "oco", orderState: "open",
-      inputMint: mint, outputMint: "USDC_MINT"
+      inputMint: mint, outputMint: "USDC_MINT", initialInputAmount: "12345"
     }] }
   });
   assert.equal(result.candidateCount, 1);
@@ -227,5 +227,24 @@ test("child reconciliation refuses candidates when the parent vault identity is 
   });
   assert.equal(result.candidateCount, 0);
   assert.equal(result.childProtectionStatus, "PARENT_VAULT_IDENTITY_UNAVAILABLE");
+  assert.equal(result.relationVerified, false);
+});
+
+test("child reconciliation rejects same-vault OCO records with the wrong output amount", () => {
+  const result = reconcileOtocoChildren({
+    parentOrder: {
+      id: "parent-amount", userPubkey: wallet, privyWalletPubkey: "vault-1",
+      orderType: "otoco", orderState: "filled", rawState: "fill_success",
+      inputMint: "USDC_MINT", outputMint: mint, outputAmount: "12345", updatedAt: 200
+    },
+    walletAddress: wallet,
+    history: { orders: [{
+      id: "wrong-amount", userPubkey: wallet, privyWalletPubkey: "vault-1",
+      orderType: "oco", orderState: "open", inputMint: mint,
+      outputMint: "USDC_MINT", initialInputAmount: "12344", createdAt: 201
+    }] }
+  });
+  assert.equal(result.candidateCount, 0);
+  assert.equal(result.childProtectionStatus, "NO_POTENTIAL_CHILD_RECORD_FOUND");
   assert.equal(result.relationVerified, false);
 });
