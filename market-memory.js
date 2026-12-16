@@ -70,6 +70,7 @@ class MarketMemory {
     try {
       const parsed = JSON.parse(await fs.readFile(this.filePath, "utf8"));
       this.state = validateState(parsed);
+      if (!Number.isSafeInteger(this.state.fallbackCursor)) this.state.fallbackCursor = 0;
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
       await fs.mkdir(path.dirname(this.filePath), { recursive: true });

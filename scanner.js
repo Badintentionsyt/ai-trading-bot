@@ -1382,7 +1382,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
 
   const pairs = await fetchMarketPairs(discovered, {
     selectFallbackTokens: (unresolved, limit) =>
-      marketMemory.selectFallbackTokens(unresolved, limit)
+      typeof marketMemory.selectFallbackTokens === "function"
+        ? marketMemory.selectFallbackTokens(unresolved, limit)
+        : unresolved.slice(0, limit)
   });
 
   // Validate the collection before reading length or attached coverage metadata.

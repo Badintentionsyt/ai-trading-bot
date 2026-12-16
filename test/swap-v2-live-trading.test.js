@@ -88,7 +88,24 @@ test("executes only the preflight-approved $20 Swap V2 buy and records the confi
   assert.equal(f.state.opened[0].costUsd, 20);
   assert.equal(f.state.opened[0].entryPrice, 0.1);
   assert.equal(f.state.opened[0].orderId, "confirmed-signature");
+  assert.equal(result.results[0].quotedTokenAmount, "200000000");
+  assert.equal(result.results[0].executionSlippagePercent, 0);
   assert.equal(f.state.released.length, 0);
+});
+
+test("measures confirmed fill slippage against the executable Jupiter quote", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "slippage-measurement",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "198000000"
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].quotedTokenAmount, "200000000");
+  assert.equal(result.results[0].tokenAmount, "198000000");
+  assert.equal(result.results[0].executionSlippagePercent, 1);
 });
 
 test("holds the pending reservation when the Swap V2 execution outcome is ambiguous", async () => {
