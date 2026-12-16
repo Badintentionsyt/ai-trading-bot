@@ -50,15 +50,19 @@ function calculateSolLamports(usdAmount, solUsdPrice) {
 }
 
 class TradeCoordinator {
-  constructor({ executor, riskManager, walletAddress }) {
+  constructor({ executor, riskManager, mintSafetyChecker, walletAddress }) {
     if (!executor || typeof executor.getOrder !== "function") {
       throw new Error("A Jupiter quote executor is required.");
     }
     if (!riskManager || typeof riskManager.canOpen !== "function") {
       throw new Error("A persistent risk manager is required.");
     }
+    if (!mintSafetyChecker || typeof mintSafetyChecker.checkMint !== "function") {
+      throw new Error("An SPL mint safety checker is required.");
+    }
     this.executor = executor;
     this.riskManager = riskManager;
+    this.mintSafetyChecker = mintSafetyChecker;
     this.walletAddress = new PublicKey(walletAddress).toBase58();
   }
 
@@ -67,6 +71,10 @@ class TradeCoordinator {
       throw new Error("TOKEN_NOT_ELIGIBLE");
     }
     const mint = validateMint(token.address);
+    const mintSafety = await this.mintSafetyChecker.checkMint(mint);
+    if (!mintSafety || mintSafety.safeForPreflight !== true) {
+      throw new Error("MINT_SAFETY_CHECK_FAILED");
+    }
     const { lamports, estimatedUsd } = calculateSolLamports(
       TRADE_SIZE_USD,
       solUsdPrice
@@ -119,6 +127,7 @@ class TradeCoordinator {
       inputLamports: lamports,
       estimatedTokenOut: tokenOut,
       estimatedSolBack: solOut,
+      mintSafety,
       buyOrder,
       reverseSellOrder: sellOrder,
       warning: "Quotes expire and a reverse quote does not guarantee a future exit."
