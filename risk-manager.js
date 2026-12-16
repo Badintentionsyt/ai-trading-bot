@@ -97,6 +97,12 @@ class RiskManager {
           (p.timeExitReferenceAt !== undefined &&
            (typeof p.timeExitReferenceAt !== "string" || !Number.isFinite(Date.parse(p.timeExitReferenceAt)))) ||
           ((p.timeExitReferenceValueUsd === undefined) !== (p.timeExitReferenceAt === undefined))) fail();
+      if (p.highWaterValueUsd === undefined) p.highWaterValueUsd = p.costUsd;
+      if (!Number.isFinite(p.highWaterValueUsd) || p.highWaterValueUsd < p.costUsd) fail();
+      if (p.maxDrawdownPercent === undefined) p.maxDrawdownPercent = 0;
+      if (!Number.isFinite(p.maxDrawdownPercent) || p.maxDrawdownPercent < 0 || p.maxDrawdownPercent > 100) fail();
+      if (p.lastMarkedAt !== undefined &&
+          (typeof p.lastMarkedAt !== "string" || !Number.isFinite(Date.parse(p.lastMarkedAt)))) fail();
     }
     return state;
   }
@@ -112,6 +118,9 @@ class RiskManager {
         throw new Error("RISK_STATE_CORRUPT: persisted JSON is unreadable; refusing to reset or trade");
       }
       const needsLedgerMigration =
+        Object.values(parsed.openPositions || {}).some(position =>
+          position.highWaterValueUsd === undefined || position.maxDrawdownPercent === undefined
+        ) ||
         parsed.trackedRealizedPnlUsd === undefined ||
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
@@ -172,6 +181,15 @@ class RiskManager {
     const exposure = positions.reduce((sum, p) => sum + p.costUsd, 0) +
       pending.reduce((sum, entry) => sum + entry.costUsd, 0);
     const loss = this.markToMarketLossUsd();
+    const unrealizedPnl = positions.reduce((sum, position) => sum + Number(position.unrealizedPnlUsd || 0), 0);
+    const openCost = positions.reduce((sum, position) => sum + position.costUsd, 0);
+    const now = Date.now();
+    const markAges = positions.map(position => position.lastMarkedAt
+      ? Math.max(0, (now - Date.parse(position.lastMarkedAt)) / 1000) : null);
+    const validMarkAges = markAges.filter(age => age !== null && Number.isFinite(age));
+    const staleMarkCount = markAges.filter(age => age === null || age > 600).length;
+    const worstOpenDrawdown = positions.reduce((worst, position) =>
+      Math.max(worst, Number(position.maxDrawdownPercent || 0)), 0);
     return {
       day: this.state.day,
       dailyRealizedPnlUsd: Number(this.state.dailyRealizedPnlUsd.toFixed(6)),
@@ -181,6 +199,12 @@ class RiskManager {
       recentClosedTrades: this.state.closedTrades.slice(-20),
       openPositions: positions.length,
       pendingEntries: pending.length,
+      openCostUsd: Number(openCost.toFixed(6)),
+      unrealizedPnlUsd: Number(unrealizedPnl.toFixed(6)),
+      dailyRealizedPlusUnrealizedPnlUsd: Number((this.state.dailyRealizedPnlUsd + unrealizedPnl).toFixed(6)),
+      staleMarkCount,
+      oldestMarkAgeSeconds: validMarkAges.length ? Math.round(Math.max(...validMarkAges)) : null,
+      worstOpenPositionDrawdownPercent: Number(worstOpenDrawdown.toFixed(3)),
       reservedExposureUsd: Number(pending.reduce((sum, entry) => sum + entry.costUsd, 0).toFixed(2)),
       exposureUsd: Number(exposure.toFixed(2)),
       dailyLossUsd: Number(loss.toFixed(2)),
@@ -346,6 +370,7 @@ class RiskManager {
       this.state.openPositions[mint] = {
         mint, symbol: symbol || "UNKNOWN", costUsd,
         tokenAmount: String(tokenAmount), entryPrice, unrealizedPnlUsd: 0,
+        highWaterValueUsd: costUsd, maxDrawdownPercent: 0,
         openedAt: new Date().toISOString(), entryOrderId: orderId,
         ...(learningFeatures && typeof learningFeatures === "object" ? { learningFeatures } : {})
       };
@@ -362,6 +387,11 @@ class RiskManager {
         throw new Error("POSITION_NOT_FOUND_OR_INVALID_MARK");
       }
       p.unrealizedPnlUsd = currentValueUsd - p.costUsd;
+      p.highWaterValueUsd = Math.max(Number(p.highWaterValueUsd || p.costUsd), currentValueUsd);
+      const drawdownPercent = p.highWaterValueUsd > 0
+        ? Math.max(0, (p.highWaterValueUsd - currentValueUsd) / p.highWaterValueUsd * 100)
+        : 0;
+      p.maxDrawdownPercent = Math.max(Number(p.maxDrawdownPercent || 0), drawdownPercent);
       p.lastMarkedAt = new Date().toISOString();
       if (timeExitReference !== null) {
         if (!Number.isFinite(timeExitReference.valueUsd) || timeExitReference.valueUsd <= 0 ||
