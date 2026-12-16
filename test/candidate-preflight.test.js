@@ -177,3 +177,24 @@ test("rejects preflight attempt caps outside the safe range", async () => {
     candidates: [{ address: TOKEN, eligible: true }]
   }), /MAX_PREFLIGHT_ATTEMPTS/);
 });
+
+
+test("attaches a plan-only OTOCO entry and TP/SL levels when explicit settings exist", async () => {
+  const deps = dependencies();
+  const env = {
+    PREDATOR_X_ENTRY_PULLBACK_PERCENT: "2",
+    PREDATOR_X_PARENT_SLIPPAGE_BPS: "100",
+    PREDATOR_X_TP_SLIPPAGE_BPS: "150",
+    PREDATOR_X_SL_SLIPPAGE_BPS: "200"
+  };
+  const result = await runCandidatePreflight({
+    ...deps,
+    env,
+    candidates: [{ address: TOKEN, symbol: "TEST", price: 0.1, score: 88, eligible: true }]
+  });
+  assert.equal(result.results[0].otocoPlan.status, "PLAN_ONLY_READY");
+  assert.equal(result.results[0].otocoPlan.triggerPriceUsd, 0.098);
+  assert.equal(result.results[0].otocoPlan.takeProfitPriceUsd, 0.1274);
+  assert.equal(result.results[0].otocoPlan.stopLossPriceUsd, 0.0833);
+  assert.equal(result.results[0].execution, "NOT_EXECUTED");
+});
