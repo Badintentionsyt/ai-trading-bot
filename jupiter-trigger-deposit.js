@@ -64,7 +64,7 @@ function validateOtocoDepositCraftResponse(response, {
 
   if (mint !== USDC_MINT) throw new Error("OTOCO_INPUT_MUST_BE_USDC");
   const amount = String(amountRaw == null ? "" : amountRaw);
-  if (!/^\\d+$/.test(amount) || BigInt(amount) < 10000000n || BigInt(amount) > 20000000n) {
+  if (!/^\d+$/.test(amount) || BigInt(amount) < 10000000n || BigInt(amount) > 20000000n) {
     throw new Error("OTOCO_AMOUNT_OUTSIDE_10_TO_20_USD_LIMIT");
   }
   if (!response || typeof response !== "object" || Array.isArray(response)) {
