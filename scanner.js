@@ -43,7 +43,17 @@ const SETTINGS = {
 
   minLiquidity: 10_000,
   // Require meaningful pair-level turnover; volume is not a substitute for liquidity.
+  // Premium tier retains the original $10M volume requirement.
   minVolume24h: 10_000_000,
+  // Qualified tier admits $2M-$10M volume only with materially stronger depth/activity.
+  minQualifiedVolume24h: 2_000_000,
+  minQualifiedLiquidity: 50_000,
+  minQualifiedTransactions24h: 250,
+  minQualifiedBuyRatio24h: 0.55,
+  minQualifiedOneHourTransactions: 30,
+  minQualifiedOneHourBuyRatio: 0.55,
+  minQualifiedSixHourTransactions: 100,
+  minQualifiedSixHourBuyRatio: 0.50,
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
@@ -770,50 +780,55 @@ function rankEligibleCandidates(candidates, limit = SETTINGS.maxCandidatesToRetu
 // 9. CANDIDATE VALIDATION
 // =======================================================
 
+function getVolumeTier(volume24h) {
+  const volume = number(volume24h);
+  if (volume >= SETTINGS.minVolume24h) return "PREMIUM";
+  if (volume >= SETTINGS.minQualifiedVolume24h) return "QUALIFIED";
+  return "REJECTED";
+}
+
 function getRejectionReasons(token) {
   const reasons = [];
+  const volumeTier = getVolumeTier(token.volume24h);
+  const oneHour = token.activity?.oneHour || {};
+  const sixHours = token.activity?.sixHours || {};
 
-  if (!token.address) {
-    reasons.push("MISSING_TOKEN_ADDRESS");
-  }
+  if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
+  if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
+  if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
+  if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
+  if (number(token.volume24h) < SETTINGS.minQualifiedVolume24h) reasons.push("LOW_24H_VOLUME");
+  if (number(token.transactions24h) < SETTINGS.minTransactions24h) reasons.push("LOW_TRANSACTION_ACTIVITY");
 
-  if (!token.pairAddress) {
-    reasons.push("MISSING_PAIR_ADDRESS");
-  }
+  if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
+  if (number(token.buyRatio24h) > 0.90) reasons.push("EXTREME_BUY_IMBALANCE");
+  if (number(token.priceChanges?.fiveMinutes) < -15) reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
+  if (number(token.liquidity) <= 0) reasons.push("NO_REPORTED_LIQUIDITY");
 
-  if (token.price <= 0) {
-    reasons.push("INVALID_PRICE");
-  }
-
-  if (token.liquidity < SETTINGS.minLiquidity) {
-    reasons.push("LOW_LIQUIDITY");
-  }
-
-  if (token.volume24h < SETTINGS.minVolume24h) {
-    reasons.push("LOW_24H_VOLUME");
-  }
-
-  if (
-    token.transactions24h <
-    SETTINGS.minTransactions24h
-  ) {
-    reasons.push("LOW_TRANSACTION_ACTIVITY");
-  }
-
-  if (token.buyRatio24h < 0.30) {
-    reasons.push("HEAVY_SELL_PRESSURE");
-  }
-
-  if (token.buyRatio24h > 0.90) {
-    reasons.push("EXTREME_BUY_IMBALANCE");
-  }
-
-  if (token.priceChanges.fiveMinutes < -15) {
-    reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
-  }
-
-  if (token.liquidity <= 0) {
-    reasons.push("NO_REPORTED_LIQUIDITY");
+  // The $2M-$10M tier must compensate for lower turnover with deeper,
+  // more active markets and sustained buying pressure across multiple windows.
+  if (volumeTier === "QUALIFIED") {
+    if (number(token.liquidity) < SETTINGS.minQualifiedLiquidity) {
+      reasons.push("QUALIFIED_TIER_LIQUIDITY_BELOW_50000");
+    }
+    if (number(token.transactions24h) < SETTINGS.minQualifiedTransactions24h) {
+      reasons.push("QUALIFIED_TIER_TRANSACTIONS_BELOW_250");
+    }
+    if (number(token.buyRatio24h) < SETTINGS.minQualifiedBuyRatio24h) {
+      reasons.push("QUALIFIED_TIER_WEAK_24H_BUY_PRESSURE");
+    }
+    if (number(oneHour.transactions) < SETTINGS.minQualifiedOneHourTransactions) {
+      reasons.push("QUALIFIED_TIER_LOW_1H_ACTIVITY");
+    }
+    if (number(oneHour.buyRatio) < SETTINGS.minQualifiedOneHourBuyRatio) {
+      reasons.push("QUALIFIED_TIER_WEAK_1H_BUY_PRESSURE");
+    }
+    if (number(sixHours.transactions) < SETTINGS.minQualifiedSixHourTransactions) {
+      reasons.push("QUALIFIED_TIER_LOW_6H_ACTIVITY");
+    }
+    if (number(sixHours.buyRatio) < SETTINGS.minQualifiedSixHourBuyRatio) {
+      reasons.push("QUALIFIED_TIER_WEAK_6H_BUY_PRESSURE");
+    }
   }
 
   return reasons;
@@ -856,6 +871,8 @@ function buildToken(pair, discoverySources) {
     liquidity: liquidityData.usd,
 
     volume24h: activity.twentyFourHours.volume,
+
+    volumeTier: getVolumeTier(activity.twentyFourHours.volume),
 
     transactions24h:
       activity.twentyFourHours.transactions,
@@ -929,6 +946,7 @@ function buildNearMissReport(candidates, limit = 20) {
     .map(token => ({
       symbol: token.symbol || "UNKNOWN",
       address: token.address,
+      volumeTier: token.volumeTier || getVolumeTier(token.volume24h),
       liquidityUsd: number(token.liquidity),
       volume24hUsd: number(token.volume24h),
       transactions24h: number(token.transactions24h),
@@ -1112,6 +1130,7 @@ module.exports = {
   getSelectionBreakdown,
   rankEligibleCandidates,
   getRejectionReasons,
+  getVolumeTier,
   buildNearMissReport,
   selectBestPair,
   SETTINGS
