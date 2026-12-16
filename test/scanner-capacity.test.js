@@ -9,7 +9,8 @@ test("scanner uses a broad discovery pool but advances only volume-qualified lea
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.maxCandidatesToReturn, 50);
   assert.equal(SETTINGS.batchSize, 30);
-  assert.equal(SETTINGS.maxTrendingMetasToFetch, 10);
+  assert.equal(SETTINGS.maxTrendingMetasToFetch, 30);
+  assert.ok(SETTINGS.searchDiscoveryQueries.length >= 60);
   assert.equal(SETTINGS.useRecentProfileUpdates, true);
   assert.equal(SETTINGS.useLatestAds, true);
   assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 17);
@@ -148,4 +149,46 @@ test("pair selection rejects non-Solana, unpriced, or incomplete pair records", 
     { chainId: "solana", pairAddress: "unpriced", baseToken: { address: "mint" }, priceUsd: "0" },
     { chainId: "solana", baseToken: { address: "mint" }, priceUsd: "1" }
   ]), null);
+});
+
+
+test("discovery coverage reports per-source contribution, overlap, and distance from the 500 cap", () => {
+  const { buildDiscoveryCoverage } = require("../scanner");
+  const coverage = buildDiscoveryCoverage([
+    [
+      { address: "shared-a", source: "LATEST_PROFILES" },
+      { address: "profile-b", source: "LATEST_PROFILES" }
+    ],
+    [
+      { address: "shared-a", source: "PAIR_SEARCH:pump" },
+      { address: "search-b", source: "PAIR_SEARCH:pump" },
+      { address: "search-c", source: "PAIR_SEARCH:pump" }
+    ],
+    [
+      { address: "meta-a", source: "TRENDING_META:solana" }
+    ]
+  ], 500);
+
+  assert.equal(coverage.target, 500);
+  assert.equal(coverage.rawEntries, 6);
+  assert.equal(coverage.uniqueBeforeCap, 5);
+  assert.equal(coverage.selectedUnique, 5);
+  assert.equal(coverage.shortfall, 495);
+  assert.equal(coverage.capReached, false);
+  assert.equal(coverage.sources[0].newUniqueAddresses, 2);
+  assert.equal(coverage.sources[1].newUniqueAddresses, 2);
+  assert.equal(coverage.sources[1].overlapsWithEarlierSources, 1);
+  assert.equal(coverage.sources[2].newUniqueAddresses, 1);
+});
+
+test("discovery source metrics deduplicate repeated addresses within one source", () => {
+  const { buildDiscoveryCoverage } = require("../scanner");
+  const coverage = buildDiscoveryCoverage([[
+    { address: "same", source: "LATEST_PROFILES" },
+    { address: "same", source: "LATEST_PROFILES" },
+    { address: "other", source: "LATEST_PROFILES" }
+  ]], 500);
+  assert.equal(coverage.rawEntries, 3);
+  assert.equal(coverage.uniqueBeforeCap, 2);
+  assert.equal(coverage.sources[0].uniqueWithinSource, 2);
 });
