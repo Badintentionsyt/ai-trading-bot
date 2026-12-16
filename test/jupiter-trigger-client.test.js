@@ -166,3 +166,56 @@ test("reauthenticates with a fresh wallet challenge when refresh token is reject
   assert.equal(client.accessToken, "new-access");
   assert.equal(client.refreshToken, "new-refresh");
 });
+
+
+test("reads every order-history page and reports complete pagination", async () => {
+  const wallet = Keypair.generate();
+  const offsets = [];
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async (url) => {
+      const parsed = new URL(url);
+      offsets.push(Number(parsed.searchParams.get("offset")));
+      const offset = Number(parsed.searchParams.get("offset"));
+      if (offset === 0) return response({ orders: [{ id: "one" }, { id: "two" }] });
+      if (offset === 2) return response({ orders: [{ id: "three" }] });
+      throw new Error("Unexpected offset");
+    }
+  });
+  client.accessToken = "test-token";
+  const result = await client.getAllOrderHistory({ state: "past", pageSize: 2, maxPages: 3 });
+  assert.deepEqual(offsets, [0, 2]);
+  assert.deepEqual(result.orders.map(order => order.id), ["one", "two", "three"]);
+  assert.equal(result.pagesRead, 2);
+  assert.equal(result.complete, true);
+});
+
+test("fails closed when order history exceeds the configured page limit", async () => {
+  const wallet = Keypair.generate();
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async () => response({ orders: [{ id: "full-page" }] })
+  });
+  client.accessToken = "test-token";
+  await assert.rejects(
+    client.getAllOrderHistory({ pageSize: 1, maxPages: 2 }),
+    /ORDER_HISTORY_PAGE_LIMIT_REACHED/
+  );
+});
+
+test("validates bounded history pagination settings", async () => {
+  const wallet = Keypair.generate();
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async () => response({ orders: [] })
+  });
+  client.accessToken = "test-token";
+  await assert.rejects(client.getAllOrderHistory({ pageSize: 0 }), /ORDER_HISTORY_PAGE_SIZE_MUST_BE_1_TO_100/);
+  await assert.rejects(client.getAllOrderHistory({ maxPages: 101 }), /ORDER_HISTORY_MAX_PAGES_MUST_BE_1_TO_100/);
+});
