@@ -266,6 +266,7 @@ class RiskManager {
     return this.withLock(async () => {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
+      if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
       entry.status = "SUBMISSION_UNKNOWN";
       if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
       await this.save();
