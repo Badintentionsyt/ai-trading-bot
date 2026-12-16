@@ -160,6 +160,29 @@ function isValidSolanaAddress(address) {
   }
 }
 
+function filterValidDiscoveryQueue(queue) {
+  const items = Array.isArray(queue) ? queue : [];
+  const valid = items.filter(item => isValidSolanaAddress(item?.address));
+  const source = queue?.source || "UNKNOWN";
+  const original = queue?.diagnostic || {};
+  const filtered = tagDiscoveryFeed(
+    valid,
+    source,
+    original.status || "UNKNOWN",
+    original.error || null
+  );
+  Object.defineProperty(filtered, "diagnostic", {
+    value: Object.freeze({
+      ...filtered.diagnostic,
+      rawCount: items.length,
+      invalidAddressCount: items.length - valid.length
+    }),
+    enumerable: false,
+    configurable: true
+  });
+  return filtered;
+}
+
 function tagDiscoveryFeed(items, source, status = "OK", error = null) {
   const feed = Array.isArray(items) ? items : [];
   Object.defineProperty(feed, "source", {
@@ -582,12 +605,7 @@ async function discoverTokens() {
   const watchlist = getManualWatchlist();
   const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, watchlist];
   // Reject malformed public keys before they consume discovery capacity or trigger market-data requests.
-  const queues = rawQueues.map(queue => tagDiscoveryFeed(
-    queue.filter(item => isValidSolanaAddress(item?.address)),
-    queue.source || "UNKNOWN",
-    queue.diagnostic?.status || "UNKNOWN",
-    queue.diagnostic?.error || null
-  ));
+  const queues = rawQueues.map(filterValidDiscoveryQueue);
   const discoveryDiagnostics = queues.map(queue => queue.diagnostic || {
     source: queue.source || "UNKNOWN", status: "UNKNOWN", count: queue.length, error: null
   });
@@ -1254,6 +1272,7 @@ module.exports = {
   JUPITER_DISCOVERY_ENDPOINTS,
   selectBalancedAddresses,
   isValidSolanaAddress,
+  filterValidDiscoveryQueue,
   buildDiscoveryCoverage,
   extractSolanaMetaTokens,
   extractSolanaSearchTokens,
