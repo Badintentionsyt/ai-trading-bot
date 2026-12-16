@@ -115,16 +115,15 @@ class MarketMemory {
       if (!unresolved.length || limit === 0) return [];
       const count = Math.min(limit, unresolved.length);
       const start = this.state.fallbackCursor % unresolved.length;
-      // Rotate first so equal-priority candidates receive fair coverage over
-      // repeated scans, then rank by explicit, verifiable discovery metadata.
-      const rotated = Array.from({ length: unresolved.length }, (_, offset) =>
-        unresolved[(start + offset) % unresolved.length]);
-      const selected = rotated
+      // Rank by explicit metadata, then rotate through that ranked order.
+      // This prioritizes stronger candidates without starving lower-ranked
+      // unresolved mints across repeated bounded recovery passes.
+      const ranked = unresolved
         .map((token, index) => ({ token, index, priority: fallbackPriority(token) }))
-        .sort((a, b) => b.priority - a.priority || a.index - b.index)
-        .slice(0, count)
-        .map(item => item.token);
-      this.state.fallbackCursor = (start + count) % unresolved.length;
+        .sort((a, b) => b.priority - a.priority || a.index - b.index);
+      const selected = Array.from({ length: count }, (_, offset) =>
+        ranked[(start + offset) % ranked.length].token);
+      this.state.fallbackCursor = (start + count) % ranked.length;
       await this.save();
       return selected;
     });
