@@ -365,3 +365,28 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
   assert.equal(executionInput.preflight.results.length, 0);
   assert.equal(result.liveExecution.submitted, 0);
 });
+
+
+test("run report separates successful, failed and ambiguous submitted transactions", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [] },
+    preflight: { results: [] },
+    liveExecution: {
+      results: [
+        { status: "SWAP_V2_BUY_CONFIRMED" },
+        { status: "BUY_CONFIRMED_FAILED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" }
+      ]
+    },
+    positionMonitoring: {
+      checked: 1,
+      results: [{ execution: "SWAP_V2_SELL_CONFIRMED" }]
+    },
+    state: {}
+  });
+  assert.equal(report.safety.transactionsSubmitted, true);
+  assert.equal(report.safety.swapTransactionsSubmitted, true);
+  assert.equal(report.safety.successfulTransactions, 2);
+  assert.equal(report.safety.failedTransactions, 1);
+  assert.equal(report.safety.ambiguousTransactions, 1);
+});
