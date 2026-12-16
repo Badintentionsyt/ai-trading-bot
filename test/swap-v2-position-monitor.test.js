@@ -59,6 +59,8 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
 test("parses Jupiter decimal price impact into percentage units defensively", () => {
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "0.025" }), 2.5);
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "0" }), 0);
+  assert.equal(quotePriceImpactPercent({ priceImpactPct: "-0.0029944135317174912" }), -0.299);
+  assert.equal(quotePriceImpactPercent({ priceImpactPct: "-1.0001" }), null);
   assert.equal(quotePriceImpactPercent({}), null);
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "1.5" }), null);
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "not-a-number" }), null);

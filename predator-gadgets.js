@@ -109,7 +109,8 @@ function evaluateEmergencyShield({
     blockers.push("AMBIGUOUS_EXECUTION_OUTCOME");
   }
   if (!scannerHealth) warnings.push("SCANNER_HEALTH_UNAVAILABLE");
-  if (!executionHealth) warnings.push("EXECUTION_HEALTH_NOT_REPORTED");
+  // Execution telemetry is produced after candidate execution; its absence at the
+  // pre-entry shield stage is expected and must not be reported as a health failure.
   return {
     status: blockers.length ? "HALT_NEW_ENTRIES" : "CLEAR",
     allowNewEntries: blockers.length === 0,
