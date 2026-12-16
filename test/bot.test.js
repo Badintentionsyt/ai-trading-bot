@@ -1028,3 +1028,26 @@ test("risk-off regime propagates through startup, prevents quote and live entry 
   assert.equal(result.report.pipelineFunnel.marketRegimeBlocked, 20);
   assert.equal(result.report.safety.transactionsSubmitted, false);
 });
+
+
+test("run report blocks new-entry readiness while pending orders require reconciliation", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {
+      pendingEntriesByStatus: { reserved: 1, submissionUnknown: 1, submitted: 1 },
+      pendingEntriesRequiringReconciliation: 2,
+      stalePendingEntryCount: 1,
+      oldestPendingEntryAgeSeconds: 720
+    }
+  });
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, [
+    "PENDING_ORDER_RECONCILIATION",
+    "STALE_PENDING_ENTRY"
+  ]);
+  assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, 2);
+  assert.equal(report.dataQuality.stalePendingEntryCount, 1);
+  assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, 720);
+});

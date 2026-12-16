@@ -240,6 +240,13 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   if (Number.isInteger(state?.staleMarkCount) && state.staleMarkCount > 0) {
     blockers.push("STALE_POSITION_MARKS");
   }
+  if (Number.isInteger(state?.pendingEntriesRequiringReconciliation) &&
+      state.pendingEntriesRequiringReconciliation > 0) {
+    blockers.push("PENDING_ORDER_RECONCILIATION");
+  }
+  if (Number.isInteger(state?.stalePendingEntryCount) && state.stalePendingEntryCount > 0) {
+    blockers.push("STALE_PENDING_ENTRY");
+  }
   const rankedCandidates = Number.isInteger(selection.candidatesRanked)
     ? selection.candidatesRanked : null;
   const scannerEligible = Number.isInteger(selection.eligibleBeforePortfolioRisk)
