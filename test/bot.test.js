@@ -1825,7 +1825,7 @@ test("run report permits preflight readiness when all independent safety blocker
 
   assert.deepEqual(report.readiness.blockers, []);
   assert.equal(report.readiness.status, "READY_FOR_PREFLIGHT");
-  assert.equal(report.pipelineFunnel.riskRejected, 0);
+  assert.equal(report.pipelineFunnel.riskRejected, null);
   assert.equal(report.pipelineFunnel.quotePreflightPassed, 1);
   assert.equal(report.safety.transactionsSubmitted, false);
 });
