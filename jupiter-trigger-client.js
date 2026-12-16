@@ -41,9 +41,12 @@ class JupiterTriggerReadOnlyClient {
     this.fetch = fetchImpl;
     this.baseUrl = String(baseUrl).replace(/\/$/, "");
     this.accessToken = null;
+    this.refreshToken = null;
+    this.accessTokenExpiresAt = null;
+    this.refreshInFlight = null;
   }
 
-  async request(path, { method = "GET", body, authenticated = true } = {}) {
+  async request(path, { method = "GET", body, authenticated = true, retry401 = true } = {}) {
     const headers = {
       "x-api-key": this.apiKey,
       "Content-Type": "application/json"
@@ -58,6 +61,12 @@ class JupiterTriggerReadOnlyClient {
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
+
+    if (response.status === 401 && authenticated && retry401) {
+      await this.refreshSession();
+      return this.request(path, { method, body, authenticated, retry401: false });
+    }
+
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const detail = payload.error || payload.message || "REQUEST_FAILED";
@@ -66,6 +75,41 @@ class JupiterTriggerReadOnlyClient {
     return payload;
   }
 
+  async refreshSession() {
+    if (this.refreshInFlight) return this.refreshInFlight;
+    this.refreshInFlight = (async () => {
+      if (!this.refreshToken) {
+        await this.authenticate();
+        return;
+      }
+      try {
+        const refreshed = await this.request("/auth/refresh", {
+          method: "POST",
+          authenticated: false,
+          body: { refreshToken: this.refreshToken },
+          retry401: false
+        });
+        if (typeof refreshed.accessToken !== "string" || !refreshed.accessToken ||
+            typeof refreshed.refreshToken !== "string" || !refreshed.refreshToken) {
+          throw new Error("TRIGGER_REFRESH_RESPONSE_INVALID");
+        }
+        this.accessToken = refreshed.accessToken;
+        this.refreshToken = refreshed.refreshToken;
+        this.accessTokenExpiresAt = refreshed.expiresAt || null;
+      } catch (error) {
+        if (String(error.message).startsWith("JUPITER_TRIGGER_HTTP_401_")) {
+          await this.authenticate();
+          return;
+        }
+        throw error;
+      }
+    })();
+    try {
+      await this.refreshInFlight;
+    } finally {
+      this.refreshInFlight = null;
+    }
+  }
   async authenticate() {
     const challenge = await this.request("/auth/challenge", {
       method: "POST",
@@ -95,7 +139,12 @@ class JupiterTriggerReadOnlyClient {
     if (typeof verified.accessToken !== "string" || !verified.accessToken) {
       throw new Error("TRIGGER_ACCESS_TOKEN_MISSING");
     }
+    if (typeof verified.refreshToken !== "string" || !verified.refreshToken) {
+      throw new Error("TRIGGER_REFRESH_TOKEN_MISSING");
+    }
     this.accessToken = verified.accessToken;
+    this.refreshToken = verified.refreshToken;
+    this.accessTokenExpiresAt = verified.expiresAt || null;
     return { walletAddress: this.walletAddress, authenticated: true };
   }
 
