@@ -23,7 +23,6 @@ const {
   fetchJupiterDiscoveryFeeds,
   fetchSearchDiscoveryFeeds,
   fetchTrendingMetaFeed,
-  getManualWatchlist,
   buildDiscoveryCoverage,
   selectBalancedAddresses,
   runDiscoveryTasks,
@@ -507,17 +506,32 @@ test("trending meta feed classifies malformed top-level responses and empty vali
   });
 });
 
-test("manual watchlist trims comma-separated addresses and omits blanks", () => {
+test("manual watchlist is included in discovery with trimmed valid addresses", async () => {
   const previous = process.env.WATCHLIST_TOKENS;
   process.env.WATCHLIST_TOKENS = " " + validMint + ",, " + secondMint + " ";
-  try {
-    const watchlist = getManualWatchlist();
-    assert.deepEqual(watchlist.map(item => item.address), [validMint, secondMint]);
-    assert.equal(watchlist.diagnostic.source, "MANUAL_WATCHLIST");
-  } finally {
-    if (previous === undefined) delete process.env.WATCHLIST_TOKENS;
-    else process.env.WATCHLIST_TOKENS = previous;
-  }
+  await withSettings({
+    useLatestProfiles: false,
+    useLatestBoosts: false,
+    useTopBoosts: false,
+    useCommunityTakeovers: false,
+    useRecentProfileUpdates: false,
+    useLatestAds: false,
+    useJupiterTokenDiscovery: false,
+    searchDiscoveryQueries: []
+  }, async () => {
+    try {
+      await withFetch(async () => ({
+        ok: true, status: 200, json: async () => []
+      }), async () => withConsoleLog(async () => {
+        const found = await discoverTokens();
+        assert.deepEqual(found.map(item => item.address), [validMint, secondMint]);
+        assert.ok(found.every(item => item.discoverySources.includes("MANUAL_WATCHLIST")));
+      }));
+    } finally {
+      if (previous === undefined) delete process.env.WATCHLIST_TOKENS;
+      else process.env.WATCHLIST_TOKENS = previous;
+    }
+  });
 });
 
 test("discovery coverage measures raw entries, per-source uniqueness, overlap and cap shortfall", () => {
@@ -544,7 +558,7 @@ test("balanced address selection round-robins sources, deduplicates and respects
   ];
   const selected = selectBalancedAddresses(queues, 3);
   assert.deepEqual(selected, [validMint, secondMint, pairAddress]);
-  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [2, 1]);
+  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [1, 2]);
   assert.throws(() => selectBalancedAddresses(null, 5), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
   assert.throws(() => selectBalancedAddresses([], 0), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
 });
@@ -557,7 +571,7 @@ test("balanced address selection isolates malformed individual queues", () => {
 
 test("discovery task runner isolates rejected and malformed task results", async () => {
   await withConsoleLog(async () => {
-    assert.throws(() => runDiscoveryTasks(null), /DISCOVERY_TASK_LIST_INVALID/);
+    await assert.rejects(runDiscoveryTasks(null), /DISCOVERY_TASK_LIST_INVALID/);
     const results = await runDiscoveryTasks([
       { source: "OK", run: async () => [validMint] },
       { source: "BAD_SHAPE", run: async () => ({ tokens: [] }) },
@@ -818,7 +832,7 @@ test("candidate ranking only returns eligible tokens and handles malformed limit
   const eligible = buildToken(makePair(), []);
   const rejected = { ...eligible, address: secondMint, eligible: false };
   assert.deepEqual(rankEligibleCandidates([rejected, eligible], 10).map(item => item.address), [eligible.address]);
-  assert.throws(() => rankEligibleCandidates(null, 10), /CANDIDATES_OR_LIMIT_INVALID/);
+  assert.throws(() => rankEligibleCandidates(null, 10), /CANDIDATE_RANKING_INPUT_INVALID/);
   assert.throws(() => rankEligibleCandidates([eligible], 0), /CANDIDATES_OR_LIMIT_INVALID/);
 });
 
