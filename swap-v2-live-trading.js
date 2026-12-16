@@ -213,24 +213,44 @@ async function executeLiveSwapCandidates({
         solscanUrl: executed.solscanUrl
       });
     } catch (error) {
+      const definitiveFailure = executionAttempted &&
+        error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED";
+      let reservationCleanupError = null;
       if (reserved) {
-        if (executionAttempted && error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-          try { await riskManager.releasePendingEntry({ intentId, reconciliationStatus: "CONFIRMED_NO_ORDER" }); } catch {}
+        if (definitiveFailure) {
+          try {
+            await riskManager.releasePendingEntry({
+              intentId, reconciliationStatus: "CONFIRMED_NO_ORDER"
+            });
+            reserved = false;
+          } catch (cleanupError) {
+            reservationCleanupError = String(cleanupError?.message || "RESERVATION_RELEASE_FAILED").slice(0, 180);
+          }
         } else if (executionAttempted) {
-          try { await riskManager.markPendingEntryUnknown(intentId, executionSignature); } catch {}
+          try {
+            await riskManager.markPendingEntryUnknown(intentId, executionSignature);
+          } catch (cleanupError) {
+            reservationCleanupError = String(cleanupError?.message || "UNKNOWN_RESERVATION_PERSIST_FAILED").slice(0, 180);
+          }
         } else {
           try {
             await riskManager.releasePendingEntry({
               intentId,
               reconciliationStatus: "CONFIRMED_NO_ORDER"
             });
-          } catch {}
+            reserved = false;
+          } catch (cleanupError) {
+            reservationCleanupError = String(cleanupError?.message || "RESERVATION_RELEASE_FAILED").slice(0, 180);
+          }
         }
       }
       results.push({
         mint: token.address,
-        status: executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
-        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300)
+        status: definitiveFailure
+          ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
+          : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
+        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300),
+        ...(reservationCleanupError ? { reservationCleanupError } : {})
       });
     }
   }
