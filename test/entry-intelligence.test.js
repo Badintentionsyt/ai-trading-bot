@@ -267,3 +267,28 @@ test("execution quote rejects missing and nonpositive comparison inputs without 
     order: { request: { amount: "1" }, response: { outAmount: "201" } }
   }).safe, true);
 });
+
+
+test("execution quote accepts negative Jupiter price impact as favorable improvement", () => {
+  const result = evaluateExecutionQuote({
+    preflight: { estimatedTokenOut: "200000000", tradeSizeUsd: 20 },
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "-0.0029944135317174912" }
+    }
+  });
+  assert.equal(result.safe, true);
+  assert.equal(result.priceImpactPercent, -0.299);
+});
+
+test("execution quote rejects price impact outside the signed decimal range", () => {
+  const result = evaluateExecutionQuote({
+    preflight: { estimatedTokenOut: "200000000", tradeSizeUsd: 20 },
+    order: {
+      request: { amount: "20000000" },
+      response: { outAmount: "200000000", priceImpactPct: "-1.0001" }
+    }
+  });
+  assert.equal(result.safe, false);
+  assert.equal(result.reason, "EXECUTION_PRICE_IMPACT_INVALID");
+});
