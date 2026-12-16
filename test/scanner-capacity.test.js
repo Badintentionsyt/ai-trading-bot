@@ -1407,3 +1407,64 @@ test("HTTP discovery parses HTTP-date Retry-After values and ignores expired dat
     SETTINGS.retryDelayMs = oldDelay;
   }
 });
+
+test("discovery extractors fail closed on malformed payloads and skip malformed pair entries", () => {
+  const { extractSolanaMetaTokens, extractSolanaSearchTokens, extractJupiterDiscoveryTokens } = require("../scanner");
+
+  assert.deepEqual(extractSolanaMetaTokens(null, "bad"), []);
+  assert.deepEqual(extractSolanaMetaTokens({ pairs: "not-an-array" }, "bad"), []);
+  assert.deepEqual(extractSolanaSearchTokens(undefined, "bad"), []);
+  assert.deepEqual(extractSolanaSearchTokens({ pairs: null }, "bad"), []);
+
+  const meta = extractSolanaMetaTokens({
+    pairs: [
+      null,
+      {},
+      { chainId: "solana", baseToken: { address: "   " } },
+      { chainId: "solana", baseToken: { address: "  mint-meta  " } },
+      { chainId: "solana", baseToken: { address: "mint-meta" } }
+    ]
+  }, "");
+  assert.deepEqual(meta.map(token => token.address), ["mint-meta"]);
+  assert.equal(meta[0].source, "TRENDING_META:UNKNOWN");
+
+  const search = extractSolanaSearchTokens({
+    pairs: [
+      null,
+      { chainId: "solana", baseToken: { address: 123 } },
+      { chainId: "solana", baseToken: { address: " mint-search " } }
+    ]
+  }, "");
+  assert.deepEqual(search.map(token => token.address), ["mint-search"]);
+  assert.equal(search[0].source, "PAIR_SEARCH:UNKNOWN");
+
+  assert.deepEqual(extractJupiterDiscoveryTokens(null, "JUPITER"), []);
+  const jupiter = extractJupiterDiscoveryTokens([
+    null,
+    {},
+    { id: "  " },
+    { id: " mint-jup ", organicScore: -1, isVerified: "yes", holderCount: -1 },
+    { id: "mint-jup", organicScore: 101, isVerified: true, holderCount: 10 }
+  ], "JUPITER");
+  assert.equal(jupiter.length, 1);
+  assert.equal(jupiter[0].address, "mint-jup");
+  assert.equal(jupiter[0].organicScore, null);
+  assert.equal(jupiter[0].isVerified, null);
+  assert.equal(jupiter[0].holderCount, null);
+});
+
+test("bounded discovery mapper handles empty input, preserves order and propagates mapper failures", async () => {
+  const { mapWithConcurrency } = require("../scanner");
+  assert.deepEqual(await mapWithConcurrency([], 3, async value => value), []);
+
+  const result = await mapWithConcurrency([3, 1, 2], 2, async value => value * 10);
+  assert.deepEqual(result, [30, 10, 20]);
+
+  await assert.rejects(
+    mapWithConcurrency([1, 2], 1, async value => {
+      if (value === 2) throw new Error("mapper failed");
+      return value;
+    }),
+    /mapper failed/
+  );
+});
