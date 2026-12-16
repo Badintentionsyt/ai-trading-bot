@@ -381,7 +381,7 @@ function extractSolanaMetaTokens(metaResponse, slug) {
   for (const pair of metaResponse.pairs) {
     const rawAddress = pair?.baseToken?.address;
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
-    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
+    if (pair?.chainId !== "solana" || !isValidSolanaAddress(address) || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -427,7 +427,7 @@ function extractJupiterDiscoveryTokens(payload, source) {
   const tokens = [];
   for (const item of payload) {
     const address = typeof item?.id === "string" ? item.id.trim() : "";
-    if (!address || seen.has(address)) continue;
+    if (!isValidSolanaAddress(address) || seen.has(address)) continue;
     seen.add(address);
     tokens.push({
       address,
