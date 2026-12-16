@@ -1,0 +1,79 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { CONFIG, validateConfig, runScanner, startBot } = require("../bot");
+
+function fakeRiskManager({ rejectMint } = {}) {
+  let initialized = false;
+  const manager = {
+    async init() {
+      initialized = true;
+      return manager.snapshot();
+    },
+    async canOpen({ mint, costUsd }) {
+      assert.equal(costUsd, 20);
+      return mint === rejectMint
+        ? { ok: false, reason: "DAILY_LOSS_LIMIT" }
+        : { ok: true };
+    },
+    snapshot() {
+      return {
+        openPositions: 1,
+        exposureUsd: 20,
+        dailyLossUsd: 0,
+        tradingHalted: false
+      };
+    },
+    get initialized() {
+      return initialized;
+    }
+  };
+  return manager;
+}
+
+test("configuration matches persistent risk limits and keeps live execution off", () => {
+  assert.equal(validateConfig(), true);
+  assert.equal(CONFIG.tradeSizeUSD, 20);
+  assert.equal(CONFIG.maxOpenPositions, 5);
+  assert.equal(CONFIG.maxDailyLossUSD, 50);
+  assert.equal(CONFIG.liveTradingEnabled, false);
+  assert.equal(CONFIG.autoBuy, false);
+  assert.equal(CONFIG.autoSell, false);
+});
+
+test("scanner only approves eligible tokens that pass persistent risk checks", async () => {
+  const riskManager = fakeRiskManager({ rejectMint: "mint-blocked" });
+  const result = await runScanner({
+    riskManager,
+    scanner: async () => [
+      { address: "mint-good", symbol: "GOOD", eligible: true, score: 90 },
+      { address: "mint-blocked", symbol: "BLOCK", eligible: true, score: 95 },
+      { address: "mint-bad", symbol: "BAD", eligible: false, rejectionReasons: ["LOW_LIQUIDITY"] }
+    ]
+  });
+
+  assert.deepEqual(result.approved.map(token => token.address), ["mint-good"]);
+  assert.equal(result.approved[0].suggestedPositionSize, 20);
+  assert.equal(result.approved[0].executionStatus, "NOT_EXECUTED");
+  assert.equal(result.rejected.length, 2);
+  assert.match(result.rejected[0].reason, /DAILY_LOSS_LIMIT/);
+  assert.match(result.rejected[1].reason, /LOW_LIQUIDITY/);
+});
+
+test("startup initializes persistent risk state before scanning", async () => {
+  const riskManager = fakeRiskManager();
+  let scanCalled = false;
+  const result = await startBot({
+    riskManager,
+    scanner: async () => {
+      assert.equal(riskManager.initialized, true);
+      scanCalled = true;
+      return [];
+    }
+  });
+
+  assert.equal(scanCalled, true);
+  assert.equal(result.approved.length, 0);
+  assert.equal(result.state.openPositions, 1);
+});
