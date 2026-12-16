@@ -743,6 +743,47 @@ test("fetchAllMarketPairs batches requests and records complete coverage", async
   });
 });
 
+test("fetchAllMarketPairs falls back to per-token pools for unresolved mints within a bounded budget", async () => {
+  const tokens = Array.from({ length: 30 }, (_, index) => ({
+    address: bs58.encode(Buffer.alloc(32, index + 10))
+  }));
+  const fallbackMint = tokens[1].address;
+  const fallbackPairAddress = bs58.encode(Buffer.alloc(32, 99));
+  const requests = [];
+  await withSettings({
+    batchSize: 30,
+    maxFallbackTokenLookups: 2,
+    fallbackLookupConcurrency: 2,
+    retryAttempts: 1
+  }, async () => withFetch(async url => {
+    const requested = String(url);
+    requests.push(requested);
+    if (requested.includes("/tokens/v1/")) {
+      return {
+        ok: true, status: 200,
+        json: async () => [makePair(tokens[0].address)]
+      };
+    }
+    if (requested.includes("/token-pairs/v1/")) {
+      return {
+        ok: true, status: 200,
+        json: async () => requested.endsWith(fallbackMint)
+          ? [makePair(fallbackMint, { pairAddress: fallbackPairAddress })]
+          : []
+      };
+    }
+    throw new Error("UNEXPECTED_MARKET_ENDPOINT");
+  }, async () => withConsoleLog(async () => {
+    const pairs = await fetchAllMarketPairs(tokens);
+    assert.equal(pairs.some(pair => pair.baseToken.address === fallbackMint), true);
+    assert.equal(pairs.marketDataCoverage.fallbackRequested, 2);
+    assert.equal(pairs.marketDataCoverage.fallbackResolvedTokens, 1);
+    assert.equal(pairs.marketDataCoverage.fallbackPendingCount, 27);
+    assert.equal(pairs.marketDataCoverage.complete, false);
+    assert.equal(requests.filter(url => url.includes("/token-pairs/v1/")).length, 2);
+  })));
+});
+
 test("fetchAllMarketPairs marks a successful HTTP response with a non-array payload as a failed batch", async () => {
   await withSettings({ batchSize: 1, retryAttempts: 1 }, async () => {
     await withFetch(async () => ({
