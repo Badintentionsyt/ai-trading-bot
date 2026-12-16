@@ -13,6 +13,7 @@ const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidat
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
+const { analyzeMarketRegime } = require("./market-regime");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -92,6 +93,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     ? await riskManager.getClosedTradesForLearning()
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
+  const marketRegime = analyzeMarketRegime(tokens);
   const rankedTokens = brain.rankCandidates(tokens);
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
@@ -106,6 +108,19 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
         volume24h: Number(token?.volume24h) || 0,
         liquidity: Number(token?.liquidity) || 0,
         transactions24h: Number(token?.transactions24h) || 0
+      });
+      continue;
+    }
+
+    if (!marketRegime.entryAllowed) {
+      rejected.push({
+        symbol: token.symbol || "UNKNOWN",
+        reason: "MARKET_REGIME_RISK_OFF",
+        marketRegime: marketRegime.status,
+        volumeTier: token.volumeTier || "UNKNOWN",
+        volume24h: Number(token.volume24h) || 0,
+        liquidity: Number(token.liquidity) || 0,
+        transactions24h: Number(token.transactions24h) || 0
       });
       continue;
     }
@@ -203,6 +218,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     selectionDiagnostics,
     state,
     intelligence: brain.snapshot(),
+    marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
     discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
     marketDataCoverage: tokens?.marketDataCoverage || null,
@@ -257,6 +273,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
       },
       intelligence: scan.intelligence || null,
+      marketRegime: scan.marketRegime || null,
       discoveryCoverage: scan.discoveryCoverage || null,
       discoveryDiagnostics: Array.isArray(scan.discoveryDiagnostics) ? scan.discoveryDiagnostics : [],
       marketDataCoverage: scan.marketDataCoverage || null,
@@ -305,7 +322,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         ).length,
         marketDataComplete: market ? market.complete === true : null,
         marketDataFailedBatches: Number.isInteger(market?.failedBatchCount)
-          ? market.failedBatchCount : null
+          ? market.failedBatchCount : null,
+        candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
+        regimeEntryGateApplied: scan.marketRegime?.gateApplied === true
       };
     })(),
     performance: (() => {

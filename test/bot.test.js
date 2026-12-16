@@ -796,3 +796,57 @@ test("direct bot entrypoint reports startup errors and exits unsuccessfully", as
   assert.equal(child.status, 1, child.stdout + child.stderr);
   assert.match(child.stderr, /PREDATOR X ERROR: EXPECTED_WALLET_REQUIRED/);
 });
+
+
+test("cross-sectional risk-off regime blocks new candidate approvals without weakening risk checks", async () => {
+  let riskChecks = 0;
+  const riskManager = fakeRiskManager();
+  riskManager.canOpen = async () => { riskChecks += 1; return { ok: true }; };
+  const tokens = Array.from({ length: 20 }, (_, index) => ({
+    address: "risk-off-" + index,
+    symbol: "WEAK" + index,
+    eligible: true,
+    score: 80 - index,
+    liquidity: 100000,
+    volume24h: 3000000,
+    transactions24h: 500,
+    buyRatio24h: 0.42,
+    priceChanges: { oneHour: -7 - (index % 3), sixHours: -11 - (index % 4) }
+  }));
+
+  const result = await runScanner({ riskManager, scanner: async () => tokens });
+  assert.equal(result.marketRegime.status, "RISK_OFF");
+  assert.equal(result.marketRegime.gateApplied, true);
+  assert.equal(result.approved.length, 0);
+  assert.equal(result.rejected.length, 20);
+  assert.ok(result.rejected.every(item => item.reason === "MARKET_REGIME_RISK_OFF"));
+  assert.equal(riskChecks, 0);
+});
+
+test("run report exposes candidate-universe regime diagnostics and whether the entry gate applied", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      marketRegime: {
+        status: "RISK_OFF",
+        entryAllowed: false,
+        gateApplied: true,
+        reason: "BROAD_CANDIDATE_UNIVERSE_WEAKNESS",
+        sampleSize: 24,
+        sampleCoverage: 0.96,
+        medianOneHourChangePercent: -7,
+        medianSixHourChangePercent: -12,
+        medianBuyRatio24h: 0.42,
+        negativeOneHourBreadth: 0.83,
+        negativeSixHourBreadth: 0.79
+      }
+    },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {}
+  });
+  assert.equal(report.scan.marketRegime.status, "RISK_OFF");
+  assert.equal(report.dataQuality.candidateUniverseRegime, "RISK_OFF");
+  assert.equal(report.dataQuality.regimeEntryGateApplied, true);
+});
