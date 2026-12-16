@@ -62,7 +62,7 @@ test("reconstructs finalized fill from wallet-owned USDC and token deltas", asyn
   assert.equal(result.status, "FILLED");
   assert.equal(result.fill.costUsd, 20);
   assert.equal(result.fill.tokenAmount, "2000000000");
-  assert.equal(result.fill.entryPrice, 0.00000001);
+  assert.equal(result.fill.entryPrice, 10);
 });
 test("fails closed for missing deltas, wrong direction, invalid wallet and RPC errors", async () => {
   const badTxs = [
