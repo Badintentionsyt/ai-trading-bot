@@ -1,4 +1,4 @@
-# Predator X
+# Predator X 10.0
 
 Solana token discovery and trading-system development project.
 
@@ -6,7 +6,7 @@ Solana token discovery and trading-system development project.
 
 - Discovers a broad pool of up to 1,000 unique Solana token addresses per run from DexScreener sources.
 - Requires at least $10 million in 24-hour volume on the selected Solana pair, while separately enforcing the existing $10,000 minimum liquidity floor.
-- Ranks qualified candidates by 24-hour pair volume and advances no more than the top 50 to downstream risk and quote checks; this is a candidate cap, not a promise of 50 trades.
+- Advances no more than the top 50 risk-adjusted eligible candidates to downstream risk and quote checks; this is a candidate cap, not a promise of 50 trades.
 - Ranks eligible pairs with risk-adjusted liquidity, volume, activity, buy pressure, multi-window momentum, and downside/chase penalties; adaptive learning adds only a bounded ranking adjustment after enough confirmed closes.
 - Rejects candidates that fail configured scanner thresholds.
 - Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
@@ -62,3 +62,17 @@ Set these only in GitHub Actions repository secrets. Never commit or paste them 
 - Optional: `SOLANA_RPC_URL`
 
 Never print or expose a wallet recovery phrase or private key. If a recovery phrase has ever been exposed, treat that wallet as compromised and do not fund it.
+
+
+## Predator X 10.0 — scanner and selection engine
+
+Candidate pair selection is quality-first rather than highest-volume-first. It considers pool depth, 24-hour turnover, transaction activity, buy pressure across daily/hourly/six-hour windows, quote-token quality, and abnormal volume-to-liquidity turnover. The candidate score is bounded to 100 and includes explicit downside, chase, selling-pressure, turnover, and trend-conflict penalties. Existing volume-tier eligibility and all preflight/risk safeguards remain separate hard gates; ranking cannot make a rejected token eligible.
+
+## Adaptive learning v3 — validated ranking only
+
+The bounded online model uses 15 normalized market features, including six-hour confirmation, trend alignment, downside risk, and buy-pressure consistency. It learns only from confirmed closed-trade outcomes in the persistent ledger. It requires at least 20 new v3 training closes and ramps confidence through 60; legacy v1/v2 sample counts are retained for audit but do not count toward v3 confidence. Learning only changes ranking among already eligible candidates and cannot alter eligibility, sizing, preflight, or exits. No predictive accuracy or profitability is claimed before sufficient out-of-sample live outcomes.
+
+
+### Model validation and diagnostics
+
+Every newly confirmed position stores the model's prediction and confidence as they existed at entry. When the position closes, those frozen entry-time predictions are compared with the realized outcome. Adaptive ranking confidence is discounted when those out-of-sample directional predictions are weak; today's model is never used to retroactively score an old trade. The run report includes the top-ranked candidate explanations, score ranges, model confidence, and prediction-validation statistics. Missing legacy prediction records do not count as validated predictions.
