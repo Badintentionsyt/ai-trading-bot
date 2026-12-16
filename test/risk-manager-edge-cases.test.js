@@ -228,11 +228,19 @@ test("persisted risk-state validator rejects malformed ledger and reservation va
     [state => { state.trackedRealizedPnlBaselineAt = "bad-date"; }],
     [state => { state.totalClosedTradeCount = -1; }],
     [state => { state.closedTrades = [{ mint: "x" }]; }],
+    [state => { state.closedTrades = [{ mint: "x", symbol: "X", costUsd: 1, proceedsUsd: 2, realizedPnlUsd: 1, orderId: "audit-order", closedAt: new Date().toISOString(), learningPrediction: 2 }]; }],
+    [state => { state.closedTrades = [{ mint: "x", symbol: "X", costUsd: 1, proceedsUsd: 2, realizedPnlUsd: 1, orderId: "audit-order", closedAt: new Date().toISOString(), learningConfidence: -0.1 }]; }],
     [state => { state.pendingEntries = [{ intentId: "", mint: "x", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
     [state => { state.pendingEntries = [{ intentId: "x", mint: "", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
     [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 21, status: "RESERVED", createdAt: new Date().toISOString() }]; }],
     [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 1, status: "UNKNOWN", createdAt: new Date().toISOString() }]; }],
     [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 1, status: "SUBMITTED", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [{ intentId: "x", mint: "x", costUsd: 1, status: "RESERVED", orderId: " ", createdAt: new Date().toISOString() }]; }],
+    [state => { state.pendingEntries = [
+      { intentId: "one", mint: "x", costUsd: 1, status: "SUBMISSION_UNKNOWN", orderId: "duplicate-pending-order", createdAt: new Date().toISOString() },
+      { intentId: "two", mint: "y", costUsd: 1, status: "SUBMISSION_UNKNOWN", orderId: "duplicate-pending-order", createdAt: new Date().toISOString() }
+    ]; }],
+    [state => { state.pendingEntries = [{ intentId: "processed-conflict", mint: "x", costUsd: 1, status: "SUBMISSION_UNKNOWN", orderId: "validation-order", createdAt: new Date().toISOString() }]; }],
     [state => { state.pendingEntries = [
       { intentId: "same", mint: "x", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() },
       { intentId: "same", mint: "y", costUsd: 1, status: "RESERVED", createdAt: new Date().toISOString() }
@@ -337,7 +345,7 @@ test("persisted risk validator accepts complete optional audit and reconciliatio
     { intentId: "reserved-valid", mint: "reserved-valid-mint", costUsd: 10,
       status: "RESERVED", createdAt: now },
     { intentId: "unknown-valid", mint: "unknown-valid-mint", costUsd: 10,
-      status: "SUBMISSION_UNKNOWN", createdAt: now },
+      status: "SUBMISSION_UNKNOWN", orderId: "unknown-valid-order", createdAt: now },
     { intentId: "submitted-valid", mint: "submitted-valid-mint", costUsd: 10,
       status: "SUBMITTED", orderId: "submitted-valid-order", createdAt: now }
   ];
