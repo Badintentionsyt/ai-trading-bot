@@ -69,6 +69,45 @@ test("scanner only approves eligible tokens that pass persistent risk checks", a
   assert.match(result.rejected[1].reason, /LOW_LIQUIDITY/);
 });
 
+test("startup safely uses initialized state when optional risk-manager APIs are absent", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-minimal-risk-manager-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const initialState = {
+    openPositions: 0,
+    exposureUsd: 0,
+    dailyLossUsd: 0,
+    tradingHalted: false
+  };
+  const riskManager = { async init() { return initialState; } };
+  let preflightCalled = false;
+  let executorCalled = false;
+  const tokens = [];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: { complete: true, requestedTokens: 0, totalBatches: 0, completedBatches: 0 }
+  });
+
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    reportPath: path.join(dir, "report.json"),
+    candidatePreflight: async input => {
+      preflightCalled = true;
+      assert.deepEqual(input.candidates, []);
+      return { mode: "EMPTY_CANDIDATE_SET", checked: 0, results: [] };
+    },
+    liveCandidateExecutor: async input => {
+      executorCalled = true;
+      assert.deepEqual(input.candidates, []);
+      return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] };
+    }
+  });
+
+  assert.equal(preflightCalled, true);
+  assert.equal(executorCalled, true);
+  assert.deepEqual(result.report.risk, initialState);
+  assert.equal(result.report.positions.warning, "POSITION_MONITOR_NOT_RUN");
+});
+
 test("startup initializes persistent risk state before scanning", async () => {
   const riskManager = fakeRiskManager();
   let scanCalled = false;

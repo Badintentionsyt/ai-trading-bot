@@ -453,3 +453,13 @@ test("provider error normalization uses a safe fallback for empty fallback text 
   assert.equal(getErrorMessage(hostile, ""), "UNKNOWN_PROVIDER_ERROR");
   assert.equal(getErrorMessage(hostile, "CUSTOM_FALLBACK"), "CUSTOM_FALLBACK");
 });
+
+
+test("provider error normalization covers native errors, non-string messages, and falsy values", () => {
+  const { getErrorMessage } = require("../scanner");
+  assert.equal(getErrorMessage(new Error("provider timeout")), "provider timeout");
+  assert.equal(getErrorMessage({ message: 42 }), "[object Object]");
+  assert.equal(getErrorMessage(0), "0");
+  assert.equal(getErrorMessage({ message: "" }, "PROVIDER_FALLBACK"), "PROVIDER_FALLBACK");
+  assert.equal(getErrorMessage({ message: "x".repeat(220) }).length, 180);
+});
