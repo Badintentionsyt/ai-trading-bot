@@ -115,7 +115,16 @@ test("accepts Token-2022 only when RugCheck confirms authorities and allowlisted
         mint: MINT_B,
         tokenProgram: TOKEN_2022,
         token: { mintAuthority: null, freezeAuthority: null, decimals: 6, isInitialized: true },
-        token_extensions: { metadataPointer: {}, tokenMetadata: {} },
+        token_extensions: {
+          nonTransferable: null,
+          transferFeeConfig: null,
+          defaultAccountState: null,
+          permanentDelegate: null,
+          mintCloseAuthority: null,
+          confidentialTransferMint: null,
+          metadataPointer: {},
+          tokenMetadata: {}
+        },
         risks: [],
         topHolders: [{ pct: 12 }, { pct: 8 }],
         score_normalised: 18
