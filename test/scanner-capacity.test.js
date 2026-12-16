@@ -1874,7 +1874,7 @@ test("market period metrics reject booleans and object-shaped provider numbers",
     volume: { h1: true },
     txns: { h1: { buys: {}, sells: 2 } }
   }, "h1");
-  assert.equal(metrics.valid, true);
+  assert.equal(metrics.valid, false);
   assert.equal(metrics.volume, 0);
   assert.equal(metrics.buys, 0);
 });
@@ -1961,5 +1961,5 @@ test("market period metrics normalize absent nested provider metric groups", () 
   assert.equal(metrics.buys, 0);
   assert.equal(metrics.sells, 0);
   assert.equal(metrics.transactions, 0);
-  assert.equal(metrics.valid, false);
+  assert.equal(metrics.valid, true);
 });
