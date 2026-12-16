@@ -19,19 +19,16 @@ test("sums USDC token accounts using raw integer precision", () => {
   });
 });
 
-test("sums arbitrary-mint balances using their parsed decimals and handles missing accounts", () => {
-  const result = sumMintTokenAccounts({ value: [
-    { account: { data: { parsed: { info: { tokenAmount: { amount: "1200", decimals: 9 } } } } } },
-    { account: { data: { parsed: { info: { tokenAmount: { amount: "800", decimals: 9 } } } } } }
-  ] });
+test("sums arbitrary-mint balances using parsed decimals and handles missing accounts", () => {
+  const account = (amount, decimals) => ({
+    account: { data: { parsed: { info: { tokenAmount: { amount: String(amount), decimals } } } } }
+  });
+  const result = sumMintTokenAccounts({ value: [account("1200", 9), account("800", 9)] });
   assert.deepEqual(result, { raw: "2000", decimals: 9, amount: 0.000002 });
   assert.deepEqual(sumMintTokenAccounts({ value: [] }), { raw: "0", decimals: null, amount: 0 });
-  assert.throws(() => sumMintTokenAccounts({ value: [
-    { account: { data: { parsed: { info: { tokenAmount: { amount: "1", decimals: 6 } } } } },
-    { account: { data: { parsed: { info: { tokenAmount: { amount: "2", decimals: 9 } } } } }
-  ] }), /TOKEN_ACCOUNT_DECIMALS_MISMATCH/);
+  assert.throws(() => sumMintTokenAccounts({ value: [account("1", 6), account("2", 9)] }),
+    /TOKEN_ACCOUNT_DECIMALS_MISMATCH/);
 });
-
 test("reads arbitrary mint balances through read-only RPC", async () => {
   const connection = {
     async getParsedTokenAccountsByOwner(owner, filter) {
