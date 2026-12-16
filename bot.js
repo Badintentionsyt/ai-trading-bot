@@ -153,7 +153,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     rejected,
     tierCounts: {
       premium: approved.filter(token => token.volumeTier === "PREMIUM").length,
-      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length
+      qualified: approved.filter(token => token.volumeTier === "QUALIFIED").length,
+      exploratory: approved.filter(token => token.volumeTier === "EXPLORATORY").length
     },
     state,
     intelligence: brain.snapshot(),
@@ -192,6 +193,17 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         minBuyRatio24h: SCANNER_SETTINGS.minQualifiedBuyRatio24h,
         minOneHourTransactions: SCANNER_SETTINGS.minQualifiedOneHourTransactions,
         minOneHourBuyRatio: SCANNER_SETTINGS.minQualifiedOneHourBuyRatio,
+        minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
+        minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
+      },
+      exploratoryTierRules: {
+        minVolume24h: SCANNER_SETTINGS.minExploratoryVolume24h,
+        maxVolume24hExclusive: SCANNER_SETTINGS.minQualifiedVolume24h,
+        minLiquidity: SCANNER_SETTINGS.minExploratoryLiquidity,
+        minTransactions24h: SCANNER_SETTINGS.minExploratoryTransactions24h,
+        minBuyRatio24h: SCANNER_SETTINGS.minExploratoryBuyRatio24h,
+        minOneHourTransactions: SCANNER_SETTINGS.minExploratoryOneHourTransactions,
+        minOneHourBuyRatio: SCANNER_SETTINGS.minExploratoryOneHourBuyRatio,
         minSixHourTransactions: SCANNER_SETTINGS.minQualifiedSixHourTransactions,
         minSixHourBuyRatio: SCANNER_SETTINGS.minQualifiedSixHourBuyRatio
       },
