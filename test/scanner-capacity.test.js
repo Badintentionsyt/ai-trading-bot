@@ -41,3 +41,20 @@ test("balanced discovery stops at the requested cap", () => {
   ], 250);
   assert.equal(selected.length, 200);
 });
+
+
+test("trending meta discovery keeps only unique Solana base-token addresses", () => {
+  const { extractSolanaMetaTokens } = require("../scanner");
+  const tokens = extractSolanaMetaTokens({
+    pairs: [
+      { chainId: "solana", baseToken: { address: "sol-1" } },
+      { chainId: "ethereum", baseToken: { address: "eth-1" } },
+      { chainId: "solana", baseToken: { address: "sol-1" } },
+      { chainId: "solana", baseToken: { address: "sol-2" } },
+      { chainId: "solana", quoteToken: { address: "quote-only" } }
+    ]
+  }, "ai-agents");
+
+  assert.deepEqual(tokens.map(token => token.address), ["sol-1", "sol-2"]);
+  assert.ok(tokens.every(token => token.source === "TRENDING_META:ai-agents"));
+});
