@@ -45,6 +45,10 @@ function evaluateRugRisk(safety) {
   if (!safety || safety.safeForPreflight !== true) {
     return { safe: false, reason: safety?.rejectionReason || "TOKEN_SAFETY_NOT_CONFIRMED" };
   }
+  const lpLockedPct = finite(safety.lpLockedPct);
+  if (lpLockedPct === null || lpLockedPct < 80 || lpLockedPct > 100) {
+    return { safe: false, reason: "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_80_PERCENT" };
+  }
   const concentrations = [
     finite(safety.topHoldersPercentage),
     finite(safety.rugCheckTopTenPercentage),
@@ -62,7 +66,7 @@ function evaluateRugRisk(safety) {
     largestOwnerPercentage: finite(safety.largestOwnerPercentage),
     creatorPercentage: finite(safety.creatorPercentage),
     insiderPercentage: finite(safety.insiderPercentage),
-    lpLockedPct: finite(safety.lpLockedPct),
+    lpLockedPct,
     warning: safety.concentrationWarning ||
       (highest !== null && highest >= 40 ? "HIGH_HOLDER_CONCENTRATION_WARNING" : null)
   };
