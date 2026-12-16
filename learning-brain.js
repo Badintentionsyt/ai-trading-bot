@@ -106,7 +106,7 @@ class PredatorBrain {
     if (!stats || !Number.isInteger(stats.wins) || stats.wins < 0 ||
         !Number.isInteger(stats.losses) || stats.losses < 0 ||
         !Number.isInteger(stats.breakeven) || stats.breakeven < 0 ||
-        stats.wins + stats.losses + stats.breakeven !== state.examples ||
+        stats.wins + stats.losses + stats.breakeven > state.examples ||
         !Number.isFinite(stats.cumulativeReturnPct)) {
       throw new Error("PREDATOR_BRAIN_OUTCOME_STATS_INVALID");
     }
@@ -238,8 +238,10 @@ class PredatorBrain {
       confidenceTargetExamples: FULL_CONFIDENCE_EXAMPLES,
       maxRankingBonus: MAX_RANK_BONUS,
       outcomeStats: { ...this.state.outcomeStats },
-      winRate: examples
-        ? Number((this.state.outcomeStats.wins / examples).toFixed(3))
+      outcomeSamples: this.state.outcomeStats.wins + this.state.outcomeStats.losses + this.state.outcomeStats.breakeven,
+      winRate: (this.state.outcomeStats.wins + this.state.outcomeStats.losses + this.state.outcomeStats.breakeven)
+        ? Number((this.state.outcomeStats.wins /
+          (this.state.outcomeStats.wins + this.state.outcomeStats.losses + this.state.outcomeStats.breakeven)).toFixed(3))
         : null,
       lastTrainedAt: this.state.lastTrainedAt,
       weights: { ...this.state.weights }
