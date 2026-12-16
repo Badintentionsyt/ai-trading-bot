@@ -9,10 +9,7 @@ const {
 } = require("../jupiter-trigger-oco");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
-const TOKEN = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".replace(
-  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-  "So11111111111111111111111111111111111111112"
-);
+const TOKEN = "So11111111111111111111111111111111111111112";
 
 test("calculates default 15% stop and 30% take-profit levels", () => {
   const prices = calculateOcoPrices({ entryPriceUsd: 2 });
@@ -41,6 +38,12 @@ test("builds matching OCO deposit and order payloads without execution", () => {
   assert.equal(plan.order.outputMint, USDC_MINT);
   assert.equal(plan.order.slPriceUsd, 1.7);
   assert.equal(plan.order.tpPriceUsd, 2.6);
+  assert.equal(plan.order.triggerMint, TOKEN);
+  assert.equal(plan.order.userPubkey, WALLET);
+  assert.equal(plan.order.expiresAt > Date.now(), true);
+  assert.equal("depositRequestId" in plan.order, false);
+  assert.equal("depositSignedTx" in plan.order, false);
+  assert.equal(plan.deposit.orderSubType, "oco");
   assert.equal(plan.requiresExplicitApproval, true);
 });
 
