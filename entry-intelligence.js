@@ -7,6 +7,7 @@ const MAX_ENTRY_5M_DRAWDOWN_PERCENT = -8;
 const MAX_ENTRY_1H_DRAWDOWN_PERCENT = -20;
 const MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT = 2;
 const MAX_EXECUTION_PRICE_IMPACT_PERCENT = 1.5;
+const { evaluateWalletIntelligence } = require("./predator-gadgets");
 
 function finite(value) {
   return Number.isFinite(Number(value)) ? Number(value) : null;
@@ -45,6 +46,7 @@ function evaluateRugRisk(safety) {
   if (!safety || safety.safeForPreflight !== true) {
     return { safe: false, reason: safety?.rejectionReason || "TOKEN_SAFETY_NOT_CONFIRMED" };
   }
+  const walletIntelligence = evaluateWalletIntelligence(safety);
   const lpLockedPct = finite(safety.lpLockedPct);
   if (lpLockedPct === null || lpLockedPct < 80 || lpLockedPct > 100) {
     return { safe: false, reason: "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_80_PERCENT" };
@@ -58,7 +60,7 @@ function evaluateRugRisk(safety) {
   ].filter(value => value !== null);
   const highest = concentrations.length ? Math.max(...concentrations) : null;
   if (highest !== null && highest >= MAX_TOP_HOLDERS_PERCENT) {
-    return { safe: false, reason: "TOP_HOLDER_CONCENTRATION_AT_OR_ABOVE_70_PERCENT", topHoldersPercentage: highest };
+    return { safe: false, reason: "TOP_HOLDER_CONCENTRATION_AT_OR_ABOVE_70_PERCENT", topHoldersPercentage: highest, walletIntelligence };
   }
   return {
     safe: true,
