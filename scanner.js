@@ -950,6 +950,8 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
     throw new Error("MARKET_DATA_FALLBACK_SELECTION_INVALID");
   }
   const fallbackFailures = [];
+  const fallbackNoPairAddresses = new Set();
+  const fallbackResolvedAddresses = new Set();
   let fallbackResolvedTokens = 0;
   let fallbackCheckedTokens = 0;
 
@@ -998,6 +1000,9 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
         if (result.pairs.length) {
           allPairs.push(...result.pairs);
           fallbackResolvedTokens++;
+          fallbackResolvedAddresses.add(result.token.address);
+        } else {
+          fallbackNoPairAddresses.add(result.token.address);
         }
       }
     }
@@ -1007,19 +1012,34 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
   const fallbackCoverageComplete =
     fallbackPendingCount === 0 && fallbackFailures.length === 0;
 
+  const requestedMintSet = new Set(uniqueTokens.map(token => token.address));
   const finalMatchedMints = new Set(allPairs
     .filter(pair => pair?.chainId === "solana" &&
       isValidSolanaAddress(pair?.baseToken?.address) &&
       isValidSolanaAddress(pair?.pairAddress) &&
-      uniqueTokens.some(token => token.address === pair.baseToken.address))
+      number(pair?.priceUsd) > 0 &&
+      requestedMintSet.has(pair.baseToken.address))
     .map(pair => pair.baseToken.address));
-  const unresolvedCoverageCount = fallbackPendingCount + fallbackFailures.length;
+  const unresolvedAddresses = new Set([
+    ...unresolved.filter(token => !fallbackTokens.some(fallback => fallback.address === token.address))
+      .map(token => token.address),
+    ...fallbackFailures.map(item => item.address)
+  ]);
+  const noPairAddresses = new Set(uniqueTokens
+    .filter(token => !finalMatchedMints.has(token.address) && !unresolvedAddresses.has(token.address))
+    .map(token => token.address));
+  const fallbackAccountingConsistent =
+    fallbackCheckedTokens === fallbackTokens.length &&
+    fallbackNoPairAddresses.size === fallbackCheckedTokens - fallbackResolvedTokens &&
+    [...fallbackNoPairAddresses].every(address => noPairAddresses.has(address)) &&
+    [...fallbackResolvedAddresses].every(address => finalMatchedMints.has(address));
+  const unresolvedCoverageCount = unresolvedAddresses.size;
 
   Object.defineProperty(allPairs, "marketDataCoverage", {
     value: Object.freeze({
       requestedTokens: uniqueTokens.length,
       matchedTokens: finalMatchedMints.size,
-      noPairTokens: Math.max(0, uniqueTokens.length - finalMatchedMints.size - unresolvedCoverageCount),
+      noPairTokens: noPairAddresses.size,
       unresolvedTokens: unresolvedCoverageCount,
       batchSize: SETTINGS.batchSize,
       totalBatches: batches.length,
@@ -1030,18 +1050,15 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
       fallbackRequested: fallbackTokens.length,
       fallbackCheckedTokens,
       fallbackResolvedTokens,
-      fallbackNoPairTokens: fallbackCheckedTokens - fallbackResolvedTokens,
-      fallbackAccountingConsistent:
-        fallbackCheckedTokens === fallbackTokens.length &&
-        (fallbackCheckedTokens - fallbackResolvedTokens) <=
-          Math.max(0, uniqueTokens.length - finalMatchedMints.size - unresolvedCoverageCount),
+      fallbackNoPairTokens: fallbackNoPairAddresses.size,
+      fallbackAccountingConsistent,
       fallbackFailedCount: fallbackFailures.length,
       fallbackFailures,
       fallbackPendingCount,
       receivedPairs: allPairs.length,
       complete: failedBatches.length === 0 && fallbackCoverageComplete &&
-        (fallbackCheckedTokens - fallbackResolvedTokens) <=
-          Math.max(0, uniqueTokens.length - finalMatchedMints.size - unresolvedCoverageCount)
+        fallbackAccountingConsistent &&
+        finalMatchedMints.size + noPairAddresses.size + unresolvedCoverageCount === uniqueTokens.length
     }),
     enumerable: false
   });
