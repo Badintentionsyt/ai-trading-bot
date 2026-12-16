@@ -9,7 +9,8 @@ const FEATURE_KEYS = Object.freeze([
   "fiveMinuteMomentum", "oneHourMomentum", "oneHourBuyRatio",
   "transactions24h", "pairQuality", "sixHourMomentum",
   "sixHourBuyRatio", "oneHourTransactions", "sixHourTransactions",
-  "trendAlignment", "downsideRisk", "buyPressureConsistency"
+  "trendAlignment", "downsideRisk", "buyPressureConsistency",
+  "volumeAcceleration", "transactionAcceleration", "liquidityAcceleration"
 ]);
 const LEGACY_FEATURE_KEYS = Object.freeze([
   "liquidity", "volumeLiquidityRatio", "buyRatio24h",
@@ -17,7 +18,7 @@ const LEGACY_FEATURE_KEYS = Object.freeze([
   "transactions24h", "pairQuality"
 ]);
 
-const STATE_VERSION = 3;
+const STATE_VERSION = 4;
 const MIN_TRAINING_EXAMPLES = 20;
 const FULL_CONFIDENCE_EXAMPLES = 60;
 const MAX_WEIGHT = 0.75;
@@ -49,6 +50,9 @@ function extractLearningFeatures(token) {
   const m5 = finite(changes.fiveMinutes);
   const h1 = finite(changes.oneHour);
   const h6 = finite(changes.sixHours);
+  const acceleration = token.marketAcceleration || {};
+  const normalizedAcceleration = value =>
+    Number.isFinite(value) ? clamp(value / 100, -1, 1) : 0;
   const clampLog = (value, max) => clamp(Math.log10(Math.max(1, finite(value))) / Math.log10(max), 0, 1);
 
   return {
@@ -69,7 +73,10 @@ function extractLearningFeatures(token) {
     downsideRisk: clamp((Math.max(0, -m5) / 20 + Math.max(0, -h1) / 40 +
       Math.max(0, -h6) / 60) / 3, 0, 1),
     buyPressureConsistency: clamp(1 - (Math.abs(dailyBuy - hourlyBuy) +
-      Math.abs(hourlyBuy - sixHourBuy)) * 2, -1, 1)
+      Math.abs(hourlyBuy - sixHourBuy)) * 2, -1, 1),
+    volumeAcceleration: normalizedAcceleration(acceleration.volumeGrowthPercent),
+    transactionAcceleration: normalizedAcceleration(acceleration.transactionGrowthPercent),
+    liquidityAcceleration: normalizedAcceleration(acceleration.liquidityGrowthPercent)
   };
 }
 
@@ -108,6 +115,22 @@ function migrateState(state) {
     throw new Error("PREDATOR_BRAIN_STATE_INVALID");
   }
   if (state.version === STATE_VERSION) return state;
+  if (state.version === 3) {
+    const priorKeys = FEATURE_KEYS.filter(key =>
+      !["volumeAcceleration", "transactionAcceleration", "liquidityAcceleration"].includes(key));
+    if (!state.weights || !priorKeys.every(key =>
+      Number.isFinite(state.weights[key]) && Math.abs(state.weights[key]) <= MAX_WEIGHT)) {
+      throw new Error("PREDATOR_BRAIN_STATE_INVALID");
+    }
+    return {
+      ...state,
+      version: STATE_VERSION,
+      weights: Object.fromEntries(FEATURE_KEYS.map(key => [
+        key,
+        Number.isFinite(state.weights[key]) ? clamp(state.weights[key], -MAX_WEIGHT, MAX_WEIGHT) : 0
+      ]))
+    };
+  }
   if (state.version !== 1 && state.version !== 2) {
     throw new Error("PREDATOR_BRAIN_VERSION_UNSUPPORTED");
   }
@@ -128,7 +151,7 @@ function migrateState(state) {
   return {
     version: STATE_VERSION,
     // Legacy examples remain visible for audit, but the expanded feature model
-    // earns its confidence only from newly processed v3 examples.
+    // earns its confidence only from newly processed v4 examples.
     examples: 0,
     legacyExamples: Math.max(0, Number.isInteger(state.examples) ? state.examples : 0) +
       Math.max(0, Number.isInteger(state.legacyExamples) ? state.legacyExamples : 0),
