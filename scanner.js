@@ -224,7 +224,7 @@ function getTokenAgeDetails(createdAt, now = Date.now()) {
   }
 
   // Some providers encode Unix seconds; DexScreener normally uses milliseconds.
-  if (timestamp >= 1_000_000_000 && timestamp < 1_000_000_000_000) {
+  if (timestamp >= 1_000_000_000 && timestamp < 100_000_000_000) {
     timestamp *= 1000;
   }
   if (timestamp < 946_684_800_000) {
