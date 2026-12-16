@@ -600,11 +600,27 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   return addresses;
 }
 
+async function runDiscoveryGroup(source, task) {
+  try {
+    const result = await task();
+    if (!Array.isArray(result)) {
+      return [tagDiscoveryFeed([], source, "INVALID_RESPONSE", "DISCOVERY_GROUP_RESPONSE_NOT_ARRAY")];
+    }
+    return result;
+  } catch (error) {
+    const message = String(error?.message || "DISCOVERY_GROUP_FAILED").slice(0, 180);
+    console.error("Discovery group failed:", source, message);
+    return [tagDiscoveryFeed([], source, "FAILED", message)];
+  }
+}
+
 async function discoverTokens() {
   console.log("\nDISCOVERING SOLANA TOKENS...");
 
+  // Isolate provider families so one unexpected rejection cannot discard
+  // valid discovery results returned by the other providers.
   const [feeds, searchFeeds, jupiterFeeds] = await Promise.all([
-    Promise.all([
+    runDiscoveryGroup("DEXSCREENER_CORE", () => Promise.all([
       fetchDiscoveryFeed(
         "LATEST_PROFILES",
         SETTINGS.useLatestProfiles,
@@ -636,9 +652,9 @@ async function discoverTokens() {
         `${API_BASE}/ads/latest/v1`
       ),
       fetchTrendingMetaFeed()
-    ]),
-    fetchSearchDiscoveryFeeds(),
-    fetchJupiterDiscoveryFeeds()
+    ])),
+    runDiscoveryGroup("DEXSCREENER_SEARCH", fetchSearchDiscoveryFeeds),
+    runDiscoveryGroup("JUPITER_DISCOVERY", fetchJupiterDiscoveryFeeds)
   ]);
 
   console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })) }));
@@ -1309,6 +1325,7 @@ module.exports = {
   scanTokens,
   emptyScanResult,
   discoverTokens,
+  runDiscoveryGroup,
   fetchJSON,
   tagDiscoveryFeed,
   fetchJupiterDiscoveryFeeds,

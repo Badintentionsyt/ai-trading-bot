@@ -1116,3 +1116,54 @@ test("scanner rejects invalid and materially future-dated pair creation timestam
   assert.ok(!unknown.rejectionReasons.includes("FUTURE_PAIR_CREATED_AT"));
   assert.ok(Number.isFinite(SETTINGS.newTokenHours));
 });
+
+test("discovery provider groups isolate unexpected failures and preserve healthy feeds", async () => {
+  const { runDiscoveryGroup, tagDiscoveryFeed } = require("../scanner");
+  const healthy = tagDiscoveryFeed([{ address: "healthy-mint" }], "HEALTHY", "OK");
+  const failed = await runDiscoveryGroup("BROKEN_PROVIDER", async () => {
+    throw new Error("simulated provider outage");
+  });
+  const preserved = await runDiscoveryGroup("HEALTHY_PROVIDER", async () => [healthy]);
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0].diagnostic.status, "FAILED");
+  assert.match(failed[0].diagnostic.error, /simulated provider outage/);
+  assert.equal(preserved[0].length, 1);
+  assert.equal(preserved[0].diagnostic.status, "OK");
+});
+
+test("discovery provider groups classify malformed group results", async () => {
+  const { runDiscoveryGroup } = require("../scanner");
+  const result = await runDiscoveryGroup("MALFORMED_PROVIDER", async () => null);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].diagnostic.status, "INVALID_RESPONSE");
+  assert.equal(result[0].diagnostic.error, "DISCOVERY_GROUP_RESPONSE_NOT_ARRAY");
+});
+
+test("HTTP discovery retries transient rate limits and honors Retry-After", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const delays = [];
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    global.setTimeout = (callback, ms, ...args) => {
+      delays.push(ms);
+      return oldSetTimeout(callback, 0, ...args);
+    };
+    global.fetch = async () => {
+      calls++;
+      if (calls === 1) return { ok: false, status: 429, headers: { get: name => name === "retry-after" ? "2" : null } };
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    };
+    const result = await fetchJSON("https://example.invalid/discovery-test");
+    assert.deepEqual(result, { recovered: true });
+    assert.equal(calls, 2);
+    assert.ok(delays.includes(2_000), "429 Retry-After delay should be honored");
+  } finally {
+    global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
