@@ -4,7 +4,7 @@ Solana token discovery and trading-system development project.
 
 ## Current verified capabilities
 
-- Discovers and market-scans up to 250 unique Solana token addresses per run from DexScreener discovery feeds, in batches of 30.
+- Discovers and market-scans up to 250 unique Solana token addresses per run from DexScreener profiles, boosts, community takeovers, and the top five trending meta categories, balanced across sources and fetched in batches of 30.
 - Scores market pairs using liquidity, volume, transactions, and price movement.
 - Rejects candidates that fail configured scanner thresholds.
 - Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
