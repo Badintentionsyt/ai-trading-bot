@@ -160,7 +160,7 @@ function analyzeMarketDataCoverage(coverage = {}) {
   const matched = count(coverage.matchedTokens), unresolved = count(coverage.unresolvedTokens);
   const noPair = count(coverage.noPairTokens);
   const fallbackRequested = count(coverage.fallbackRequested ?? coverage.fallbackCheckedTokens);
-  const fallbackResolved = count(coverage.fallbackResolved ?? coverage.fallbackResolvedTokens ?? coverage.fallbackNoPairTokens);
+  const fallbackResolved = count(coverage.fallbackResolved ?? coverage.fallbackResolvedTokens);
   const fallbackPending = count(coverage.fallbackPendingCount), fallbackFailed = count(coverage.fallbackFailedCount);
   const failedBatches = count(coverage.failedBatchCount), recoveredBatches = count(coverage.recoveredBatchCount);
   const anomalies = [];
