@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { ReadOnlyBalanceChecker, USDC_MINT, sumTokenAccounts, sumMintTokenAccounts } = require("../read-only-balance-checker");
+const { ReadOnlyBalanceChecker, USDC_MINT, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts } = require("../read-only-balance-checker");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const VAULT = "11111111111111111111111111111111";
@@ -12,6 +12,16 @@ function tokenAccounts(amounts) {
     account: { data: { parsed: { info: { tokenAmount: { amount: String(amount), decimals: 6 } } } } }
   })) };
 }
+
+test("requires a dedicated HTTPS RPC endpoint and supports a Helius API key", () => {
+  assert.equal(resolveRpcUrl({ rpcUrl: "https://rpc.example.test" }), "https://rpc.example.test");
+  assert.equal(
+    resolveRpcUrl({ rpcUrl: "", heliusApiKey: "test-key" }),
+    "https://mainnet.helius-rpc.com/?api-key=test-key"
+  );
+  assert.throws(() => resolveRpcUrl({ rpcUrl: "http://insecure.example.test" }), /SOLANA_RPC_URL_MUST_USE_HTTPS/);
+  assert.throws(() => resolveRpcUrl({ rpcUrl: "", heliusApiKey: "" }), /SOLANA_RPC_URL_REQUIRED/);
+});
 
 test("sums USDC token accounts using raw integer precision", () => {
   assert.deepEqual(sumTokenAccounts(tokenAccounts(["1200000", "3456789"])), {
