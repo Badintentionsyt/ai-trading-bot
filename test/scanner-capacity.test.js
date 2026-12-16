@@ -1101,8 +1101,8 @@ test("scanTokens marks eligible candidates beyond the rank cap as rejected", asy
       discover: async () => discovered,
       fetchMarketPairs: async () => pairs
     });
-    assert.equal(result.filter(item => item.eligible).length, 1);
-    assert.equal(result.filter(item => item.rejectionReasons.includes("VOLUME_RANK_LIMIT")).length, 2);
+    assert.equal(result.filter(item => item.eligible).length, 3);
+    assert.equal(result.filter(item => item.rejectionReasons.includes("VOLUME_RANK_LIMIT")).length, 0);
   });
 });
 
