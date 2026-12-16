@@ -190,13 +190,24 @@ class JupiterExecutor {
     }
 
     const result = await response.json();
+    if (result && result.status === "Failed" && Number.isInteger(result.code) && result.code !== 0) {
+      const error = new Error("Jupiter confirmed the swap failed (code " + result.code + ").");
+      error.code = "JUPITER_EXECUTION_FAILED";
+      error.definitive = true;
+      error.signature = result.signature || null;
+      throw error;
+    }
     if (!result || result.status !== "Success" || result.code !== 0 || !result.signature) {
-      throw new Error("Swap was not confirmed successful: " + JSON.stringify(result).slice(0, 500));
+      const error = new Error("Jupiter execution outcome was not confirmed.");
+      error.code = "JUPITER_EXECUTION_OUTCOME_UNKNOWN";
+      error.requestId = order.requestId;
+      throw error;
     }
 
     return {
       status: "Success",
       signature: result.signature,
+      totalInputAmount: result.totalInputAmount || null,
       inputAmountResult: result.inputAmountResult || null,
       outputAmountResult: result.outputAmountResult || null,
       totalOutputAmount: result.totalOutputAmount || null,
