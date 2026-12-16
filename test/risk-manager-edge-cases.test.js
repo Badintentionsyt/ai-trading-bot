@@ -125,7 +125,7 @@ test("updateMark rejects malformed time-exit references before mutating marks", 
     {},
     { valueUsd: 0, at: new Date().toISOString() },
     { valueUsd: 10, at: "invalid-date" },
-    { valueUsd: 10, at: new Date().toISOString().slice(0, 10) }
+    { valueUsd: 10, at: 12345 }
   ]) {
     await assert.rejects(manager.updateMark("reference-edge", 18, reference), /TIME_EXIT_REFERENCE_INVALID/);
     assert.deepEqual(manager.state.openPositions["reference-edge"], before);
