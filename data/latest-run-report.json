@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:24:35.542Z",
+  "timestamp": "2026-12-16T03:25:14.388Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -11,23 +11,23 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 44,
-    "rejected": 206,
+    "approved": 43,
+    "rejected": 207,
     "scanned": 250
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
     "checked": 6,
-    "skipped": 38,
+    "skipped": 37,
     "results": [
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1516720278",
-        "estimatedUsdcBack": 19.974628,
-        "roundTripLossPercent": 0.13,
+        "estimatedTokenOut": "1504789470",
+        "estimatedUsdcBack": 19.928724,
+        "roundTripLossPercent": 0.36,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -35,9 +35,9 @@
         "symbol": "DMR",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "15093032995",
-        "estimatedUsdcBack": 19.65033,
-        "roundTripLossPercent": 1.75,
+        "estimatedTokenOut": "15019295719",
+        "estimatedUsdcBack": 19.663168,
+        "roundTripLossPercent": 1.68,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -55,9 +55,9 @@
         "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "147279792792841",
-        "estimatedUsdcBack": 19.543401,
-        "roundTripLossPercent": 2.28,
+        "estimatedTokenOut": "146875749118096",
+        "estimatedUsdcBack": 19.54549,
+        "roundTripLossPercent": 2.27,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -65,19 +65,19 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "237597900",
-        "estimatedUsdcBack": 19.942217,
-        "roundTripLossPercent": 0.29,
+        "estimatedTokenOut": "237528967",
+        "estimatedUsdcBack": 19.945468,
+        "roundTripLossPercent": 0.27,
         "execution": "NOT_EXECUTED"
       },
       {
-        "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
-        "symbol": "PENGUIN",
+        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+        "symbol": "Punch",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "29577429464",
-        "estimatedUsdcBack": 19.584557,
-        "roundTripLossPercent": 2.08,
+        "estimatedTokenOut": "17196032059",
+        "estimatedUsdcBack": 19.917709,
+        "roundTripLossPercent": 0.41,
         "execution": "NOT_EXECUTED"
       }
     ]
