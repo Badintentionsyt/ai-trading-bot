@@ -71,6 +71,11 @@ class RiskManager {
            typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
            typeof p.exitPending.createdAt !== "string" ||
            !Number.isFinite(Date.parse(p.exitPending.createdAt)))) fail();
+      if ((p.timeExitReferenceValueUsd !== undefined &&
+           (!Number.isFinite(p.timeExitReferenceValueUsd) || p.timeExitReferenceValueUsd <= 0)) ||
+          (p.timeExitReferenceAt !== undefined &&
+           (typeof p.timeExitReferenceAt !== "string" || !Number.isFinite(Date.parse(p.timeExitReferenceAt)))) ||
+          ((p.timeExitReferenceValueUsd === undefined) !== (p.timeExitReferenceAt === undefined))) fail();
     }
     return state;
   }
@@ -313,7 +318,7 @@ class RiskManager {
     });
   }
 
-  async updateMark(mint, currentValueUsd) {
+  async updateMark(mint, currentValueUsd, timeExitReference = null) {
     return this.withLock(async () => {
       const p = this.state.openPositions[mint];
       if (!p || !Number.isFinite(currentValueUsd) || currentValueUsd < 0) {
@@ -321,6 +326,14 @@ class RiskManager {
       }
       p.unrealizedPnlUsd = currentValueUsd - p.costUsd;
       p.lastMarkedAt = new Date().toISOString();
+      if (timeExitReference !== null) {
+        if (!Number.isFinite(timeExitReference.valueUsd) || timeExitReference.valueUsd <= 0 ||
+            typeof timeExitReference.at !== "string" || !Number.isFinite(Date.parse(timeExitReference.at))) {
+          throw new Error("TIME_EXIT_REFERENCE_INVALID");
+        }
+        p.timeExitReferenceValueUsd = timeExitReference.valueUsd;
+        p.timeExitReferenceAt = timeExitReference.at;
+      }
       await this.save();
       return this.snapshot();
     });
