@@ -1,0 +1,196 @@
+"use strict";
+
+/*
+ * Predator X — Jupiter Swap API V2 executor.
+ *
+ * This module is deliberately NOT wired into the scanner or scheduled workflow.
+ * Quotes are read-only. Real signing/submission requires an explicit runtime
+ * confirmation string and must only be enabled after separate safety review.
+ */
+
+const { VersionedTransaction } = require("@solana/web3.js");
+const bs58 = require("bs58");
+
+const BASE_URL = "https://api.jup.ag/swap/v2";
+const LIVE_CONFIRMATION = "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK";
+
+function requireString(value, name) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(name + " is required.");
+  }
+  return value.trim();
+}
+
+function validateAmount(amount) {
+  const value = String(amount);
+  if (!/^\\d+$/.test(value) || BigInt(value) <= 0n) {
+    throw new Error("Amount must be a positive integer in the token's smallest unit.");
+  }
+  return value;
+}
+
+function validateMint(mint, name) {
+  const value = requireString(mint, name);
+  // Solana public keys are base58 strings. PublicKey performs full validation.
+  const { PublicKey } = require("@solana/web3.js");
+  try {
+    new PublicKey(value);
+  } catch {
+    throw new Error(name + " is not a valid Solana public key.");
+  }
+  return value;
+}
+
+function createKeypairFromEnvironment(env = process.env) {
+  const encoded = requireString(env.BS58_PRIVATE_KEY, "BS58_PRIVATE_KEY");
+  const expected = requireString(env.EXPECTED_WALLET, "EXPECTED_WALLET");
+  const secret = bs58.decode(encoded);
+  if (secret.length !== 64) {
+    throw new Error("BS58_PRIVATE_KEY must decode to a 64-byte Solana secret key.");
+  }
+  const { Keypair } = require("@solana/web3.js");
+  const keypair = Keypair.fromSecretKey(secret);
+  if (keypair.publicKey.toBase58() !== expected) {
+    throw new Error("Configured signing key does not match EXPECTED_WALLET.");
+  }
+  return keypair;
+}
+
+class JupiterExecutor {
+  constructor({
+    apiKey = process.env.JUPITER_API_KEY,
+    fetchImpl = global.fetch,
+    baseUrl = BASE_URL
+  } = {}) {
+    this.apiKey = apiKey || "";
+    this.fetchImpl = fetchImpl;
+    this.baseUrl = baseUrl.replace(/\\/$/, "");
+    if (typeof this.fetchImpl !== "function") {
+      throw new Error("A fetch implementation is required.");
+    }
+  }
+
+  headers(json = false) {
+    return {
+      ...(this.apiKey ? { "x-api-key": this.apiKey } : {}),
+      accept: "application/json",
+      ...(json ? { "content-type": "application/json" } : {})
+    };
+  }
+
+  async getOrder({ inputMint, outputMint, amount, taker }) {
+    const input = validateMint(inputMint, "inputMint");
+    const output = validateMint(outputMint, "outputMint");
+    if (input === output) throw new Error("Input and output mints must differ.");
+
+    const wallet = validateMint(taker, "taker");
+    const rawAmount = validateAmount(amount);
+    const params = new URLSearchParams({
+      inputMint: input,
+      outputMint: output,
+      amount: rawAmount,
+      taker: wallet,
+      // web3.js v1.x supports v0 transactions; do not request v1.
+      maxSupportedTransactionVersion: "0"
+    });
+
+    const response = await this.fetchImpl(
+      this.baseUrl + "/order?" + params.toString(),
+      { method: "GET", headers: this.headers() }
+    );
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error("Jupiter /order failed (" + response.status + "): " + detail.slice(0, 300));
+    }
+
+    const order = await response.json();
+    if (!order || typeof order !== "object") {
+      throw new Error("Jupiter returned an invalid order response.");
+    }
+    if (order.errorCode || order.errorMessage) {
+      throw new Error("Jupiter order rejected: " + String(order.errorMessage || order.errorCode));
+    }
+    if (!order.transaction || typeof order.transaction !== "string") {
+      throw new Error("Jupiter returned a quote without a signable transaction.");
+    }
+    if (!order.requestId || String(order.inAmount) !== rawAmount) {
+      throw new Error("Jupiter order is missing requestId or does not match the requested input amount.");
+    }
+    if (!/^\\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
+      throw new Error("Jupiter order has an invalid output amount.");
+    }
+
+    // Keep the exact request details alongside the response for later checks.
+    return Object.freeze({
+      request: Object.freeze({
+        inputMint: input,
+        outputMint: output,
+        amount: rawAmount,
+        taker: wallet
+      }),
+      response: Object.freeze(order)
+    });
+  }
+
+  async executeOrder(orderEnvelope, {
+    keypair = createKeypairFromEnvironment(),
+    confirmation = process.env.PREDATOR_X_LIVE_CONFIRMATION
+  } = {}) {
+    if (confirmation !== LIVE_CONFIRMATION) {
+      throw new Error("LIVE_EXECUTION_LOCKED: explicit confirmation is not configured.");
+    }
+    if (!orderEnvelope || !orderEnvelope.request || !orderEnvelope.response) {
+      throw new Error("A valid order returned by getOrder is required.");
+    }
+
+    const { request, response: order } = orderEnvelope;
+    if (keypair.publicKey.toBase58() !== request.taker) {
+      throw new Error("Signing wallet does not match the order taker.");
+    }
+    if (!order.transaction || !order.requestId) {
+      throw new Error("Order transaction or requestId is missing.");
+    }
+
+    const transaction = VersionedTransaction.deserialize(
+      Buffer.from(order.transaction, "base64")
+    );
+    transaction.sign([keypair]);
+
+    const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
+    const response = await this.fetchImpl(this.baseUrl + "/execute", {
+      method: "POST",
+      headers: this.headers(true),
+      body: JSON.stringify({
+        signedTransaction,
+        requestId: order.requestId
+      })
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error("Jupiter /execute failed (" + response.status + "): " + detail.slice(0, 300));
+    }
+
+    const result = await response.json();
+    if (!result || result.status !== "Success" || !result.signature) {
+      throw new Error("Swap was not confirmed successful: " + JSON.stringify(result).slice(0, 500));
+    }
+
+    return {
+      status: "Success",
+      signature: result.signature,
+      inputAmountResult: result.inputAmountResult || null,
+      outputAmountResult: result.outputAmountResult || null,
+      solscanUrl: "https://solscan.io/tx/" + result.signature
+    };
+  }
+}
+
+module.exports = {
+  JupiterExecutor,
+  createKeypairFromEnvironment,
+  validateAmount,
+  validateMint,
+  LIVE_CONFIRMATION
+};
