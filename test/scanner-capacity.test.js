@@ -670,3 +670,52 @@ test("full scanner integrates discovery, market data, pair selection, eligibilit
     Object.assign(SETTINGS, saved);
   }
 });
+
+
+test("full scanner returns a diagnostic empty result when every discovery source is empty", async () => {
+  const { scanTokens, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const previous = {
+    latestProfiles: SETTINGS.useLatestProfiles,
+    latestBoosts: SETTINGS.useLatestBoosts,
+    topBoosts: SETTINGS.useTopBoosts,
+    takeovers: SETTINGS.useCommunityTakeovers,
+    profileUpdates: SETTINGS.useRecentProfileUpdates,
+    ads: SETTINGS.useLatestAds,
+    jupiter: SETTINGS.useJupiterTokenDiscovery,
+    queries: SETTINGS.searchDiscoveryQueries
+  };
+  try {
+    SETTINGS.useLatestProfiles = false;
+    SETTINGS.useLatestBoosts = false;
+    SETTINGS.useTopBoosts = false;
+    SETTINGS.useCommunityTakeovers = false;
+    SETTINGS.useRecentProfileUpdates = false;
+    SETTINGS.useLatestAds = false;
+    SETTINGS.useJupiterTokenDiscovery = false;
+    SETTINGS.searchDiscoveryQueries = [];
+    delete process.env.WATCHLIST_TOKENS;
+    global.fetch = async () => ({
+      ok: true,
+      json: async () => []
+    });
+    const result = await scanTokens();
+    assert.deepEqual(result, []);
+    assert.ok(Array.isArray(result.discoveryDiagnostics));
+    assert.equal(result.discoveryDiagnostics.length, 9);
+    assert.ok(result.discoveryDiagnostics.every(item =>
+      item.status === "DISABLED" || item.status === "OK"
+    ));
+    assert.equal(result.marketDataCoverage.complete, true);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.useLatestProfiles = previous.latestProfiles;
+    SETTINGS.useLatestBoosts = previous.latestBoosts;
+    SETTINGS.useTopBoosts = previous.topBoosts;
+    SETTINGS.useCommunityTakeovers = previous.takeovers;
+    SETTINGS.useRecentProfileUpdates = previous.profileUpdates;
+    SETTINGS.useLatestAds = previous.ads;
+    SETTINGS.useJupiterTokenDiscovery = previous.jupiter;
+    SETTINGS.searchDiscoveryQueries = previous.queries;
+  }
+});
