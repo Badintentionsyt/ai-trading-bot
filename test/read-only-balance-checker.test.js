@@ -7,9 +7,9 @@ const { ReadOnlyBalanceChecker, USDC_MINT, TOKEN_PROGRAM_IDS, resolveRpcUrl, sum
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const VAULT = "11111111111111111111111111111111";
 
-function tokenAccounts(amounts) {
+function tokenAccounts(amounts, owner = WALLET, mint = USDC_MINT) {
   return { value: amounts.map(amount => ({
-    account: { data: { parsed: { info: { tokenAmount: { amount: String(amount), decimals: 6 } } } } }
+    account: { data: { parsed: { info: { mint, owner, tokenAmount: { amount: String(amount), decimals: 6 } } } } }
   })) };
 }
 
@@ -49,10 +49,10 @@ test("reads arbitrary mint balances through read-only RPC", async () => {
   const connection = {
     async getParsedTokenAccountsByOwner(owner, filter, programId, commitment) {
       assert.equal(owner.toBase58(), WALLET);
-      assert.equal(filter.mint.toBase58(), USDC_MINT);
+      assert.ok(TOKEN_PROGRAM_IDS.some(id => id.equals(filter.programId)));
       assert.equal(commitment, "confirmed");
-      calls.push(programId.toBase58());
-      return programId.equals(TOKEN_PROGRAM_IDS[0]) ? tokenAccounts([]) : tokenAccounts(["25000000"]);
+      calls.push(filter.programId.toBase58());
+      return filter.programId.equals(TOKEN_PROGRAM_IDS[0]) ? tokenAccounts([]) : tokenAccounts(["25000000"]);
     }
   };
   const checker = new ReadOnlyBalanceChecker({ connection });
