@@ -29,7 +29,7 @@ Solana token discovery and trading-system development project.
 
 ## Important execution status
 
-The project has been rewired from Jupiter Trigger OTOCO to Jupiter Swap API V2. Automated buys and bot-managed sells are implemented in the code, but this change must pass the complete automated test suite and a read-only scheduled scan before live trading is re-enabled.
+The project has been rewired from Jupiter Trigger OTOCO to Jupiter Swap API V2. Automated buys and bot-managed sells are implemented in the code. The complete automated test suite passed, the wallet verification passed, and the scheduled read-only scan completed successfully. The live workflow switch is now enabled under the previously approved risk limits. No claim of a confirmed live fill is made until Jupiter reports one in the run report.
 
 The free GitHub Actions schedule runs approximately every five minutes. This is not continuous monitoring. A 15% stop-loss is a trigger target, not a guaranteed maximum loss; prices can move sharply between checks, and failed or delayed transactions can worsen the exit price. The $50 daily-loss setting blocks new entries; it cannot cap losses on existing positions.
 
