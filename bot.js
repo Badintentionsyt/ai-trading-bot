@@ -486,7 +486,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       marketDataComplete,
       marketRegime: scan.marketRegime?.status || "UNKNOWN",
       riskManagerHalted: state?.tradingHalted === true,
-      staleMarkCount: Number.isInteger(state?.staleMarkCount) ? state.staleMarkCount : null,
+      staleMarkCount: nonNegativeInteger(state?.staleMarkCount),
       liveAutomationConfigured: CONFIG.liveTradingEnabled
     },
     risk: state || null,
