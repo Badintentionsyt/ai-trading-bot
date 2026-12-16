@@ -7,6 +7,10 @@ const { PublicKey, Connection } = require("@solana/web3.js");
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 // Never silently fall back to a restricted public RPC for token-account reads.
 const DEFAULT_RPC = null;
+const TOKEN_PROGRAM_IDS = Object.freeze([
+  new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+  new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
+]);
 
 function resolveRpcUrl({ rpcUrl = process.env.SOLANA_RPC_URL, heliusApiKey = process.env.HELIUS_API_KEY } = {}) {
   const configuredUrl = typeof rpcUrl === "string" ? rpcUrl.trim() : "";
@@ -88,9 +92,16 @@ class ReadOnlyBalanceChecker {
     this.assertConnection();
     const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
     const mint = publicKey(mintAddress, "TOKEN_MINT_INVALID");
-    const accounts = await this.connection.getParsedTokenAccountsByOwner(
-      owner, { mint }, "confirmed"
-    );
+    // A mint can be owned by either the original SPL Token program or Token-2022.
+    // Query both explicitly; web3.js otherwise defaults to the original program,
+    // which can incorrectly report zero for a Token-2022 holding.
+    const accountResponses = await Promise.all(TOKEN_PROGRAM_IDS.map(programId =>
+      this.connection.getParsedTokenAccountsByOwner(owner, { mint }, programId, "confirmed")
+    ));
+    const accounts = { value: accountResponses.flatMap(response => {
+      if (!response || !Array.isArray(response.value)) throw new Error("TOKEN_BALANCE_RESPONSE_INVALID");
+      return response.value;
+    }) };
     const balance = sumMintTokenAccounts(accounts);
     return { owner: owner.toBase58(), mint: mint.toBase58(), ...balance, readOnly: true };
   }
@@ -148,5 +159,5 @@ class ReadOnlyBalanceChecker {
 }
 
 module.exports = {
-  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts
+  ReadOnlyBalanceChecker, USDC_MINT, DEFAULT_RPC, TOKEN_PROGRAM_IDS, resolveRpcUrl, sumTokenAccounts, sumMintTokenAccounts
 };
