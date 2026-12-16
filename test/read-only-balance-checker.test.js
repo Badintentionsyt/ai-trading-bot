@@ -47,7 +47,7 @@ test("defers missing RPC configuration to the read call without crashing bot sta
 test("reads arbitrary mint balances through read-only RPC", async () => {
   const calls = [];
   const connection = {
-    async getParsedTokenAccountsByOwner(owner, filter, programId, commitment) {
+    async getParsedTokenAccountsByOwner(owner, filter, commitment) {
       assert.equal(owner.toBase58(), WALLET);
       assert.ok(TOKEN_PROGRAM_IDS.some(id => id.equals(filter.programId)));
       assert.equal(commitment, "confirmed");
