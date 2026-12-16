@@ -9,7 +9,7 @@ Solana token discovery and trading-system development project.
 - Rejects candidates that fail configured scanner thresholds.
 - Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
 - Batch-checks token program, mint/freeze authority status, Jupiter suspicious-token flags, and top-holder concentration through Jupiter's Token API. Token-2022 is screened through RugCheck; only an explicit allowlist of metadata/group extensions is accepted, while unknown or risky extensions are rejected.
-- Requests Jupiter Swap V2 buy and reverse-sell quotes for up to 5 highest-ranked risk-approved candidates per scan, paced to the free API rate limit.
+- Checks Jupiter Token API safety for up to 15 highest-ranked risk-approved candidates, then requests buy and reverse-sell quotes until up to 5 candidates pass preflight; requests are paced to the free API rate limit.
 - Rejects candidates without a valid reverse quote or with estimated round-trip quote loss above 5%.
 - Monitors any locally recorded positions with read-only reverse quotes and reports stop-loss/take-profit signals.
 - Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
