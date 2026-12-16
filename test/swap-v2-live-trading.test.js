@@ -450,3 +450,21 @@ test("records a stable fallback when reservation cleanup rejects with a primitiv
   assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
   assert.equal(f.state.opened.length, 0);
 });
+
+
+test("rejects non-finite token-unit conversion before persisting a confirmed entry", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "unrepresentable-token-fill",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "9".repeat(400)
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /SWAP_V2_ENTRY_PRICE_INVALID/);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
