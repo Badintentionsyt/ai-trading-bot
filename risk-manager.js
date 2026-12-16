@@ -215,9 +215,9 @@ class RiskManager {
         throw new Error("INVALID_PROCEEDS");
       }
       this.state.processedOrderIds.push(orderId);
-      this.state.processedOrderIds = this.state.processedOrderIds.slice(-1000);
       this.state.dailyRealizedPnlUsd += proceedsUsd - p.costUsd;
       delete this.state.openPositions[mint];
+      this.pruneProcessedOrderIds();
       await this.save();
       return this.snapshot();
     });
