@@ -73,10 +73,7 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
           instructionIndex,
           programId,
           accountPosition: position,
-          accountKeys: (instruction.accountKeyIndexes || []).map(accountIndex =>
-            message.staticAccountKeys[accountIndex]?.toBase58?.() || "unknown"
-          ),
-          dataHex: Buffer.from(instruction.data || []).toString("hex")
+          dataPrefix: Buffer.from(instruction.data || []).toString("hex").slice(0, 16)
         }));
       });
       if (uses.length || message.compiledInstructions.some(instruction => instruction.programIdIndex === index)) {
