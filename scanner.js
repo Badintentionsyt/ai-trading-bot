@@ -1710,6 +1710,13 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
         token.score = Math.max(0, number(token.score) - penalty);
         token.providerPriceRankingPenalty = penalty;
       }
+      if (check.status === "SEVERE_DIVERGENCE") {
+        token.eligible = false;
+        token.rejectionReasons = [...new Set([
+          ...(Array.isArray(token.rejectionReasons) ? token.rejectionReasons : []),
+          "SEVERE_PROVIDER_PRICE_DIVERGENCE"
+        ])];
+      }
     }
   }
 
