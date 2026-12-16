@@ -357,12 +357,12 @@ test("run report persists a bounded near-miss diagnostic without changing approv
 
 
 test("run report exposes bounded early-entry evidence and exact rejection reasons", () => {
-  const earlyEntryDiagnostics = [{
-    symbol: "YOUNG",
-    mint: "mint-young",
-    pairAddress: "pair-young",
+  const earlyEntryDiagnostics = Array.from({ length: 300 }, (_, index) => ({
+    symbol: index === 0 ? "YOUNG" : `YOUNG-${index}`,
+    mint: `mint-young-${index}`,
+    pairAddress: `pair-young-${index}`,
     pairAgeStatus: "NEW_LAUNCH",
-    ageHours: 2.5,
+    ageHours: 2.5 + index,
     liquidityUsd: 120000,
     volume24hUsd: 45000,
     volume5mUsd: 14000,
@@ -381,7 +381,7 @@ test("run report exposes bounded early-entry evidence and exact rejection reason
     eligible: false,
     rejectionReasons: ["LOW_24H_VOLUME", "EARLY_ENTRY_1H_VOLUME_BELOW_100000"],
     earlyEntryRejectionReasons: ["EARLY_ENTRY_1H_VOLUME_BELOW_100000"]
-  }];
+  }));
   const report = buildRunReport({
     scan: {
       approved: [],
@@ -393,11 +393,13 @@ test("run report exposes bounded early-entry evidence and exact rejection reason
     positionMonitoring: { checked: 0, results: [] },
     state: {}
   });
-  assert.equal(report.scan.earlyEntryDiagnostics.length, 1);
+  assert.equal(report.scan.earlyEntryDiagnostics.length, 250);
+  assert.equal(report.scan.earlyEntryDiagnostics[249].symbol, "YOUNG-249");
   assert.equal(report.scan.earlyEntryDiagnostics[0].volume5mUsd, 14000);
   assert.equal(report.scan.earlyEntryDiagnostics[0].transactions5m, 38);
   assert.equal(report.scan.earlyEntryDiagnostics[0].earlyEntryRejectionReasons[0],
     "EARLY_ENTRY_1H_VOLUME_BELOW_100000");
+  assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates.length, 300);
   assert.equal(report.scan.selectionDiagnostics.earlyEntryCandidates[0].symbol, "YOUNG");
 });
 
