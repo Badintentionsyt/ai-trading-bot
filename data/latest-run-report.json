@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:23:56.775Z",
+  "timestamp": "2026-12-16T03:24:35.542Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -25,9 +25,9 @@
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1513096127",
-        "estimatedUsdcBack": 19.92006,
-        "roundTripLossPercent": 0.4,
+        "estimatedTokenOut": "1516720278",
+        "estimatedUsdcBack": 19.974628,
+        "roundTripLossPercent": 0.13,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -35,9 +35,9 @@
         "symbol": "DMR",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "15688577587",
-        "estimatedUsdcBack": 19.610379,
-        "roundTripLossPercent": 1.95,
+        "estimatedTokenOut": "15093032995",
+        "estimatedUsdcBack": 19.65033,
+        "roundTripLossPercent": 1.75,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -55,9 +55,9 @@
         "symbol": "ISO",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "147157657277826",
-        "estimatedUsdcBack": 19.542747,
-        "roundTripLossPercent": 2.29,
+        "estimatedTokenOut": "147279792792841",
+        "estimatedUsdcBack": 19.543401,
+        "roundTripLossPercent": 2.28,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -65,9 +65,9 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "237496748",
-        "estimatedUsdcBack": 19.944579,
-        "roundTripLossPercent": 0.28,
+        "estimatedTokenOut": "237597900",
+        "estimatedUsdcBack": 19.942217,
+        "roundTripLossPercent": 0.29,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -75,8 +75,8 @@
         "symbol": "PENGUIN",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "29547013318",
-        "estimatedUsdcBack": 19.584309,
+        "estimatedTokenOut": "29577429464",
+        "estimatedUsdcBack": 19.584557,
         "roundTripLossPercent": 2.08,
         "execution": "NOT_EXECUTED"
       }
