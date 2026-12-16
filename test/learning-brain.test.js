@@ -5,51 +5,129 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { PredatorBrain, extractLearningFeatures } = require("../learning-brain");
+const {
+  PredatorBrain,
+  extractLearningFeatures,
+  MIN_TRAINING_EXAMPLES,
+  FULL_CONFIDENCE_EXAMPLES
+} = require("../learning-brain");
 
-test("brain extracts bounded, finite market features", () => {
-  const features = extractLearningFeatures({
-    liquidity: 50000, volumeLiquidityRatio: 2, buyRatio24h: 0.6,
+function sampleFeatures() {
+  return extractLearningFeatures({
+    liquidity: 50000, volumeLiquidityRatio: 2, buyRatio24h: 0.7,
     transactions24h: 500, pairQuality: 75,
     priceChanges: { fiveMinutes: 2, oneHour: 5 },
-    activity: { oneHour: { buyRatio: 0.58 } }
+    activity: { oneHour: { buyRatio: 0.65 } }
   });
+}
+
+async function tempBrain(t) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-v2-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const brain = new PredatorBrain(path.join(dir, "learning.json"));
+  await brain.init();
+  return { brain, file: brain.filePath };
+}
+
+test("brain extracts finite, bounded market features", () => {
+  const features = sampleFeatures();
   for (const value of Object.values(features)) {
     assert.ok(Number.isFinite(value));
     assert.ok(value >= -1 && value <= 1);
   }
 });
 
-test("brain only learns from each confirmed close once and persists bounded weights", async t => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-"));
+test("v1 state migrates without fabricating historical outcomes", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-migrate-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const file = path.join(dir, "learning.json");
+  await fs.writeFile(file, JSON.stringify({
+    version: 1,
+    examples: 4,
+    weights: {
+      liquidity: 0.1, volumeLiquidityRatio: 0, buyRatio24h: 0,
+      fiveMinuteMomentum: 0, oneHourMomentum: 0, oneHourBuyRatio: 0,
+      transactions24h: 0, pairQuality: 0
+    },
+    processedOrderIds: ["old-close-1", "old-close-2"]
+  }));
   const brain = new PredatorBrain(file);
-  await brain.init();
-  const features = extractLearningFeatures({
-    liquidity: 50000, volumeLiquidityRatio: 2, buyRatio24h: 0.7,
-    transactions24h: 500, pairQuality: 75,
-    priceChanges: { fiveMinutes: 2, oneHour: 5 },
-    activity: { oneHour: { buyRatio: 0.65 } }
-  });
+  const snapshot = await brain.init();
+  assert.equal(snapshot.version, 2);
+  assert.equal(snapshot.examples, 4);
+  assert.equal(snapshot.outcomeSamples, 0);
+  assert.equal(snapshot.confidence, 0);
+  assert.equal(snapshot.weights.liquidity, 0.1);
+  const saved = JSON.parse(await fs.readFile(file, "utf8"));
+  assert.equal(saved.version, 2);
+});
+
+test("brain learns only from confirmed, valid, unique closed trades and persists", async t => {
+  const { brain, file } = await tempBrain(t);
+  const features = sampleFeatures();
   const trade = { orderId: "sell-1", costUsd: 20, realizedPnlUsd: 4, learningFeatures: features };
   assert.deepEqual(await brain.learnFromClosedTrades([trade, trade]), { learned: 1, examples: 1 });
   assert.equal((await brain.learnFromClosedTrades([trade])).learned, 0);
   const restarted = new PredatorBrain(file);
   await restarted.init();
   assert.equal(restarted.snapshot().examples, 1);
+  assert.equal(restarted.snapshot().outcomeStats.wins, 1);
   assert.ok(Object.values(restarted.snapshot().weights).every(weight => Math.abs(weight) <= 1));
 });
 
-test("brain ranks candidates but does not alter eligibility or trade limits", async t => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-rank-"));
+test("ranking confidence ramps from ten to thirty closes and never changes eligibility", async t => {
+  const { brain } = await tempBrain(t);
+  const features = sampleFeatures();
+  const candidates = [{ address: "eligible", eligible: true, score: 50 }, { address: "blocked", eligible: false, score: 99 }];
+  let ranked = brain.rankCandidates(candidates);
+  assert.equal(ranked.find(item => item.address === "eligible").brainBonus, 0);
+  assert.equal(ranked.find(item => item.address === "blocked").eligible, false);
+
+  const trades = Array.from({ length: MIN_TRAINING_EXAMPLES }, (_, index) => ({
+    orderId: "close-" + index,
+    costUsd: 20,
+    realizedPnlUsd: index % 2 ? -2 : 2,
+    learningFeatures: features
+  }));
+  await brain.learnFromClosedTrades(trades);
+  assert.equal(brain.snapshot().trained, true);
+  assert.ok(brain.snapshot().confidence > 0);
+  assert.ok(brain.snapshot().confidence < 1);
+
+  const more = Array.from({ length: FULL_CONFIDENCE_EXAMPLES - MIN_TRAINING_EXAMPLES }, (_, index) => ({
+    orderId: "more-close-" + index,
+    costUsd: 20,
+    realizedPnlUsd: index % 2 ? -2 : 2,
+    learningFeatures: features
+  }));
+  await brain.learnFromClosedTrades(more);
+  assert.equal(brain.snapshot().confidence, 1);
+  ranked = brain.rankCandidates(candidates);
+  assert.equal(ranked.find(item => item.address === "blocked").eligible, false);
+  assert.ok(Math.abs(ranked[0].brainBonus) <= 10);
+});
+
+test("outlier outcomes cannot create unbounded weights or scores", async t => {
+  const { brain } = await tempBrain(t);
+  const features = sampleFeatures();
+  const trades = Array.from({ length: 100 }, (_, index) => ({
+    orderId: "outlier-" + index,
+    costUsd: 20,
+    realizedPnlUsd: index % 2 ? -200 : 200,
+    learningFeatures: features
+  }));
+  await brain.learnFromClosedTrades(trades);
+  assert.ok(Object.values(brain.snapshot().weights).every(weight =>
+    Number.isFinite(weight) && Math.abs(weight) <= 1
+  ));
+  assert.ok(Math.abs(brain.predict(features)) <= 1);
+});
+
+test("invalid persisted model state fails closed", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-brain-invalid-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  const brain = new PredatorBrain(path.join(dir, "learning.json"));
-  await brain.init();
-  const candidates = [{ address: "a", eligible: true, score: 50 }, { address: "b", eligible: false, score: 99 }];
-  const ranked = brain.rankCandidates(candidates);
-  assert.equal(ranked.length, 2);
-  assert.equal(ranked.find(item => item.address === "a").eligible, true);
-  assert.equal(ranked.find(item => item.address === "b").eligible, false);
-  assert.equal(brain.snapshot().trained, false);
+  const file = path.join(dir, "learning.json");
+  await fs.writeFile(file, JSON.stringify({ version: 2, examples: -1 }));
+  const brain = new PredatorBrain(file);
+  await assert.rejects(() => brain.init(), /PREDATOR_BRAIN_STATE_INVALID/);
 });
