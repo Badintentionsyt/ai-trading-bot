@@ -78,7 +78,7 @@ function setup({ executeError } = {}) {
 
 function input(f) {
   return {
-    candidates: [{ address: MINT, symbol: "TEST", eligible: true }],
+    candidates: [{ address: MINT, symbol: "TEST", eligible: true, earlyEntry: { eligible: true } }],
     preflight: { results: [{
       mint: MINT, mode: "QUOTE_ONLY", liveExecution: false,
       mintSafety: "PASSED_PREFLIGHT_ONLY",
@@ -442,7 +442,8 @@ test("live candidate selection rejects malformed records and caps orders to the 
     ...Array.from({ length: 7 }, (_, i) => ({
       address: MINT + "-" + i,
       symbol: "T" + i,
-      eligible: true
+      eligible: true,
+      earlyEntry: { eligible: true }
     }))
   ];
   args.preflight.results = args.candidates.slice(3).map(token => ({
@@ -585,4 +586,38 @@ test("does not call the executor when persisting the pre-submission ambiguity st
   assert.equal(executeCalls, 0);
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.opened.length, 0);
+});
+
+
+test("refuses live execution when candidate did not pass early-entry qualification", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].earlyEntry = { eligible: false };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(result.noTransactionsSubmitted, true);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
+
+test("refuses live execution when severe provider price divergence is present", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].providerPriceCrossCheck = { status: "SEVERE_DIVERGENCE", divergencePercent: 111.854 };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(result.noTransactionsSubmitted, true);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
+
+test("rechecks current momentum at execution and blocks a newly overheated candidate", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].priceChanges = { fiveMinutes: 8.06, oneHour: 12.57, sixHours: 20 };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(result.noTransactionsSubmitted, true);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
 });

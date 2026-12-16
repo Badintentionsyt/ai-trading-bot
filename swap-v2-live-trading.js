@@ -2,7 +2,7 @@
 
 const { randomUUID } = require("node:crypto");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
-const { evaluateExecutionQuote } = require("./entry-intelligence");
+const { evaluateExecutionQuote, evaluateEntryTiming } = require("./entry-intelligence");
 
 const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
 
@@ -108,7 +108,8 @@ async function executeLiveSwapCandidates({
   // Only a currently scanner-eligible candidate may reach signing. Bind each
   // preflight result to one unique mint to prevent duplicate execution attempts.
   const candidateByMint = new Map(candidates
-    .filter(token => token && token.eligible === true &&
+    .filter(token => token && token.eligible === true && token.earlyEntry?.eligible === true &&
+      token.providerPriceCrossCheck?.status !== "SEVERE_DIVERGENCE" &&
       typeof token.address === "string" && token.address.trim())
     .map(token => [token.address, token]));
   const seenPreflightMints = new Set();
@@ -120,6 +121,10 @@ async function executeLiveSwapCandidates({
         seenPreflightMints.has(result.mint) ||
         !Number.isFinite(result.roundTripLossPercent) ||
         result.roundTripLossPercent < 0 || result.roundTripLossPercent > 5) return false;
+    const candidate = candidateByMint.get(result.mint);
+    const currentTiming = evaluateEntryTiming(candidate);
+    if (!currentTiming.safe || candidate.earlyEntry?.eligible !== true ||
+        candidate.providerPriceCrossCheck?.status === "SEVERE_DIVERGENCE") return false;
     seenPreflightMints.add(result.mint);
     return true;
   }).slice(0, maxOrdersPerRun);

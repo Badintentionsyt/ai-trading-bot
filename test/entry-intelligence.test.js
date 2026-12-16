@@ -137,11 +137,17 @@ test("rug-risk evaluation independently rejects missing or sub-threshold LP lock
 
 test("entry timing treats threshold values as allowed and malformed or absent metrics as unknown", () => {
   const atLimits = evaluateEntryTiming({
-    priceChanges: { fiveMinutes: 12, oneHour: 40 },
+    priceChanges: { fiveMinutes: 8, oneHour: 25, sixHours: 60 },
     activity: { oneHour: { buyRatio: 0.38, transactions: 20 } }
   });
   assert.equal(atLimits.safe, true);
   assert.deepEqual(atLimits.reasons, []);
+
+  const NOAH = evaluateEntryTiming({ priceChanges: { fiveMinutes: 8.06, oneHour: 12.57, sixHours: 20 } });
+  assert.equal(NOAH.safe, false);
+  assert.deepEqual(NOAH.reasons, ["ENTRY_SPIKE_5M"]);
+  assert.deepEqual(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 26, sixHours: 20 } }).reasons, ["ENTRY_SPIKE_1H"]);
+  assert.deepEqual(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 10, sixHours: 61 } }).reasons, ["ENTRY_SPIKE_6H"]);
 
   const atDrawdownLimits = evaluateEntryTiming({
     priceChanges: { fiveMinutes: -8, oneHour: -20 }
@@ -155,7 +161,8 @@ test("entry timing treats threshold values as allowed and malformed or absent me
   assert.equal(malformed.safe, true);
   assert.deepEqual(malformed.metrics, {
     fiveMinuteChangePercent: null,
-    oneHourChangePercent: 0,
+    oneHourChangePercent: null,
+    sixHourChangePercent: null,
     oneHourBuyRatio: null,
     oneHourTransactions: null
   });
@@ -207,7 +214,7 @@ test("rug-risk checks each available holder concentration source and omits unkno
     largestOwnerPercentage: undefined
   });
   assert.equal(unknown.safe, true);
-  assert.equal(unknown.topHoldersPercentage, 0); // null is Number(null) in the current finite() helper
+  assert.equal(unknown.topHoldersPercentage, null); // unknown concentration data stays unknown
   assert.equal(unknown.warning, null);
 });
 
