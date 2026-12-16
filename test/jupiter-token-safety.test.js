@@ -237,7 +237,7 @@ test("rejects Token-2022 transfer hooks, unknown extensions, and danger-level Ru
 
   const dangerChecker = makeChecker({ ...base, risks: [{ level: "danger", name: "Malicious risk" }] });
   await dangerChecker.checkMints([MINT_B]);
-  await assert.rejects(dangerChecker.checkMint(MINT_B), /RUGCHECK_DANGER_RISK_FLAGGED/);
+  await assert.rejects(dangerChecker.checkMint(MINT_B), /RUGCHECK_HIGH_RISK_FLAGGED/);
 });
 
 
