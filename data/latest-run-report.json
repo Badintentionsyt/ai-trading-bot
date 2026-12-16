@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T07:09:45.695Z",
+  "timestamp": "2026-12-16T07:19:42.900Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -13,7 +13,33 @@
   "scan": {
     "approved": 0,
     "rejected": 250,
-    "scanned": 250
+    "scanned": 250,
+    "rejectionReasonCounts": [
+      [
+        "LOW_24H_VOLUME",
+        146
+      ],
+      [
+        "NO_VALID_SOLANA_PAIR",
+        104
+      ],
+      [
+        "LOW_TRANSACTION_ACTIVITY",
+        60
+      ],
+      [
+        "HEAVY_SELL_PRESSURE",
+        9
+      ],
+      [
+        "EXTREME_BUY_IMBALANCE",
+        2
+      ],
+      [
+        "SEVERE_SHORT_TERM_PRICE_DROP",
+        1
+      ]
+    ]
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
@@ -35,6 +61,11 @@
   },
   "risk": {
     "day": "2026-12-16",
+    "dailyRealizedPnlUsd": -6.559777,
+    "trackedRealizedPnlUsd": -6.559777,
+    "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
+    "totalClosedTradeCount": 0,
+    "recentClosedTrades": [],
     "openPositions": 0,
     "pendingEntries": 0,
     "reservedExposureUsd": 0,

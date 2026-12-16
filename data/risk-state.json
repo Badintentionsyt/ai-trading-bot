@@ -15,5 +15,9 @@
     "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
     "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G"
   ],
-  "pendingEntries": []
+  "pendingEntries": [],
+  "trackedRealizedPnlUsd": -6.559776999999993,
+  "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
+  "totalClosedTradeCount": 0,
+  "closedTrades": []
 }
