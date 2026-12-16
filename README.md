@@ -62,3 +62,12 @@ Set these only in GitHub Actions repository secrets. Never commit or paste them 
 - Optional: `SOLANA_RPC_URL`
 
 Never print or expose a wallet recovery phrase or private key. If a recovery phrase has ever been exposed, treat that wallet as compromised and do not fund it.
+
+
+## Scanner and selection engine v3
+
+Candidate pair selection is quality-first rather than highest-volume-first. It considers pool depth, 24-hour turnover, transaction activity, buy pressure across daily/hourly/six-hour windows, quote-token quality, and abnormal volume-to-liquidity turnover. The candidate score is bounded to 100 and includes explicit downside, chase, selling-pressure, turnover, and trend-conflict penalties. Existing volume-tier eligibility and all preflight/risk safeguards remain separate hard gates; ranking cannot make a rejected token eligible.
+
+## Adaptive learning v3
+
+The bounded online model uses 15 normalized market features, including six-hour confirmation, trend alignment, downside risk, and buy-pressure consistency. It learns only from confirmed closed-trade outcomes in the persistent ledger. It requires at least 20 new v3 training closes and ramps confidence through 60; legacy v1/v2 sample counts are retained for audit but do not count toward v3 confidence. Learning only changes ranking among already eligible candidates and cannot alter eligibility, sizing, preflight, or exits. No predictive accuracy or profitability is claimed before sufficient out-of-sample live outcomes.
