@@ -471,3 +471,26 @@ test("confirmed fills carry frozen entry predictions into the adaptive-learning 
   assert.equal(brain.snapshot().validation.correctPredictions, 1);
   assert.equal(brain.snapshot().validation.directionalAccuracy, 1);
 });
+
+
+test("partial pending reservations survive restart and submitted state cannot downgrade", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-partial-reservation-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const first = new RiskManager(file);
+  await first.init();
+  await first.reservePendingEntry({
+    mint: "partial-reservation",
+    costUsd: 19.9,
+    intentId: "partial-reservation-intent"
+  });
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  assert.equal((await restarted.getPendingEntries())[0].costUsd, 19.9);
+  await restarted.markPendingEntrySubmitted("partial-reservation-intent", "known-order");
+  await assert.rejects(
+    restarted.markPendingEntryUnknown("partial-reservation-intent", "known-order"),
+    /PENDING_ENTRY_ALREADY_SUBMITTED/
+  );
+  assert.equal((await restarted.getPendingEntries())[0].status, "SUBMITTED");
+});
