@@ -222,6 +222,7 @@ class SwapV2PositionMonitor {
         mint: position.mint,
         symbol: position.symbol,
         signal,
+        trailingExit,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         execution: "SWAP_V2_SELL_CONFIRMED",
