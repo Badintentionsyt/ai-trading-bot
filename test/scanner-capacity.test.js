@@ -735,10 +735,10 @@ test("pair selection rejects unusable pairs and prefers liquid quality markets",
 
 test("market metric helpers handle complete, missing and malformed fields", () => {
   assert.deepEqual(getPeriodMetrics(makePair(), "h1"), {
-    volume: 150_000, buys: 130, sells: 70, transactions: 200, buyRatio: 0.65
+    volume: 150_000, buys: 130, sells: 70, transactions: 200, buyRatio: 0.65, valid: true
   });
   assert.deepEqual(getPeriodMetrics({}, "h1"), {
-    volume: 0, buys: 0, sells: 0, transactions: 0, buyRatio: 0
+    volume: 0, buys: 0, sells: 0, transactions: 0, buyRatio: 0, valid: true
   });
   assert.deepEqual(getPriceChanges(makePair()), {
     fiveMinutes: 1.5, oneHour: 4, sixHours: 8, twentyFourHours: 18
