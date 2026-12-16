@@ -141,7 +141,7 @@ class JupiterExecutor {
       const detail = typeof order === "string" ? order : "";
       throw new Error("Jupiter /order failed (" + response.status + "): " + detail.slice(0, 300));
     }
-    if (!order || typeof order !== "object") {
+    if (!order || typeof order !== "object" || Array.isArray(order)) {
       throw new Error("Jupiter returned an invalid order response.");
     }
     if (order.errorCode || order.errorMessage) {
