@@ -242,7 +242,7 @@ class JupiterTokenSafetyChecker {
       }
       if (!Array.isArray(report.risks)) throw new Error("RUGCHECK_RISK_DATA_MISSING");
       const dangerousRisks = report.risks.filter(risk =>
-        risk && String(risk.level).toLowerCase() === "danger"
+        risk && ["danger", "high"].includes(String(risk.level).toLowerCase())
       );
       if (dangerousRisks.length) throw new Error("RUGCHECK_DANGER_RISK_FLAGGED");
 
