@@ -27,6 +27,9 @@ const CONFIG = Object.freeze({
   minQualifiedVolume24h: 2_000_000,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
+  minExploratoryVolume24h: 1_000_000,
+  minExploratoryLiquidity: 75_000,
+  minExploratoryTransactions24h: 200,
   minTransactions24h: 50,
   autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
   autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
@@ -50,6 +53,9 @@ function validateConfig() {
     CONFIG.minQualifiedVolume24h !== SCANNER_SETTINGS.minQualifiedVolume24h ||
     CONFIG.minQualifiedLiquidity !== SCANNER_SETTINGS.minQualifiedLiquidity ||
     CONFIG.minQualifiedTransactions24h !== SCANNER_SETTINGS.minQualifiedTransactions24h ||
+    CONFIG.minExploratoryVolume24h !== SCANNER_SETTINGS.minExploratoryVolume24h ||
+    CONFIG.minExploratoryLiquidity !== SCANNER_SETTINGS.minExploratoryLiquidity ||
+    CONFIG.minExploratoryTransactions24h !== SCANNER_SETTINGS.minExploratoryTransactions24h ||
     CONFIG.minTransactions24h !== SCANNER_SETTINGS.minTransactions24h
   ) {
     throw new Error("Bot and scanner eligibility thresholds do not match.");
