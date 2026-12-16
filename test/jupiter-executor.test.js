@@ -33,6 +33,8 @@ test("requests a Jupiter V2 order without submitting a transaction", async () =>
         json: async () => ({
           transaction: "unsigned-transaction-placeholder",
           requestId: "request-123",
+          inputMint: SOL,
+          outputMint: USDC,
           inAmount: "20000000",
           outAmount: "123456"
         })
@@ -90,6 +92,8 @@ test("rejects Jupiter order responses missing requestId", async () => {
       ok: true,
       json: async () => ({
         transaction: "placeholder",
+        inputMint: SOL,
+        outputMint: USDC,
         inAmount: "20000000",
         outAmount: "2"
       })
