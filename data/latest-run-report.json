@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-16T03:25:14.388Z",
+  "timestamp": "2026-12-16T03:25:58.865Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -11,23 +11,33 @@
     "takeProfitPercent": 30
   },
   "scan": {
-    "approved": 43,
-    "rejected": 207,
+    "approved": 44,
+    "rejected": 206,
     "scanned": 250
   },
   "preflight": {
     "mode": "SWAP_V2_QUOTE_PREFLIGHT",
-    "checked": 6,
-    "skipped": 37,
+    "checked": 5,
+    "skipped": 39,
     "results": [
+      {
+        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
+        "symbol": "ISO",
+        "mode": "QUOTE_ONLY",
+        "reason": null,
+        "estimatedTokenOut": "146756784958286",
+        "estimatedUsdcBack": 19.540168,
+        "roundTripLossPercent": 2.3,
+        "execution": "NOT_EXECUTED"
+      },
       {
         "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
         "symbol": "Pnut ",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "1504789470",
-        "estimatedUsdcBack": 19.928724,
-        "roundTripLossPercent": 0.36,
+        "estimatedTokenOut": "1501966615",
+        "estimatedUsdcBack": 19.951727,
+        "roundTripLossPercent": 0.24,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -35,29 +45,9 @@
         "symbol": "DMR",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "15019295719",
-        "estimatedUsdcBack": 19.663168,
-        "roundTripLossPercent": 1.68,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "61ZExsqwkQdbSBDjkPYya4UFHGvCtDCTAzz34iYuf4A4",
-        "symbol": "ZOGE",
-        "mode": "REJECTED",
-        "reason": "TOKEN_2022_UNSUPPORTED_EXTENSION_transferfeeconfig",
-        "estimatedTokenOut": null,
-        "estimatedUsdcBack": null,
-        "roundTripLossPercent": null,
-        "execution": "NOT_EXECUTED"
-      },
-      {
-        "mint": "isouatHtvGjStvKwcXfDdveDsFvBD1JpYh3DzQGGnKc",
-        "symbol": "ISO",
-        "mode": "QUOTE_ONLY",
-        "reason": null,
-        "estimatedTokenOut": "146875749118096",
-        "estimatedUsdcBack": 19.54549,
-        "roundTripLossPercent": 2.27,
+        "estimatedTokenOut": "15199258398",
+        "estimatedUsdcBack": 19.707971,
+        "roundTripLossPercent": 1.46,
         "execution": "NOT_EXECUTED"
       },
       {
@@ -65,8 +55,8 @@
         "symbol": "USELESS",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "237528967",
-        "estimatedUsdcBack": 19.945468,
+        "estimatedTokenOut": "237187713",
+        "estimatedUsdcBack": 19.946416,
         "roundTripLossPercent": 0.27,
         "execution": "NOT_EXECUTED"
       },
@@ -75,9 +65,9 @@
         "symbol": "Punch",
         "mode": "QUOTE_ONLY",
         "reason": null,
-        "estimatedTokenOut": "17196032059",
-        "estimatedUsdcBack": 19.917709,
-        "roundTripLossPercent": 0.41,
+        "estimatedTokenOut": "17190615576",
+        "estimatedUsdcBack": 19.919036,
+        "roundTripLossPercent": 0.4,
         "execution": "NOT_EXECUTED"
       }
     ]
