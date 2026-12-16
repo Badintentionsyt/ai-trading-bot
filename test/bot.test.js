@@ -1361,3 +1361,68 @@ test("scanner preserves fail-closed behavior when optional risk telemetry APIs a
   assert.ok(riskRejected);
   assert.equal(riskRejected.reason, "PERSISTENT_RISK_REJECTED");
 });
+
+
+test("run report activates each independent readiness blocker and computes the funnel safely", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ volumeTier: "PREMIUM" }],
+      rejected: [{ reason: "MARKET_REGIME_RISK_OFF" }, { reason: "RISK_LIMIT" }],
+      selectionDiagnostics: {
+        candidatesRanked: 8,
+        eligibleBeforePortfolioRisk: 4,
+        rejectedByScanner: 4,
+        invalidMarketMetricCandidates: 2
+      },
+      marketDataCoverage: { complete: false, failedBatchCount: 2 },
+      marketRegime: { status: "RISK_OFF", entryAllowed: false, gateApplied: true },
+      discoveryDiagnostics: [{ status: "SKIPPED_NO_API_KEY" }]
+    },
+    preflight: {
+      checked: -1, skipped: -1,
+      results: [{ mode: "QUOTE_ONLY" }, { mode: "REJECTED" }, {}]
+    },
+    liveExecution: {
+      results: [
+        { status: "SWAP_V2_BUY_CONFIRMED" },
+        { status: "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" },
+        { status: "BUY_SUBMISSION_UNKNOWN_HOLD" }
+      ]
+    },
+    positionMonitoring: { checked: 3, results: [] },
+    pendingReconciliation: { unresolved: 1 },
+    state: {
+      tradingHalted: true,
+      staleMarkCount: 2,
+      pendingEntriesRequiringReconciliation: 1,
+      stalePendingEntryCount: 1,
+      pendingEntriesByStatus: { RESERVED: 1 },
+      oldestPendingEntryAgeSeconds: 900
+    }
+  });
+  assert.equal(report.readiness.status, "BLOCKED");
+  assert.deepEqual(report.readiness.blockers, [
+    "MARKET_DATA_INCOMPLETE",
+    "MARKET_REGIME_RISK_OFF",
+    "RISK_MANAGER_HALTED",
+    "STALE_POSITION_MARKS",
+    "PENDING_ORDER_RECONCILIATION",
+    "STALE_PENDING_ENTRY"
+  ]);
+  assert.equal(report.pipelineFunnel.rankedCandidates, 8);
+  assert.equal(report.pipelineFunnel.scannerEligible, 4);
+  assert.equal(report.pipelineFunnel.scannerRejected, 4);
+  assert.equal(report.pipelineFunnel.riskApproved, 1);
+  assert.equal(report.pipelineFunnel.riskRejected, 1);
+  assert.equal(report.pipelineFunnel.quotePreflightChecked, 3);
+  assert.equal(report.pipelineFunnel.quotePreflightSkipped, 0);
+  assert.equal(report.pipelineFunnel.quotePreflightPassed, 1);
+  assert.equal(report.pipelineFunnel.quotePreflightRejected, 1);
+  assert.equal(report.pipelineFunnel.liveBuyConfirmed, 1);
+  assert.equal(report.pipelineFunnel.liveBuyFailed, 1);
+  assert.equal(report.pipelineFunnel.liveBuyAmbiguous, 1);
+  assert.equal(report.pipelineFunnel.positionChecks, 3);
+  assert.equal(report.dataQuality.regimeEntryGateApplied, true);
+  assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, 1);
+  assert.equal(report.safety.transactionsSubmitted, true);
+});
