@@ -110,6 +110,7 @@ function rankCandidates(candidates, limit = 50) {
       return { ...token, selectionBreakdown: breakdown, score: breakdown.total };
     })
     .sort((a, b) => b.score - a.score ||
+      n(b.jupiterOrganicScore) - n(a.jupiterOrganicScore) ||
       n(b.liquidity) - n(a.liquidity) ||
       n(b.volume24h) - n(a.volume24h) ||
       String(a.address).localeCompare(String(b.address)))
