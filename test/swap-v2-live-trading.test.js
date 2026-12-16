@@ -421,3 +421,32 @@ test("preserves an ambiguous hold and reports cleanup failure if the ledger cann
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.opened.length, 0);
 });
+
+
+test("rejects a zero-output confirmed buy without recording an invalid entry price", async () => {
+  const f = setup();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "zero-output-signature",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "0"
+  });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.match(result.results[0].reason, /SWAP_V2_ENTRY_PRICE_INVALID/);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("records a stable fallback when reservation cleanup rejects with a primitive value", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
+  assert.equal(f.state.opened.length, 0);
+});

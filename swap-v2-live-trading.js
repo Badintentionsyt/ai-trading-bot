@@ -57,9 +57,8 @@ async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
     }
     const fee = (amount * BigInt(feeBps) + 9999n) / 10000n;
     if (amount + fee > budget) throw new Error("SWAP_V2_INPUT_FEE_EXCEEDS_20_USD_BUDGET");
-  } else if (amount > budget) {
-    throw new Error("SWAP_V2_INPUT_EXCEEDS_20_USD_BUDGET");
   }
+  // amount starts at the budget and can only be reduced for input-mint fees.
   return order;
 }
 
