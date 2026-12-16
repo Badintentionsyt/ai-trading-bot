@@ -15,7 +15,7 @@ Solana token discovery and trading-system development project.
 - Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
 - Reads Jupiter Trigger V2 vault and order history.
 - Builds OTOCO entry/TP/SL plans with a hash of the exact order parameters.
-- Includes a separately gated Jupiter OTOCO submitter that validates wallet/vault identity, approved plan hash, deposit amount, fee payer, and deposit program allowlist. It is not called by the scheduled bot.
+- Wires the separately gated Jupiter OTOCO executor into the scheduled scanner. It validates wallet/vault identity, source USDC account, exact plan hash, deposit transaction, and an instruction allowlist before any signing attempt. The current Jupiter deposit-craft response is rejected because it contains three required unsigned signer slots; no live order has been submitted.
 
 ## Current risk settings
 
@@ -26,7 +26,7 @@ Solana token discovery and trading-system development project.
 - Stop-loss signal: 15%
 - Take-profit signal: 30%
 - Maximum quote-only preflight successes per scan: 5; maximum attempts: 15
-- Live execution: **disabled**
+- Live execution switch: **enabled in GitHub Actions, but execution is currently blocked by Jupiter deposit transaction signer-layout validation**
 
 ## Important execution status
 
@@ -37,11 +37,11 @@ The scheduled scanner-to-Jupiter connection performs read-only USDC buy/reverse-
 The dedicated Phantom wallet and Jupiter Privy vault were previously verified as empty. No live buy, sell, deposit, or withdrawal has been authorized or performed.
 
 Before live use, the project still needs:
-1. Explicit entry-pullback and parent/TP/SL slippage variables.
-2. Integration of the gated submitter into a controlled manual first-order workflow, followed by a separately approved small live test.
-3. Reliable reconciliation of actual vault balances, OTOCO parent state, child OCO state, fills, and token positions. Jupiter's documented history does not expose a definitive parent-child ID link, so ambiguous child matches must not be treated as verified.
-4. A secure always-on or event-driven monitoring/alerting arrangement. GitHub's five-minute schedule is not continuous monitoring.
-5. Funding the dedicated wallet with the required USDC and network fees, then confirming the vault deposit amount before submission.
+1. Identify why Jupiter's deposit-craft transaction contains three required unsigned signer slots and obtain a documented, supported signing flow. Do not sign unknown accounts or weaken validation.
+2. Confirm the required USDC source balance and vault balance with read-only checks before any first live order.
+3. Complete a controlled, separately approved small live test only after signer roles and transaction instructions are independently verified.
+4. Reliably reconcile vault balances, OTOCO parent state, child OCO state, fills, and token positions. Jupiter's documented history does not expose a definitive parent-child ID link, so ambiguous child matches must not be treated as verified.
+5. Add robust alerts and monitoring. GitHub's five-minute schedule is not continuous monitoring.
 
 A successful CI run proves the tested code passed; it does not prove profitable trading, guaranteed fills, or live execution readiness.
 
