@@ -60,6 +60,7 @@ test("emergency shield stays clear when known health checks are clean", () => {
   });
   assert.equal(result.allowNewEntries, true);
   assert.deepEqual(result.blockers, []);
+  assert.ok(!result.warnings.includes("EXECUTION_HEALTH_NOT_REPORTED"));
 });
 
 test("market radar adjustment reaches the scanner ranking score", () => {
