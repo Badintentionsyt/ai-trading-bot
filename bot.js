@@ -2,6 +2,7 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { Connection } = require("@solana/web3.js");
 
 const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
@@ -10,7 +11,9 @@ const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
 const { JupiterTriggerReadOnlyClient } = require("./jupiter-trigger-client");
-const { reconcileSubmittedOtocoEntries } = require("./jupiter-otoco-lifecycle");
+const { reconcileSubmittedOtocoEntries, reconcileOpenOtocoExits } = require("./jupiter-otoco-lifecycle");
+const { executeLiveOtocoCandidates } = require("./live-trading");
+const { LIVE_CONFIRMATION } = require("./jupiter-trigger-otoco-executor");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -24,9 +27,9 @@ const CONFIG = Object.freeze({
   minLiquidity: 10000,
   minVolume24h: 25000,
   minTransactions24h: 50,
-  autoBuy: false,
-  autoSell: false,
-  liveTradingEnabled: false
+  autoBuy: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
+  autoSell: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true",
+  liveTradingEnabled: process.env.PREDATOR_X_LIVE_TRADING_ENABLED === "true"
 });
 
 function validateConfig() {
@@ -53,8 +56,9 @@ function validateConfig() {
   ) {
     throw new Error("Bot and persistent risk-manager limits do not match.");
   }
-  if (CONFIG.liveTradingEnabled || CONFIG.autoBuy || CONFIG.autoSell) {
-    throw new Error("LIVE_EXECUTION_NOT_WIRED: trading must remain disabled.");
+  if ((CONFIG.liveTradingEnabled || CONFIG.autoBuy || CONFIG.autoSell) &&
+      process.env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
+    throw new Error("LIVE_AUTOMATION_CONFIRMATION_REQUIRED");
   }
   return true;
 }
@@ -123,13 +127,13 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   return { approved, rejected, state };
 }
 
-function buildRunReport({ scan, preflight, positionMonitoring, state, timestamp = new Date().toISOString() }) {
+function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, timestamp = new Date().toISOString() }) {
   const results = Array.isArray(preflight?.results) ? preflight.results : [];
   return {
     version: 1,
     timestamp,
-    mode: "READ_ONLY_QUOTE_PREFLIGHT",
-    liveExecution: false,
+    mode: CONFIG.liveTradingEnabled ? "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION" : "READ_ONLY_QUOTE_PREFLIGHT",
+    liveExecution: CONFIG.liveTradingEnabled,
     riskLimits: {
       tradeSizeUsd: CONFIG.tradeSizeUSD,
       maxOpenPositions: CONFIG.maxOpenPositions,
@@ -160,11 +164,12 @@ function buildRunReport({ scan, preflight, positionMonitoring, state, timestamp 
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    liveOrders: liveExecution || { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] },
     risk: state || null,
     safety: {
-      transactionsSubmitted: false,
-      depositsMade: false,
-      liveTradingEnabled: false
+      transactionsSubmitted: Number(liveExecution?.submitted || 0) > 0,
+      depositsMade: Number(liveExecution?.submitted || 0) > 0,
+      liveTradingEnabled: CONFIG.liveTradingEnabled
     }
   };
 }
@@ -178,11 +183,20 @@ async function writeRunReport(report, reportPath = path.join(process.cwd(), "dat
 }
 
 async function reconcilePendingTriggerEntries({ riskManager, triggerClient, waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
-  if (typeof riskManager.getPendingEntries !== "function") {
-    return { skipped: true, reason: "PENDING_ENTRY_LEDGER_UNAVAILABLE" };
+  const pending = typeof riskManager.getPendingEntries === "function"
+    ? await riskManager.getPendingEntries()
+    : [];
+  const positions = typeof riskManager.getPositions === "function"
+    ? await riskManager.getPositions()
+    : [];
+  if (!pending.length && !positions.length) {
+    return {
+      skipped: true,
+      reason: "NO_PENDING_ENTRIES_OR_OPEN_POSITIONS",
+      entries: { skipped: true },
+      exits: { skipped: true }
+    };
   }
-  const pending = await riskManager.getPendingEntries();
-  if (!pending.length) return { skipped: true, reason: "NO_PENDING_ENTRIES" };
 
   const client = triggerClient || new JupiterTriggerReadOnlyClient();
   await client.authenticate();
@@ -193,11 +207,21 @@ async function reconcilePendingTriggerEntries({ riskManager, triggerClient, wait
     orders: [...active.orders, ...past.orders],
     complete: active.complete === true && past.complete === true
   };
-  return reconcileSubmittedOtocoEntries({
-    history,
-    walletAddress: client.walletAddress,
-    riskManager
-  });
+  const entries = pending.length
+    ? await reconcileSubmittedOtocoEntries({
+        history,
+        walletAddress: client.walletAddress,
+        riskManager
+      })
+    : { skipped: true, reason: "NO_PENDING_ENTRIES" };
+  const exits = positions.length
+    ? await reconcileOpenOtocoExits({
+        history,
+        walletAddress: client.walletAddress,
+        riskManager
+      })
+    : { skipped: true, reason: "NO_OPEN_POSITIONS" };
+  return { entries, exits };
 }
 
 async function startBot({
@@ -207,6 +231,7 @@ async function startBot({
   solUsdPriceProvider = fetchSolUsdPrice,
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight,
+  liveCandidateExecutor = executeLiveOtocoCandidates,
   triggerClient,
   triggerHistoryWaitImpl,
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json")
@@ -252,19 +277,37 @@ async function startBot({
   console.log("================================\n");
 
   const scan = await runScanner({ scanner, riskManager });
+  const preflightNow = Date.now();
   const preflight = await candidatePreflight({
     candidates: scan.approved,
     riskManager,
     executor,
     mintSafetyChecker,
     solUsdPriceProvider,
-    walletAddress: process.env.EXPECTED_WALLET
+    walletAddress: process.env.EXPECTED_WALLET,
+    now: preflightNow
   });
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
-  const report = buildRunReport({ scan, preflight, positionMonitoring, state });
+  const liveConnection = CONFIG.liveTradingEnabled
+    ? new Connection(process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", "confirmed")
+    : undefined;
+  const liveExecution = await liveCandidateExecutor({
+    candidates: scan.approved,
+    preflight,
+    riskManager,
+    mintSafetyChecker,
+    walletAddress: process.env.EXPECTED_WALLET,
+    triggerClient,
+    connection: liveConnection,
+    env: process.env,
+    now: preflightNow
+  });
+  console.log("LIVE OTOCO EXECUTION:", JSON.stringify(liveExecution, null, 2));
+  state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+  const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state });
   await writeRunReport(report, reportPath);
   console.log("READ-ONLY RUN REPORT SAVED:", reportPath);
-  return { ...scan, triggerReconciliation, positionMonitoring, preflight, report };
+  return { ...scan, triggerReconciliation, positionMonitoring, preflight, liveExecution, report };
 }
 
 if (require.main === module) {
