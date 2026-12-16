@@ -1225,3 +1225,77 @@ test("HTTP discovery recovers from a transient server error without returning st
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+test("scanner fails closed when pair-age freshness state is missing or unrecognized", () => {
+  const { buildToken, getRejectionReasons } = require("../scanner");
+  const valid = buildToken(makePremiumPair(9901), ["TEST_FEED"]);
+  for (const status of [undefined, null, "STALE", "UNKNOWN"]) {
+    const candidate = { ...valid, pairAgeStatus: status };
+    assert.ok(getRejectionReasons(candidate).includes("UNKNOWN_PAIR_AGE"), String(status));
+  }
+  assert.ok(!getRejectionReasons(valid).includes("UNKNOWN_PAIR_AGE"));
+});
+
+test("HTTP discovery aborts timed-out requests and reports the timeout", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  const oldTimeout = SETTINGS.requestTimeoutMs;
+  let observedSignal;
+  try {
+    SETTINGS.retryAttempts = 1;
+    SETTINGS.requestTimeoutMs = 5;
+    global.fetch = (_url, options) => new Promise((_resolve, reject) => {
+      observedSignal = options.signal;
+      options.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true });
+    });
+    await assert.rejects(fetchJSON("https://example.invalid/timeout-test"), /aborted/);
+    assert.equal(observedSignal.aborted, true);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+    SETTINGS.requestTimeoutMs = oldTimeout;
+  }
+});
+
+test("HTTP discovery retries malformed JSON and returns only a valid parsed response", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldSetTimeout = global.setTimeout;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    global.setTimeout = (callback, ms, ...args) => oldSetTimeout(callback, 0, ...args);
+    global.fetch = async () => {
+      calls++;
+      if (calls === 1) return { ok: true, status: 200, json: async () => { throw new SyntaxError("invalid JSON"); } };
+      return { ok: true, status: 200, json: async () => ({ valid: true }) };
+    };
+    assert.deepEqual(await fetchJSON("https://example.invalid/json-retry-test"), { valid: true });
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    global.setTimeout = oldSetTimeout;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
+
+test("HTTP discovery does not retry permanent client errors", async () => {
+  const { fetchJSON, SETTINGS } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 3;
+    global.fetch = async () => {
+      calls++;
+      return { ok: false, status: 400, headers: { get: () => null } };
+    };
+    await assert.rejects(fetchJSON("https://example.invalid/permanent-error"), /HTTP 400/);
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
