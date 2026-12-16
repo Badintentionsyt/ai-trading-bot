@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "examples": 0,
+  "weights": {
+    "liquidity": 0,
+    "volumeLiquidityRatio": 0,
+    "buyRatio24h": 0,
+    "fiveMinuteMomentum": 0,
+    "oneHourMomentum": 0,
+    "oneHourBuyRatio": 0,
+    "transactions24h": 0,
+    "pairQuality": 0
+  },
+  "processedOrderIds": []
+}
