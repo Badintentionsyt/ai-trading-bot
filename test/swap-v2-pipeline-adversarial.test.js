@@ -1,0 +1,135 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { runCandidatePreflight } = require("../candidate-preflight");
+const { executeLiveSwapCandidates } = require("../swap-v2-live-trading");
+const { USDC_MINT } = require("../trading-constants");
+const { LIVE_CONFIRMATION } = require("../jupiter-executor");
+
+const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
+const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+const LIVE_ENV = {
+  PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+  PREDATOR_X_LIVE_CONFIRMATION: LIVE_CONFIRMATION
+};
+
+function candidate() {
+  return {
+    address: MINT,
+    symbol: "PIPE",
+    eligible: true,
+    score: 90,
+    priceChanges: { fiveMinutes: 2, oneHour: 8 }
+  };
+}
+
+function pipeline({ deterioration = false, safetyFailsOnRefresh = false } = {}) {
+  const state = { reserved: [], released: [], unknown: [], opened: [] };
+  const calls = [];
+  let safetyChecks = 0;
+  const mintSafetyChecker = {
+    async checkMints() {},
+    async checkMint() {
+      safetyChecks++;
+      if (safetyFailsOnRefresh && safetyChecks > 1) {
+        return { safeForPreflight: false, lpLockedPct: 20, decimals: 6 };
+      }
+      return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
+    }
+  };
+  const riskManager = {
+    async canOpen() { return { ok: true }; },
+    async reservePendingEntry(value) {
+      state.reserved.push(value);
+      return { ...value, status: "RESERVED", idempotent: false };
+    },
+    async releasePendingEntry(value) { state.released.push(value); },
+    async markPendingEntryUnknown(value, signature) { state.unknown.push({ value, signature }); },
+    async recordOpen(value) { state.opened.push(value); }
+  };
+  const executor = {
+    async getOrder(request) {
+      calls.push(request);
+      const live = Boolean(request.taker);
+      const outAmount = request.inputMint === USDC_MINT
+        ? (live && deterioration ? "195000000" : "200000000")
+        : "19000000";
+      return {
+        request,
+        response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
+          inAmount: String(request.amount),
+          outAmount,
+          requestId: "pipeline-" + calls.length,
+          transaction: live ? "unsigned-transaction" : null
+        }
+      };
+    },
+    async executeOrder() {
+      throw new Error("EXECUTION_MUST_NOT_BE_CALLED");
+    }
+  };
+  return { state, calls, mintSafetyChecker, riskManager, executor };
+}
+
+async function runPreflight(f) {
+  return runCandidatePreflight({
+    candidates: [candidate()],
+    riskManager: f.riskManager,
+    executor: f.executor,
+    mintSafetyChecker: f.mintSafetyChecker,
+    walletAddress: WALLET,
+    maxCandidates: 1,
+    maxAttempts: 1,
+    minIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+}
+
+function liveInput(f, preflight) {
+  return {
+    candidates: [candidate()],
+    preflight,
+    riskManager: f.riskManager,
+    mintSafetyChecker: f.mintSafetyChecker,
+    walletAddress: WALLET,
+    executor: f.executor,
+    env: LIVE_ENV,
+    keypairFactory: () => ({ publicKey: { toBase58: () => WALLET } }),
+    intentIdFactory: () => "pipeline-intent"
+  };
+}
+
+test("integrated preflight-to-live pipeline rejects a deteriorated fresh quote before signing", async () => {
+  const f = pipeline({ deterioration: true });
+  const preflight = await runPreflight(f);
+  assert.equal(preflight.results[0].mode, "QUOTE_ONLY");
+  assert.equal(preflight.results[0].execution, "NOT_EXECUTED");
+
+  const result = await executeLiveSwapCandidates(liveInput(f, preflight));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /DETERIORATED_MORE_THAN_2_PERCENT/);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.opened.length, 0);
+  assert.equal(f.state.unknown.length, 0);
+  assert.equal(f.calls.filter(request => request.taker).length, 1);
+});
+
+test("integrated preflight-to-live pipeline rechecks mint safety and releases on a changed audit", async () => {
+  const f = pipeline({ safetyFailsOnRefresh: true });
+  const preflight = await runPreflight(f);
+  assert.equal(preflight.results[0].mode, "QUOTE_ONLY");
+
+  const result = await executeLiveSwapCandidates(liveInput(f, preflight));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
+  assert.match(result.results[0].reason, /TOKEN_SAFETY_RECHECK_FAILED/);
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.released.length, 1);
+  assert.equal(f.state.opened.length, 0);
+  assert.equal(f.calls.filter(request => request.taker).length, 0);
+});
