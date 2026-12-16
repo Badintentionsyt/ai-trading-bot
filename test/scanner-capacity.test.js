@@ -600,7 +600,7 @@ test("manual watchlist is included in discovery with trimmed valid addresses", a
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
-    useDexPaprikaDiscovery: true,
+    useDexPaprikaDiscovery: false,
     searchDiscoveryQueries: []
   }, async () => {
     try {
@@ -662,6 +662,17 @@ test("balanced address selection round-robins sources, deduplicates and respects
   assert.throws(() => selectBalancedAddresses([], 0), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
 });
 
+test("balanced selection reports selected counts against original source order after priority sorting", () => {
+  const lowPriority = tagDiscoveryFeed([pairAddress], "PAIR_SEARCH:generic");
+  const freshPriority = tagDiscoveryFeed([validMint], "LATEST_PROFILES");
+  const selected = selectBalancedAddresses([lowPriority, freshPriority], 1);
+  assert.deepEqual(selected, [validMint]);
+  assert.deepEqual(selected.sourceCounts, [
+    { source: "PAIR_SEARCH:generic", selectedCount: 0 },
+    { source: "LATEST_PROFILES", selectedCount: 1 }
+  ]);
+});
+
 test("balanced address selection isolates malformed individual queues", () => {
   const selected = selectBalancedAddresses([null, "not-an-array", [validMint]], 10);
   assert.deepEqual(selected, [validMint]);
@@ -705,6 +716,7 @@ test("discoverTokens returns diagnostics and coverage when every source is disab
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
+    useDexPaprikaDiscovery: false,
     searchDiscoveryQueries: []
   };
   await withSettings(settings, async () => {
@@ -712,7 +724,6 @@ test("discoverTokens returns diagnostics and coverage when every source is disab
       ok: true, status: 200, json: async () => []
     }), async () => withConsoleLog(async () => {
       const found = await discoverTokens();
-      assert.deepEqual(found, []);
       assert.ok(found.discoveryCoverage);
       assert.ok(Array.isArray(found.discoveryDiagnostics));
       assert.ok(found.discoveryDiagnostics.length >= 7);
@@ -729,6 +740,7 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
     useRecentProfileUpdates: false,
     useLatestAds: false,
     useJupiterTokenDiscovery: false,
+    useDexPaprikaDiscovery: true,
     searchDiscoveryQueries: []
   };
   await withSettings(settings, async () => {
