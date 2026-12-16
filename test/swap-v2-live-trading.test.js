@@ -258,7 +258,7 @@ test("releases a reservation only for a definitive Jupiter execution failure", a
   const f = setup({ executeError: definitive });
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
-  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED");
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.unknown.length, 0);
   assert.equal(f.state.opened.length, 0);
