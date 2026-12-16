@@ -94,3 +94,43 @@ test("rejects negative or invalid market values", async t => {
   await assert.rejects(manager.updateMark("mark-token", -1), /INVALID_MARK/);
   await assert.rejects(manager.updateMark("mark-token", Number.NaN), /INVALID_MARK/);
 });
+
+
+test("fails closed and preserves an unreadable risk ledger", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-corrupt-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const original = "{ definitely not valid json";
+  await fs.writeFile(file, original);
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.equal(await fs.readFile(file, "utf8"), original);
+});
+
+test("fails closed on structurally invalid persisted risk state", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-invalid-state-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const invalid = {
+    version: 1,
+    day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0,
+    openPositions: {
+      "broken-mint": {
+        mint: "broken-mint",
+        symbol: "BROKEN",
+        costUsd: 20,
+        tokenAmount: "not-a-number",
+        entryPrice: 1,
+        unrealizedPnlUsd: 0,
+        openedAt: new Date().toISOString(),
+        entryOrderId: "buy-broken"
+      }
+    },
+    processedOrderIds: ["buy-broken"]
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
