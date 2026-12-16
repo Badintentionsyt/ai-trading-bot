@@ -65,7 +65,7 @@ class PositionMonitor {
 
   async checkPosition(position, solUsdPrice) {
     const tokenAmount = String(position.tokenAmount || "");
-    if (!/^\\d+$/.test(tokenAmount) || BigInt(tokenAmount) <= 0n) {
+    if (!/^\d+$/.test(tokenAmount) || BigInt(tokenAmount) <= 0n) {
       throw new Error("POSITION_TOKEN_AMOUNT_INVALID");
     }
 
@@ -80,7 +80,7 @@ class PositionMonitor {
       throw new Error("POSITION_MARK_INPUT_MISMATCH");
     }
     const outLamports = String(quote.response.outAmount || "");
-    if (!/^\\d+$/.test(outLamports) || BigInt(outLamports) <= 0n) {
+    if (!/^\d+$/.test(outLamports) || BigInt(outLamports) <= 0n) {
       throw new Error("POSITION_MARK_QUOTE_INVALID");
     }
 
