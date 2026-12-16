@@ -743,3 +743,71 @@ test("rejects malformed encoded private keys and accepts an empty taker as quote
   assert.equal(quote.request.taker, null);
   assert.equal(new URL(requestedUrl).searchParams.has("taker"), false);
 });
+
+
+test("Jupiter executor rejects invalid timeout and missing fetch implementations", () => {
+  assert.throws(() => new JupiterExecutor({ fetchImpl: null }), /fetch implementation/);
+  for (const timeoutMs of [0, -1, 120001, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => new JupiterExecutor({ timeoutMs }), /JUPITER_HTTP_TIMEOUT_INVALID/);
+  }
+});
+
+test("Jupiter order validation rejects malformed provider payload variants", async () => {
+  const cases = [
+    { payload: null, error: /invalid order response/ },
+    { payload: [], error: /invalid order response/ },
+    { payload: { errorCode: "NO_ROUTE" }, error: /Jupiter order rejected/ },
+    { payload: { errorMessage: "No route" }, error: /Jupiter order rejected/ },
+    { payload: { requestId: "x", inputMint: SOL, outputMint: USDC,
+      inAmount: "20000000", outAmount: "1", transaction: "signed?" },
+      taker: undefined, error: /unexpectedly included a transaction/ },
+    { payload: { requestId: "x", inputMint: SOL, outputMint: USDC,
+      inAmount: "20000000", outAmount: "0", transaction: null },
+      taker: undefined, error: /invalid output amount/ }
+  ];
+  for (const item of cases) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({ ok: true, json: async () => item.payload })
+    });
+    await assert.rejects(executor.getOrder({
+      inputMint: SOL, outputMint: USDC, amount: "20000000", taker: item.taker
+    }), item.error);
+  }
+});
+
+test("Jupiter HTTP errors preserve bounded text and tolerate a response without text()", async () => {
+  const withText = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: false, status: 503, text: async () => "provider unavailable"
+    })
+  });
+  await assert.rejects(withText.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /503.*provider unavailable/);
+
+  const withoutText = new JupiterExecutor({
+    fetchImpl: async () => ({ ok: false, status: 429 })
+  });
+  await assert.rejects(withoutText.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /429/);
+});
+
+test("Jupiter order timeout propagates abort and response JSON parsing errors", async () => {
+  const timeout = new JupiterExecutor({
+    timeoutMs: 1,
+    fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    })
+  });
+  await assert.rejects(timeout.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /aborted/);
+
+  const malformedJson = new JupiterExecutor({
+    fetchImpl: async () => ({ ok: true, json: async () => { throw new Error("invalid json"); } })
+  });
+  await assert.rejects(malformedJson.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1"
+  }), /invalid json/);
+});

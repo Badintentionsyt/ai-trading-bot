@@ -436,3 +436,39 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
     intentId: "reserved-no-order", reconciliationStatus: "CONFIRMED_NO_ORDER"
   })).released, true);
 });
+
+
+test("risk snapshot classifies invalid, future, stale and fresh pending-entry ages", async t => {
+  const manager = await fixture(t);
+  const now = Date.now();
+  manager.state.pendingEntries = [
+    { intentId: "age-invalid", mint: "age-invalid", costUsd: 5,
+      status: "RESERVED", createdAt: "not-a-date" },
+    { intentId: "age-future", mint: "age-future", costUsd: 5,
+      status: "RESERVED", createdAt: new Date(now + 120_000).toISOString() },
+    { intentId: "age-stale", mint: "age-stale", costUsd: 5,
+      status: "RESERVED", createdAt: new Date(now - 601_000).toISOString() },
+    { intentId: "age-fresh", mint: "age-fresh", costUsd: 5,
+      status: "RESERVED", createdAt: new Date(now - 10_000).toISOString() }
+  ];
+  const snapshot = manager.snapshot();
+  assert.equal(snapshot.pendingEntries, 4);
+  assert.equal(snapshot.stalePendingEntryCount, 2);
+  assert.equal(snapshot.pendingEntriesRequiringReconciliation, 0);
+  assert.ok(snapshot.oldestPendingEntryAgeSeconds >= 0);
+});
+
+test("risk mark updates track a zero-value exit, peak drawdown and monotonic high water", async t => {
+  const manager = await fixture(t);
+  await open(manager, "drawdown-edge");
+  await manager.updateMark("drawdown-edge", 30);
+  const first = manager.state.openPositions["drawdown-edge"];
+  assert.equal(first.highWaterValueUsd, 30);
+  assert.equal(first.maxDrawdownPercent, 0);
+  await manager.updateMark("drawdown-edge", 15);
+  const second = manager.state.openPositions["drawdown-edge"];
+  assert.equal(second.highWaterValueUsd, 30);
+  assert.equal(second.maxDrawdownPercent, 50);
+  await manager.updateMark("drawdown-edge", 0);
+  assert.equal(manager.state.openPositions["drawdown-edge"].maxDrawdownPercent, 100);
+});

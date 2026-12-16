@@ -357,3 +357,58 @@ test("discovery diagnostics normalize numeric throws and fetchJSON safely handle
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+
+test("fetchJSON does not retry a non-retryable client error", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 4;
+    global.fetch = async () => {
+      calls++;
+      return { ok: false, status: 400, headers: { get: () => null }, text: async () => "bad request" };
+    };
+    await assert.rejects(fetchJSON("https://example.invalid/client-error"), /HTTP 400/);
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
+
+test("fetchJSON accepts a zero-second numeric Retry-After and retries once", async () => {
+  const { fetchJSON } = require("../scanner");
+  const oldFetch = global.fetch;
+  const oldAttempts = SETTINGS.retryAttempts;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 2;
+    global.fetch = async () => {
+      calls++;
+      if (calls === 1) return {
+        ok: false, status: 429,
+        headers: { get: name => name === "retry-after" ? "0" : null }
+      };
+      return { ok: true, status: 200, json: async () => ({ recovered: true }) };
+    };
+    assert.deepEqual(await fetchJSON("https://example.invalid/zero-retry"), { recovered: true });
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = oldFetch;
+    SETTINGS.retryAttempts = oldAttempts;
+  }
+});
+
+test("discovery task runner rejects malformed task lists and records invalid task results", async () => {
+  const { runDiscoveryTasks } = require("../scanner");
+  await assert.rejects(runDiscoveryTasks(null), /DISCOVERY_TASK_LIST_INVALID/);
+  const results = await runDiscoveryTasks([
+    { source: "INVALID_RESULT", run: async () => ({ tokens: [] }) },
+    { source: "VALID_RESULT", run: async () => [{ address: "valid" }] }
+  ]);
+  assert.equal(results[0].diagnostic.status, "INVALID_RESPONSE");
+  assert.equal(results[1].diagnostic.status, "OK");
+  assert.deepEqual(results[1].map(item => item.address), ["valid"]);
+});

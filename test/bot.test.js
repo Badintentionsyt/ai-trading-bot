@@ -1265,3 +1265,56 @@ test("run report safely normalizes absent optional telemetry and unknown outcome
   assert.equal(report.safety.ambiguousTransactions, 2);
   assert.equal(report.safety.transactionsSubmitted, true);
 });
+
+
+test("configuration rejects each independent risk and eligibility drift", () => {
+  const base = { ...CONFIG, liveTradingEnabled: false, autoBuy: false, autoSell: false };
+  const scanner = { ...SCANNER_SETTINGS };
+  const risk = { tradeSizeUsd: CONFIG.tradeSizeUSD, maxOpenPositions: CONFIG.maxOpenPositions,
+    maxDailyLossUsd: CONFIG.maxDailyLossUSD };
+  const env = {};
+  for (const key of ["minLiquidity", "minVolume24h", "minQualifiedVolume24h",
+    "minQualifiedLiquidity", "minQualifiedTransactions24h", "minExploratoryVolume24h",
+    "minExploratoryLiquidity", "minExploratoryTransactions24h", "minTransactions24h"]) {
+    assert.throws(() => validateConfig({
+      config: { ...base, [key]: base[key] + 1 }, scannerSettings: scanner, riskConfig: risk, env
+    }), /thresholds do not match/);
+  }
+  for (const [key, value] of [["tradeSizeUsd", risk.tradeSizeUsd + 1],
+    ["maxOpenPositions", risk.maxOpenPositions + 1], ["maxDailyLossUsd", risk.maxDailyLossUsd + 1]]) {
+    assert.throws(() => validateConfig({
+      config: base, scannerSettings: scanner, riskConfig: { ...risk, [key]: value }, env
+    }), /risk-manager limits do not match/);
+  }
+});
+
+test("configuration requires the exact live confirmation for each live automation switch", () => {
+  const base = { ...CONFIG, liveTradingEnabled: false, autoBuy: false, autoSell: false };
+  for (const key of ["liveTradingEnabled", "autoBuy", "autoSell"]) {
+    assert.throws(() => validateConfig({
+      config: { ...base, [key]: true }, env: {}
+    }), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/);
+  }
+  assert.equal(validateConfig({
+    config: { ...base, autoBuy: true },
+    env: { PREDATOR_X_LIVE_CONFIRMATION: require("../jupiter-executor").LIVE_CONFIRMATION }
+  }), true);
+});
+
+test("scanner treats null candidates and incomplete risk responses as rejected without approving", async () => {
+  const manager = fakeRiskManager();
+  manager.canOpen = async () => null;
+  manager.snapshot = () => null;
+  const result = await runScanner({
+    riskManager: manager,
+    scanner: async () => [
+      null,
+      { address: "eligible-but-risk-unknown", eligible: true, score: 10 }
+    ]
+  });
+  assert.equal(result.approved.length, 0);
+  assert.equal(result.rejected.length, 2);
+  assert.equal(result.rejected[0].symbol, "UNKNOWN");
+  assert.equal(result.rejected[1].reason, "PERSISTENT_RISK_REJECTED");
+  assert.equal(result.state, null);
+});
