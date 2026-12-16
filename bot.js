@@ -444,8 +444,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     advancedIntelligence: (() => {
       const routeOptions = results.flatMap(result =>
         Array.isArray(result?.routeOptions) ? result.routeOptions : []);
-      const autopsies = liveResults.map(execution => {
-        const mint = execution?.mint || execution?.inputMint || null;
+      const autopsies = liveResults.filter(execution => execution && typeof execution === "object")
+        .map(execution => {
+        const mint = execution.mint || execution.inputMint || null;
         const preflightResult = results.find(result =>
           mint && (result?.mint === mint || result?.inputMint === mint)) || {};
         const candidate = approvedCandidates.find(item => item?.address === mint) || {};
