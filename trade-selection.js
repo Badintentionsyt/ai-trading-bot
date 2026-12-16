@@ -69,6 +69,7 @@ function scoreCandidate(token) {
   const entryTiming = evaluateEntryTiming(token);
   const marketRadar = evaluateMarketRadar(token);
   const liquidityTrapPenalty = clamp(n(token.liquidityTrap?.penalty), 0, 12);
+  const providerPriceRankingPenalty = clamp(n(token.providerPriceRankingPenalty), 0, 10);
   const liquidityDurabilityPenalty = acceleration.liquidityGrowthPercent === null ||
     acceleration.liquidityGrowthPercent === undefined ? 0 :
     acceleration.liquidityGrowthPercent <= -15 ? 5 : 0;
@@ -98,6 +99,7 @@ function scoreCandidate(token) {
     activityQualityPenalty,
     liquidityDurabilityPenalty,
     liquidityTrapPenalty,
+    providerPriceRankingPenalty,
     liquidityTrapStatus: token.liquidityTrap?.status || "UNKNOWN",
     liquidityTrapFlags: Array.isArray(token.liquidityTrap?.flags) ? token.liquidityTrap.flags : [],
     falseBreakoutPenalty: falseBreakout.penalty,
@@ -117,7 +119,7 @@ function scoreCandidate(token) {
     momentumConfirmationScore + marketRadar.rankAdjustment;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
     turnoverPenalty + trendConflictPenalty + activityQualityPenalty + liquidityDurabilityPenalty + liquidityTrapPenalty +
-    falseBreakout.penalty + entryTiming.penalty;
+    providerPriceRankingPenalty + falseBreakout.penalty + entryTiming.penalty;
   return { ...components, volumeQualityPenalty: turnoverPenalty, intradaySellPressurePenalty: sellPressurePenalty, total: Math.round(clamp(positive - penalties, 0, 100)) };
 }
 
