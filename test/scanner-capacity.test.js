@@ -1167,3 +1167,17 @@ test("HTTP discovery retries transient rate limits and honors Retry-After", asyn
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+test("individual discovery tasks retain healthy feeds when a sibling feed throws", async () => {
+  const { runDiscoveryTasks, tagDiscoveryFeed } = require("../scanner");
+  const results = await runDiscoveryTasks([
+    { source: "HEALTHY_FEED", run: async () => tagDiscoveryFeed([{ address: "mint-ok" }], "HEALTHY_FEED", "OK") },
+    { source: "OUTAGE_FEED", run: async () => { throw new Error("feed unavailable"); } },
+    { source: "EMPTY_FEED", run: async () => tagDiscoveryFeed([], "EMPTY_FEED", "OK") }
+  ]);
+  assert.equal(results.length, 3);
+  assert.equal(results[0].length, 1);
+  assert.equal(results[0].diagnostic.status, "OK");
+  assert.equal(results[1].diagnostic.status, "FAILED");
+  assert.match(results[1].diagnostic.error, /feed unavailable/);
+  assert.equal(results[2].diagnostic.status, "OK");
+});

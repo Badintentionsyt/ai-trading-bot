@@ -600,6 +600,22 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   return addresses;
 }
 
+async function runDiscoveryTasks(tasks) {
+  if (!Array.isArray(tasks)) throw new Error("DISCOVERY_TASK_LIST_INVALID");
+  const settled = await Promise.allSettled(tasks.map(task =>
+    Promise.resolve().then(() => task.run())
+  ));
+  return settled.map((result, index) => {
+    if (result.status === "fulfilled" && Array.isArray(result.value)) return result.value;
+    const source = tasks[index]?.source || "DISCOVERY_TASK_" + (index + 1);
+    const error = result.status === "rejected"
+      ? result.reason
+      : new Error("DISCOVERY_TASK_RESPONSE_NOT_ARRAY");
+    const message = String(error?.message || "DISCOVERY_TASK_FAILED").slice(0, 180);
+    console.error("Discovery task failed:", source, message);
+    return tagDiscoveryFeed([], source, result.status === "rejected" ? "FAILED" : "INVALID_RESPONSE", message);
+  });
+}
 async function runDiscoveryGroup(source, task) {
   try {
     const result = await task();
@@ -620,39 +636,15 @@ async function discoverTokens() {
   // Isolate provider families so one unexpected rejection cannot discard
   // valid discovery results returned by the other providers.
   const [feeds, searchFeeds, jupiterFeeds] = await Promise.all([
-    runDiscoveryGroup("DEXSCREENER_CORE", () => Promise.all([
-      fetchDiscoveryFeed(
-        "LATEST_PROFILES",
-        SETTINGS.useLatestProfiles,
-        `${API_BASE}/token-profiles/latest/v1`
-      ),
-      fetchDiscoveryFeed(
-        "LATEST_BOOSTS",
-        SETTINGS.useLatestBoosts,
-        `${API_BASE}/token-boosts/latest/v1`
-      ),
-      fetchDiscoveryFeed(
-        "TOP_BOOSTS",
-        SETTINGS.useTopBoosts,
-        `${API_BASE}/token-boosts/top/v1`
-      ),
-      fetchDiscoveryFeed(
-        "COMMUNITY_TAKEOVERS",
-        SETTINGS.useCommunityTakeovers,
-        `${API_BASE}/community-takeovers/latest/v1`
-      ),
-      fetchDiscoveryFeed(
-        "RECENT_PROFILE_UPDATES",
-        SETTINGS.useRecentProfileUpdates,
-        `${API_BASE}/token-profiles/recent-updates/v1`
-      ),
-      fetchDiscoveryFeed(
-        "LATEST_ADS",
-        SETTINGS.useLatestAds,
-        `${API_BASE}/ads/latest/v1`
-      ),
-      fetchTrendingMetaFeed()
-    ])),
+    runDiscoveryTasks([
+      { source: "LATEST_PROFILES", run: () => fetchDiscoveryFeed("LATEST_PROFILES", SETTINGS.useLatestProfiles, `${API_BASE}/token-profiles/latest/v1`) },
+      { source: "LATEST_BOOSTS", run: () => fetchDiscoveryFeed("LATEST_BOOSTS", SETTINGS.useLatestBoosts, `${API_BASE}/token-boosts/latest/v1`) },
+      { source: "TOP_BOOSTS", run: () => fetchDiscoveryFeed("TOP_BOOSTS", SETTINGS.useTopBoosts, `${API_BASE}/token-boosts/top/v1`) },
+      { source: "COMMUNITY_TAKEOVERS", run: () => fetchDiscoveryFeed("COMMUNITY_TAKEOVERS", SETTINGS.useCommunityTakeovers, `${API_BASE}/community-takeovers/latest/v1`) },
+      { source: "RECENT_PROFILE_UPDATES", run: () => fetchDiscoveryFeed("RECENT_PROFILE_UPDATES", SETTINGS.useRecentProfileUpdates, `${API_BASE}/token-profiles/recent-updates/v1`) },
+      { source: "LATEST_ADS", run: () => fetchDiscoveryFeed("LATEST_ADS", SETTINGS.useLatestAds, `${API_BASE}/ads/latest/v1`) },
+      { source: "TRENDING_META", run: fetchTrendingMetaFeed }
+    ]),
     runDiscoveryGroup("DEXSCREENER_SEARCH", fetchSearchDiscoveryFeeds),
     runDiscoveryGroup("JUPITER_DISCOVERY", fetchJupiterDiscoveryFeeds)
   ]);
@@ -1326,6 +1318,7 @@ module.exports = {
   emptyScanResult,
   discoverTokens,
   runDiscoveryGroup,
+  runDiscoveryTasks,
   fetchJSON,
   tagDiscoveryFeed,
   fetchJupiterDiscoveryFeeds,
