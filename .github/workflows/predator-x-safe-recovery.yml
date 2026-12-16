@@ -1,0 +1,80 @@
+name: Predator X Safe Recovery
+
+'on':
+  workflow_run:
+    workflows: ["Meme Hunter AI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: predator-x-safe-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect failed trading run and retry only pre-execution failures
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const summary = (message) => core.summary.addHeading("Predator X recovery").addRaw(message).write();
+
+            if (run.run_attempt >= 2) {
+              await summary("Automatic retry limit reached. No further retry was started.");
+              core.warning("Recovery stopped: this run has already used its one automatic retry.");
+              return;
+            }
+
+            const response = await github.rest.actions.listJobsForWorkflowRun({
+              owner,
+              repo,
+              run_id: run.id,
+              per_page: 100
+            });
+            const jobs = response.data.jobs || [];
+            const scanJob = jobs.find(job => job.name === "scan");
+            if (!scanJob) {
+              await summary("Could not identify the scanner job. No automatic retry was started.");
+              core.warning("Recovery stopped: scanner job not found.");
+              return;
+            }
+
+            const liveStep = (scanJob.steps || []).find(step =>
+              step.name === "Run Meme Hunter AI scanner and Jupiter Swap V2 automation"
+            );
+            if (!liveStep) {
+              await summary("Live-execution step was not found. No automatic retry was started.");
+              core.warning("Recovery stopped: live-execution step not found.");
+              return;
+            }
+
+            // Re-running the whole failed job after it has entered live execution
+            // could repeat a buy or sell if the prior transaction landed but the
+            // workflow failed before recording its result. Retry only when the
+            // live step was never reached or was explicitly skipped.
+            if (liveStep.conclusion !== "skipped" && liveStep.conclusion !== null) {
+              await summary(
+                "The live-execution step was reached (conclusion: " +
+                String(liveStep.conclusion) +
+                "). Automatic retry was deliberately blocked to prevent duplicate orders."
+              );
+              core.warning("Recovery stopped after live execution began; manual reconciliation is required.");
+              return;
+            }
+
+            await summary(
+              "Failure occurred before live execution. Starting one automatic retry of failed job(s). " +
+              "This is a best-effort GitHub Actions recovery attempt, not a 10–15 second service guarantee."
+            );
+            await github.rest.actions.reRunFailedJobs({ owner, repo, run_id: run.id });
+            core.notice("Safe pre-execution retry requested for workflow run " + run.id + ".");
