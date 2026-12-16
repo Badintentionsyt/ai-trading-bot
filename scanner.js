@@ -129,6 +129,12 @@ const SETTINGS = {
 const wait = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
 
+function getErrorMessage(error, fallback = "UNKNOWN_PROVIDER_ERROR") {
+  if (error && typeof error === "object" && typeof error.message === "string" && error.message) return error.message;
+  if (typeof error === "string" && error) return error;
+  return error === null || error === undefined ? fallback : String(error);
+}
+
 function number(value, fallback = 0) {
   const parsed = Number(value);
 
@@ -312,14 +318,14 @@ async function fetchJSON(url, extraHeaders = {}) {
 
       console.error(
         `API request attempt ${attempt}/${SETTINGS.retryAttempts}:`,
-        error.message
+        getErrorMessage(error)
       );
 
-      if (error.retryable === false || attempt >= SETTINGS.retryAttempts) {
+      if (error?.retryable === false || attempt >= SETTINGS.retryAttempts) {
         throw error;
       }
       await wait(
-        Number.isFinite(error.retryAfterMs)
+        Number.isFinite(error?.retryAfterMs)
           ? error.retryAfterMs
           : SETTINGS.retryDelayMs * attempt
       );
@@ -356,11 +362,9 @@ async function fetchDiscoveryFeed(name, enabled, url) {
   } catch (error) {
     console.error(
       `Discovery feed ${name} failed:`,
-      error.message
+      getErrorMessage(error)
     );
-    const message = error && typeof error === "object" && typeof error.message === "string"
-      ? error.message
-      : String(error);
+    const message = getErrorMessage(error);
     return tagDiscoveryFeed([], name, "FAILED", message);
   }
 }
@@ -456,8 +460,9 @@ async function fetchJupiterDiscoveryFeeds() {
       feeds.push(tagDiscoveryFeed(items, endpoint.source, Array.isArray(payload) ? "OK" : "INVALID_RESPONSE",
         Array.isArray(payload) ? null : "JUPITER_DISCOVERY_RESPONSE_NOT_ARRAY"));
     } catch (error) {
-      console.error("Jupiter discovery feed failed:", endpoint.source, error.message);
-      feeds.push(tagDiscoveryFeed([], endpoint.source, "FAILED", error.message));
+      const message = getErrorMessage(error);
+      console.error("Jupiter discovery feed failed:", endpoint.source, message);
+      feeds.push(tagDiscoveryFeed([], endpoint.source, "FAILED", message));
     }
   }
   return feeds;
@@ -474,8 +479,9 @@ async function fetchSearchDiscoveryFeeds() {
         Array.isArray(payload?.pairs) ? "OK" : "INVALID_RESPONSE",
         Array.isArray(payload?.pairs) ? null : "PAIR_SEARCH_RESPONSE_INVALID");
     } catch (error) {
-      console.error("Pair search discovery failed:", query, error.message);
-      return tagDiscoveryFeed([], "PAIR_SEARCH:" + query, "FAILED", error.message);
+      const message = getErrorMessage(error);
+      console.error("Pair search discovery failed:", query, message);
+      return tagDiscoveryFeed([], "PAIR_SEARCH:" + query, "FAILED", message);
     }
   });
   return results;
@@ -497,7 +503,7 @@ async function fetchTrendingMetaFeed() {
         return extractSolanaMetaTokens(detail, meta.slug);
       } catch (error) {
         failedDetails++;
-        console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), error.message);
+        console.error("Trending meta feed failed:", String(meta.slug).slice(0, 80), getErrorMessage(error));
         return [];
       }
     });
@@ -505,8 +511,9 @@ async function fetchTrendingMetaFeed() {
       failedDetails ? "PARTIAL" : "OK",
       failedDetails ? failedDetails + " meta detail request(s) failed" : null);
   } catch (error) {
-    console.error("Trending meta discovery failed:", error.message);
-    return tagDiscoveryFeed([], "TRENDING_META", "FAILED", error.message);
+    const message = getErrorMessage(error);
+    console.error("Trending meta discovery failed:", message);
+    return tagDiscoveryFeed([], "TRENDING_META", "FAILED", message);
   }
 }
 
