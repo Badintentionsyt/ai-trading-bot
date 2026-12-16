@@ -133,3 +133,27 @@ test("integrated preflight-to-live pipeline rechecks mint safety and releases on
   assert.equal(f.state.opened.length, 0);
   assert.equal(f.calls.filter(request => request.taker).length, 0);
 });
+
+
+test("integrated preflight-to-live pipeline records only the confirmed bounded fill", async () => {
+  const f = pipeline();
+  f.executor.executeOrder = async () => ({
+    status: "Success",
+    signature: "pipeline-confirmed-signature",
+    totalInputAmount: "20000000",
+    totalOutputAmount: "200000000",
+    solscanUrl: "https://solscan.io/tx/pipeline-confirmed-signature"
+  });
+  const preflight = await runPreflight(f);
+  const result = await executeLiveSwapCandidates(liveInput(f, preflight));
+
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(f.state.reserved.length, 1);
+  assert.equal(f.state.opened.length, 1);
+  assert.equal(f.state.opened[0].costUsd, 20);
+  assert.equal(f.state.opened[0].tokenAmount, "200000000");
+  assert.equal(f.state.opened[0].orderId, "pipeline-confirmed-signature");
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 0);
+});
