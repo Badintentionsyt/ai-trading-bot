@@ -1,11 +1,14 @@
 "use strict";
 
-const { TradeCoordinator } = require("./trade-coordinator");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
+const { USDC_MINT, MAX_TRADE_USD } = require("./jupiter-trigger-otoco");
+const { buildCandidateOtocoPlan } = require("./otoco-strategy");
 
 const DEFAULT_MAX_CANDIDATES = 5;
 const DEFAULT_MAX_ATTEMPTS = 15;
 const JUPITER_MIN_INTERVAL_MS = 1100;
+const USDC_AMOUNT_RAW = String(MAX_TRADE_USD * 1_000_000);
+const MAX_ROUND_TRIP_LOSS_PERCENT = 5;
 
 function createRateLimitedExecutor(executor, {
   minIntervalMs = JUPITER_MIN_INTERVAL_MS,
@@ -34,13 +37,120 @@ function createRateLimitedExecutor(executor, {
   };
 }
 
+function validateQuote(quote, { inputMint, outputMint, amount }) {
+  if (!quote || !quote.request || !quote.response) throw new Error("JUPITER_QUOTE_INVALID");
+  if (quote.request.taker != null || quote.response.transaction != null) {
+    throw new Error("PREFLIGHT_MUST_USE_WALLET_FREE_QUOTE");
+  }
+  if (quote.request.inputMint !== inputMint || quote.request.outputMint !== outputMint ||
+      String(quote.request.amount) !== String(amount)) {
+    throw new Error("JUPITER_QUOTE_REQUEST_MISMATCH");
+  }
+  if (quote.response.inputMint !== inputMint || quote.response.outputMint !== outputMint ||
+      String(quote.response.inAmount) !== String(amount)) {
+    throw new Error("JUPITER_QUOTE_RESPONSE_MISMATCH");
+  }
+  const output = String(quote.response.outAmount || "");
+  if (!/^\d+$/.test(output) || BigInt(output) <= 0n) {
+    throw new Error("JUPITER_QUOTE_OUTPUT_INVALID");
+  }
+  return output;
+}
+
+async function quoteOtocoCandidate({
+  token,
+  riskManager,
+  executor,
+  mintSafetyChecker,
+  walletAddress,
+  env = process.env,
+  now = Date.now()
+}) {
+  await mintSafetyChecker.checkMint(token.address);
+  const risk = await riskManager.canOpen({
+    mint: token.address,
+    costUsd: MAX_TRADE_USD
+  });
+  if (!risk || risk.ok !== true) {
+    throw new Error(risk?.reason || "RISK_MANAGER_REJECTED");
+  }
+
+  const buy = await executor.getOrder({
+    inputMint: USDC_MINT,
+    outputMint: token.address,
+    amount: USDC_AMOUNT_RAW
+  });
+  const tokenOut = validateQuote(buy, {
+    inputMint: USDC_MINT,
+    outputMint: token.address,
+    amount: USDC_AMOUNT_RAW
+  });
+
+  const sell = await executor.getOrder({
+    inputMint: token.address,
+    outputMint: USDC_MINT,
+    amount: tokenOut
+  });
+  const usdcOut = validateQuote(sell, {
+    inputMint: token.address,
+    outputMint: USDC_MINT,
+    amount: tokenOut
+  });
+
+  const roundTripLossPercent =
+    (1 - Number(BigInt(usdcOut)) / Number(BigInt(USDC_AMOUNT_RAW))) * 100;
+  if (!Number.isFinite(roundTripLossPercent) ||
+      roundTripLossPercent > MAX_ROUND_TRIP_LOSS_PERCENT) {
+    throw new Error("ROUND_TRIP_QUOTE_COST_EXCEEDS_5_PERCENT");
+  }
+
+  let otocoPlan = {
+    status: "BLOCKED_CONFIGURATION",
+    reason: "OTOCO_PLAN_NOT_BUILT"
+  };
+  try {
+    const plan = buildCandidateOtocoPlan({ token, walletAddress, env, now });
+    otocoPlan = {
+      status: "PLAN_ONLY_READY",
+      triggerPriceUsd: plan.order.triggerPriceUsd,
+      takeProfitPriceUsd: plan.order.tpPriceUsd,
+      stopLossPriceUsd: plan.order.slPriceUsd,
+      expiresAt: plan.order.expiresAt,
+      parentSlippageBps: plan.order.slippageBps,
+      takeProfitSlippageBps: plan.order.tpSlippageBps,
+      stopLossSlippageBps: plan.order.slSlippageBps
+    };
+  } catch (error) {
+    otocoPlan = {
+      status: "BLOCKED_CONFIGURATION",
+      reason: String(error.message || "OTOCO_CONFIGURATION_REQUIRED").slice(0, 160)
+    };
+  }
+
+  return {
+    mint: token.address,
+    symbol: token.symbol || "UNKNOWN",
+    score: Number.isFinite(token.score) ? token.score : null,
+    mode: "QUOTE_ONLY",
+    liveExecution: false,
+    tradeSizeUsd: MAX_TRADE_USD,
+    estimatedTokenOut: tokenOut,
+    estimatedUsdcBack: Number(BigInt(usdcOut)) / 1_000_000,
+    roundTripLossPercent: Number(roundTripLossPercent.toFixed(2)),
+    mintSafety: "PASSED_PREFLIGHT_ONLY",
+    otocoPlan,
+    execution: "NOT_EXECUTED"
+  };
+}
+
 async function runCandidatePreflight({
   candidates,
   riskManager,
   executor,
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
-  solUsdPriceProvider,
   walletAddress = process.env.EXPECTED_WALLET,
+  env = process.env,
+  now = Date.now(),
   maxCandidates = DEFAULT_MAX_CANDIDATES,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   minIntervalMs = JUPITER_MIN_INTERVAL_MS,
@@ -49,16 +159,10 @@ async function runCandidatePreflight({
   if (!Array.isArray(candidates)) throw new Error("CANDIDATES_ARRAY_REQUIRED");
   const eligible = candidates.filter(token => token && token.eligible === true && token.address);
   if (!eligible.length) {
-    return { mode: "QUOTE_ONLY_PREFLIGHT", checked: 0, results: [], skipped: 0 };
+    return { mode: "OTOCO_QUOTE_ONLY_PREFLIGHT", checked: 0, results: [], skipped: 0 };
   }
   if (!riskManager || typeof riskManager.canOpen !== "function") {
     throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
-  }
-  if (typeof solUsdPriceProvider !== "function") {
-    throw new Error("SOL_USD_PRICE_PROVIDER_REQUIRED");
-  }
-  if (typeof walletAddress !== "string" || !walletAddress.trim()) {
-    throw new Error("EXPECTED_WALLET_REQUIRED_FOR_PREFLIGHT");
   }
   if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 5) {
     throw new Error("MAX_PREFLIGHT_CANDIDATES_MUST_BE_1_TO_5");
@@ -67,16 +171,13 @@ async function runCandidatePreflight({
     throw new Error("MAX_PREFLIGHT_ATTEMPTS_MUST_BE_MAX_CANDIDATES_TO_25");
   }
 
-  const price = Number(await solUsdPriceProvider());
-  if (!Number.isFinite(price) || price <= 0) throw new Error("SOL_USD_PRICE_INVALID");
-
   const selected = eligible.slice(0, maxAttempts);
   if (typeof mintSafetyChecker.checkMints === "function") {
     try {
       await mintSafetyChecker.checkMints(selected.map(token => token.address));
     } catch (error) {
       return {
-        mode: "QUOTE_ONLY_PREFLIGHT",
+        mode: "OTOCO_QUOTE_ONLY_PREFLIGHT",
         checked: selected.length,
         skipped: Math.max(0, eligible.length - selected.length),
         results: selected.map(token => ({
@@ -95,32 +196,18 @@ async function runCandidatePreflight({
     minIntervalMs,
     ...(waitImpl ? { waitImpl } : {})
   });
-  const coordinator = new TradeCoordinator({
-    executor: pacedExecutor,
-    riskManager,
-    mintSafetyChecker,
-    walletAddress
-  });
-
   const results = [];
   for (const token of selected) {
     try {
-      const plan = await coordinator.prepareEntry({ token, solUsdPrice: price });
-      const roundTripLossPercent = (1 - Number(plan.estimatedSolBack) / Number(plan.inputLamports)) * 100;
-      results.push({
-        mint: plan.mint,
-        symbol: token.symbol || "UNKNOWN",
-        score: Number.isFinite(token.score) ? token.score : null,
-        mode: plan.mode,
-        liveExecution: false,
-        tradeSizeUsd: plan.tradeSizeUsd,
-        estimatedInputUsd: plan.estimatedInputUsd,
-        estimatedTokenOut: plan.estimatedTokenOut,
-        estimatedSolBack: plan.estimatedSolBack,
-        roundTripLossPercent: Number(roundTripLossPercent.toFixed(2)),
-        mintSafety: "PASSED_PREFLIGHT_ONLY",
-        execution: "NOT_EXECUTED"
-      });
+      results.push(await quoteOtocoCandidate({
+        token,
+        riskManager,
+        executor: pacedExecutor,
+        mintSafetyChecker,
+        walletAddress,
+        env,
+        now
+      }));
     } catch (error) {
       results.push({
         mint: token.address,
@@ -135,19 +222,22 @@ async function runCandidatePreflight({
   }
 
   return {
-    mode: "QUOTE_ONLY_PREFLIGHT",
+    mode: "OTOCO_QUOTE_ONLY_PREFLIGHT",
     checked: results.length,
     skipped: Math.max(0, eligible.length - results.length),
-    solUsdPrice: price,
     results,
-    warning: "Quotes are read-only and expire. No deposit, signing, order creation, buy, or sell occurs. A reverse quote does not guarantee a future exit."
+    warning: "Quotes use no wallet taker and do not require funds. They are read-only and expire. No deposit, signing, order creation, buy, or sell occurs. OTOCO plan output is planning only."
   };
 }
 
 module.exports = {
   runCandidatePreflight,
+  quoteOtocoCandidate,
+  validateQuote,
   createRateLimitedExecutor,
   DEFAULT_MAX_CANDIDATES,
   DEFAULT_MAX_ATTEMPTS,
-  JUPITER_MIN_INTERVAL_MS
+  JUPITER_MIN_INTERVAL_MS,
+  USDC_AMOUNT_RAW,
+  MAX_ROUND_TRIP_LOSS_PERCENT
 };
