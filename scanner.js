@@ -685,8 +685,7 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : [])
     .map((items, index) => ({ items, index,
       priority: sourcePriority(queues[index]?.source || queues[index]?.diagnostic?.source) }))
-    .sort((a, b) => a.priority - b.priority || a.index - b.index)
-    .map(entry => entry.items);
+    .sort((a, b) => a.priority - b.priority || a.index - b.index);
   const cursors = normalizedQueues.map(() => 0);
   const seen = new Set();
   const addresses = [];
@@ -694,7 +693,7 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   while (addresses.length < limit) {
     let addedThisRound = false;
     for (let feedIndex = 0; feedIndex < normalizedQueues.length; feedIndex++) {
-      const queue = normalizedQueues[feedIndex];
+      const queue = normalizedQueues[feedIndex].items;
       while (cursors[feedIndex] < queue.length) {
         const item = queue[cursors[feedIndex]++];
         const rawAddress = typeof item === "string" ? item : item?.address;
@@ -710,10 +709,14 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
     }
     if (!addedThisRound) break;
   }
+  const selectedCountsByOriginalQueue = new Array(queues.length).fill(0);
+  normalizedQueues.forEach((entry, sortedIndex) => {
+    selectedCountsByOriginalQueue[entry.index] = selectedByQueue[sortedIndex];
+  });
   Object.defineProperty(addresses, "sourceCounts", {
-    value: Object.freeze(normalizedQueues.map((queue, index) => Object.freeze({
-      source: queues[index]?.source || queues[index]?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1),
-      selectedCount: selectedByQueue[index]
+    value: Object.freeze(queues.map((queue, index) => Object.freeze({
+      source: queue?.source || queue?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1),
+      selectedCount: selectedCountsByOriginalQueue[index]
     }))),
     enumerable: false
   });
@@ -789,7 +792,7 @@ async function discoverTokens() {
     runDiscoveryGroup("DEXPAPRIKA_NEW_POOLS", async () => [await fetchDexPaprikaNewPoolFeed()])
   ]);
 
-  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })) }));
+  console.log("Discovery feed coverage:", JSON.stringify({ feeds: feeds.map((feed, index) => ({ index, addresses: feed.length })), searchFeeds: searchFeeds.map((feed, index) => ({ query: SETTINGS.searchDiscoveryQueries[index], addresses: feed.length })), jupiterFeeds: jupiterFeeds.map((feed, index) => ({ source: JUPITER_DISCOVERY_ENDPOINTS[index]?.source, addresses: feed.length })), dexPaprikaFeeds: dexPaprikaFeeds.map(feed => ({ source: feed.source || feed.diagnostic?.source, addresses: feed.length })) }));
 
   const watchlist = getManualWatchlist();
   const rawQueues = [...feeds, ...searchFeeds, ...jupiterFeeds, ...dexPaprikaFeeds, watchlist];
