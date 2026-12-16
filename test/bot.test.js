@@ -1933,3 +1933,39 @@ test("run report excludes null and blank realized PnL instead of counting them a
   assert.equal(report.performance.recentClosedTradeWinRate, 0.5);
   assert.equal(report.performance.recentClosedTradeRealizedPnlUsd, 3);
 });
+
+
+test("run report handles zero PnL, invalid live statuses and non-array optional telemetry", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ volumeTier: "UNKNOWN" }],
+      rejected: [{ reason: ",," }, { reason: null }],
+      tierCounts: { premium: -1, qualified: 1.5, exploratory: 0 },
+      discoveryDiagnostics: "invalid",
+      nearMisses: "invalid",
+      marketDataCoverage: { complete: true, failedBatchCount: "unknown" }
+    },
+    preflight: { checked: 0, skipped: 0, results: [null, { mode: "OTHER" }] },
+    liveExecution: { results: [null, { status: "UNRECOGNIZED" }] },
+    positionMonitoring: { checked: -1, results: [null, { execution: "UNRECOGNIZED" }] },
+    state: {
+      recentClosedTrades: [{ realizedPnlUsd: 0 }],
+      trackedRealizedPnlUsd: NaN,
+      totalClosedTradeCount: -1,
+      staleMarkCount: -1,
+      oldestMarkAgeSeconds: Infinity
+    }
+  });
+  assert.deepEqual(report.scan.approvedByTier, { premium: 0, qualified: 0, exploratory: 0 });
+  assert.deepEqual(report.scan.rejectionReasonCounts, [["UNKNOWN_REJECTION", 1]]);
+  assert.deepEqual(report.scan.discoveryDiagnostics, []);
+  assert.deepEqual(report.scan.nearMisses, []);
+  assert.equal(report.dataQuality.marketDataFailedBatches, null);
+  assert.equal(report.preflight.checked, 0);
+  assert.equal(report.preflight.skipped, 0);
+  assert.equal(report.pipelineFunnel.positionChecks, null);
+  assert.equal(report.performance.recentClosedTradeWinRate, 0);
+  assert.equal(report.performance.trackedRealizedPnlUsd, null);
+  assert.equal(report.performance.totalClosedTradeCount, 0);
+  assert.equal(report.safety.transactionsSubmitted, false);
+});

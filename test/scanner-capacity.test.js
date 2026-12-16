@@ -1634,3 +1634,29 @@ test("scanTokens trims, filters and deduplicates discovery source labels", async
   }));
   assert.deepEqual(result[0].discoverySources, ["PROFILE", "TRENDING"]);
 });
+
+
+test("scanTokens normalizes malformed discovery labels and validates Jupiter metadata boundaries", async () => {
+  const discovered = [
+    { address: validMint, discoverySources: "PROFILE", jupiterMetadata: [] },
+    { address: validMint, discoverySources: [" PROFILE ", " ", 4, "TRENDING", "PROFILE"],
+      jupiterMetadata: { organicScore: 0, isVerified: false, holderCount: 0 } }
+  ];
+  let requested;
+  const result = await withConsoleLog(async () => scanTokens({
+    discover: async () => discovered,
+    fetchMarketPairs: async tokens => {
+      requested = tokens;
+      const pairs = [makePair(validMint)];
+      Object.defineProperty(pairs, "marketDataCoverage", {
+        value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+      });
+      return pairs;
+    }
+  }));
+  assert.equal(requested.length, 1);
+  assert.deepEqual(result[0].discoverySources, ["PROFILE", "TRENDING"]);
+  assert.equal(result[0].jupiterOrganicScore, 0);
+  assert.equal(result[0].jupiterVerified, false);
+  assert.equal(result[0].jupiterHolderCount, 0);
+});
