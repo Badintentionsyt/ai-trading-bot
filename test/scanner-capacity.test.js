@@ -1027,3 +1027,32 @@ test("scanTokens rejects malformed market-pair collections explicitly", async ()
     }), /MARKET_DATA_PAIR_COLLECTION_INVALID/);
   });
 });
+
+
+test("pair selection rejects non-public-key mint and pool identities", () => {
+  assert.equal(selectBestPair([makePair("not-a-solana-mint")]), null);
+  assert.equal(selectBestPair([makePair(validMint, { pairAddress: "not-a-pool-key" })]), null);
+  assert.equal(selectBestPair([makePair(validMint)]).pairAddress, pairAddress);
+});
+
+test("scanTokens counts malformed Solana identities as incomplete market coverage", async () => {
+  const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
+  const pairs = [
+    makePair(validMint, { pairAddress: "not-a-pool-key" }),
+    makePair("not-a-solana-mint"),
+    makePair(validMint)
+  ];
+  Object.defineProperty(pairs, "marketDataCoverage", {
+    value: { requestedTokens: 1, complete: true, failedBatchCount: 0 }
+  });
+  await withConsoleLog(async () => {
+    const result = await scanTokens({
+      discover: async () => discovered,
+      fetchMarketPairs: async () => pairs
+    });
+    assert.equal(result.length, 1);
+    assert.equal(result[0].eligible, true);
+    assert.equal(result.marketDataCoverage.malformedPairCount, 2);
+    assert.equal(result.marketDataCoverage.complete, false);
+  });
+});

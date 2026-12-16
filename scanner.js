@@ -818,10 +818,8 @@ function selectBestPair(pairs) {
   const validPairs = pairs.filter(pair =>
     pair?.chainId === "solana" &&
     number(pair?.priceUsd) > 0 &&
-    typeof pair?.baseToken?.address === "string" &&
-    pair.baseToken.address.length > 0 &&
-    typeof pair?.pairAddress === "string" &&
-    pair.pairAddress.length > 0
+    isValidSolanaAddress(pair?.baseToken?.address) &&
+    isValidSolanaAddress(pair?.pairAddress)
   );
 
   if (!validPairs.length) return null;
@@ -1213,9 +1211,8 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
         typeof pair.chainId !== "string") return count + 1;
     if (pair.chainId !== "solana") return count;
     const address = pair.baseToken?.address;
-    const validSolanaPair = typeof address === "string" && address.length > 0 &&
-      typeof pair.pairAddress === "string" && pair.pairAddress.length > 0 &&
-      number(pair.priceUsd) > 0;
+    const validSolanaPair = isValidSolanaAddress(address) &&
+      isValidSolanaAddress(pair.pairAddress) && number(pair.priceUsd) > 0;
     return count + (validSolanaPair ? 0 : 1);
   }, 0);
 
@@ -1225,8 +1222,8 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
         pair.chainId !== "solana") continue;
     const address = pair.baseToken?.address;
-    if (typeof address !== "string" || !address ||
-        typeof pair.pairAddress !== "string" || !pair.pairAddress ||
+    if (!isValidSolanaAddress(address) ||
+        !isValidSolanaAddress(pair.pairAddress) ||
         number(pair.priceUsd) <= 0) continue;
     const existing = pairsByToken.get(address) || [];
     existing.push(pair);
