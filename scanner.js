@@ -1019,7 +1019,7 @@ function buildNearMissReport(candidates, limit = 20) {
     .slice(0, limit);
 }
 
-function emptyScanResult(discoveryCoverage = null) {
+function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
   const empty = [];
   Object.defineProperty(empty, "discoveryCoverage", {
     value: discoveryCoverage,
@@ -1045,7 +1045,10 @@ async function scanTokens() {
 
   if (!discovered.length) {
     console.log("No tokens discovered.");
-    return emptyScanResult(discovered.discoveryCoverage || null);
+    return emptyScanResult(
+      discovered.discoveryCoverage || null,
+      discovered.discoveryDiagnostics || []
+    );
   }
 
   const sourceLookup = new Map(
