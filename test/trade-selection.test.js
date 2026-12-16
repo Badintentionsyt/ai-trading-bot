@@ -109,7 +109,7 @@ test("ranking never promotes ineligible candidates or changes scanner gates", ()
 test("quality-first pair choice prefers deeper balanced liquidity over raw volume", () => {
   const { selectBestPair } = require("../scanner");
   const deepBalanced = {
-    chainId: "solana", pairAddress: "deep", baseToken: { address: "mint" },
+    chainId: "solana", pairAddress: "11111111111111111111111111111111", baseToken: { address: "So11111111111111111111111111111111111111112" },
     priceUsd: "1", quoteToken: { address: SETTINGS.preferredQuoteTokens[0] },
     liquidity: { usd: 300_000 }, volume: { h24: 20_000_000 },
     txns: {
@@ -119,7 +119,7 @@ test("quality-first pair choice prefers deeper balanced liquidity over raw volum
     }
   };
   const shallowHighVolume = {
-    chainId: "solana", pairAddress: "shallow", baseToken: { address: "mint" },
+    chainId: "solana", pairAddress: "SysvarRent111111111111111111111111111111111", baseToken: { address: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
     priceUsd: "1", quoteToken: { address: "unknown" },
     liquidity: { usd: 15_000 }, volume: { h24: 90_000_000 },
     txns: {
