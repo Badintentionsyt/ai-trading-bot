@@ -678,3 +678,68 @@ test("rejects valid base64 that is oversized or cannot deserialize as a Solana t
     response: { ...base.response, transaction: Buffer.from("not a transaction").toString("base64") }
   }, { keypair, confirmation: LIVE_CONFIRMATION }));
 });
+
+
+test("forwards optional block-height and actual amount-result metadata on confirmed execution", async () => {
+  const keypair = Keypair.generate();
+  let submittedBody;
+  const signature = bs58.encode(Buffer.alloc(64, 9));
+  const executor = new JupiterExecutor({
+    fetchImpl: async (_url, options) => {
+      submittedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          status: "Success",
+          code: 0,
+          signature,
+          totalInputAmount: "20000000",
+          totalOutputAmount: "123456",
+          inputAmountResult: "20000000",
+          outputAmountResult: "123456"
+        })
+      };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "block-height-order", lastValidBlockHeight: 987654
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION });
+  assert.equal(submittedBody.lastValidBlockHeight, 987654);
+  assert.equal(result.inputAmountResult, "20000000");
+  assert.equal(result.outputAmountResult, "123456");
+});
+
+test("rejects malformed encoded private keys and accepts an empty taker as quote-only", async () => {
+  assert.throws(() => createKeypairFromEnvironment({
+    BS58_PRIVATE_KEY: "0OIl-invalid-base58",
+    EXPECTED_WALLET: WALLET
+  }));
+  let requestedUrl;
+  const executor = new JupiterExecutor({
+    fetchImpl: async url => {
+      requestedUrl = url;
+      return {
+        ok: true,
+        json: async () => ({
+          requestId: "empty-taker-quote",
+          inputMint: SOL, outputMint: USDC,
+          inAmount: "1", outAmount: "2",
+          transaction: undefined
+        })
+      };
+    }
+  });
+  const quote = await executor.getOrder({
+    inputMint: SOL, outputMint: USDC, amount: "1", taker: ""
+  });
+  assert.equal(quote.request.taker, null);
+  assert.equal(new URL(requestedUrl).searchParams.has("taker"), false);
+});
