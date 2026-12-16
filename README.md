@@ -1,39 +1,59 @@
-Meme Hunter AI
+# Predator X
 
-An aggressive Solana meme coin trading bot designed for live trading.
+Solana token discovery and trading-system development project.
 
-Trading Strategy
+## Current verified capabilities
 
-* $100 starting bankroll
-* Up to 5 simultaneous positions
-* $20 per position
-* Automatic buying and selling
-* Automatic stop-loss execution
-* Automatic profit-taking
-* Reinvest available profits
-* Scan for high-momentum meme coins
-* Monitor volume and liquidity
-* Filter suspicious tokens
+- Discovers Solana tokens from DexScreener discovery feeds.
+- Scores market pairs using liquidity, volume, transactions, and price movement.
+- Rejects candidates that fail configured scanner thresholds.
+- Applies persistent risk checks: $20 target position size, maximum 5 open positions, and a $50 daily-loss shutdown for new entries.
+- Checks supported SPL mint authority, freeze authority, supply, and largest token accounts.
+- Requests Jupiter Swap V2 buy and reverse-sell quotes for up to 3 risk-approved candidates per scan, paced to the free API rate limit.
+- Rejects candidates without a valid reverse quote or with estimated round-trip quote loss above 5%.
+- Monitors any locally recorded positions with read-only reverse quotes and reports stop-loss/take-profit signals.
+- Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
+- Reads Jupiter Trigger V2 vault and order history.
+- Plans Jupiter OTOCO entry/TP/SL orders; the planner is not an order-submission integration.
 
-Risk Controls
+## Current risk settings
 
-* Maximum $100 bankroll
-* Never spend more than available funds
-* No leverage or borrowing
-* Automatic loss protection
-* No additional deposits without owner approval
-* Dedicated bot wallet
+- Target trade size: $20
+- Maximum open positions: 5
+- Maximum recorded exposure: $100
+- Daily loss shutdown: $50 (blocks new entries; does not guarantee a $50 maximum loss)
+- Stop-loss signal: 15%
+- Take-profit signal: 30%
+- Maximum quote-only preflight candidates per scan: 3
+- Live execution: **disabled**
 
-Automation
+## Important execution status
 
-* Continuously scan for opportunities within free-service limits
-* Automatically identify potential entries
-* Execute approved live trading rules
-* Automatically sell at stop-loss or profit targets
-* Record every transaction and result
+Predator X is **not currently an automated live-trading bot**.
 
-Goal
+The scanner-to-Jupiter connection currently performs read-only quotes. It does not sign or submit swaps. The Jupiter Trigger OTOCO component currently creates a validated plan only; it does not craft or sign a deposit transaction or submit an order.
 
-Build an aggressive, automated live Solana meme coin trading system using free tools wherever possible.
+The dedicated Phantom wallet and Jupiter Privy vault were previously verified as empty. No live buy, sell, deposit, or withdrawal has been authorized or performed.
 
-Status: Building live trading system.
+Before live use, the project still needs:
+1. A fully implemented and reviewed Jupiter Trigger V2 deposit-and-OTOCO submission path.
+2. Explicit parent, take-profit, and stop-loss slippage settings.
+3. Reliable reconciliation of actual vault balances, open orders, fills, and token positions.
+4. A secure always-on or event-driven monitoring/alerting arrangement. GitHub's five-minute schedule is not continuous monitoring.
+5. A separately approved, small live end-to-end test after funding and reviewing the exact transaction details.
+
+A successful CI run proves the tested code passed; it does not prove profitable trading, guaranteed fills, or live execution readiness.
+
+## Free infrastructure
+
+The scheduled scanner uses GitHub Actions and public/free data endpoints. Free-tier rate limits and scheduled-run delays apply. Do not add paid services without owner approval.
+
+## Secrets
+
+Set these only in GitHub Actions repository secrets. Never commit or paste them into source files:
+- `BS58_PRIVATE_KEY`
+- `EXPECTED_WALLET`
+- `JUPITER_API_KEY`
+- Optional: `SOLANA_RPC_URL`
+
+Never print or expose a wallet recovery phrase or private key. If a recovery phrase has ever been exposed, treat that wallet as compromised and do not fund it.
