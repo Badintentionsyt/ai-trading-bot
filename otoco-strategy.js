@@ -37,7 +37,7 @@ function buildCandidateOtocoPlan({
     env.PREDATOR_X_OTOCO_EXPIRY_HOURS === ""
     ? DEFAULT_EXPIRY_HOURS
     : Number(env.PREDATOR_X_OTOCO_EXPIRY_HOURS);
-  if (!Number.isFinite(expiryHours) || expiryHours < 1 || expiryHours > 72) {
+  if (!Number.isInteger(expiryHours) || expiryHours < 1 || expiryHours > 72) {
     throw new Error("PREDATOR_X_OTOCO_EXPIRY_HOURS_MUST_BE_1_TO_72");
   }
 
