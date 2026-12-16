@@ -88,6 +88,8 @@ Every newly confirmed position stores the model's prediction and confidence as t
 - Confirmed positions retain the model's frozen entry-time prediction and confidence in the close ledger, allowing directional validation against the actual closed-trade outcome.
 - Learning labels and cumulative model statistics are bounded against extreme finite P&L values; actual accounting remains unchanged in the risk ledger.
 - Pending risk reservations accept valid partial actual costs on restart, and confirmed submission states cannot be downgraded to ambiguous states.
+
+- Risk management blocks new entries when any existing position has not received a fresh mark for more than ten minutes; exit monitoring continues independently so stale marks cannot silently justify adding exposure.
 - Automated tests include real local VersionedTransaction signing fixtures, mismatched fee-payer rejection, fresh audit behavior, missing market-window handling, retry semantics, and end-to-end entry-prediction validation.
 
 These controls improve engineering safeguards; they do not establish token safety, guaranteed execution, or profitability. Patch 16 remains a draft until all subsystem reviews and adversarial/integration checks are complete.
