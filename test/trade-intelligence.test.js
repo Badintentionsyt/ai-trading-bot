@@ -6,6 +6,8 @@ const {
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
+  analyzeMarketDataCoverage,
+  analyzeLiveExecutionHealth,
   evaluateTrailingExit
 } = require("../trade-intelligence");
 
@@ -92,4 +94,56 @@ test("trailing exit validates inputs and cannot alter the hard stop-loss thresho
   });
   assert.equal(trailing.triggered, true);
   assert.equal((17 - 20) / 20 * 100, -15);
+});
+
+test("market coverage intelligence fails closed on unresolved and pending mints", () => {
+  const result = analyzeMarketDataCoverage({ requestedTokens: 100, matchedTokens: 90, unresolvedTokens: 10,
+    receivedPairs: 110, fallbackRequested: 5, fallbackResolved: 3, fallbackPendingCount: 5,
+    fallbackFailedCount: 0, failedBatchCount: 0, recoveredBatchCount: 1, complete: false });
+  assert.equal(result.status, "INCOMPLETE");
+  assert.equal(result.complete, false);
+  assert.equal(result.ratios.matchedFromRequested, 0.9);
+  assert.equal(result.fallbackPending, 5);
+});
+
+test("market coverage intelligence detects inconsistent mint accounting", () => {
+  const result = analyzeMarketDataCoverage({ requestedTokens: 10, matchedTokens: 9,
+    unresolvedTokens: 0, receivedPairs: 10, complete: true });
+  assert.equal(result.complete, false);
+  assert.ok(result.anomalies.includes("REQUESTED_MINT_ACCOUNTING_MISMATCH"));
+});
+
+test("conversion funnel separates rejected preflight, blocked execution, attempts and fills", () => {
+  const result = buildConversionFunnel({
+    scan: { marketDataCoverage: { requestedTokens: 100 },
+      selectionDiagnostics: { candidatesRanked: 80, eligibleBeforePortfolioRisk: 20 },
+      approved: Array.from({ length: 10 }, () => ({})) },
+    preflight: { results: [{ mode: "QUOTE_ONLY" }, { mode: "REJECTED" }, { mode: "QUOTE_ONLY" }] },
+    liveExecution: { results: [
+      { status: "BUY_NOT_SUBMITTED", executionAttempted: false },
+      { status: "BUY_SUBMISSION_UNKNOWN_HOLD", executionAttempted: true },
+      { status: "SWAP_V2_BUY_CONFIRMED", executionAttempted: true }
+    ] }
+  });
+  assert.equal(result.counts.preflightPassed, 2);
+  assert.equal(result.counts.preflightRejected, 1);
+  assert.equal(result.counts.executionAttempted, 2);
+  assert.equal(result.counts.executionBlocked, 1);
+  assert.equal(result.counts.confirmed, 1);
+  assert.equal(result.conversionRates.confirmedFromExecutionAttempted, 0.5);
+});
+
+test("live execution health reports ambiguity and provider quote/execute telemetry", () => {
+  const result = analyzeLiveExecutionHealth({ submitted: 1, results: [
+    { status: "BUY_SUBMISSION_UNKNOWN_HOLD", executionAttempted: true,
+      quoteTelemetry: { durationMs: 120, httpStatus: 200 }, executionTelemetry: { durationMs: 400, httpStatus: 200 } },
+    { status: "SWAP_V2_BUY_CONFIRMED", executionSlippagePercent: 1.25,
+      quoteTelemetry: { durationMs: 80, httpStatus: 200 }, executionTelemetry: { durationMs: 300, httpStatus: 200 } }
+  ] });
+  assert.equal(result.state, "DEGRADED_AMBIGUOUS_OUTCOMES");
+  assert.equal(result.ambiguous, 1);
+  assert.equal(result.averageSlippagePercent, 1.25);
+  assert.equal(result.providerTelemetry.quote.samples, 2);
+  assert.equal(result.providerTelemetry.execute.samples, 2);
+  assert.equal(result.providerTelemetry.execute.averageLatencyMs, 350);
 });
