@@ -16,6 +16,10 @@ const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
 const { buildConversionFunnel } = require("./trade-intelligence");
+const {
+  analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
+  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy
+} = require("./advanced-intelligence");
 const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 
@@ -437,6 +441,31 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
+    advancedIntelligence: (() => {
+      const routeOptions = results.flatMap(result =>
+        Array.isArray(result?.routeOptions) ? result.routeOptions : []);
+      const autopsies = liveResults.map(execution => {
+        const mint = execution?.mint || execution?.inputMint || null;
+        const preflightResult = results.find(result =>
+          mint && (result?.mint === mint || result?.inputMint === mint)) || {};
+        const candidate = approvedCandidates.find(item => item?.address === mint) || {};
+        return buildTradeAutopsy({ candidate: { ...candidate, mint },
+          preflight: preflightResult, execution,
+          marketAfter: execution?.marketAfter || null });
+      });
+      return {
+        walletNetwork: analyzeWalletNetwork(scan.walletNetwork || {}),
+        portfolioExposure: assessPortfolioExposure({
+          positions: Array.isArray(scan.portfolioPositions) ? scan.portfolioPositions : [],
+          candidates: Array.isArray(scan.portfolioExposureCandidates) ? scan.portfolioExposureCandidates : [],
+          correlationPairs: Array.isArray(scan.correlationPairs) ? scan.correlationPairs : []
+        }),
+        onChainEvents: analyzeOnChainEvents(Array.isArray(scan.onChainEvents) ? scan.onChainEvents : []),
+        signalCalibration: calibrateSignals(Array.isArray(scan.signalOutcomes) ? scan.signalOutcomes : []),
+        executionRoutes: rankExecutionRoutes(routeOptions),
+        tradeAutopsies: autopsies
+      };
+    })(),
     preflight: {
       mode: preflight?.mode || "NOT_RUN",
       checked: nonNegativeInteger(preflight?.checked) ?? results.length,
