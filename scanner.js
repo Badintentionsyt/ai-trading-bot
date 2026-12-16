@@ -749,6 +749,9 @@ async function fetchTokenBatch(addresses) {
 
 async function fetchAllMarketPairs(tokens) {
   if (!Array.isArray(tokens)) throw new Error("MARKET_DATA_TOKEN_LIST_INVALID");
+  if (!Number.isInteger(SETTINGS.batchSize) || SETTINGS.batchSize < 1) {
+    throw new Error("MARKET_DATA_BATCH_SIZE_INVALID");
+  }
   const batches = [];
   for (let i = 0; i < tokens.length; i += SETTINGS.batchSize) {
     batches.push(tokens.slice(i, i + SETTINGS.batchSize));

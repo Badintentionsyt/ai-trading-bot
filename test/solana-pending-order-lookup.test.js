@@ -149,6 +149,13 @@ test("covers ambiguous finalized balance shapes and spend limits without releasi
 });
 
 
+test("rejects non-array RPC balance collections rather than interpreting them as empty", () => {
+  for (const balances of [{}, "not-an-array", 42]) {
+    assert.throws(() => sumOwnedMintBalances(balances, tokenMint, wallet),
+      /TOKEN_BALANCE_LIST_INVALID/);
+  }
+});
+
 test("rejects matching balance rows with missing or out-of-range raw token metadata", () => {
   for (const uiTokenAmount of [
     {},
@@ -170,7 +177,7 @@ test("keeps empty signature status collections and absent transaction metadata u
       async getTransaction() { throw new Error("must not fetch transaction"); }
     }
   });
-  assert.deepEqual(await emptyStatuses(entry), { status: "NOT_FOUND" });
+  assert.deepEqual(await emptyStatuses(entry), { status: "UNRESOLVED" });
 
   const missingMeta = createSolanaPendingOrderLookup({
     connection: {
@@ -219,15 +226,22 @@ test("reconciliation rejects non-canonical USDC decimals, invalid spend caps and
 
 
 test("reconciliation rejects malformed RPC status envelopes and missing balance arrays safely", async () => {
-  for (const statusResponse of [null, {}, { value: null }, { value: [null] }]) {
+  for (const statusResponse of [null, {}, { value: null }, { value: [] }, { value: "malformed" }]) {
     const lookup = createSolanaPendingOrderLookup({
       connection: {
         async getSignatureStatuses() { return statusResponse; },
         async getTransaction() { throw new Error("must not fetch"); }
       }
     });
-    assert.deepEqual(await lookup(entry), { status: "NOT_FOUND" });
+    assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
   }
+  const absent = createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getTransaction() { throw new Error("must not fetch"); }
+    }
+  });
+  assert.deepEqual(await absent(entry), { status: "NOT_FOUND" });
   const malformedBalances = createSolanaPendingOrderLookup({
     connection: {
       async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },

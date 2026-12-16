@@ -1466,6 +1466,41 @@ test("run report takes the ready path when every entry-readiness prerequisite is
 });
 
 
+test("run report validates tier telemetry and falls back to candidate-derived counts", () => {
+  const fallback = buildRunReport({
+    scan: {
+      approved: [
+        { volumeTier: "PREMIUM" },
+        { volumeTier: "QUALIFIED" },
+        { volumeTier: "EXPLORATORY" },
+        null
+      ],
+      rejected: [],
+      tierCounts: { premium: -1, qualified: "1", exploratory: 1.5 },
+      marketDataCoverage: { complete: true }
+    },
+    preflight: { results: [] },
+    state: {}
+  });
+  assert.deepEqual(fallback.scan.approvedByTier, {
+    premium: 1, qualified: 1, exploratory: 1
+  });
+
+  const trusted = buildRunReport({
+    scan: {
+      approved: [],
+      rejected: [],
+      tierCounts: { premium: 2, qualified: 3, exploratory: 4 },
+      marketDataCoverage: { complete: true }
+    },
+    preflight: { results: [] },
+    state: {}
+  });
+  assert.deepEqual(trusted.scan.approvedByTier, {
+    premium: 2, qualified: 3, exploratory: 4
+  });
+});
+
 test("run report safely normalizes malformed scan candidate collections", () => {
   const report = buildRunReport({
     scan: { approved: null, rejected: "not-an-array" },

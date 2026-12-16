@@ -602,6 +602,13 @@ test("Token-2022 permits an explicitly empty extension set and ignores disabled 
   }
 });
 
+test("holder analysis rejects malformed report containers with a stable audit error", () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  for (const report of [null, undefined, "malformed", []]) {
+    assert.throws(() => checker.analyzeHolderRisk(report), /TOP_HOLDER_REPORT_INVALID/);
+  }
+});
+
 test("holder analysis covers address-owner fallback, absent creators and invalid concentration records", () => {
   const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
   const result = checker.analyzeHolderRisk({

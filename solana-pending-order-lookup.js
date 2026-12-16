@@ -2,6 +2,9 @@
 const { Connection, PublicKey } = require("@solana/web3.js");
 const USDC_MINT = "EPjFWdd5AufQSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 function sumOwnedMintBalances(balances, mint, owner) {
+  if (balances !== null && balances !== undefined && !Array.isArray(balances)) {
+    throw new Error("SOLANA_RECONCILIATION_TOKEN_BALANCE_LIST_INVALID");
+  }
   let amount = 0n, decimals = null;
   for (const item of balances || []) {
     if (item?.mint !== mint || item?.owner !== owner) continue;
@@ -24,8 +27,12 @@ function createSolanaPendingOrderLookup({ rpcUrl = process.env.SOLANA_RPC_URL, c
     try {
       const signature = entry.orderId;
       const statusResponse = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
-      const status = statusResponse?.value?.[0];
-      if (!status) return { status: "NOT_FOUND" };
+      if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) {
+        return { status: "UNRESOLVED" };
+      }
+      const status = statusResponse.value[0];
+      if (status === null) return { status: "NOT_FOUND" };
+      if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
       if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
       const transaction = await connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
       if (!transaction || !transaction.meta) return { status: "UNRESOLVED" };

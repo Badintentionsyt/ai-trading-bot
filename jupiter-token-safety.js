@@ -184,6 +184,9 @@ class JupiterTokenSafetyChecker {
   }
 
   analyzeHolderRisk(report) {
+    if (!report || typeof report !== "object" || Array.isArray(report)) {
+      throw new Error("RUGCHECK_TOP_HOLDER_REPORT_INVALID");
+    }
     if (!Array.isArray(report.topHolders) || report.topHolders.length === 0 ||
         report.topHolders.length > 10_000) {
       throw new Error("RUGCHECK_TOP_HOLDER_DATA_MISSING_OR_OVERSIZED");

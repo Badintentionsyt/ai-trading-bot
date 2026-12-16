@@ -675,6 +675,15 @@ test("discoverTokens combines valid feed results, source attribution and Jupiter
   });
 });
 
+test("fetchAllMarketPairs rejects invalid batch-size configuration before iterating", async () => {
+  await withSettings({ batchSize: 0 }, async () => {
+    await assert.rejects(fetchAllMarketPairs([]), /MARKET_DATA_BATCH_SIZE_INVALID/);
+  });
+  await withSettings({ batchSize: 1.5 }, async () => {
+    await assert.rejects(fetchAllMarketPairs([]), /MARKET_DATA_BATCH_SIZE_INVALID/);
+  });
+});
+
 test("fetchAllMarketPairs validates input and returns empty coverage for no tokens", async () => {
   await assert.rejects(fetchAllMarketPairs(null), /MARKET_DATA_TOKEN_LIST_INVALID/);
   const empty = await fetchAllMarketPairs([]);

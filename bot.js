@@ -239,6 +239,12 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const selection = scan.selectionDiagnostics && typeof scan.selectionDiagnostics === "object" ? scan.selectionDiagnostics : {};
   const liveResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
   const liveStatuses = liveResults.map(item => item?.status).filter(value => typeof value === "string");
+  const reportedTierCounts = scan.tierCounts && typeof scan.tierCounts === "object" &&
+    !Array.isArray(scan.tierCounts) ? scan.tierCounts : {};
+  const tierCount = (key, tier) => Number.isInteger(reportedTierCounts[key]) &&
+    reportedTierCounts[key] >= 0
+    ? reportedTierCounts[key]
+    : approvedCandidates.filter(token => token?.volumeTier === tier).length;
   const marketDataComplete = scan.marketDataCoverage?.complete === true;
   const blockers = [];
   if (!marketDataComplete) blockers.push("MARKET_DATA_INCOMPLETE");
@@ -292,10 +298,10 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       approved: approvedCandidates.length,
       rejected: rejectedCandidates.length,
       scanned: approvedCandidates.length + rejectedCandidates.length,
-      approvedByTier: scan.tierCounts || {
-        premium: approvedCandidates.filter(token => token?.volumeTier === "PREMIUM").length,
-        qualified: approvedCandidates.filter(token => token?.volumeTier === "QUALIFIED").length,
-        exploratory: approvedCandidates.filter(token => token?.volumeTier === "EXPLORATORY").length
+      approvedByTier: {
+        premium: tierCount("premium", "PREMIUM"),
+        qualified: tierCount("qualified", "QUALIFIED"),
+        exploratory: tierCount("exploratory", "EXPLORATORY")
       },
       selectionDiagnostics: scan.selectionDiagnostics || null,
       qualifiedTierRules: {
