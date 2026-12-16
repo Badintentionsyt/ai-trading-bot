@@ -413,14 +413,25 @@ async function startBot({
 
   const scan = await runScanner({ scanner, riskManager });
   const preflightNow = Date.now();
-  const preflight = await candidatePreflight({
-    candidates: scan.approved,
-    riskManager,
-    executor,
-    mintSafetyChecker,
-    walletAddress: process.env.EXPECTED_WALLET,
-    now: preflightNow
-  });
+  // A partial market-data scan cannot prove that the top-ranked shortlist is
+  // complete. Keep position exits running, but fail closed on new entries.
+  const marketDataIncomplete = scan.marketDataCoverage?.complete === false;
+  const preflight = marketDataIncomplete
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: scan.approved.length,
+        results: [],
+        warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
+      }
+    : await candidatePreflight({
+        candidates: scan.approved,
+        riskManager,
+        executor,
+        mintSafetyChecker,
+        walletAddress: process.env.EXPECTED_WALLET,
+        now: preflightNow
+      });
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
   const liveExecution = await liveCandidateExecutor({
     candidates: scan.approved,
