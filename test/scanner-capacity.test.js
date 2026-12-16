@@ -2012,6 +2012,68 @@ test("trending meta extraction filters wrong chains, malformed addresses and dup
   assert.deepEqual(extracted, [{ address: validMint, source: "TRENDING_META:trend" }]);
 });
 
+test("best-pair selection prefers a fresh sufficiently liquid pool over an older deeper pool", () => {
+  const established = makePair(validMint, {
+    liquidity: { usd: 900_000 },
+    pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+  });
+  const fresh = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 10)),
+    liquidity: { usd: 60_000 },
+    pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+  });
+
+  assert.equal(selectBestPair([established, fresh]), fresh);
+});
+
+test("best-pair selection does not prefer a fresh pool below early-entry liquidity minimum", () => {
+  const established = makePair(validMint, {
+    liquidity: { usd: 100_000 },
+    pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+  });
+  const shallowFresh = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 11)),
+    liquidity: { usd: 49_999 },
+    pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+  });
+
+  assert.equal(selectBestPair([shallowFresh, established]), established);
+});
+
+test("fresh-pool preference follows the configured qualified-tier liquidity threshold", async () => {
+  await withSettings({ minQualifiedLiquidity: 60_000 }, async () => {
+    const established = makePair(validMint, {
+      liquidity: { usd: 250_000 },
+      pairCreatedAt: Date.now() - 72 * 60 * 60 * 1000
+    });
+    const freshBelowConfiguredMinimum = makePair(validMint, {
+      pairAddress: bs58.encode(Buffer.alloc(32, 12)),
+      liquidity: { usd: 55_000 },
+      pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+    });
+    assert.equal(selectBestPair([freshBelowConfiguredMinimum, established]), established);
+  });
+});
+
+test("best-pair selection uses complete required short-window metrics as a tie-breaker", () => {
+  const complete = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 13))
+  });
+  const incomplete = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 14)),
+    volume: { m5: undefined, h1: 150_000, h6: 1_200_000, h24: 12_000_000 },
+    txns: {
+      m5: {},
+      h1: { buys: 130, sells: 70 },
+      h6: { buys: 190, sells: 110 },
+      h24: { buys: 650, sells: 350 }
+    },
+    priceChange: { m5: undefined, h1: 4, h6: 8, h24: 18 }
+  });
+
+  assert.equal(selectBestPair([incomplete, complete]), complete);
+});
+
 test("best-pair selection safely handles malformed collections and falls back only to a valid low-liquidity pair", () => {
   assert.equal(selectBestPair(null), null);
   assert.equal(selectBestPair([null, {}, { chainId: "ethereum" }]), null);

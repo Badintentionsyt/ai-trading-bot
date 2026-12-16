@@ -1089,6 +1089,21 @@ function getPairQuality(pair) {
   return scorePairForSelection(pair, SETTINGS.preferredQuoteTokens);
 }
 
+function getRequiredMarketMetricCompleteness(pair) {
+  const hasNonNegativeMetric = value =>
+    value !== null && value !== undefined && value !== "" &&
+    !hasInvalidProviderMetric(value);
+  const periods = ["m5", "h1", "h6"];
+  let completeness = 0;
+  for (const period of periods) {
+    if (hasNonNegativeMetric(pair?.volume?.[period])) completeness++;
+    if (hasNonNegativeMetric(pair?.txns?.[period]?.buys)) completeness++;
+    if (hasNonNegativeMetric(pair?.txns?.[period]?.sells)) completeness++;
+    if (optionalNumber(pair?.priceChange?.[period]) !== null) completeness++;
+  }
+  return completeness;
+}
+
 function selectBestPair(pairs) {
   // Malformed provider collections and rows are not executable markets.
   // Ignore them safely so one bad row cannot abort the entire token scan.
@@ -1106,24 +1121,33 @@ function selectBestPair(pairs) {
 
   if (!validPairs.length) return null;
 
-  // Prefer pairs that satisfy the existing liquidity floor. Only fall back
-  // to a lower-liquidity pair when none qualify, so it can be rejected with
-  // LOW_LIQUIDITY rather than being misreported as a missing pair.
+  // Prefer pools that can actually enter the early-entry lane before
+  // comparing mature pools. A token can have an old, deep pool and a separate
+  // newly-created pool; choosing only by aggregate pair quality hides the
+  // fresh market and makes the token appear older than its launch pool.
   const liquidPairs = validPairs.filter(
     pair => number(pair.liquidity?.usd) >= SETTINGS.minLiquidity
   );
   const pool = liquidPairs.length ? liquidPairs : validPairs;
+  const freshExecutablePairs = pool.filter(pair => {
+    const age = getTokenAgeDetails(pair.pairCreatedAt);
+    return age.status === "NEW_LAUNCH" &&
+      age.ageHours !== null && age.ageHours <= 24 &&
+      number(pair.liquidity?.usd) >= SETTINGS.minQualifiedLiquidity;
+  });
+  const selectionPool = freshExecutablePairs.length ? freshExecutablePairs : pool;
 
-  // Select the healthiest executable market, not simply the pool with the
-  // highest raw turnover. Depth, sustained buyer activity and abnormal
-  // volume/liquidity are considered before the pair is chosen.
-  pool.sort((a, b) =>
+  // Within the preferred pool, retain the existing quality/depth ranking.
+  // This changes pair selection only: buildToken still independently checks
+  // every required activity, momentum, liquidity and market-integrity gate.
+  selectionPool.sort((a, b) =>
+    getRequiredMarketMetricCompleteness(b) - getRequiredMarketMetricCompleteness(a) ||
     getPairQuality(b) - getPairQuality(a) ||
     number(b.liquidity?.usd) - number(a.liquidity?.usd) ||
     number(b.volume?.h24) - number(a.volume?.h24)
   );
 
-  return pool[0];
+  return selectionPool[0];
 }
 
 // =======================================================
