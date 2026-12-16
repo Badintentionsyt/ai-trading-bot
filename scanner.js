@@ -41,9 +41,9 @@ const API_BASE = "https://api.dexscreener.com";
 const SETTINGS = {
   network: "solana",
 
-  minLiquidity: 8_000,
-  minVolume24h: 15_000,
-  minTransactions24h: 30,
+  minLiquidity: 10_000,
+  minVolume24h: 25_000,
+  minTransactions24h: 50,
 
   maxTokensToCheck: 120,
   batchSize: 30,
