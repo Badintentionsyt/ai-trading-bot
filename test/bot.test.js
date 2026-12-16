@@ -390,3 +390,13 @@ test("run report separates successful, failed and ambiguous submitted transactio
   assert.equal(report.safety.failedTransactions, 1);
   assert.equal(report.safety.ambiguousTransactions, 1);
 });
+
+
+test("startup refuses persistent position monitoring without an explicitly expected wallet", async () => {
+  const riskManager = fakeRiskManager();
+  riskManager.getPositions = async () => [];
+  await assert.rejects(
+    startBot({ riskManager, scanner: async () => [] }),
+    /EXPECTED_WALLET_REQUIRED/
+  );
+});
