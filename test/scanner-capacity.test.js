@@ -2055,6 +2055,25 @@ test("fresh-pool preference follows the configured qualified-tier liquidity thre
   });
 });
 
+test("best-pair selection uses complete required short-window metrics as a tie-breaker", () => {
+  const complete = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 13))
+  });
+  const incomplete = makePair(validMint, {
+    pairAddress: bs58.encode(Buffer.alloc(32, 14)),
+    volume: { m5: undefined, h1: 150_000, h6: 1_200_000, h24: 12_000_000 },
+    txns: {
+      m5: {},
+      h1: { buys: 130, sells: 70 },
+      h6: { buys: 190, sells: 110 },
+      h24: { buys: 650, sells: 350 }
+    },
+    priceChange: { m5: undefined, h1: 4, h6: 8, h24: 18 }
+  });
+
+  assert.equal(selectBestPair([incomplete, complete]), complete);
+});
+
 test("best-pair selection safely handles malformed collections and falls back only to a valid low-liquidity pair", () => {
   assert.equal(selectBestPair(null), null);
   assert.equal(selectBestPair([null, {}, { chainId: "ethereum" }]), null);
