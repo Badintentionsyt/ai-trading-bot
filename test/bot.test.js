@@ -2489,3 +2489,34 @@ test("run report preserves validated numeric quote telemetry and structured entr
   assert.equal(report.preflight.results[0].roundTripLossPercent, 3);
   assert.deepEqual(report.preflight.results[0].entryTiming, entryTiming);
 });
+
+
+test("emergency shield blocks new preflight and live-entry attempts when discovery feeds degrade", async () => {
+  const riskManager = fakeRiskManager();
+  let preflightCalled = false;
+  let liveExecutorCalled = false;
+  const tokens = [];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: { complete: true, requestedTokens: 0, totalBatches: 0, completedBatches: 0 }
+  });
+  Object.defineProperty(tokens, "scannerHealth", {
+    value: { marketDataComplete: true, durationMs: 1000, discoveryFeedCount: 4, discoveryFeedFailures: 3 }
+  });
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    candidatePreflight: async () => {
+      preflightCalled = true;
+      return { mode: "QUOTE_ONLY_PREFLIGHT", checked: 0, results: [] };
+    },
+    liveCandidateExecutor: async () => {
+      liveExecutorCalled = true;
+      return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] };
+    }
+  });
+  assert.equal(preflightCalled, false);
+  assert.equal(liveExecutorCalled, false);
+  assert.equal(result.preflight.warning, "PREDATOR_EMERGENCY_SHIELD_BLOCKED");
+  assert.equal(result.emergencyShield.allowNewEntries, false);
+  assert.ok(result.emergencyShield.blockers.includes("DISCOVERY_FEEDS_DEGRADED"));
+});
