@@ -271,6 +271,33 @@ test("run report summarizes round-trip quote quality without changing execution 
   assert.equal(report.preflight.quoteQuality.roundTripRejected, 1);
 });
 
+test("run report aggregates confirmed fill slippage, execution quote deterioration and price impact", () => {
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [], marketDataCoverage: { complete: true } },
+    preflight: { results: [] },
+    liveExecution: {
+      submitted: 1,
+      results: [
+        {
+          status: "SWAP_V2_BUY_CONFIRMED",
+          executionSlippagePercent: 1.25,
+          executionQuote: { safe: true, deteriorationPercent: 0.8, priceImpactPercent: 0.4 }
+        },
+        {
+          status: "BUY_NOT_SUBMITTED",
+          reason: "EXECUTION_PRICE_IMPACT_TOO_HIGH"
+        }
+      ]
+    },
+    state: {}
+  });
+  assert.equal(report.executionQuality.confirmedFills, 1);
+  assert.equal(report.executionQuality.averageFillSlippagePercent, 1.25);
+  assert.equal(report.executionQuality.averageQuoteDeteriorationPercent, 0.8);
+  assert.equal(report.executionQuality.averagePriceImpactPercent, 0.4);
+  assert.equal(report.executionQuality.priceImpactRejections, 1);
+});
+
 test("run report exposes bounded candidate-memory and acceleration diagnostics", () => {
   const report = buildRunReport({
     scan: {
