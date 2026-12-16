@@ -88,9 +88,16 @@ test("startup sends risk-approved scanner candidates through the quote preflight
   let preflightInput = null;
   const result = await startBot({
     riskManager,
-    scanner: async () => [
-      { address: "mint-ready", symbol: "READY", eligible: true, score: 91 }
-    ],
+    scanner: async () => {
+      const tokens = [
+        { address: "mint-ready", symbol: "READY", eligible: true, score: 91 }
+      ];
+      Object.defineProperty(tokens, "marketDataCoverage", {
+        value: { complete: true, requestedTokens: 1, totalBatches: 1,
+          completedBatches: 1, failedBatchCount: 0 }
+      });
+      return tokens;
+    },
     candidatePreflight: async input => {
       preflightInput = input;
       return {
