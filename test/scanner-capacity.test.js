@@ -496,3 +496,13 @@ test("market-data batch failures remain visible in coverage diagnostics", async 
     SETTINGS.retryAttempts = oldAttempts;
   }
 });
+
+
+test("discovery coverage names feeds even when a provider returns no tokens", () => {
+  const { buildDiscoveryCoverage } = require("../scanner");
+  const emptyJupiterFeed = [];
+  Object.defineProperty(emptyJupiterFeed, "source", { value: "JUPITER_TOPTRADED_1H" });
+  const coverage = buildDiscoveryCoverage([emptyJupiterFeed], 100);
+  assert.equal(coverage.sources[0].source, "JUPITER_TOPTRADED_1H");
+  assert.equal(coverage.sources[0].rawEntries, 0);
+});
