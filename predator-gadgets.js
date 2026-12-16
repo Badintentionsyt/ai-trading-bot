@@ -33,6 +33,31 @@ function evaluateMarketRadar(token = {}) {
   };
 }
 
+function evaluateLiquidityTrap({ liquidity, growthPercent, sampleAgeSeconds, volumeLiquidityRatio } = {}) {
+  const depth = finite(liquidity), growth = finite(growthPercent), age = finite(sampleAgeSeconds);
+  const turnover = finite(volumeLiquidityRatio);
+  if (depth === null || growth === null || age === null || age < 60 || age > 1800) {
+    return { status: "UNKNOWN", penalty: 0, reject: false, evidence: null };
+  }
+  const rapidDrain = growth <= -30 && depth < 250_000;
+  const deteriorating = growth <= -15;
+  const thinDepth = depth < 25_000;
+  const extremeTurnover = turnover !== null && turnover > 20;
+  const flags = [];
+  if (rapidDrain) flags.push("RAPID_LIQUIDITY_DRAIN");
+  if (deteriorating) flags.push("LIQUIDITY_TREND_NEGATIVE");
+  if (thinDepth) flags.push("SHALLOW_EXIT_DEPTH");
+  if (extremeTurnover) flags.push("EXTREME_VOLUME_TO_LIQUIDITY");
+  return {
+    status: rapidDrain ? "TRAP_RISK_HIGH" : flags.length ? "TRAP_RISK_ELEVATED" : "NO_STRONG_TRAP_SIGNAL",
+    penalty: Math.min(12, (rapidDrain ? 8 : deteriorating ? 4 : 0) +
+      (thinDepth ? 3 : 0) + (extremeTurnover ? 2 : 0)),
+    reject: rapidDrain && thinDepth,
+    flags,
+    evidence: { liquidityUsd: depth, growthPercent: growth, sampleAgeSeconds: age, volumeLiquidityRatio: turnover }
+  };
+}
+
 // Uses verified provider-reported concentration only. It does not infer wallet identity,
 // ownership links, or coordinated trading from public aggregate DEX activity.
 function evaluateWalletIntelligence(safety = {}) {
@@ -94,4 +119,4 @@ function evaluateEmergencyShield({
   };
 }
 
-module.exports = { evaluateMarketRadar, evaluateWalletIntelligence, evaluateEmergencyShield };
+module.exports = { evaluateMarketRadar, evaluateWalletIntelligence, evaluateLiquidityTrap, evaluateEmergencyShield };
