@@ -765,3 +765,34 @@ test("scanner and startup propagate scanner, initialization, and report persiste
     })
   }), /EEXIST|ENOTDIR/);
 });
+
+
+test("writeRunReport removes its temporary file when the final rename fails", async t => {
+  const { writeRunReport } = require("../bot");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-report-rename-failure-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const targetDirectory = path.join(dir, "existing-directory");
+  await fs.mkdir(targetDirectory);
+  await assert.rejects(writeRunReport({ safe: true }, targetDirectory));
+  assert.deepEqual(await fs.readdir(dir), ["existing-directory"]);
+  assert.deepEqual(await fs.readdir(targetDirectory), []);
+});
+
+test("direct bot entrypoint reports startup errors and exits unsuccessfully", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-bot-entrypoint-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const scriptPath = path.join(__dirname, "..", "bot.js");
+  const child = spawnSync(process.execPath, [scriptPath], {
+    cwd: dir,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      EXPECTED_WALLET: "",
+      PREDATOR_X_LIVE_TRADING_ENABLED: "false",
+      PREDATOR_X_FORCE_EXIT_ALL: "false",
+      PREDATOR_X_LIVE_CONFIRMATION: ""
+    }
+  });
+  assert.equal(child.status, 1, child.stdout + child.stderr);
+  assert.match(child.stderr, /PREDATOR X ERROR: EXPECTED_WALLET_REQUIRED/);
+});
