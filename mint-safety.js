@@ -62,7 +62,7 @@ function parseMintAccount(account) {
 
 class MintSafetyChecker {
   constructor({
-    rpcUrl = process.env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
+    rpcUrl = process.env.SOLANA_RPC_URL || "https://public-solana-mainnet.rpcnode.dev",
     fetchImpl = global.fetch,
     timeoutMs = 10000,
     minIntervalMs = 1100,
