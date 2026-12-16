@@ -16,7 +16,7 @@ const CONFIG = {
   stopLossPercent: 15,
   takeProfitPercent: 30,
 
-  maxDailyLossUSD: 20,
+  maxDailyLossUSD: 50,
 
   autoBuy: false,
   autoSell: false,
