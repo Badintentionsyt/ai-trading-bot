@@ -1226,8 +1226,11 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     }
     existing.discoverySources = normalizeDiscoverySources([...existing.discoverySources, ...sources]);
     if (metadata) {
-      const prior = existing.jupiterMetadata || {};
-      const normalizedPrior = normalizeJupiterMetadata(prior);
+      const normalizedPrior = normalizeJupiterMetadata(existing.jupiterMetadata) || {
+        organicScore: null,
+        isVerified: null,
+        holderCount: null
+      };
       existing.jupiterMetadata = {
         organicScore: normalizedPrior.organicScore ?? metadata.organicScore,
         isVerified: normalizedPrior.isVerified ?? metadata.isVerified,
