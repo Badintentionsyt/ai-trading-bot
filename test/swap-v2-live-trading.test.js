@@ -1,0 +1,92 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { executeLiveSwapCandidates, USDC_RAW } = require("../swap-v2-live-trading");
+const { LIVE_CONFIRMATION } = require("../jupiter-executor");
+
+const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
+const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+const env = { PREDATOR_X_LIVE_TRADING_ENABLED: "true", PREDATOR_X_LIVE_CONFIRMATION: LIVE_CONFIRMATION };
+
+function setup({ executeError } = {}) {
+  const calls = [];
+  const state = { reserved: [], unknown: [], released: [], opened: [] };
+  const riskManager = {
+    async reservePendingEntry(value) { state.reserved.push(value); return { ...value, status: "RESERVED", idempotent: false }; },
+    async markPendingEntryUnknown(id, orderId) { state.unknown.push({ id, orderId }); },
+    async releasePendingEntry(value) { state.released.push(value); },
+    async recordOpen(value) { state.opened.push(value); }
+  };
+  const executor = {
+    async getOrder(request) {
+      calls.push({ method: "order", request });
+      return {
+        request,
+        response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
+          inAmount: request.amount,
+          outAmount: "200000000",
+          transaction: "base64-swap-v2-transaction",
+          requestId: "swap-request-1"
+        }
+      };
+    },
+    async executeOrder(order, options) {
+      calls.push({ method: "execute", requestId: order.response.requestId, options });
+      if (executeError) throw executeError;
+      return { status: "Success", signature: "confirmed-signature", totalOutputAmount: "200000000", solscanUrl: "https://solscan.io/tx/confirmed-signature" };
+    }
+  };
+  return { calls, state, riskManager, executor };
+}
+
+function input(f) {
+  return {
+    candidates: [{ address: MINT, symbol: "TEST", eligible: true }],
+    preflight: { results: [{ mint: MINT, mode: "QUOTE_ONLY", roundTripLossPercent: 1.2 }] },
+    riskManager: f.riskManager,
+    mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, decimals: 6 }; } },
+    walletAddress: WALLET,
+    executor: f.executor,
+    env,
+    keypairFactory: () => ({ publicKey: { toBase58: () => WALLET } }),
+    intentIdFactory: () => "intent-1"
+  };
+}
+
+test("executes only the preflight-approved $20 Swap V2 buy and records the confirmed fill", async () => {
+  const f = setup();
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(USDC_RAW, "20000000");
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(f.calls[0].request.amount, "20000000");
+  assert.equal(f.calls[0].request.taker, WALLET);
+  assert.equal(f.calls[1].method, "execute");
+  assert.equal(f.state.opened[0].tokenAmount, "200000000");
+  assert.equal(f.state.opened[0].costUsd, 20);
+  assert.equal(f.state.opened[0].orderId, "confirmed-signature");
+  assert.equal(f.state.released.length, 0);
+});
+
+test("holds the pending reservation when the Swap V2 execution outcome is ambiguous", async () => {
+  const f = setup({ executeError: new Error("network timeout") });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("does not sign or reserve funds when live trading is disabled", async () => {
+  const f = setup();
+  const result = await executeLiveSwapCandidates({
+    ...input(f),
+    env: { ...env, PREDATOR_X_LIVE_TRADING_ENABLED: "false" }
+  });
+  assert.equal(result.mode, "LIVE_EXECUTION_DISABLED");
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state.reserved.length, 0);
+});
