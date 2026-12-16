@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { SETTINGS } = require("../scanner");
 
 test("scanner uses a broad discovery pool but advances only volume-qualified leaders", () => {
-  assert.equal(SETTINGS.maxTokensToCheck, 500);
+  assert.equal(SETTINGS.maxTokensToCheck, 1_000);
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.maxCandidatesToReturn, 50);
   assert.equal(SETTINGS.batchSize, 30);
@@ -13,7 +13,7 @@ test("scanner uses a broad discovery pool but advances only volume-qualified lea
   assert.ok(SETTINGS.searchDiscoveryQueries.length >= 60);
   assert.equal(SETTINGS.useRecentProfileUpdates, true);
   assert.equal(SETTINGS.useLatestAds, true);
-  assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 17);
+  assert.ok(Math.ceil(SETTINGS.maxTokensToCheck / SETTINGS.batchSize) >= 34);
 });
 
 
@@ -44,7 +44,7 @@ test("balanced discovery stops at the requested cap", () => {
   const selected = selectBalancedAddresses([
     Array.from({ length: 400 }, (_, i) => "a-" + i),
     Array.from({ length: 200 }, (_, i) => "b-" + i)
-  ], 500);
+  ], 1_000);
   assert.equal(selected.length, 500);
 });
 
@@ -152,7 +152,7 @@ test("pair selection rejects non-Solana, unpriced, or incomplete pair records", 
 });
 
 
-test("discovery coverage reports per-source contribution, overlap, and distance from the 500 cap", () => {
+test("discovery coverage reports per-source contribution, overlap, and distance from the requested cap", () => {
   const { buildDiscoveryCoverage } = require("../scanner");
   const coverage = buildDiscoveryCoverage([
     [
@@ -167,13 +167,13 @@ test("discovery coverage reports per-source contribution, overlap, and distance 
     [
       { address: "meta-a", source: "TRENDING_META:solana" }
     ]
-  ], 500);
+  ], 1_000);
 
-  assert.equal(coverage.target, 500);
+  assert.equal(coverage.target, 1_000);
   assert.equal(coverage.rawEntries, 6);
   assert.equal(coverage.uniqueBeforeCap, 5);
   assert.equal(coverage.selectedUnique, 5);
-  assert.equal(coverage.shortfall, 495);
+  assert.equal(coverage.shortfall, 995);
   assert.equal(coverage.capReached, false);
   assert.equal(coverage.sources[0].newUniqueAddresses, 2);
   assert.equal(coverage.sources[1].newUniqueAddresses, 2);
