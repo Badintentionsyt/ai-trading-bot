@@ -1832,8 +1832,8 @@ test("run report permits preflight readiness when all independent safety blocker
 
 
 test("configuration rejects non-finite, zero and fractional portfolio limits", () => {
-  assert.throws(() => validateConfig({ config: { ...CONFIG, bankrollUSD: Number.NaN } }), /Invalid positive bot limit/);
-  assert.throws(() => validateConfig({ config: { ...CONFIG, tradeSizeUSD: 0 } }), /Invalid positive bot limit/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, bankrollUSD: Number.NaN } }), /Invalid bankroll or trade size/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, tradeSizeUSD: 0 } }), /Invalid bankroll or trade size/);
   assert.throws(() => validateConfig({ config: { ...CONFIG, maxOpenPositions: 1.5 } }), /maxOpenPositions/);
 });
 

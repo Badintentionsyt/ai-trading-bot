@@ -50,11 +50,13 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   }
   if (!Number.isFinite(config.bankrollUSD) || config.bankrollUSD <= 0 ||
       !Number.isFinite(config.tradeSizeUSD) || config.tradeSizeUSD <= 0) {
-    throw new Error("Invalid bankroll or trade size.");
+    throw new Error("Invalid bankroll or trade size: positive finite values are required.");
   }
-  const positiveLimits = [
-    "stopLossPercent", "takeProfitPercent", "maxOpenPositions", "maxDailyLossUSD"
-  ];
+  if (!Number.isFinite(config.stopLossPercent) || config.stopLossPercent <= 0 ||
+      !Number.isFinite(config.takeProfitPercent) || config.takeProfitPercent <= 0) {
+    throw new Error("Invalid exit thresholds.");
+  }
+  const positiveLimits = ["maxOpenPositions", "maxDailyLossUSD"];
   for (const key of positiveLimits) {
     if (!Number.isFinite(config[key]) || config[key] <= 0) {
       throw new Error("Invalid positive bot limit: " + key);
