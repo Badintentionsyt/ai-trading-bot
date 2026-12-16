@@ -9,7 +9,7 @@
       "costUsd": 19.980019,
       "tokenAmount": "5108219",
       "entryPrice": 3.911347379585722,
-      "unrealizedPnlUsd": -0.15886099999999814,
+      "unrealizedPnlUsd": -0.04904900000000012,
       "highWaterValueUsd": 19.980019,
       "maxDrawdownPercent": 1.0224514801512439,
       "openedAt": "2026-12-16T19:08:12.692Z",
@@ -36,7 +36,7 @@
       },
       "learningPrediction": 0,
       "learningConfidence": 0,
-      "lastMarkedAt": "2026-12-16T19:41:56.194Z",
+      "lastMarkedAt": "2026-12-16T19:51:41.256Z",
       "timeExitReferenceValueUsd": 19.84014,
       "timeExitReferenceAt": "2026-12-16T19:16:21.477Z"
     },
@@ -46,7 +46,7 @@
       "costUsd": 19.980019,
       "tokenAmount": "51593415957",
       "entryPrice": 0.00038725908392365686,
-      "unrealizedPnlUsd": -2.405988999999998,
+      "unrealizedPnlUsd": -1.209534999999999,
       "highWaterValueUsd": 19.980019,
       "maxDrawdownPercent": 12.041975535658892,
       "openedAt": "2026-12-16T19:16:56.591Z",
@@ -73,7 +73,7 @@
       },
       "learningPrediction": 0,
       "learningConfidence": 0,
-      "lastMarkedAt": "2026-12-16T19:41:57.261Z",
+      "lastMarkedAt": "2026-12-16T19:51:42.205Z",
       "timeExitReferenceValueUsd": 19.091937,
       "timeExitReferenceAt": "2026-12-16T19:21:10.086Z"
     }
