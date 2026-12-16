@@ -301,3 +301,46 @@ test("risk ledger save cleans up its unique temporary file after filesystem fail
   await assert.rejects(manager.save(), error => ["ENOTDIR", "EEXIST"].includes(error.code));
   assert.deepEqual(await fs.readdir(dir), ["blocked"]);
 });
+
+
+test("persisted risk validator accepts complete optional audit and reconciliation metadata", async t => {
+  const manager = await fixture(t);
+  await open(manager, "valid-schema-position", "valid-schema-buy");
+  const state = structuredClone(manager.state);
+  const now = new Date().toISOString();
+  state.openPositions["valid-schema-position"].exitPending = {
+    requestId: "valid-schema-exit",
+    createdAt: now
+  };
+  Object.assign(state.openPositions["valid-schema-position"], {
+    timeExitReferenceValueUsd: 22,
+    timeExitReferenceAt: now,
+    highWaterValueUsd: 25,
+    maxDrawdownPercent: 12.5,
+    lastMarkedAt: now,
+    learningPrediction: 0.4,
+    learningConfidence: 0.75
+  });
+  state.closedTrades = [{
+    mint: "closed-audit-mint",
+    symbol: "AUDIT",
+    costUsd: 20,
+    proceedsUsd: 22,
+    realizedPnlUsd: 2,
+    orderId: "closed-audit-sell",
+    closedAt: now,
+    learningPrediction: -0.2,
+    learningConfidence: 0.6
+  }];
+  state.totalClosedTradeCount = 1;
+  state.pendingEntries = [
+    { intentId: "reserved-valid", mint: "reserved-valid-mint", costUsd: 10,
+      status: "RESERVED", createdAt: now },
+    { intentId: "unknown-valid", mint: "unknown-valid-mint", costUsd: 10,
+      status: "SUBMISSION_UNKNOWN", createdAt: now },
+    { intentId: "submitted-valid", mint: "submitted-valid-mint", costUsd: 10,
+      status: "SUBMITTED", orderId: "submitted-valid-order", createdAt: now }
+  ];
+  assert.equal(manager.validateState(state), state);
+  assert.equal(state.pendingEntries.length, 3);
+});
