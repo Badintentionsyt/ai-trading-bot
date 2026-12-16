@@ -156,7 +156,7 @@ async function executeLiveSwapCandidates({
         continue;
       }
 
-      const safety = await mintSafetyChecker.checkMint(token.address);
+      const safety = await mintSafetyChecker.checkMint(token.address, { refresh: true });
       if (!safety || safety.safeForPreflight !== true ||
           !Number.isInteger(safety.decimals) || safety.decimals < 0 || safety.decimals > 18) {
         throw new Error("TOKEN_SAFETY_RECHECK_FAILED");
