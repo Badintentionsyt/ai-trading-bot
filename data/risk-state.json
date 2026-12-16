@@ -2,7 +2,42 @@
   "version": 1,
   "day": "2026-12-16",
   "dailyRealizedPnlUsd": -9.898006,
-  "openPositions": {},
+  "openPositions": {
+    "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump": {
+      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
+      "symbol": "MCU",
+      "costUsd": 19.980019,
+      "tokenAmount": "5108219",
+      "entryPrice": 3.911347379585722,
+      "unrealizedPnlUsd": 0,
+      "highWaterValueUsd": 19.980019,
+      "maxDrawdownPercent": 0,
+      "openedAt": "2026-12-16T19:08:12.692Z",
+      "entryOrderId": "KcZV648QxPy8BijvKR737XYiKbBQ1cvdFvFEsZAfKzRw3PbRyRYBE2ca8E83p9rAvQmF6DiSpq2yn229dAa47Jo",
+      "learningFeatures": {
+        "liquidity": 0.09766008423666439,
+        "volumeLiquidityRatio": -0.08123477521344082,
+        "buyRatio24h": 0.6107119529719138,
+        "fiveMinuteMomentum": 0.0035000000000000005,
+        "oneHourMomentum": 0.19724999999999998,
+        "oneHourBuyRatio": 0.8707294552169897,
+        "transactions24h": 1,
+        "pairQuality": 0.7030738250539664,
+        "sixHourMomentum": 1,
+        "sixHourBuyRatio": 0.6801982085000953,
+        "oneHourTransactions": 0.9192974497691361,
+        "sixHourTransactions": 1,
+        "trendAlignment": 1,
+        "downsideRisk": 0,
+        "buyPressureConsistency": 0.5494512510380296,
+        "volumeAcceleration": -0.01286,
+        "transactionAcceleration": -0.00642,
+        "liquidityAcceleration": 0.00032
+      },
+      "learningPrediction": 0,
+      "learningConfidence": 0
+    }
+  },
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -15,7 +50,8 @@
     "j9aeiMozdKsWjrePciu12HqdEvsscESAecf5ZPnBMiNUkbqNgD7ai284Qm8FFGsGB2a9FTvgaRjioy7MtQjkyCr",
     "42TG8FsC8LmrWw46MiqVxzVUWwxvHpmEt6isFVu3YSnUDowJG8u2syfPhgQUW8e523wB8UMsM89E8hBuBcsa7S3G",
     "5YiFJse2MoQKnXQJqPnsH8HEDF7sTWHJdBp5J3qm4CxCPRtqJKek7y8VeynxCYfDB9Z7DAYWKnKL6VsAqdDSFJLF",
-    "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB"
+    "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB",
+    "KcZV648QxPy8BijvKR737XYiKbBQ1cvdFvFEsZAfKzRw3PbRyRYBE2ca8E83p9rAvQmF6DiSpq2yn229dAa47Jo"
   ],
   "pendingEntries": [],
   "trackedRealizedPnlUsd": -9.898006,
