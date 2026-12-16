@@ -11,6 +11,8 @@ const MAX_EXECUTION_PRICE_IMPACT_PERCENT = 1.5;
 const { evaluateWalletIntelligence } = require("./predator-gadgets");
 
 function finite(value) {
+  if (value === null || value === undefined ||
+      (typeof value === "string" && value.trim() === "")) return null;
   return Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
