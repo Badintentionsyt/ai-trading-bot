@@ -211,12 +211,15 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
   approved.sort((a, b) => (b.brainScore || b.score || 0) - (a.brainScore || a.score || 0));
 
-  // Separate broad scanner/risk approval from the dedicated early-entry gate.
-  // Production scanner results always carry earlyEntry metadata.
-  const entryCandidates = approved.filter(token =>
+  // Scanner eligibility already enforces either the standard volume-tier
+  // requirements or the dedicated early-entry requirements. Early-entry is
+  // an additional discovery lane, not a second mandatory gate for every coin.
+  // Only scanner-approved AND portfolio-risk-approved candidates reach preflight.
+  const entryCandidates = approved;
+  const earlyEntryQualifiedCandidates = approved.filter(token =>
     isRecord(token.earlyEntry) && token.earlyEntry.eligible === true
   );
-  const entryGateRejected = approved
+  const earlyEntryNotQualified = approved
     .filter(token => !isRecord(token.earlyEntry) || token.earlyEntry.eligible !== true)
     .map(token => ({
       symbol: token.symbol || "UNKNOWN",
@@ -227,6 +230,9 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
       earlyEntryRejectionReasons: Array.isArray(token.earlyEntry?.reasons)
         ? token.earlyEntry.reasons : []
     }));
+  // Retain the legacy field as an explicit zero: early-entry classification
+  // no longer rejects standard-tier candidates after scanner/risk approval.
+  const entryGateRejected = [];
 
   const state = typeof riskManager.snapshot === "function"
     ? riskManager.snapshot()
@@ -234,8 +240,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
 
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);
-  console.log("Early-entry-qualified candidates:", entryCandidates.length);
-  console.log("Rejected by early-entry gate:", entryGateRejected.length);
+  console.log("Early-entry-qualified candidates:", earlyEntryQualifiedCandidates.length);
+  console.log("Not early-entry-qualified (standard-tier candidates remain eligible):", earlyEntryNotQualified.length);
   console.log("Rejected:", rejected.length);
   if (state) {
     console.log("Persistent open positions:", state.openPositions);
@@ -324,6 +330,8 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     approved,
     rejected,
     entryCandidates,
+    earlyEntryQualifiedCandidates,
+    earlyEntryNotQualified,
     entryGateRejected,
     tierCounts: {
       premium: approved.filter(token => token.volumeTier === "PREMIUM").length,
@@ -688,10 +696,13 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scannerRejected,
       riskApproved,
       riskRejected,
-      earlyEntryQualified: Array.isArray(scan.entryCandidates) ? scan.entryCandidates.length : null,
+      earlyEntryQualified: Array.isArray(scan.earlyEntryQualifiedCandidates)
+        ? scan.earlyEntryQualifiedCandidates.length : null,
       earlyEntryRejected: Array.isArray(scan.entryGateRejected) ? scan.entryGateRejected.length : null,
-      earlyEntryMetadataMissing: Array.isArray(scan.entryGateRejected)
-        ? scan.entryGateRejected.filter(item => item?.reason === "EARLY_ENTRY_METADATA_MISSING").length
+      earlyEntryNotQualified: Array.isArray(scan.earlyEntryNotQualified)
+        ? scan.earlyEntryNotQualified.length : null,
+      earlyEntryMetadataMissing: Array.isArray(scan.earlyEntryNotQualified)
+        ? scan.earlyEntryNotQualified.filter(item => item?.reason === "EARLY_ENTRY_METADATA_MISSING").length
         : null,
       marketRegimeBlocked,
       quotePreflightChecked: preflightChecked,
