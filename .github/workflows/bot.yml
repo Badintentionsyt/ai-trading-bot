@@ -7,6 +7,12 @@ name: Meme Hunter AI
     paths-ignore:
       - 'data/**'
   workflow_dispatch:
+    inputs:
+      register_empty_vault:
+        description: "Register the empty Jupiter vault only (no deposits or trades)"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: '*/5 * * * *'
 
@@ -57,6 +63,14 @@ jobs:
           BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: node trigger-readonly-check.js
+
+      - name: Register empty Jupiter vault (manual approval only)
+        if: github.event_name == 'workflow_dispatch' && inputs.register_empty_vault
+        env:
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+        run: node trigger-register-vault.js
 
       - name: Run Meme Hunter AI scanner and position monitor
         env:
