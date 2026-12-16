@@ -412,3 +412,23 @@ test("returns an explicit empty monitoring report when no positions are open", a
     warning: "NO_OPEN_POSITIONS"
   });
 });
+
+
+test("trailing profit protection exits after an activated peak retraces while retaining the hard stop-loss", async () => {
+  const f = setup({ quoteValue: "22400000" });
+  f.position.highWaterValueUsd = 25;
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "TRAILING_PROFIT_EXIT");
+  assert.equal(result.trailingExit.activated, true);
+  assert.equal(result.trailingExit.triggered, true);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+test("hard stop-loss retains priority and remains unchanged with trailing protection enabled", async () => {
+  const f = setup({ quoteValue: "17000000" });
+  f.position.highWaterValueUsd = 25;
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "STOP_LOSS");
+  assert.equal(result.trailingExit.triggered, false);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
