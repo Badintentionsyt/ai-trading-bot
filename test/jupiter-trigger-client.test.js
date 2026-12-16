@@ -65,8 +65,11 @@ test("reads the existing vault and active order history without registering or s
   await client.authenticate();
   const vault = await client.getVault();
   const history = await client.getActiveOrders({ limit: 10 });
+  const past = await client.getPastOrders({ limit: 10 });
   assert.equal(vault.vaultPubkey, "vault-address");
   assert.deepEqual(history.orders, []);
+  assert.deepEqual(past.orders, []);
+  assert.equal(calls.some(x => x.url.includes("state=past")), true);
   assert.equal(calls.some(x => x.url.endsWith("/vault/register")), false);
   assert.equal(calls.some(x => x.url.includes("/deposit/craft")), false);
   assert.equal(calls.some(x => x.url.endsWith("/orders/price")), false);
@@ -81,4 +84,18 @@ test("rejects a wallet that does not match EXPECTED_WALLET", () => {
     expectedWallet: other.publicKey.toBase58(),
     fetchImpl: async () => response({})
   }), /EXPECTED_WALLET_MISMATCH/);
+});
+
+test("validates order-history state and pagination before making requests", async () => {
+  const wallet = Keypair.generate();
+  const client = new JupiterTriggerReadOnlyClient({
+    apiKey: "test-api-key",
+    privateKey: bs58.encode(wallet.secretKey),
+    expectedWallet: wallet.publicKey.toBase58(),
+    fetchImpl: async () => response({})
+  });
+  await client.authenticate().catch(() => {});
+  assert.throws(() => client.getOrderHistory({ state: "all" }), /ORDER_HISTORY_STATE_INVALID/);
+  assert.throws(() => client.getOrderHistory({ limit: 101 }), /ORDER_HISTORY_LIMIT_MUST_BE_1_TO_100/);
+  assert.throws(() => client.getOrderHistory({ offset: -1 }), /ORDER_HISTORY_OFFSET_INVALID/);
 });
