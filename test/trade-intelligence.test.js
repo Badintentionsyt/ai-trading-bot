@@ -133,6 +133,29 @@ test("conversion funnel separates rejected preflight, blocked execution, attempt
   assert.equal(result.conversionRates.confirmedFromExecutionAttempted, 0.5);
 });
 
+test("live execution health does not count a blocked pre-submission buy as pending", () => {
+  const result = analyzeLiveExecutionHealth({
+    submitted: 0,
+    results: [{ status: "BUY_NOT_SUBMITTED", executionAttempted: false }]
+  });
+  assert.equal(result.state, "NO_EXECUTION_ACTIVITY");
+  assert.equal(result.pending, 0);
+  assert.equal(result.submissionEvidence, false);
+});
+
+test("market coverage separates global no-pair counts from fallback lookup counts", () => {
+  const result = analyzeMarketDataCoverage({
+    requestedTokens: 1000, receivedPairs: 1007, matchedTokens: 987,
+    noPairTokens: 13, unresolvedTokens: 0,
+    fallbackRequested: 34, fallbackResolved: 5, fallbackNoPairTokens: 29,
+    fallbackPendingCount: 0, fallbackFailedCount: 0,
+    failedBatchCount: 0, recoveredBatchCount: 0, complete: true
+  });
+  assert.equal(result.noPairTokens, 13);
+  assert.ok(result.anomalies.includes("FALLBACK_NO_PAIR_EXCEEDS_GLOBAL_NO_PAIR"));
+  assert.equal(result.complete, false);
+});
+
 test("live execution health reports ambiguity and provider quote/execute telemetry", () => {
   const result = analyzeLiveExecutionHealth({ submitted: 1, results: [
     { status: "BUY_SUBMISSION_UNKNOWN_HOLD", executionAttempted: true,
