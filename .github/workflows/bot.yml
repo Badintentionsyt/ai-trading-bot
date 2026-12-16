@@ -50,6 +50,14 @@ jobs:
           EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
         run: node wallet-check.js
 
+      - name: Optional read-only Jupiter Trigger account check
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          BS58_PRIVATE_KEY: ${{ secrets.BS58_PRIVATE_KEY }}
+          EXPECTED_WALLET: ${{ secrets.EXPECTED_WALLET }}
+        run: node trigger-readonly-check.js
+
       - name: Run Meme Hunter AI scanner and position monitor
         env:
           JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
