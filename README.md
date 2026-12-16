@@ -120,4 +120,13 @@ These controls improve software integrity; they do not establish that the bot is
 - Risk-ledger mark updates validate all metadata before mutating in-memory P&L/drawdown state; future-dated marks are treated as stale and cannot authorize new exposure.
 - Automated coverage now includes a full scanner path from discovery feeds through market-pair selection, eligibility, ranking, missing-pair rejection, and coverage reporting.
 
-The latest passing baseline before these additional integration tests was 253/253 automated tests. The current branch continues through CI after each additional change; the final score depends on the latest complete run and coverage report.
+The latest completed full CI run passed 291/291 automated tests, 0 failures, and JavaScript syntax checks. Critical-path coverage measured 94.72% lines, 79.17% branches, and 94.76% functions. The CI coverage gates are now being raised to 90% lines, 78% branches, and 90% functions. These are engineering verification metrics, not proof of profitability.
+
+
+## Patch 16 additional safeguards
+
+- Jupiter Organic Score metadata is preserved from Token API discovery and used only as a secondary tie-breaker after the main quality score; it never overrides scanner eligibility or risk gates.
+- Live input spend is checked in exact raw USDC units against the $20 ceiling, avoiding floating-point tolerance around the limit.
+- The risk ledger will only close a position when the exact persisted Jupiter exit reservation matches the confirmed sell request.
+- New entries are blocked unless the scanner can confirm complete market-data batch coverage; position exits continue independently.
+- Automated tests now cover forged preflight attestations, malformed audit settings, future-dated positions, incomplete market-data shutdown, and exact exit-reservation matching.
