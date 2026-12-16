@@ -90,11 +90,19 @@ class JupiterExecutor {
     this.timeoutMs = timeoutMs;
   }
 
-  async fetchWithTimeout(url, options = {}) {
+  async fetchJsonWithTimeout(url, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      return await this.fetchImpl(url, { ...options, signal: controller.signal });
+      const response = await this.fetchImpl(url, { ...options, signal: controller.signal });
+      // Keep the abort timer active while the response body is consumed too;
+      // otherwise a stalled JSON stream could outlive the HTTP timeout.
+      const payload = response.ok
+        ? await response.json()
+        : (typeof response.text === "function"
+            ? await response.text().catch(() => "")
+            : "");
+      return { response, payload };
     } finally {
       clearTimeout(timeout);
     }
@@ -124,17 +132,15 @@ class JupiterExecutor {
     });
     if (wallet) params.set("taker", wallet);
 
-    const response = await this.fetchWithTimeout(
+    const { response, payload: order } = await this.fetchJsonWithTimeout(
       this.baseUrl + "/order?" + params.toString(),
       { method: "GET", headers: this.headers() }
     );
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
+      const detail = typeof order === "string" ? order : "";
       throw new Error("Jupiter /order failed (" + response.status + "): " + detail.slice(0, 300));
     }
-
-    const order = await response.json();
     if (!order || typeof order !== "object") {
       throw new Error("Jupiter returned an invalid order response.");
     }
@@ -227,7 +233,7 @@ class JupiterExecutor {
     transaction.sign([keypair]);
 
     const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
-    const response = await this.fetchWithTimeout(this.baseUrl + "/execute", {
+    const { response, payload: result } = await this.fetchJsonWithTimeout(this.baseUrl + "/execute", {
       method: "POST",
       headers: this.headers(true),
       body: JSON.stringify({
@@ -240,11 +246,9 @@ class JupiterExecutor {
     });
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
+      const detail = typeof result === "string" ? result : "";
       throw new Error("Jupiter /execute failed (" + response.status + "): " + detail.slice(0, 300));
     }
-
-    const result = await response.json();
     if (result && result.status === "Failed" && Number.isInteger(result.code) && result.code !== 0) {
       const error = new Error("Jupiter confirmed the swap failed (code " + result.code + ").");
       error.code = "JUPITER_EXECUTION_FAILED";
