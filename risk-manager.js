@@ -221,6 +221,10 @@ class RiskManager {
     });
   }
 
+  async getClosedTradesForLearning() {
+    return this.withLock(async () => (this.state.closedTrades || []).map(trade => ({ ...trade })));
+  }
+
   async canOpen({ mint, costUsd }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
