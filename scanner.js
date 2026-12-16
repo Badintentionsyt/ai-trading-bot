@@ -920,6 +920,7 @@ function getRejectionReasons(token) {
 
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
+  if (token.pairAgeStatus === "UNKNOWN") reasons.push("UNKNOWN_PAIR_AGE");
   if (token.pairAgeStatus === "FUTURE") reasons.push("FUTURE_PAIR_CREATED_AT");
   if (token.pairAgeStatus === "INVALID") reasons.push("INVALID_PAIR_CREATED_AT");
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");

@@ -1110,6 +1110,8 @@ test("scanner rejects invalid and materially future-dated pair creation timestam
 
   const unknown = buildToken({ ...base, pairCreatedAt: null }, ["TEST_FEED"]);
   assert.equal(unknown.pairAgeStatus, "UNKNOWN");
+  assert.equal(unknown.eligible, false);
+  assert.ok(unknown.rejectionReasons.includes("UNKNOWN_PAIR_AGE"));
   assert.ok(!unknown.rejectionReasons.includes("INVALID_PAIR_CREATED_AT"));
   assert.ok(!unknown.rejectionReasons.includes("FUTURE_PAIR_CREATED_AT"));
   assert.ok(Number.isFinite(SETTINGS.newTokenHours));
