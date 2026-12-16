@@ -68,8 +68,27 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
         (instruction.accountKeyIndexes || []).includes(index)
       );
       if (referenced) {
+        const uses = message.compiledInstructions.flatMap((instruction, instructionIndex) => {
+          const programId = message.staticAccountKeys[instruction.programIdIndex]?.toBase58?.() || "unknown";
+          const positions = (instruction.accountKeyIndexes || [])
+            .map((accountIndex, accountPosition) => accountIndex === index ? accountPosition : -1)
+            .filter(position => position >= 0);
+          return positions.map(position => {
+            const accountKeys = (instruction.accountKeyIndexes || []).map(accountIndex =>
+              message.staticAccountKeys[accountIndex]?.toBase58?.() || "unknown"
+            );
+            return {
+              instructionIndex,
+              programId,
+              accountPosition: position,
+              accountKeys,
+              dataHex: Buffer.from(instruction.data || []).toString("hex")
+            };
+          });
+        });
         throw new Error("DEPOSIT_TRANSACTION_EXTRA_SIGNER_IS_IN_USE:index=" + index +
-          ":key=" + message.staticAccountKeys[index].toBase58());
+          ":key=" + message.staticAccountKeys[index].toBase58() +
+          ":uses=" + JSON.stringify(uses));
       }
       removable.push(index);
     }
