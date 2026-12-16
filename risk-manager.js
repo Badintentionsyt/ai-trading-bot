@@ -32,7 +32,7 @@ class RiskManager {
     const fail = () => { throw new Error("RISK_STATE_CORRUPT: refusing to reset or trade from invalid persisted state"); };
     if (!state || typeof state !== "object" || Array.isArray(state)) fail();
     if (state.version !== 1) fail();
-    if (typeof state.day !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(state.day) ||
+    if (typeof state.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(state.day) ||
         !Number.isFinite(Date.parse(state.day + "T00:00:00.000Z"))) fail();
     if (!Number.isFinite(state.dailyRealizedPnlUsd)) fail();
     if (!state.openPositions || typeof state.openPositions !== "object" || Array.isArray(state.openPositions)) fail();
@@ -43,7 +43,7 @@ class RiskManager {
     for (const [mint, p] of Object.entries(state.openPositions)) {
       if (!mint || !p || typeof p !== "object" || Array.isArray(p) || p.mint !== mint) fail();
       if (typeof p.symbol !== "string" || !Number.isFinite(p.costUsd) || p.costUsd <= 0) fail();
-      if (typeof p.tokenAmount !== "string" || !/^\\d+$/.test(p.tokenAmount) || BigInt(p.tokenAmount) <= 0n) fail();
+      if (typeof p.tokenAmount !== "string" || !/^\d+$/.test(p.tokenAmount) || BigInt(p.tokenAmount) <= 0n) fail();
       if (!Number.isFinite(p.entryPrice) || p.entryPrice <= 0) fail();
       if (!Number.isFinite(p.unrealizedPnlUsd)) fail();
       if (typeof p.openedAt !== "string" || !Number.isFinite(Date.parse(p.openedAt))) fail();
