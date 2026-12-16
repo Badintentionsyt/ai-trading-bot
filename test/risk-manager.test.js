@@ -134,3 +134,41 @@ test("fails closed on structurally invalid persisted risk state", async t => {
   await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
   assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
 });
+
+
+test("retains entry IDs for still-open positions when pruning old duplicate history", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-id-retention-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const manager = new RiskManager(file);
+  await manager.init();
+  await manager.recordOpen({
+    mint: "still-open",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "important-open-entry"
+  });
+
+  for (let i = 0; i < 1001; i++) {
+    const mint = "round-trip-" + i;
+    await manager.recordOpen({
+      mint,
+      costUsd: 20,
+      tokenAmount: "100",
+      entryPrice: 0.2,
+      orderId: "round-trip-buy-" + i
+    });
+    await manager.recordClose({
+      mint,
+      proceedsUsd: 20,
+      orderId: "round-trip-sell-" + i
+    });
+  }
+
+  const persisted = JSON.parse(await fs.readFile(file, "utf8"));
+  assert.ok(persisted.processedOrderIds.includes("important-open-entry"));
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  assert.equal(restarted.snapshot().openPositions, 1);
+});
