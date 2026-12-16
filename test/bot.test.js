@@ -466,7 +466,7 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
     }
   });
   let preflightCalled = false;
-  let executionInput = null;
+  let liveExecutorCalled = false;
   const result = await startBot({
     riskManager,
     scanner: async () => tokens,
@@ -474,16 +474,18 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
       preflightCalled = true;
       throw new Error("preflight must not run");
     },
-    liveCandidateExecutor: async input => {
-      executionInput = input;
+    liveCandidateExecutor: async () => {
+      liveExecutorCalled = true;
       return { mode: "BLOCKED", submitted: 0, results: [], noTransactionsSubmitted: true };
     }
   });
   assert.equal(preflightCalled, false);
+  assert.equal(liveExecutorCalled, false);
   assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
   assert.equal(result.preflight.warning, "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES");
-  assert.equal(executionInput.preflight.results.length, 0);
+  assert.equal(result.liveExecution.mode, "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD");
   assert.equal(result.liveExecution.submitted, 0);
+  assert.equal(result.liveExecution.noTransactionsSubmitted, true);
 });
 
 
