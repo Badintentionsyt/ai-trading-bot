@@ -68,7 +68,8 @@ function evaluateExecutionQuote({ preflight, order }) {
   const rawPriceImpact = order?.response?.priceImpactPct;
   const priceImpactDecimal = rawPriceImpact === undefined || rawPriceImpact === null
     ? null : finite(rawPriceImpact);
-  if (priceImpactDecimal !== null && (priceImpactDecimal < 0 || priceImpactDecimal > 1)) {
+  if ((rawPriceImpact !== undefined && rawPriceImpact !== null && priceImpactDecimal === null) ||
+      (priceImpactDecimal !== null && (priceImpactDecimal < 0 || priceImpactDecimal > 1))) {
     return { safe: false, reason: "EXECUTION_PRICE_IMPACT_INVALID" };
   }
   const priceImpactPercent = priceImpactDecimal === null ? null : priceImpactDecimal * 100;
