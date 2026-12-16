@@ -648,3 +648,94 @@ test("force-exit-only startup writes its report and never invokes scanner or buy
   assert.equal(report.liveOrders.mode, "EXIT_ALL_ONLY_NO_BUYS");
   assert.equal(report.safety.transactionsSubmitted, false);
 });
+
+
+test("configuration validation exercises each fail-closed limit and confirmation guard", () => {
+  const base = { ...CONFIG };
+  assert.throws(() => validateConfig({
+    config: { ...base, bankrollUSD: 0 }
+  }), /Invalid bankroll or trade size/);
+  assert.throws(() => validateConfig({
+    config: { ...base, tradeSizeUSD: 101 }
+  }), /Trade size exceeds bankroll/);
+  assert.throws(() => validateConfig({
+    config: { ...base, stopLossPercent: 0 }
+  }), /Invalid exit thresholds/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minLiquidity: base.minLiquidity + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minVolume24h: base.minVolume24h + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minQualifiedVolume24h: base.minQualifiedVolume24h + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minQualifiedLiquidity: base.minQualifiedLiquidity + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minQualifiedTransactions24h: base.minQualifiedTransactions24h + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minExploratoryVolume24h: base.minExploratoryVolume24h + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minExploratoryLiquidity: base.minExploratoryLiquidity + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minExploratoryTransactions24h: base.minExploratoryTransactions24h + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, minTransactions24h: base.minTransactions24h + 1 }
+  }), /Bot and scanner eligibility thresholds do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, tradeSizeUSD: base.tradeSizeUSD + 1 }
+  }), /Bot and persistent risk-manager limits do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, maxOpenPositions: base.maxOpenPositions + 1 }
+  }), /Bot and persistent risk-manager limits do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, maxDailyLossUSD: base.maxDailyLossUSD + 1 }
+  }), /Bot and persistent risk-manager limits do not match/);
+  assert.throws(() => validateConfig({
+    config: { ...base, liveTradingEnabled: true },
+    env: {}
+  }), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/);
+});
+
+test("scanner and startup propagate scanner, initialization, and report persistence failures without continuing", async t => {
+  await assert.rejects(runScanner({ scanner: async () => [], riskManager: null }),
+    /Persistent risk manager is required/);
+
+  const initFailure = {
+    async init() { throw new Error("ledger initialization failed"); }
+  };
+  await assert.rejects(startBot({ riskManager: initFailure }),
+    /ledger initialization failed/);
+
+  const riskManager = fakeRiskManager();
+  let preflightCalled = false;
+  let executionCalled = false;
+  await assert.rejects(startBot({
+    riskManager,
+    scanner: async () => { throw new Error("provider scan failed"); },
+    candidatePreflight: async () => { preflightCalled = true; return { results: [] }; },
+    liveCandidateExecutor: async () => { executionCalled = true; return { results: [] }; }
+  }), /provider scan failed/);
+  assert.equal(preflightCalled, false);
+  assert.equal(executionCalled, false);
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-report-failure-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const filePath = path.join(dir, "not-a-directory");
+  await fs.writeFile(filePath, "block directory creation");
+  const reportFailureManager = fakeRiskManager();
+  await assert.rejects(startBot({
+    riskManager: reportFailureManager,
+    scanner: async () => [],
+    reportPath: path.join(filePath, "report.json"),
+    liveCandidateExecutor: async () => ({
+      mode: "READ_ONLY_DISABLED", submitted: 0, results: [], noTransactionsSubmitted: true
+    })
+  }), /EEXIST|ENOTDIR/);
+});
