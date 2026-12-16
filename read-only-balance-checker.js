@@ -64,11 +64,28 @@ function sumMintTokenAccounts(response) {
 
 class ReadOnlyBalanceChecker {
   constructor({ rpcUrl, heliusApiKey = process.env.HELIUS_API_KEY, connection, usdcMint = USDC_MINT } = {}) {
-    this.connection = connection || new Connection(resolveRpcUrl({ rpcUrl, heliusApiKey }), "confirmed");
+    this.rpcConfigurationError = null;
+    if (connection) {
+      this.connection = connection;
+    } else {
+      try {
+        this.connection = new Connection(resolveRpcUrl({ rpcUrl, heliusApiKey }), "confirmed");
+      } catch (error) {
+        // Defer the configuration error to the read call so the scanner can
+        // still produce a report; the position monitor will fail closed.
+        this.connection = null;
+        this.rpcConfigurationError = error;
+      }
+    }
     this.usdcMint = publicKey(usdcMint, "USDC_MINT_INVALID");
   }
 
+  assertConnection() {
+    if (!this.connection) throw this.rpcConfigurationError || new Error("SOLANA_RPC_CONNECTION_UNAVAILABLE");
+  }
+
   async getTokenBalance(ownerAddress, mintAddress) {
+    this.assertConnection();
     const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
     const mint = publicKey(mintAddress, "TOKEN_MINT_INVALID");
     const accounts = await this.connection.getParsedTokenAccountsByOwner(
@@ -79,6 +96,7 @@ class ReadOnlyBalanceChecker {
   }
 
   async getOwnerBalances(ownerAddress) {
+    this.assertConnection();
     const owner = publicKey(ownerAddress, "OWNER_ADDRESS_INVALID");
     const [lamports, tokenAccounts] = await Promise.all([
       this.connection.getBalance(owner, "confirmed"),
