@@ -3470,3 +3470,31 @@ test("watchlist tiers surface near-misses without relaxing execution eligibility
   const unsafe = { ...candidate, rejectionReasons: ["SEVERE_SHORT_TERM_PRICE_DROP"] };
   assert.equal(buildNearMissReport([unsafe])[0].watchlistTier, null);
 });
+
+
+test("qualified early launches do not inherit accumulated 24h or volume-tier activity floors", () => {
+  const cases = [
+    { volume24h: 80_000, transactions24h: 40, buys24h: 24, sells24h: 16 },
+    { volume24h: 1_500_000, transactions24h: 100, buys24h: 60, sells24h: 40 }
+  ];
+  for (const sample of cases) {
+    const pair = makePair(validMint, {
+      liquidity: { usd: 85_000 },
+      volume: { m5: 3_000, h1: 30_000, h6: 60_000, h24: sample.volume24h },
+      txns: {
+        m5: { buys: 8, sells: 4 },
+        h1: { buys: 21, sells: 14 },
+        h6: { buys: 24, sells: 16 },
+        h24: { buys: sample.buys24h, sells: sample.sells24h }
+      },
+      // Very new pairs may not have a reliable 24h momentum window yet.
+      priceChange: { m5: 1.2, h1: 4.5, h6: 8.1 },
+      pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+    });
+    const token = buildToken(pair, ["EARLY_ENTRY_TEST"]);
+    assert.equal(token.earlyEntry.eligible, true, JSON.stringify(token.earlyEntry.reasons));
+    assert.equal(token.priceChanges.twentyFourHours, null);
+    assert.deepEqual(token.rejectionReasons, [], JSON.stringify(token.rejectionReasons));
+    assert.equal(token.eligible, true);
+  }
+});
