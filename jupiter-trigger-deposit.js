@@ -145,7 +145,7 @@ function validateDepositInstructions(transaction, {
       requireAccountPrivileges(message, indexes[0], { signer: false, writable: true }, "TRANSFER_SOURCE");
       requireAccountPrivileges(message, indexes[1], { signer: false, writable: false }, "TRANSFER_MINT");
       requireAccountPrivileges(message, indexes[2], { signer: false, writable: true }, "TRANSFER_DESTINATION");
-      requireAccountPrivileges(message, indexes[3], { signer: true, writable: false }, "TRANSFER_AUTHORITY");
+      requireAccountPrivileges(message, indexes[3], { signer: true, writable: true }, "TRANSFER_AUTHORITY");
       const source = staticAccount(message, indexes[0]);
       const mint = staticAccount(message, indexes[1]);
       const destination = staticAccount(message, indexes[2]);
