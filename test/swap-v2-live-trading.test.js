@@ -36,7 +36,7 @@ function setup({ executeError } = {}) {
     async executeOrder(order, options) {
       calls.push({ method: "execute", requestId: order.response.requestId, options });
       if (executeError) throw executeError;
-      return { status: "Success", signature: "confirmed-signature", totalOutputAmount: "200000000", solscanUrl: "https://solscan.io/tx/confirmed-signature" };
+      return { status: "Success", signature: "confirmed-signature", totalInputAmount: "20000000", totalOutputAmount: "200000000", solscanUrl: "https://solscan.io/tx/confirmed-signature" };
     }
   };
   return { calls, state, riskManager, executor };
