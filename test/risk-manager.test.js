@@ -49,6 +49,25 @@ test("halts new entries when marked-to-market daily loss reaches $50", async t =
   });
 });
 
+test("tracks high-water marks, maximum drawdown, and stale quote coverage", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "drawdown-token", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "drawdown-buy"
+  });
+  await manager.updateMark("drawdown-token", 24);
+  await manager.updateMark("drawdown-token", 21);
+  const snapshot = manager.snapshot();
+  assert.equal(snapshot.openCostUsd, 20);
+  assert.equal(snapshot.unrealizedPnlUsd, 1);
+  assert.equal(snapshot.dailyRealizedPlusUnrealizedPnlUsd, 1);
+  assert.equal(snapshot.worstOpenPositionDrawdownPercent, 12.5);
+  assert.equal(snapshot.staleMarkCount, 0);
+  const [position] = await manager.getPositions();
+  assert.equal(position.highWaterValueUsd, 24);
+  assert.equal(position.maxDrawdownPercent, 12.5);
+});
+
 test("persists positions across manager restarts", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-restart-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
