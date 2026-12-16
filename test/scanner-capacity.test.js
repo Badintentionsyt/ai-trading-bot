@@ -1568,6 +1568,15 @@ test("period metrics mark malformed provider numbers invalid while preserving nu
 });
 
 
+test("scanTokens reports stage timings and scanner health coverage", async () => {
+  const discovered=[{address:validMint,discoverySources:["PROFILE"]}],pairs=[makePair()];
+  Object.defineProperty(pairs,"marketDataCoverage",{value:{requestedTokens:1,failedBatchCount:0,fallbackPendingCount:0,fallbackFailedCount:0,complete:true}});
+  await withConsoleLog(async()=>{const result=await scanTokens({discover:async()=>discovered,fetchMarketPairs:async()=>pairs});
+    assert.equal(result.scannerHealth.discoveredTokens,1);assert.equal(result.scannerHealth.receivedPairs,1);
+    assert.equal(result.scannerHealth.marketDataComplete,true);assert.ok(result.scannerHealth.durationMs>=0);
+  });
+});
+
 test("scanTokens rejects a non-array market-pair response with a stable validation error", async () => {
   const discovered = [{ address: validMint, discoverySources: ["PROFILE"] }];
   await withConsoleLog(async () => {

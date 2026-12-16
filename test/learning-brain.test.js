@@ -29,6 +29,15 @@ async function tempBrain(t) {
   return { brain, file: brain.filePath };
 }
 
+test("learning rate is reduced when recent balanced directional accuracy is poor", async t => {
+  const {brain}=await tempBrain(t);
+  brain.state.recentOutcomes=Array.from({length:12},(_,i)=>({outcome:i<6?"WIN":"LOSS",returnPct:i<6?10:-10,prediction:i<6?-.5:.5}));
+  assert.equal(brain.learningRateQualityFactor(),.25);
+  const result=await brain.learnFromClosedTrades([{orderId:"quality-gated-order",costUsd:20,realizedPnlUsd:10,learningFeatures:sampleFeatures(),learningPrediction:.2,learningConfidence:.5}]);
+  assert.equal(result.learned,1);
+  assert.equal(brain.snapshot().learningRateQualityFactor,.25);
+});
+
 test("brain extracts finite, bounded market features", () => {
   const features = sampleFeatures();
   for (const value of Object.values(features)) {

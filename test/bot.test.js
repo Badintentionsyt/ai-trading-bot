@@ -50,6 +50,17 @@ test("configuration matches persistent risk limits and keeps live execution off"
   assert.equal(CONFIG.autoSell, false);
 });
 
+test("mixed regime ranking applies a penalty but does not veto an otherwise eligible candidate", async () => {
+  const riskManager=fakeRiskManager();
+  const tokens=Array.from({length:24},(_,i)=>({address:"mint-"+i,symbol:"T"+i,eligible:true,score:80,
+    liquidity:i===0?50000:500000,volumeLiquidityRatio:i===0?10:2,buyRatio24h:i===0?.5:.65,
+    priceChanges:{oneHour:i===0?-1:1,sixHours:1}}));
+  const result=await runScanner({riskManager,scanner:async()=>tokens});
+  const weak=result.approved.find(token=>token.address==="mint-0");
+  assert.ok(weak);
+  assert.equal(weak.regimeRankingPenalty,6);
+});
+
 test("scanner only approves eligible tokens that pass persistent risk checks", async () => {
   const riskManager = fakeRiskManager({ rejectMint: "mint-blocked" });
   const result = await runScanner({
@@ -968,6 +979,7 @@ test("run report builds a stage-by-stage candidate funnel without inventing miss
         rejectedByScanner: 80
       },
       marketDataCoverage: { complete: true },
+      scannerHealth: { durationMs: 100, discoveredTokens: 20, marketDataComplete: true },
       marketRegime: { status: "CONSTRUCTIVE", entryAllowed: true }
     },
     preflight: {
