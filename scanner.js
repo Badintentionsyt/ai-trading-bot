@@ -1156,7 +1156,7 @@ function getPriceChanges(pair) {
     fiveMinutes: optionalNumber(changes.m5),
     oneHour: optionalNumber(changes.h1),
     sixHours: optionalNumber(changes.h6),
-    twelveHours: null,
+    twelveHours: optionalNumber(changes.h12),
     twentyFourHours: optionalNumber(changes.h24)
   };
 }
