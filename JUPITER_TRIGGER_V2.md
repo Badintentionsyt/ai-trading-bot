@@ -21,10 +21,11 @@ The OTOCO planner in `jupiter-trigger-otoco.js` uses the user's fixed $20 maximu
 
 - `jupiter-trigger-deposit.js` validates the response shape returned by Jupiter's OTOCO `POST /deposit/craft` without making that request itself.
 - It binds the response to the expected wallet fee payer, already-registered vault receiver, USDC mint, exact raw amount, six USDC decimals, request ID, and both token-account addresses.
-- It deserializes the returned base64 VersionedTransaction and rejects an unexpected fee payer, unsupported signer count, malformed transaction, or any transaction that is already signed.
-- The module returns the parsed unsigned transaction for a future, separately reviewed signing step. It never signs, serializes a signed transaction, submits a deposit, or creates an order.
-- Unit tests use generated local keypairs and a synthetic transaction; they do not contact Jupiter or use the configured wallet.
-- Important: structural validation is not a substitute for instruction-level transaction review. Before any future signing, the exact compiled instructions, program IDs, account metas, token transfer amount, and destination must be decoded and checked against the approved intent.
+- It deserializes the returned base64 VersionedTransaction and rejects an unexpected fee payer, unsupported signer count, malformed transaction, any pre-signed transaction, and any message that uses address lookup tables (which are not yet supported).
+- It decodes the supported SPL Token TransferChecked instruction and verifies the exact USDC mint, amount, vault-associated destination, wallet authority, expected source account, and required signer/writable privileges. Associated-token-account creation is restricted to the expected wallet, vault, mint, and token program. Unknown programs, direct System Program transfers, Token-2022 transfer instructions, and unsupported instruction forms fail closed.
+- Before wallet signing, the executor now requires a confirmed RPC read of the source token account and verifies that it is an SPL USDC account owned by the expected wallet with at least the planned amount. The RPC verifier is injected; without it, signing fails closed.
+- Tests use generated local keypairs, synthetic transactions, and a fake read-only RPC response. They do not contact Jupiter or use the configured wallet.
+- This is still not authorization to sign. Exact human approval must bind the final deposit transaction bytes and complete order payload, not merely the OTOCO plan. The live executor is not wired into the scheduled scanner, and live switches remain off.
 
 ## OCO alternative
 
