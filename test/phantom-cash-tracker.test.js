@@ -34,13 +34,23 @@ test("calculates native SOL and aggregate USDC movement for the expected wallet"
       postBalances: [1_999_995_000],
       fee: 5000,
       err: null,
-      preTokenBalances: [\n        { accountIndex: 1, mint: USDC_MINT, owner: "wallet", uiTokenAmount: { amount: "1000000", decimals: 6 } },\n        { accountIndex: 2, mint: "sold-token-mint", owner: "wallet", uiTokenAmount: { amount: "9000", decimals: 3 } }\n      ],
-      postTokenBalances: [\n        { accountIndex: 1, mint: USDC_MINT, owner: "wallet", uiTokenAmount: { amount: "17641789", decimals: 6 } },\n        { accountIndex: 2, mint: "sold-token-mint", owner: "wallet", uiTokenAmount: { amount: "0", decimals: 3 } }\n      ]
+      preTokenBalances: [
+        { accountIndex: 1, mint: USDC_MINT, owner: "wallet", uiTokenAmount: { amount: "1000000", decimals: 6 } },
+        { accountIndex: 2, mint: "sold-token-mint", owner: "wallet", uiTokenAmount: { amount: "9000", decimals: 3 } }
+      ],
+      postTokenBalances: [
+        { accountIndex: 1, mint: USDC_MINT, owner: "wallet", uiTokenAmount: { amount: "17641789", decimals: 6 } },
+        { accountIndex: 2, mint: "sold-token-mint", owner: "wallet", uiTokenAmount: { amount: "0", decimals: 3 } }
+      ]
     }
   };
   assert.deepEqual(transactionCashFlow(tx, "wallet"), {
     solDeltaLamports: "-5000",
     usdcDeltaRaw: "16641789",
+    tokenDeltas: [
+      { mint: USDC_MINT, rawDelta: "16641789", decimals: 6 },
+      { mint: "sold-token-mint", rawDelta: "-9000", decimals: 3 }
+    ],
     feeLamports: "5000",
     transactionError: null
   });
