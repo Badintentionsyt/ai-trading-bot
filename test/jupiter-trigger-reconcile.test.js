@@ -91,7 +91,8 @@ test("reconciliation identifies stop-loss fill events without claiming active pr
   assert.equal(order.takeProfitFillObserved, false);
   assert.equal(order.stopLossFillObserved, true);
   assert.equal(order.exitFillStatus, "STOP_LOSS_FILL_OBSERVED");
-  assert.equal(order.exitProtection, "EXIT_TRIGGERED");
+  assert.equal(order.exitProtection, "NOT_VERIFIED_FROM_PARENT_HISTORY");
+  assert.equal(order.positionState, "EXIT_FILL_OBSERVED");
 });
 
 test("reconciliation only marks buy contexts as entry fills", () => {
