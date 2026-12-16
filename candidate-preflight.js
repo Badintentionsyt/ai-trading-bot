@@ -4,6 +4,7 @@ const { TradeCoordinator } = require("./trade-coordinator");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 
 const DEFAULT_MAX_CANDIDATES = 5;
+const DEFAULT_MAX_ATTEMPTS = 15;
 const JUPITER_MIN_INTERVAL_MS = 1100;
 
 function createRateLimitedExecutor(executor, {
@@ -41,6 +42,7 @@ async function runCandidatePreflight({
   solUsdPriceProvider,
   walletAddress = process.env.EXPECTED_WALLET,
   maxCandidates = DEFAULT_MAX_CANDIDATES,
+  maxAttempts = DEFAULT_MAX_ATTEMPTS,
   minIntervalMs = JUPITER_MIN_INTERVAL_MS,
   waitImpl
 }) {
@@ -61,11 +63,14 @@ async function runCandidatePreflight({
   if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 5) {
     throw new Error("MAX_PREFLIGHT_CANDIDATES_MUST_BE_1_TO_5");
   }
+  if (!Number.isInteger(maxAttempts) || maxAttempts < maxCandidates || maxAttempts > 25) {
+    throw new Error("MAX_PREFLIGHT_ATTEMPTS_MUST_BE_MAX_CANDIDATES_TO_25");
+  }
 
   const price = Number(await solUsdPriceProvider());
   if (!Number.isFinite(price) || price <= 0) throw new Error("SOL_USD_PRICE_INVALID");
 
-  const selected = eligible.slice(0, maxCandidates);
+  const selected = eligible.slice(0, maxAttempts);
   if (typeof mintSafetyChecker.checkMints === "function") {
     try {
       await mintSafetyChecker.checkMints(selected.map(token => token.address));
@@ -98,7 +103,7 @@ async function runCandidatePreflight({
   });
 
   const results = [];
-  for (const token of eligible.slice(0, maxCandidates)) {
+  for (const token of selected) {
     try {
       const plan = await coordinator.prepareEntry({ token, solUsdPrice: price });
       const roundTripLossPercent = (1 - Number(plan.estimatedSolBack) / Number(plan.inputLamports)) * 100;
@@ -126,6 +131,7 @@ async function runCandidatePreflight({
         reason: String(error.message || "PREFLIGHT_FAILED").slice(0, 160)
       });
     }
+    if (results.filter(result => result.mode === "QUOTE_ONLY").length >= maxCandidates) break;
   }
 
   return {
@@ -142,5 +148,6 @@ module.exports = {
   runCandidatePreflight,
   createRateLimitedExecutor,
   DEFAULT_MAX_CANDIDATES,
+  DEFAULT_MAX_ATTEMPTS,
   JUPITER_MIN_INTERVAL_MS
 };
