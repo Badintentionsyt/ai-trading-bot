@@ -5,7 +5,7 @@ const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
 const { JupiterExecutor } = require("./jupiter-executor");
 const { PositionMonitor, fetchSolUsdPrice } = require("./position-monitor");
 const { MintSafetyChecker } = require("./mint-safety");
-const { runCandidatePreflight } = require("./candidate-preflight");
+const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidate-preflight");
 
 const CONFIG = Object.freeze({
   name: "Predator X",
@@ -134,7 +134,7 @@ async function startBot({
     if (!walletAddress) throw new Error("EXPECTED_WALLET_REQUIRED_FOR_POSITION_MONITOR");
     const monitor = new PositionMonitor({
       riskManager,
-      executor,
+      executor: createRateLimitedExecutor(executor),
       walletAddress,
       solUsdPriceProvider,
       stopLossPercent: CONFIG.stopLossPercent,
