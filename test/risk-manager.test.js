@@ -814,3 +814,84 @@ test("confirmed fills must match the exact mint and stay within their pending re
   assert.equal((await manager.getPendingEntries()).length, 1);
   assert.equal(Object.keys(manager.state.openPositions).length, 0);
 });
+
+
+test("rejects impossible UTC calendar dates instead of normalizing corrupted ledger days", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-invalid-day-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const invalid = {
+    version: 1, day: "2026-02-31", dailyRealizedPnlUsd: 0,
+    openPositions: {}, pendingEntries: [], processedOrderIds: []
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
+
+test("rejects duplicate entry order IDs across persisted open positions", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-duplicate-entry-id-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const openedAt = new Date().toISOString();
+  const position = mint => ({
+    mint, symbol: mint, costUsd: 20, tokenAmount: "100", entryPrice: 0.2,
+    unrealizedPnlUsd: 0, openedAt, entryOrderId: "same-entry-order",
+    highWaterValueUsd: 20, maxDrawdownPercent: 0
+  });
+  const invalid = {
+    version: 1, day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0, openPositions: {
+      "mint-one": position("mint-one"), "mint-two": position("mint-two")
+    }, pendingEntries: [], processedOrderIds: ["same-entry-order"]
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
+
+test("rejects pending order IDs that conflict with processed or other reserved orders", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-conflicting-pending-id-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const createdAt = new Date().toISOString();
+  const invalid = {
+    version: 1, day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0, openPositions: {},
+    pendingEntries: [
+      { intentId: "intent-one", mint: "mint-one", costUsd: 20, status: "SUBMISSION_UNKNOWN", orderId: "same-order", createdAt },
+      { intentId: "intent-two", mint: "mint-two", costUsd: 20, status: "SUBMITTED", orderId: "same-order", createdAt }
+    ], processedOrderIds: []
+  };
+  await fs.writeFile(file, JSON.stringify(invalid));
+  const manager = new RiskManager(file);
+  await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+});
+
+test("rejects pending order IDs already present in processed order history", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "pending-processed-order", costUsd: 20, intentId: "pending-processed-intent"
+  });
+  manager.state.pendingEntries[0].status = "SUBMITTED";
+  manager.state.pendingEntries[0].orderId = "already-processed-order";
+  manager.state.processedOrderIds.push("already-processed-order");
+  await manager.save();
+  const restarted = new RiskManager(manager.filePath);
+  await assert.rejects(restarted.init(), /RISK_STATE_CORRUPT/);
+});
+
+test("rejects a closed-trade audit trail larger than its enforced 1000-record bound", async t => {
+  const manager = await fixture(t);
+  manager.state.closedTrades = Array.from({ length: 1001 }, (_, i) => ({
+    mint: "mint-" + i, symbol: "TEST", costUsd: 20, proceedsUsd: 20,
+    realizedPnlUsd: 0, orderId: "sell-" + i, closedAt: new Date().toISOString()
+  }));
+  manager.state.totalClosedTradeCount = 1001;
+  await manager.save();
+  const restarted = new RiskManager(manager.filePath);
+  await assert.rejects(restarted.init(), /RISK_STATE_CORRUPT/);
+});
