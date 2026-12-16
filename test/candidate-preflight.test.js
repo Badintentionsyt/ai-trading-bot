@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { runCandidatePreflight, createRateLimitedExecutor } = require("../candidate-preflight");
 const { USDC_MINT } = require("../trading-constants");
+const bs58 = require("bs58");
 
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const TOKEN = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
@@ -165,6 +166,34 @@ test("continues past unsafe candidates until it finds the requested number of qu
   assert.equal(result.checked, 2);
   assert.equal(result.results[0].mode, "REJECTED");
   assert.equal(result.results[1].mode, "QUOTE_ONLY", JSON.stringify(result.results[1]));
+  assert.equal(result.skipped, 0);
+});
+
+
+test("default preflight searches the full 25-candidate window before giving up", async () => {
+  const deps = dependencies();
+  const candidates = Array.from({ length: 18 }, (_, index) => ({
+    address: bs58.encode(Buffer.alloc(32, index + 1)),
+    symbol: "CANDIDATE_" + (index + 1),
+    eligible: true
+  }));
+  const lastAddress = candidates.at(-1).address;
+  const checker = {
+    async checkMints() {},
+    async checkMint(mint) {
+      if (mint !== lastAddress) throw new Error("TOKEN_AUDIT_REJECTED");
+      return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
+    }
+  };
+  const result = await runCandidatePreflight({
+    ...deps,
+    maxCandidates: 1,
+    mintSafetyChecker: checker,
+    candidates
+  });
+  assert.equal(result.checked, 18);
+  assert.equal(result.results.filter(item => item.mode === "REJECTED").length, 17);
+  assert.equal(result.results.at(-1).mode, "QUOTE_ONLY");
   assert.equal(result.skipped, 0);
 });
 
