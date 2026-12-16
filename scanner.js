@@ -42,10 +42,13 @@ const SETTINGS = {
   network: "solana",
 
   minLiquidity: 10_000,
-  minVolume24h: 25_000,
+  // Require meaningful pair-level turnover; volume is not a substitute for liquidity.
+  minVolume24h: 10_000_000,
   minTransactions24h: 50,
 
+  // Broad discovery pool; only the highest-volume qualified candidates advance.
   maxTokensToCheck: 250,
+  maxCandidatesToReturn: 50,
   batchSize: 30,
   maxTrendingMetasToFetch: 10,
   searchDiscoveryQueries: ["pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump"],
@@ -504,16 +507,17 @@ function getPairQuality(pair) {
 function selectBestPair(pairs) {
   const validPairs = pairs.filter(pair =>
     pair.chainId === "solana" &&
-    number(pair.liquidity?.usd) > 0 &&
+    number(pair.liquidity?.usd) >= SETTINGS.minLiquidity &&
     number(pair.priceUsd) > 0 &&
     pair.baseToken?.address
   );
 
   if (!validPairs.length) return null;
 
-  validPairs.sort(
-    (a, b) => getPairQuality(b) - getPairQuality(a)
-  );
+  validPairs.sort((a, b) => {
+    const volumeDifference = number(b.volume?.h24) - number(a.volume?.h24);
+    return volumeDifference || getPairQuality(b) - getPairQuality(a);
+  });
 
   return validPairs[0];
 }
@@ -878,17 +882,34 @@ async function scanTokens() {
     candidates.push(token);
   }
 
-  candidates.sort((a, b) => {
-    if (a.eligible !== b.eligible) {
-      return a.eligible ? -1 : 1;
-    }
+  // Advance only the top-volume candidates that clear every quality gate.
+  // The 250-token pool is discovery coverage, not an instruction to trade 250 assets.
+  const volumeRankedEligible = candidates
+    .filter(token => token.eligible)
+    .sort((a, b) => b.volume24h - a.volume24h);
 
-    return b.score - a.score;
+  const selectedAddresses = new Set(
+    volumeRankedEligible
+      .slice(0, SETTINGS.maxCandidatesToReturn)
+      .map(token => token.address)
+  );
+
+  for (const token of candidates) {
+    if (token.eligible && !selectedAddresses.has(token.address)) {
+      token.eligible = false;
+      token.rejectionReasons = [
+        ...(token.rejectionReasons || []),
+        "VOLUME_RANK_LIMIT"
+      ];
+    }
+  }
+
+  candidates.sort((a, b) => {
+    if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+    return b.volume24h - a.volume24h || b.score - a.score;
   });
 
-  const eligible = candidates.filter(
-    token => token.eligible
-  );
+  const eligible = candidates.filter(token => token.eligible);
 
   console.log("\nTOP MARKET CANDIDATES:");
 
