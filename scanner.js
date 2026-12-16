@@ -1156,6 +1156,7 @@ function getPriceChanges(pair) {
     fiveMinutes: optionalNumber(changes.m5),
     oneHour: optionalNumber(changes.h1),
     sixHours: optionalNumber(changes.h6),
+    twelveHours: null,
     twentyFourHours: optionalNumber(changes.h24)
   };
 }
@@ -1764,6 +1765,8 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       fiveMinuteChangePercent: Number.isFinite(token.earlyEntry.evidence?.fiveMinuteChangePercent) ? token.earlyEntry.evidence.fiveMinuteChangePercent : null,
       oneHourChangePercent: Number.isFinite(token.earlyEntry.evidence?.oneHourChangePercent) ? token.earlyEntry.evidence.oneHourChangePercent : null,
       sixHourChangePercent: Number.isFinite(token.earlyEntry.evidence?.sixHourChangePercent) ? token.earlyEntry.evidence.sixHourChangePercent : null,
+      twelveHourChangePercent: Number.isFinite(token.priceChanges?.twelveHours) ? token.priceChanges.twelveHours : null,
+      twentyFourHourChangePercent: Number.isFinite(token.priceChanges?.twentyFourHours) ? token.priceChanges.twentyFourHours : null,
       earlyEntryEligible: token.earlyEntry.eligible === true,
       earlyEntryScore: Number.isFinite(token.earlyEntry.score) ? token.earlyEntry.score : 0,
       scannerScore: Number.isFinite(token.score) ? token.score : 0,
