@@ -268,6 +268,18 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
   await missingLp.checkMints([MINT_A]);
   await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_80_PERCENT/);
 
+  const noLpData = new JupiterTokenSafetyChecker({
+    fetchImpl: async url => url.includes("/tokens/v2/search?")
+      ? response([token(MINT_A)])
+      : url.endsWith("/report/summary")
+        ? response({ mint: MINT_A, risks: [] })
+        : response(splRugCheckReport(MINT_A)),
+    rugCheckMinIntervalMs: 0,
+    waitImpl: async () => {}
+  });
+  await noLpData.checkMints([MINT_A]);
+  await assert.rejects(noLpData.checkMint(MINT_A), /RUGCHECK_LP_LOCK_DATA_MISSING_OR_INVALID/);
+
   const missing = makeChecker({ mint: MINT_A, risks: [] });
   await missing.checkMints([MINT_A]);
   await assert.rejects(missing.checkMint(MINT_A), /RUGCHECK_TOP_HOLDER_DATA_MISSING/);
