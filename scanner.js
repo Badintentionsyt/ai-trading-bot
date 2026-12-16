@@ -134,7 +134,8 @@ const SETTINGS = {
   useRecentProfileUpdates: true,
   useLatestAds: true,
   useJupiterTokenDiscovery: true,
-  useDexPaprikaDiscovery: true
+  useDexPaprikaDiscovery: true,
+  dexPaprikaMaxPages: 3
 };
 
 // =======================================================
@@ -484,30 +485,49 @@ async function fetchDexPaprikaNewPoolFeed() {
   if (!SETTINGS.useDexPaprikaDiscovery) {
     return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "DISABLED");
   }
-  // The free/keyless search index can lag the newest hour, but still adds
-  // independently indexed pools from the rest of the 24-hour early-entry window.
-  const url = DEXPAPRIKA_API_BASE_URL +
+  // The free/keyless search index can lag the newest hour. Page through a
+  // bounded slice of the 24-hour window so a busy launch day is not capped
+  // at the first 100 pools. Every discovered token still faces normal gates.
+  const maxPages = Number.isSafeInteger(SETTINGS.dexPaprikaMaxPages)
+    ? Math.max(1, Math.min(5, SETTINGS.dexPaprikaMaxPages)) : 1;
+  const baseUrl = DEXPAPRIKA_API_BASE_URL +
     "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h";
   const headers = {};
   const apiKey = process.env.DEXPAPRIKA_API_KEY;
   if (typeof apiKey === "string" && apiKey.trim()) headers.Authorization = apiKey.trim();
-  try {
-    const payload = await fetchJSON(url, headers);
-    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-        !Array.isArray(payload.results)) {
-      return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "INVALID_RESPONSE",
-        "DEXPAPRIKA_NEW_POOLS_RESPONSE_INVALID");
+  const pools = [];
+  let cursor = null;
+  for (let page = 0; page < maxPages; page++) {
+    const url = cursor
+      ? baseUrl + "&cursor=" + encodeURIComponent(cursor)
+      : baseUrl;
+    try {
+      const payload = await fetchJSON(url, headers);
+      if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+          !Array.isArray(payload.results)) {
+        const status = pools.length ? "PARTIAL" : "INVALID_RESPONSE";
+        return tagDiscoveryFeed(extractDexPaprikaNewPoolTokens({ results: pools }),
+          "DEXPAPRIKA_NEW_POOLS", status, "DEXPAPRIKA_NEW_POOLS_RESPONSE_INVALID");
+      }
+      pools.push(...payload.results);
+      if (payload.has_next_page !== true) break;
+      if (typeof payload.next_cursor !== "string" || !payload.next_cursor.trim()) {
+        return tagDiscoveryFeed(extractDexPaprikaNewPoolTokens({ results: pools }),
+          "DEXPAPRIKA_NEW_POOLS", "PARTIAL", "DEXPAPRIKA_NEXT_CURSOR_MISSING");
+      }
+      cursor = payload.next_cursor;
+    } catch (error) {
+      const message = getErrorMessage(error);
+      console.error("DexPaprika new-pool discovery failed:", message);
+      return tagDiscoveryFeed(extractDexPaprikaNewPoolTokens({ results: pools }),
+        "DEXPAPRIKA_NEW_POOLS", pools.length ? "PARTIAL" : "FAILED", message);
     }
-    return tagDiscoveryFeed(
-      extractDexPaprikaNewPoolTokens(payload),
-      "DEXPAPRIKA_NEW_POOLS",
-      "OK"
-    );
-  } catch (error) {
-    const message = getErrorMessage(error);
-    console.error("DexPaprika new-pool discovery failed:", message);
-    return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "FAILED", message);
   }
+  return tagDiscoveryFeed(
+    extractDexPaprikaNewPoolTokens({ results: pools }),
+    "DEXPAPRIKA_NEW_POOLS",
+    "OK"
+  );
 }
 
 async function fetchJupiterDiscoveryFeeds() {
