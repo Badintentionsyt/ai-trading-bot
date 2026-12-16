@@ -1,6 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "examples": 0,
+  "legacyExamples": 0,
   "weights": {
     "liquidity": 0,
     "volumeLiquidityRatio": 0,
@@ -9,7 +10,14 @@
     "oneHourMomentum": 0,
     "oneHourBuyRatio": 0,
     "transactions24h": 0,
-    "pairQuality": 0
+    "pairQuality": 0,
+    "sixHourMomentum": 0,
+    "sixHourBuyRatio": 0,
+    "oneHourTransactions": 0,
+    "sixHourTransactions": 0,
+    "trendAlignment": 0,
+    "downsideRisk": 0,
+    "buyPressureConsistency": 0
   },
   "outcomeStats": {
     "wins": 0,
@@ -18,5 +26,6 @@
     "cumulativeReturnPct": 0
   },
   "processedOrderIds": [],
+  "recentOutcomes": [],
   "lastTrainedAt": null
 }
