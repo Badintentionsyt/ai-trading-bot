@@ -48,7 +48,7 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
     candidates: [{ address: TOKEN, symbol: "TEST", score: 88, eligible: true }]
   });
 
-  assert.equal(result.mode, "OTOCO_QUOTE_ONLY_PREFLIGHT");
+  assert.equal(result.mode, "SWAP_V2_QUOTE_PREFLIGHT");
   assert.equal(result.checked, 1);
   assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
   assert.equal(result.results[0].execution, "NOT_EXECUTED");
@@ -90,7 +90,7 @@ test("returns without API calls when no candidates are eligible", async () => {
     mintSafetyChecker: { async checkMints() { auditCalled = true; } }
   });
   assert.equal(result.checked, 0);
-  assert.equal(result.mode, "OTOCO_QUOTE_ONLY_PREFLIGHT");
+  assert.equal(result.mode, "SWAP_V2_QUOTE_PREFLIGHT");
   assert.equal(auditCalled, false);
 });
 
@@ -176,25 +176,4 @@ test("rejects preflight attempt caps outside the safe range", async () => {
     maxAttempts: 1,
     candidates: [{ address: TOKEN, eligible: true }]
   }), /MAX_PREFLIGHT_ATTEMPTS/);
-});
-
-
-test("attaches a plan-only OTOCO entry and TP/SL levels when explicit settings exist", async () => {
-  const deps = dependencies();
-  const env = {
-    PREDATOR_X_ENTRY_PULLBACK_PERCENT: "2",
-    PREDATOR_X_PARENT_SLIPPAGE_BPS: "100",
-    PREDATOR_X_TP_SLIPPAGE_BPS: "150",
-    PREDATOR_X_SL_SLIPPAGE_BPS: "200"
-  };
-  const result = await runCandidatePreflight({
-    ...deps,
-    env,
-    candidates: [{ address: TOKEN, symbol: "TEST", price: 0.1, score: 88, eligible: true }]
-  });
-  assert.equal(result.results[0].otocoPlan.status, "PLAN_ONLY_READY");
-  assert.equal(result.results[0].otocoPlan.triggerPriceUsd, 0.098);
-  assert.equal(result.results[0].otocoPlan.takeProfitPriceUsd, 0.1274);
-  assert.equal(result.results[0].otocoPlan.stopLossPriceUsd, 0.0833);
-  assert.equal(result.results[0].execution, "NOT_EXECUTED");
 });
