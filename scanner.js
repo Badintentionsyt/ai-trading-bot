@@ -476,7 +476,7 @@ async function discoverTokens() {
   // DexScreener's search endpoint does not expose a page/cursor parameter.
   // Deeper coverage is therefore collected through additional targeted
   // search queries plus more individual trending-meta detail requests.
-  // Round-robin prevents any one source from consuming the entire 500-token cap.
+  // Round-robin prevents any one source from consuming the entire 1,000-token cap.
   const addresses = selectBalancedAddresses(
     queues,
     SETTINGS.maxTokensToCheck
@@ -849,7 +849,7 @@ function buildToken(pair, discoverySources) {
 
     url: pair.url || null,
 
-    scannerVersion: "PREDATOR_X_2.0"
+    scannerVersion: "PREDATOR_X_3.0"
   };
 
   token.selectionBreakdown = getSelectionBreakdown(token);
@@ -903,7 +903,7 @@ function buildNearMissReport(candidates, limit = 20) {
 
 async function scanTokens() {
   console.log("\n========================================");
-  console.log("          PREDATOR X 2.0");
+  console.log("          PREDATOR X 3.0");
   console.log("       SOLANA MARKET SCANNER");
   console.log("========================================");
 
