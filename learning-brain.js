@@ -48,7 +48,7 @@ function extractLearningFeatures(token) {
   const m5 = finite(changes.fiveMinutes);
   const h1 = finite(changes.oneHour);
   const h6 = finite(changes.sixHours);
-  const clampLog = (value, max) => clamp(Math.log10(Math.max(1, value)) / Math.log10(max), 0, 1);
+  const clampLog = (value, max) => clamp(Math.log10(Math.max(1, finite(value))) / Math.log10(max), 0, 1);
 
   return {
     liquidity: clamp(Math.log10(Math.max(1, liquidity)) / 6 - 1, -1, 1),
@@ -85,7 +85,7 @@ function normalizeStoredFeatures(features) {
         features[key] >= -1 && features[key] <= 1)) return null;
   return Object.fromEntries(FEATURE_KEYS.map(key => [
     key,
-    Object.prototype.hasOwnProperty.call(features, key) ? features[key] : 0
+    Object.prototype.hasOwnProperty.call(features, key) && Number.isFinite(features[key]) && features[key] >= -1 && features[key] <= 1 ? features[key] : 0
   ]));
 }
 
