@@ -163,6 +163,21 @@ test("rejects deposit transactions containing a program outside the allowlist", 
   assert.deepEqual(fake.requests.map(item => item.path), ["/deposit/craft"]);
 });
 
+test("rejects a pre-signed deposit draft before creating an order", async () => {
+  const fixture = fakeClient();
+  const signed = VersionedTransaction.deserialize(Buffer.from(fixture.deposit.transaction, "base64"));
+  signed.sign([fixture.client.wallet]);
+  fixture.deposit.transaction = Buffer.from(signed.serialize()).toString("base64");
+
+  const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
+  const plan = makePlan(fixture.walletAddress);
+  await assert.rejects(executor.submit(plan, {
+    approvalHash: hashOtocoPlan(plan),
+    confirmation: LIVE_CONFIRMATION
+  }), /DEPOSIT_TRANSACTION_MUST_BE_UNSIGNED/);
+  assert.deepEqual(fixture.requests.map(item => item.path), ["/deposit/craft"]);
+});
+
 test("submits only an approved, validated OTOCO plan and returns its order identity", async () => {
   const fixture = fakeClient();
   const executor = new JupiterTriggerOtocoExecutor({ client: fixture.client, env: ENV });
