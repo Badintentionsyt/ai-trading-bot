@@ -1035,13 +1035,13 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
   return empty;
 }
 
-async function scanTokens() {
+async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs } = {}) {
   console.log("\n========================================");
   console.log("          PREDATOR X 10.0");
   console.log("       SOLANA MARKET SCANNER");
   console.log("========================================");
 
-  const discovered = await discoverTokens();
+  const discovered = await discover();
 
   if (!discovered.length) {
     console.log("No tokens discovered.");
@@ -1058,7 +1058,7 @@ async function scanTokens() {
     ])
   );
 
-  const pairs = await fetchAllMarketPairs(discovered);
+  const pairs = await fetchMarketPairs(discovered);
 
   console.log(`Received ${pairs.length} market pairs.`);
   console.log("MARKET DATA COVERAGE:", JSON.stringify(pairs.marketDataCoverage));
@@ -1204,6 +1204,10 @@ module.exports = {
   tagDiscoveryFeed,
   fetchJupiterDiscoveryFeeds,
   extractJupiterDiscoveryTokens,
+  fetchDiscoveryFeed,
+  fetchSearchDiscoveryFeeds,
+  fetchTrendingMetaFeed,
+  mapWithConcurrency,
   JUPITER_DISCOVERY_ENDPOINTS,
   selectBalancedAddresses,
   buildDiscoveryCoverage,
@@ -1216,6 +1220,11 @@ module.exports = {
   getRejectionReasons,
   getVolumeTier,
   getPriceChanges,
+  getPeriodMetrics,
+  getLiquidityMetrics,
+  buildToken,
+  getTokenAgeHours,
+  classifyToken,
   buildNearMissReport,
   selectBestPair,
   SETTINGS
