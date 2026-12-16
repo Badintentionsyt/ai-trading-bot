@@ -133,6 +133,7 @@ class JupiterTokenSafetyChecker {
       const report = await this.fetchRugCheckReport(token.id);
       if (report.mint !== token.id) throw new Error("RUGCHECK_MINT_MISMATCH");
       const liquidity = await this.fetchRugCheckSummary(token.id);
+      if (liquidity.mint !== token.id) throw new Error("RUGCHECK_SUMMARY_MINT_MISMATCH");
       const lpLockedPct = this.validateLiquidityLock(liquidity);
       this.validateReportRisks(report, liquidity);
       const holderRisk = this.analyzeHolderRisk(report);
@@ -241,8 +242,12 @@ class JupiterTokenSafetyChecker {
   validateReportRisks(report, summary) {
     for (const source of [report, summary]) {
       if (!Array.isArray(source?.risks)) throw new Error("RUGCHECK_RISK_DATA_MISSING");
+      if (source.risks.some(risk => !risk || typeof risk !== "object" ||
+          typeof risk.level !== "string" || !risk.level.trim())) {
+        throw new Error("RUGCHECK_RISK_RECORD_INVALID");
+      }
       const dangerous = source.risks.filter(risk =>
-        risk && ["danger", "high"].includes(String(risk.level).toLowerCase())
+        ["danger", "high"].includes(risk.level.trim().toLowerCase())
       );
       if (dangerous.length) throw new Error("RUGCHECK_HIGH_RISK_FLAGGED");
     }
