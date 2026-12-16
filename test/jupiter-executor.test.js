@@ -395,3 +395,26 @@ test("does not report execution success without a canonical signature and actual
     keypair, confirmation: LIVE_CONFIRMATION
   }), /positive integer/);
 });
+
+
+test("Jupiter order requests abort after the configured network timeout", async () => {
+  const executor = new JupiterExecutor({
+    timeoutMs: 5,
+    fetchImpl: async (url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("request aborted");
+        error.name = "AbortError";
+        reject(error);
+      }, { once: true });
+    })
+  });
+  await assert.rejects(executor.getOrder({
+    inputMint: SOL,
+    outputMint: USDC,
+    amount: "20000000"
+  }), error => error.name === "AbortError");
+  assert.throws(() => new JupiterExecutor({
+    timeoutMs: 0,
+    fetchImpl: async () => ({})
+  }), /JUPITER_HTTP_TIMEOUT_INVALID/);
+});
