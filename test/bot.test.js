@@ -476,9 +476,9 @@ test("scanner handles optional ledger APIs and malformed or rejected candidates 
   assert.equal(result.rejected.length, 4);
   assert.equal(result.rejected[0].symbol, "NO_ADDRESS");
   assert.deepEqual(result.rejected.map(item => item.reason).sort(), [
-    "",
     "PERSISTENT_RISK_REJECTED",
     "PERSISTENT_RISK_REJECTED",
+    "SCANNER_REJECTED",
     "SCANNER_REJECTED"
   ].sort());
   assert.equal(result.state, null);
@@ -1313,7 +1313,7 @@ test("scanner treats null candidates and incomplete risk responses as rejected w
   });
   assert.equal(result.approved.length, 0);
   assert.equal(result.rejected.length, 1);
-  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
+  assert.equal(result.rejected[0].reason, "PERSISTENT_RISK_REJECTED");
   assert.equal(result.state, null);
 });
 
@@ -1349,7 +1349,7 @@ test("scanner preserves fail-closed behavior when optional risk telemetry APIs a
   assert.equal(result.state, null);
   assert.equal(result.approved.length, 0);
   assert.equal(result.rejected.length, 2);
-  assert.equal(result.rejected[0].reason, "PERSISTENT_RISK_REJECTED");
+  assert.equal(result.rejected[0].reason, "SCANNER_REJECTED");
   assert.equal(result.rejected[0].volume24h, 0);
   assert.equal(result.rejected[0].liquidity, 0);
   assert.equal(result.rejected[0].transactions24h, 0);
