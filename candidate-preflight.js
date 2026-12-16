@@ -32,6 +32,10 @@ function createRateLimitedExecutor(executor, {
       });
       queue = operation.then(() => undefined, () => undefined);
       return operation;
+    },
+    async executeOrder(order, options) {
+      if (typeof executor.executeOrder !== "function") throw new Error("JUPITER_EXECUTE_UNAVAILABLE");
+      return executor.executeOrder(order, options);
     }
   };
 }
