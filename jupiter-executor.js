@@ -83,16 +83,16 @@ class JupiterExecutor {
     const output = validateMint(outputMint, "outputMint");
     if (input === output) throw new Error("Input and output mints must differ.");
 
-    const wallet = validateMint(taker, "taker");
+    const wallet = taker == null || taker === "" ? null : validateMint(taker, "taker");
     const rawAmount = validateAmount(amount);
     const params = new URLSearchParams({
       inputMint: input,
       outputMint: output,
       amount: rawAmount,
-      taker: wallet,
       // web3.js v1.x supports v0 transactions; do not request v1.
       maxSupportedTransactionVersion: "0"
     });
+    if (wallet) params.set("taker", wallet);
 
     const response = await this.fetchImpl(
       this.baseUrl + "/order?" + params.toString(),
@@ -111,8 +111,11 @@ class JupiterExecutor {
     if (order.errorCode || order.errorMessage) {
       throw new Error("Jupiter order rejected: " + String(order.errorMessage || order.errorCode));
     }
-    if (!order.transaction || typeof order.transaction !== "string") {
-      throw new Error("Jupiter returned a quote without a signable transaction.");
+    if (wallet && (!order.transaction || typeof order.transaction !== "string")) {
+      throw new Error("Jupiter returned a taker order without a signable transaction.");
+    }
+    if (!wallet && order.transaction != null) {
+      throw new Error("Jupiter quote-only response unexpectedly included a transaction.");
     }
     if (!order.requestId) {
       throw new Error("Jupiter order is missing requestId.");
@@ -153,6 +156,9 @@ class JupiterExecutor {
     }
 
     const { request, response: order } = orderEnvelope;
+    if (!request.taker) {
+      throw new Error("Quote-only orders cannot be executed.");
+    }
     if (keypair.publicKey.toBase58() !== request.taker) {
       throw new Error("Signing wallet does not match the order taker.");
     }
