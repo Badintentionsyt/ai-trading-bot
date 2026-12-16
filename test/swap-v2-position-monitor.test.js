@@ -334,7 +334,7 @@ test("continues monitoring other positions when one position mark is stale or un
   const report = await f.monitor.monitorAll();
   assert.equal(report.checked, 2);
   assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
-  assert.equal(f.calls.length, 2);
+  assert.equal(count, 2);
   assert.equal(f.state.marks.length, 1);
   assert.equal(report.results[1].execution, "NOT_EXECUTED");
   assert.equal(f.state.closed.length, 0);

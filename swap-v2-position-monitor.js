@@ -167,7 +167,7 @@ class SwapV2PositionMonitor {
         String(sellOrder.request?.amount) !== tokenAmount ||
         String(sellOrder.response?.inAmount) !== tokenAmount ||
         !sellOrder.response?.transaction ||
-        typeof sellOrder.response?.requestId !== "string") {
+        (typeof sellOrder.response?.requestId !== "string" || !sellOrder.response.requestId.trim())) {
       throw new Error("SWAP_V2_SELL_ORDER_MISMATCH");
     }
 
