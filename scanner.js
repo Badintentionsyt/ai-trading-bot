@@ -895,8 +895,7 @@ async function fetchAllMarketPairs(tokens, { selectFallbackTokens = null } = {})
       failedBatches.push({
         batch: i + 1,
         requestedTokens: batch.length,
-        reason: message,
-        tokenAddresses: batch.map(token => token.address)
+        reason: message
       });
     }
     if (i < batches.length - 1) await wait(300);
