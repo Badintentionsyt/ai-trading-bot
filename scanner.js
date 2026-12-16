@@ -5,6 +5,7 @@ const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./tra
 const bs58 = require("bs58");
 const { MarketMemory } = require("./market-memory");
 const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./market-quality");
+const { evaluateLiquidityTrap } = require("./predator-gadgets");
 
 /*
 =========================================================
@@ -1476,7 +1477,13 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       sampleAgeSeconds: acceleration.sampleAgeSeconds,
       minimumLiquidity: SETTINGS.minLiquidity
     });
-    if (token.liquidityDurability.reject) {
+    token.liquidityTrap = evaluateLiquidityTrap({
+      liquidity: token.liquidity,
+      growthPercent: acceleration.liquidityGrowthPercent,
+      sampleAgeSeconds: acceleration.sampleAgeSeconds,
+      volumeLiquidityRatio: token.volumeLiquidityRatio
+    });
+    if (token.liquidityDurability.reject || token.liquidityTrap.reject) {
       token.rejectionReasons = [...new Set([
         ...(Array.isArray(token.rejectionReasons) ? token.rejectionReasons : []),
         "RAPID_LIQUIDITY_WITHDRAWAL"
