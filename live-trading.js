@@ -72,6 +72,7 @@ async function executeLiveOtocoCandidates({
     try {
       const reservation = await riskManager.reservePendingEntry({
         mint: token.address,
+        symbol: token.symbol || "UNKNOWN",
         costUsd: 20,
         intentId
       });
