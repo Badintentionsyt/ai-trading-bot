@@ -124,6 +124,14 @@ class JupiterTokenSafetyChecker {
     const audit = token.audit;
     if (!audit || typeof audit !== "object") throw new Error("TOKEN_AUDIT_DATA_MISSING");
     if (audit.isSus === true) throw new Error("JUPITER_FLAGGED_SUSPICIOUS");
+    // An explicit false is affirmative evidence that the authority is active;
+    // only absent/unknown provider fields may use the independent on-chain check.
+    if (audit.mintAuthorityDisabled === false) {
+      throw new Error("MINT_AUTHORITY_NOT_CONFIRMED_DISABLED");
+    }
+    if (audit.freezeAuthorityDisabled === false) {
+      throw new Error("FREEZE_AUTHORITY_NOT_CONFIRMED_DISABLED");
+    }
     if (!Number.isFinite(audit.topHoldersPercentage) ||
         audit.topHoldersPercentage < 0 || audit.topHoldersPercentage > 100) {
       throw new Error("TOP_HOLDER_AUDIT_INVALID");
