@@ -118,6 +118,10 @@ class RiskManager {
         version: 1,
         day: this.utcDay(),
         dailyRealizedPnlUsd: 0,
+        trackedRealizedPnlUsd: 0,
+        trackedRealizedPnlBaselineAt: new Date().toISOString(),
+        totalClosedTradeCount: 0,
+        closedTrades: [],
         openPositions: {},
         pendingEntries: [],
         processedOrderIds: []
