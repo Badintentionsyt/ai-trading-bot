@@ -224,6 +224,20 @@ class RiskManager {
   snapshot() {
     const positions = Object.values(this.state.openPositions);
     const pending = this.state.pendingEntries || [];
+    const pendingEntriesByStatus = {
+      reserved: pending.filter(entry => entry.status === "RESERVED").length,
+      submissionUnknown: pending.filter(entry => entry.status === "SUBMISSION_UNKNOWN").length,
+      submitted: pending.filter(entry => entry.status === "SUBMITTED").length
+    };
+    const pendingAges = pending.map(entry => {
+      const createdAt = Date.parse(entry.createdAt);
+      const now = Date.now();
+      return Number.isFinite(createdAt) && createdAt <= now + 60_000
+        ? Math.max(0, (now - createdAt) / 1000)
+        : null;
+    });
+    const validPendingAges = pendingAges.filter(age => age !== null && Number.isFinite(age));
+    const stalePendingEntryCount = pendingAges.filter(age => age === null || age > 600).length;
     const exposure = positions.reduce((sum, p) => sum + p.costUsd, 0) +
       pending.reduce((sum, entry) => sum + entry.costUsd, 0);
     const loss = this.markToMarketLossUsd();
@@ -249,6 +263,11 @@ class RiskManager {
       recentClosedTrades: this.state.closedTrades.slice(-20),
       openPositions: positions.length,
       pendingEntries: pending.length,
+      pendingEntriesByStatus,
+      pendingEntriesRequiringReconciliation: pendingEntriesByStatus.submissionUnknown + pendingEntriesByStatus.submitted,
+      stalePendingEntryCount,
+      oldestPendingEntryAgeSeconds: validPendingAges.length
+        ? Math.round(Math.max(...validPendingAges)) : null,
       openCostUsd: Number(openCost.toFixed(6)),
       unrealizedPnlUsd: Number(unrealizedPnl.toFixed(6)),
       dailyRealizedPlusUnrealizedPnlUsd: Number((this.state.dailyRealizedPnlUsd + unrealizedPnl).toFixed(6)),

@@ -943,3 +943,26 @@ test("run report marks unknown market-data coverage as blocked rather than ready
   assert.equal(report.readiness.status, "BLOCKED");
   assert.deepEqual(report.readiness.blockers, ["MARKET_DATA_INCOMPLETE"]);
 });
+
+
+test("run report highlights unknown, submitted and stale pending-entry reconciliation backlog", () => {
+  const { buildRunReport } = require("../bot");
+  const report = buildRunReport({
+    scan: { approved: [], rejected: [] },
+    preflight: { results: [] },
+    positionMonitoring: { checked: 0, results: [] },
+    state: {
+      pendingEntries: 3,
+      pendingEntriesByStatus: { reserved: 1, submissionUnknown: 1, submitted: 1 },
+      pendingEntriesRequiringReconciliation: 2,
+      stalePendingEntryCount: 1,
+      oldestPendingEntryAgeSeconds: 720
+    }
+  });
+  assert.deepEqual(report.dataQuality.pendingEntriesByStatus, {
+    reserved: 1, submissionUnknown: 1, submitted: 1
+  });
+  assert.equal(report.dataQuality.pendingEntriesRequiringReconciliation, 2);
+  assert.equal(report.dataQuality.stalePendingEntryCount, 1);
+  assert.equal(report.dataQuality.oldestPendingEntryAgeSeconds, 720);
+});

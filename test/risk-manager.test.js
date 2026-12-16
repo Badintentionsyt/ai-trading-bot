@@ -1018,3 +1018,32 @@ test("failed persistence rolls back direct submission and UTC day-roll mutations
   );
   assert.deepEqual(manager.state, beforeRoll);
 });
+
+
+test("risk snapshot exposes pending-order lifecycle and stale reconciliation backlog", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "pending-reserved", costUsd: 20, intentId: "pending-reserved-intent"
+  });
+  await manager.reservePendingEntry({
+    mint: "pending-unknown", costUsd: 20, intentId: "pending-unknown-intent"
+  });
+  await manager.markPendingEntryUnknown("pending-unknown-intent", "unknown-order");
+  await manager.reservePendingEntry({
+    mint: "pending-submitted", costUsd: 20, intentId: "pending-submitted-intent"
+  });
+  await manager.markPendingEntrySubmitted("pending-submitted-intent", "submitted-order");
+
+  const reserved = manager.state.pendingEntries.find(entry => entry.intentId === "pending-reserved-intent");
+  reserved.createdAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+
+  const snapshot = manager.snapshot();
+  assert.equal(snapshot.pendingEntries, 3);
+  assert.deepEqual(snapshot.pendingEntriesByStatus, {
+    reserved: 1, submissionUnknown: 1, submitted: 1
+  });
+  assert.equal(snapshot.pendingEntriesRequiringReconciliation, 2);
+  assert.equal(snapshot.stalePendingEntryCount, 1);
+  assert.ok(snapshot.oldestPendingEntryAgeSeconds >= 660);
+  assert.equal(snapshot.reservedExposureUsd, 60);
+});

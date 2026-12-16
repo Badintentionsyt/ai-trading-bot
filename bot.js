@@ -355,7 +355,14 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         marketDataFailedBatches: Number.isInteger(market?.failedBatchCount)
           ? market.failedBatchCount : null,
         candidateUniverseRegime: scan.marketRegime?.status || "UNKNOWN",
-        regimeEntryGateApplied: scan.marketRegime?.gateApplied === true
+        regimeEntryGateApplied: scan.marketRegime?.gateApplied === true,
+        pendingEntriesByStatus: state?.pendingEntriesByStatus || null,
+        pendingEntriesRequiringReconciliation: Number.isInteger(state?.pendingEntriesRequiringReconciliation)
+          ? state.pendingEntriesRequiringReconciliation : null,
+        stalePendingEntryCount: Number.isInteger(state?.stalePendingEntryCount)
+          ? state.stalePendingEntryCount : null,
+        oldestPendingEntryAgeSeconds: Number.isFinite(state?.oldestPendingEntryAgeSeconds)
+          ? state.oldestPendingEntryAgeSeconds : null
       };
     })(),
     performance: (() => {
