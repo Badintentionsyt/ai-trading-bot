@@ -108,3 +108,16 @@ These controls improve engineering safeguards; they do not establish token safet
 - Keeps pending-entry state monotonic and restart-safe, including partial actual spend and explicit handling of ambiguous submissions.
 
 These controls improve software integrity; they do not establish that the bot is profitable, that provider reports are complete, or that live execution will always succeed.
+
+
+## Patch 16 additional reliability work
+
+- Authenticated Jupiter Token API discovery forwards the configured JUPITER_API_KEY header and retains the existing one-request-per-second pacing.
+- Every discovery provider/query reports an explicit health state (healthy, partial, failed, disabled, or skipped for missing credentials), including zero-result feeds.
+- Market-data batch failures are retained as structured coverage data instead of disappearing into console logs. Run reports now summarize failed/partial discovery sources and incomplete market-data batches.
+- Jupiter /order and /execute requests have bounded timeouts that remain active through response-body parsing; a timeout after submission remains an ambiguous outcome and is not blindly retried.
+- RugCheck liquidity summaries must identify the same mint as the requested audit, and malformed risk records fail closed.
+- Risk-ledger mark updates validate all metadata before mutating in-memory P&L/drawdown state; future-dated marks are treated as stale and cannot authorize new exposure.
+- Automated coverage now includes a full scanner path from discovery feeds through market-pair selection, eligibility, ranking, missing-pair rejection, and coverage reporting.
+
+The latest passing baseline before these additional integration tests was 253/253 automated tests. The current branch continues through CI after each additional change; the final score depends on the latest complete run and coverage report.
