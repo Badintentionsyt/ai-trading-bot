@@ -36,6 +36,10 @@ function evaluateEarlyEntry(token = {}) {
   const transactions1h = finite(oneHour.transactions);
   const buyRatio1h = finite(oneHour.buyRatio);
   const buyRatio24h = finite(token.buyRatio24h);
+  // Compare the latest 5m turnover with the average 5m slice of the last hour.
+  // A value below 1 means the current pace is below the hourly average.
+  const accelerationRatio = volume5m === null || volume1h === null || volume1h <= 0
+    ? null : volume5m / (volume1h / 12);
   const changes = token.priceChanges || {};
   const windows = {
     fiveMinutes: finite(changes.fiveMinutes),
@@ -68,6 +72,9 @@ function evaluateEarlyEntry(token = {}) {
   }
   if (volume1h === null || volume1h < EARLY_ENTRY_LIMITS.minVolume1hUsd) {
     reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_25000");
+  }
+  if (accelerationRatio !== null && accelerationRatio < 0.50) {
+    reasons.push("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK");
   }
   if (transactions1h === null || transactions1h < EARLY_ENTRY_LIMITS.minTransactions1h) {
     reasons.push("EARLY_ENTRY_1H_TRANSACTIONS_BELOW_30");
@@ -114,13 +121,15 @@ function evaluateEarlyEntry(token = {}) {
   const activityScore = volume5m === null || transactions5m === null ? 0 :
     clamp(Math.log10(Math.max(1, volume5m) / EARLY_ENTRY_LIMITS.minVolume5mUsd), 0, 1) +
     clamp(transactions5m / 50, 0, 1);
+  const accelerationScore = accelerationRatio === null ? 0 :
+    clamp((accelerationRatio - 0.50) / 1.50, 0, 1) * 2;
   const trendScore = (windows.fiveMinutes !== null && windows.fiveMinutes >= 0 ? 1 : 0) +
     (windows.oneHour !== null && windows.oneHour >= 0 ? 1 : 0) +
     (windows.sixHours !== null && windows.sixHours >= -5 ? 1 : 0) +
     (windows.twelveHours !== null && windows.twelveHours >= -10 ? 0.5 : 0) +
     (windows.twentyFourHours !== null && windows.twentyFourHours >= -15 ? 0.5 : 0);
   const score = ageScore + fiveMinutePressureScore + hourlyPressureScore +
-    activityScore + trendScore;
+    activityScore + accelerationScore + trendScore;
 
   return {
     status: eligible ? "EARLY_MOMENTUM_QUALIFIED" : "NOT_EARLY_ENTRY_QUALIFIED",
@@ -140,7 +149,9 @@ function evaluateEarlyEntry(token = {}) {
       sixHourChangePercent: windows.sixHours,
       twelveHourChangePercent: windows.twelveHours,
       twentyFourHourChangePercent: windows.twentyFourHours,
-      momentumTrendScore: Number(trendScore.toFixed(2))
+      momentumTrendScore: Number(trendScore.toFixed(2)),
+      accelerationRatio: accelerationRatio === null ? null : Number(accelerationRatio.toFixed(3)),
+      accelerationScore: Number(accelerationScore.toFixed(2))
     }
   };
 }

@@ -122,3 +122,15 @@ test("latest-scan historical near misses remain excluded by age and weak activit
       reason.includes("VOLUME") || reason.includes("MOMENTUM_DATA")), sample.symbol);
   }
 });
+
+test("early-entry acceleration rewards rising activity and rejects a sharp slowdown", () => {
+  const rising = evaluateEarlyEntry(launch());
+  assert.equal(rising.eligible, true);
+  assert.equal(rising.evidence.accelerationRatio, 1.2);
+  const slowing = evaluateEarlyEntry(launch({ activity: {
+    fiveMinutes: { volume: 2_500, transactions: 18, buyRatio: 0.64 },
+    oneHour: { volume: 60_000, transactions: 74, buyRatio: 0.59 }
+  }}));
+  assert.equal(slowing.eligible, false);
+  assert.ok(slowing.reasons.includes("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK"));
+});

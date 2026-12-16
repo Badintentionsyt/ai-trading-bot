@@ -617,7 +617,22 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   }
   // Treat malformed individual provider queues as empty. A null or string
   // feed must never crash selection or be interpreted as a list of addresses.
-  const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : []);
+  const sourcePriority = source => {
+    const name = String(source || "").toUpperCase();
+    if (name.includes("JUPITER_RECENT")) return 0;
+    if (name.includes("LATEST_PROFILES")) return 1;
+    if (name.includes("RECENT_PROFILE_UPDATES")) return 2;
+    if (name.includes("COMMUNITY_TAKEOVERS")) return 3;
+    if (name.includes("LATEST_BOOSTS")) return 4;
+    return 5;
+  };
+  // Give feeds most likely to contain fresh launches first access to the
+  // bounded discovery budget, while preserving round-robin fairness.
+  const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : [])
+    .map((items, index) => ({ items, index,
+      priority: sourcePriority(queues[index]?.source || queues[index]?.diagnostic?.source) }))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index)
+    .map(entry => entry.items);
   const cursors = normalizedQueues.map(() => 0);
   const seen = new Set();
   const addresses = [];
@@ -1762,6 +1777,7 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       liquidityUsd: Number.isFinite(token.liquidity) ? token.liquidity : null,
       volume24hUsd: Number.isFinite(token.volume24h) ? token.volume24h : null,
       volume5mUsd: Number.isFinite(token.earlyEntry.evidence?.volume5mUsd) ? token.earlyEntry.evidence.volume5mUsd : null,
+      accelerationRatio: Number.isFinite(token.earlyEntry.evidence?.accelerationRatio) ? token.earlyEntry.evidence.accelerationRatio : null,
       transactions5m: Number.isFinite(token.earlyEntry.evidence?.transactions5m) ? token.earlyEntry.evidence.transactions5m : null,
       buyRatio5m: Number.isFinite(token.earlyEntry.evidence?.buyRatio5m) ? token.earlyEntry.evidence.buyRatio5m : null,
       volume1hUsd: Number.isFinite(token.earlyEntry.evidence?.volume1hUsd) ? token.earlyEntry.evidence.volume1hUsd : null,
@@ -1783,9 +1799,15 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
       rejectionReasons: Array.isArray(token.rejectionReasons) ? token.rejectionReasons : [],
       earlyEntryRejectionReasons: Array.isArray(token.earlyEntry.reasons) ? token.earlyEntry.reasons : []
     }))
-    .sort((a, b) => Number(b.earlyEntryEligible) - Number(a.earlyEntryEligible) ||
+    .sort((a, b) =>
+      Number(b.earlyEntryEligible) - Number(a.earlyEntryEligible) ||
+      Number(b.pairAgeStatus === "NEW_LAUNCH") - Number(a.pairAgeStatus === "NEW_LAUNCH") ||
+      (a.ageHours ?? Number.POSITIVE_INFINITY) - (b.ageHours ?? Number.POSITIVE_INFINITY) ||
+      (b.accelerationRatio ?? -1) - (a.accelerationRatio ?? -1) ||
+      (b.volume5mUsd ?? -1) - (a.volume5mUsd ?? -1) ||
+      (b.transactions5m ?? -1) - (a.transactions5m ?? -1) ||
       b.earlyEntryScore - a.earlyEntryScore || b.scannerScore - a.scannerScore)
-    .slice(0, 50);
+    .slice(0, 100);
   Object.defineProperty(candidates, "earlyEntryDiagnostics", {
     value: earlyEntryDiagnostics,
     enumerable: false
