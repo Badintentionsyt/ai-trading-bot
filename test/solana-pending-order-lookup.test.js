@@ -97,3 +97,53 @@ test("rejects absent and blank reconciliation entries before making RPC calls", 
   assert.deepEqual(await lookup({ orderId: "" }), { status: "NOT_FOUND" });
   assert.deepEqual(await lookup({ orderId: "   " }), { status: "NOT_FOUND" });
 });
+
+test("covers ambiguous finalized balance shapes and spend limits without releasing exposure", async () => {
+  assert.deepEqual(sumOwnedMintBalances(null, tokenMint, wallet), { amount: 0n, decimals: null });
+  assert.deepEqual(sumOwnedMintBalances([null, { mint: "other", owner: wallet }], tokenMint, wallet),
+    { amount: 0n, decimals: null });
+
+  const lookupFor = transaction => createSolanaPendingOrderLookup({
+    connection: {
+      async getSignatureStatuses() { return { value: [{ confirmationStatus: "finalized" }] }; },
+      async getTransaction() { return transaction; }
+    }
+  });
+
+  const missingStatus = createSolanaPendingOrderLookup({
+    connection: { async getSignatureStatuses() { return null; }, async getTransaction() { throw new Error("unexpected"); } }
+  });
+  assert.deepEqual(await missingStatus(entry), { status: "NOT_FOUND" });
+  assert.deepEqual(await missingStatus({ ...entry, orderId: 42 }), { status: "NOT_FOUND" });
+
+  const usdc = amount => ({ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: String(amount), decimals: 6 } });
+  const token = (amount, decimals = 9) => ({ mint: tokenMint, owner: wallet, uiTokenAmount: { amount: String(amount), decimals } });
+  const tx = (preTokenBalances, postTokenBalances) => ({ meta: { err: null, preTokenBalances, postTokenBalances } });
+
+  const decimalConflict = lookupFor(tx(
+    [usdc(100000000), token(0, 9)],
+    [usdc(80000000), token(2000000000, 6)]
+  ));
+  assert.deepEqual(await decimalConflict(entry), { status: "UNRESOLVED" });
+
+  const noTokenDecimals = lookupFor(tx(
+    [usdc(100000000)],
+    [usdc(80000000)]
+  ));
+  assert.deepEqual(await noTokenDecimals(entry), { status: "UNRESOLVED" });
+
+  const noTokenIncrease = lookupFor(tx(
+    [usdc(100000000), token(2000000000)],
+    [usdc(80000000), token(1000000000)]
+  ));
+  assert.deepEqual(await noTokenIncrease(entry), { status: "UNRESOLVED" });
+
+  const excessiveSpend = lookupFor(tx(
+    [usdc(100000000)],
+    [usdc(79000000), token(1000000000)]
+  ));
+  assert.deepEqual(await excessiveSpend(entry), { status: "UNRESOLVED" });
+
+  const invalidMint = lookupFor(tx([], []));
+  assert.deepEqual(await invalidMint({ ...entry, mint: "not-a-mint" }), { status: "UNRESOLVED" });
+});
