@@ -254,10 +254,10 @@ async function fetchDiscoveryFeed(name, enabled, url) {
     return result
       .filter(item =>
         item.chainId === "solana" &&
-        typeof item.tokenAddress === "string"
+        typeof item.tokenAddress === "string" && item.tokenAddress.trim().length > 0
       )
       .map(item => ({
-        address: item.tokenAddress,
+        address: item.tokenAddress.trim(),
         source: name
       }));
 
@@ -277,8 +277,9 @@ function extractSolanaMetaTokens(metaResponse, slug) {
   const seen = new Set();
   const tokens = [];
   for (const pair of metaResponse.pairs) {
-    const address = pair?.baseToken?.address;
-    if (pair?.chainId !== "solana" || typeof address !== "string" || !address || seen.has(address)) continue;
+    const rawAddress = pair?.baseToken?.address;
+    const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
+    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -380,7 +381,8 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
       || "DISCOVERY_QUEUE_" + (index + 1);
     const local = new Set();
     for (const item of items) {
-      const address = typeof item === "string" ? item : item?.address;
+      const rawAddress = typeof item === "string" ? item : item?.address;
+      const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
       if (address) local.add(address);
     }
     let newUniqueAddresses = 0;
@@ -424,7 +426,8 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
       const queue = queues[feedIndex];
       while (cursors[feedIndex] < queue.length) {
         const item = queue[cursors[feedIndex]++];
-        const address = typeof item === "string" ? item : item?.address;
+        const rawAddress = typeof item === "string" ? item : item?.address;
+        const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
         if (!address || seen.has(address)) continue;
         seen.add(address);
         addresses.push(address);
