@@ -76,11 +76,12 @@ test("rejects Token-2022 and uninitialized or malformed mint accounts", () => {
 });
 
 test("queries confirmed mint account data through the configured RPC", async () => {
-  let request;
+  const requests = [];
   const checker = new MintSafetyChecker({
     rpcUrl: "https://rpc.example.test",
     fetchImpl: async (url, options) => {
-      request = { url, options, body: JSON.parse(options.body) };
+      const request = { url, options, body: JSON.parse(options.body) };
+      requests.push(request);
       const method = request.body.method;
       const result = method === "getAccountInfo"
         ? { value: { owner: TOKEN_PROGRAM_ID, data: mintData() } }
@@ -99,10 +100,9 @@ test("queries confirmed mint account data through the configured RPC", async () 
 
   const result = await checker.checkMint("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
   assert.equal(result.safeForPreflight, true);
-  assert.equal(request.url, "https://rpc.example.test");
-  assert.equal(request.body.method, "getAccountInfo");
-  assert.equal(request.body.method, "getTokenLargestAccounts");
-  assert.equal(request.body.params[1].commitment, "confirmed");
+  assert.equal(requests.every(request => request.url === "https://rpc.example.test"), true);
+  assert.deepEqual(new Set(requests.map(request => request.body.method)), new Set(["getAccountInfo", "getTokenSupply", "getTokenLargestAccounts"]));
+  assert.equal(requests.every(request => request.body.params[1].commitment === "confirmed"), true);
   assert.equal(result.topTenAccountConcentrationPct, 50);
   assert.equal(result.concentrationWarning !== null, true);
 });
