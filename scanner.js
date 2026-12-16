@@ -570,14 +570,17 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
   if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1) {
     throw new Error("DISCOVERY_QUEUE_OR_LIMIT_INVALID");
   }
-  const cursors = queues.map(() => 0);
+  // Treat malformed individual provider queues as empty. A null or string
+  // feed must never crash selection or be interpreted as a list of addresses.
+  const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : []);
+  const cursors = normalizedQueues.map(() => 0);
   const seen = new Set();
   const addresses = [];
-  const selectedByQueue = queues.map(() => 0);
+  const selectedByQueue = normalizedQueues.map(() => 0);
   while (addresses.length < limit) {
     let addedThisRound = false;
-    for (let feedIndex = 0; feedIndex < queues.length; feedIndex++) {
-      const queue = queues[feedIndex];
+    for (let feedIndex = 0; feedIndex < normalizedQueues.length; feedIndex++) {
+      const queue = normalizedQueues[feedIndex];
       while (cursors[feedIndex] < queue.length) {
         const item = queue[cursors[feedIndex]++];
         const rawAddress = typeof item === "string" ? item : item?.address;
@@ -594,8 +597,8 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
     if (!addedThisRound) break;
   }
   Object.defineProperty(addresses, "sourceCounts", {
-    value: Object.freeze(queues.map((queue, index) => Object.freeze({
-      source: queue?.source || queue?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1),
+    value: Object.freeze(normalizedQueues.map((queue, index) => Object.freeze({
+      source: queues[index]?.source || queues[index]?.diagnostic?.source || "DISCOVERY_QUEUE_" + (index + 1),
       selectedCount: selectedByQueue[index]
     }))),
     enumerable: false
