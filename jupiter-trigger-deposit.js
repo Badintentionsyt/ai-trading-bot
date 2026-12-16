@@ -63,17 +63,31 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
       .map((signature, index) => signature.every(byte => byte === 0) ? index : -1)
       .filter(index => index >= 0);
     const signerUsage = (message.compiledInstructions || []).map((instruction, instructionIndex) => {
-      const program = message.staticAccountKeys[instruction.programIdIndex]?.toBase58?.() || "unknown";
+      const programIdIndex = instruction.programIdIndex;
+      const program = message.staticAccountKeys[programIdIndex]?.toBase58?.() || "unknown";
       const indexes = instruction.accountKeyIndexes || [];
       const uses = indexes.map((accountIndex, accountPosition) => ({
         accountIndex, accountPosition
       })).filter(item => item.accountIndex < required);
-      return uses.length
-        ? instructionIndex + ":" + program + ":" + uses.map(item =>
-            item.accountIndex + "@" + item.accountPosition
-          ).join(",")
+      const programUse = programIdIndex < required ? "programSignerIndex=" + programIdIndex : null;
+      const accountUse = uses.length
+        ? uses.map(item => item.accountIndex + "@" + item.accountPosition).join(",")
+        : null;
+      return programUse || accountUse
+        ? instructionIndex + ":" + program + ":" + [programUse, accountUse].filter(Boolean).join("|")
         : null;
     }).filter(Boolean);
+    const signerKeyRoles = signerKeys.map((key, index) => {
+      const accountUses = (message.compiledInstructions || []).flatMap((instruction, instructionIndex) =>
+        (instruction.accountKeyIndexes || []).map((accountIndex, accountPosition) =>
+          accountIndex === index ? instructionIndex + "@" + accountPosition : null
+        ).filter(Boolean)
+      );
+      const programUses = (message.compiledInstructions || []).flatMap((instruction, instructionIndex) =>
+        instruction.programIdIndex === index ? [instructionIndex] : []
+      );
+      return index + ":" + key + ":accounts=" + accountUses.join(",") + ":programs=" + programUses.join(",");
+    });
     throw new Error(
       "DEPOSIT_TRANSACTION_SIGNER_COUNT_UNSUPPORTED" +
       ":required=" + required +
@@ -81,7 +95,8 @@ function decodeUnsignedTransaction(encoded, expectedWallet) {
       ":populatedSignerIndexes=" + populatedSignerIndexes.join(",") +
       ":unsignedSignerIndexes=" + unsignedSignerIndexes.join(",") +
       ":signerKeys=" + signerKeys.join(",") +
-      ":signerInstructionUsage=" + signerUsage.join(";")
+      ":signerInstructionUsage=" + signerUsage.join(";") +
+      ":signerKeyRoles=" + signerKeyRoles.join(";")
     );
   }
   if (!transaction.signatures[0].every(byte => byte === 0)) {
