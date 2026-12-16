@@ -67,6 +67,19 @@ test("score penalizes extreme turnover and confirmed selling pressure across win
   assert.ok(calculateScore(healthy) > calculateScore(suspicious));
 });
 
+test("multi-signal momentum confirmation rewards aligned volume, transactions and liquidity acceleration", () => {
+  const aligned = candidate({
+    marketAcceleration: { volumeGrowthPercent: 40, transactionGrowthPercent: 35, liquidityGrowthPercent: 12 }
+  });
+  const unconfirmed = candidate({
+    priceChanges: { fiveMinutes: -2, oneHour: -3 },
+    marketAcceleration: { volumeGrowthPercent: -10, transactionGrowthPercent: -8, liquidityGrowthPercent: -5 }
+  });
+  assert.ok(getSelectionBreakdown(aligned).momentumConfirmation >
+    getSelectionBreakdown(unconfirmed).momentumConfirmation);
+  assert.equal(getSelectionBreakdown(aligned).momentumSignals, 5);
+});
+
 test("score penalizes short-term momentum that conflicts with the hourly trend", () => {
   const reversal = candidate({
     priceChanges: { fiveMinutes: 7, oneHour: -6 }
