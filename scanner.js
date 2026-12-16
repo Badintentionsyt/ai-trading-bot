@@ -4,6 +4,7 @@
 const { scoreCandidate, scorePairForSelection, rankCandidates } = require("./trade-selection");
 const bs58 = require("bs58");
 const { MarketMemory } = require("./market-memory");
+const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./market-quality");
 
 /*
 =========================================================
@@ -1250,6 +1251,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
     scannerVersion: "PREDATOR_X_3.0"
   };
 
+  token.activityQuality = evaluateActivityQuality(token);
   token.selectionBreakdown = getSelectionBreakdown(token);
   token.score = token.selectionBreakdown.total;
 
@@ -1316,12 +1318,15 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
 }
 
 async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs, marketMemory = new MarketMemory() } = {}) {
+  const scanStartedAt = Date.now();
   console.log("\n========================================");
   console.log("          PREDATOR X 10.0");
   console.log("       SOLANA MARKET SCANNER");
   console.log("========================================");
 
+  const discoveryStartedAt = Date.now();
   const rawDiscovered = await discover();
+  const discoveryDurationMs = Math.max(0, Date.now() - discoveryStartedAt);
   if (!Array.isArray(rawDiscovered)) {
     throw new Error("DISCOVERY_TOKEN_COLLECTION_INVALID");
   }
@@ -1380,10 +1385,14 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
     discovered.map(token => [token.address, token.discoverySources])
   );
 
+  const marketFetchStartedAt = Date.now();
   const pairs = await fetchMarketPairs(discovered, {
     selectFallbackTokens: (unresolved, limit) =>
-      marketMemory.selectFallbackTokens(unresolved, limit)
+      typeof marketMemory.selectFallbackTokens === "function"
+        ? marketMemory.selectFallbackTokens(unresolved, limit)
+        : unresolved.slice(0, limit)
   });
+  const marketFetchDurationMs = Math.max(0, Date.now() - marketFetchStartedAt);
 
   // Validate the collection before reading length or attached coverage metadata.
   // A malformed provider adapter response must fail with a stable, actionable
@@ -1456,7 +1465,25 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   if (!marketMemory || typeof marketMemory.observe !== "function") {
     throw new Error("MARKET_MEMORY_STORE_REQUIRED");
   }
+  const memoryStartedAt = Date.now();
   const memoryDiagnostics = await marketMemory.observe(candidates);
+  const memoryDurationMs = Math.max(0, Date.now() - memoryStartedAt);
+  for (const token of candidates) {
+    const acceleration = token.marketAcceleration || {};
+    token.liquidityDurability = evaluateLiquidityDurability({
+      liquidity: token.liquidity,
+      growthPercent: acceleration.liquidityGrowthPercent,
+      sampleAgeSeconds: acceleration.sampleAgeSeconds,
+      minimumLiquidity: SETTINGS.minLiquidity
+    });
+    if (token.liquidityDurability.reject) {
+      token.rejectionReasons = [...new Set([
+        ...(Array.isArray(token.rejectionReasons) ? token.rejectionReasons : []),
+        "RAPID_LIQUIDITY_WITHDRAWAL"
+      ])];
+      token.eligible = false;
+    }
+  }
 
   // Advance the strongest risk-adjusted candidates, not simply the largest
   // raw-volume pairs. Eligibility gates remain unchanged.
@@ -1537,6 +1564,21 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   Object.defineProperty(candidates, "memoryDiagnostics", {
     value: memoryDiagnostics, enumerable: false
   });
+  const feedDiagnostics = Array.isArray(discovered.discoveryDiagnostics) ? discovered.discoveryDiagnostics : [];
+  const scannerHealth = Object.freeze({
+    durationMs: Math.max(0, Date.now() - scanStartedAt), discoveryDurationMs,
+    marketFetchDurationMs, memoryDurationMs, discoveredTokens: discovered.length,
+    receivedPairs: pairs.length, malformedPairs: malformedMarketPairCount,
+    failedMarketBatches: Number.isSafeInteger(pairs.marketDataCoverage?.failedBatchCount) ? pairs.marketDataCoverage.failedBatchCount : 0,
+    fallbackPending: Number.isSafeInteger(pairs.marketDataCoverage?.fallbackPendingCount) ? pairs.marketDataCoverage.fallbackPendingCount : 0,
+    fallbackFailures: Number.isSafeInteger(pairs.marketDataCoverage?.fallbackFailedCount) ? pairs.marketDataCoverage.fallbackFailedCount : 0,
+    discoveryFeedCount: feedDiagnostics.length,
+    discoveryFeedFailures: feedDiagnostics.filter(item => item?.ok === false || item?.success === false ||
+      item?.status === "FAILED" || typeof item?.error === "string").length,
+    eligibleCandidates: eligible.length, rejectedCandidates: candidates.length-eligible.length,
+    marketDataComplete: pairs.marketDataCoverage?.complete === true && malformedMarketPairCount === 0
+  });
+  Object.defineProperty(candidates, "scannerHealth", { value: scannerHealth, enumerable: false });
   const marketDataCoverage = malformedMarketPairCount > 0
     ? {
         ...(pairs.marketDataCoverage || {}),
@@ -1593,5 +1635,7 @@ module.exports = {
   buildNearMissReport,
   selectBestPair,
   SETTINGS,
-  MarketMemory
+  MarketMemory,
+  evaluateActivityQuality,
+  evaluateLiquidityDurability
 };
