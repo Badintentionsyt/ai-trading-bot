@@ -6,7 +6,7 @@ const USDC_DECIMALS = 1_000_000n;
 
 function positiveRaw(value, name) {
   const raw = String(value || "");
-  if (!/^\\d+$/.test(raw) || BigInt(raw) <= 0n) throw new Error(name + "_INVALID");
+  if (!/^\d+$/.test(raw) || BigInt(raw) <= 0n) throw new Error(name + "_INVALID");
   return raw;
 }
 
