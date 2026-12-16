@@ -200,6 +200,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     state,
     intelligence: brain.snapshot(),
     discoveryCoverage: tokens?.discoveryCoverage || null,
+    marketDataCoverage: tokens?.marketDataCoverage || null,
     nearMisses: tokens?.nearMisses || []
   };
 }
@@ -252,6 +253,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       },
       intelligence: scan.intelligence || null,
       discoveryCoverage: scan.discoveryCoverage || null,
+      marketDataCoverage: scan.marketDataCoverage || null,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       rejectionReasonCounts: Object.entries(
         scan.rejected.reduce((counts, item) => {
