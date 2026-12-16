@@ -15,14 +15,43 @@ function keyString(key) {
   return key?.pubkey?.toBase58?.() || key?.toBase58?.() || null;
 }
 
-function tokenBalances(items, accountKeys) {
-  return (items || []).filter((item) => item.mint === DMR_MINT).map((item) => ({
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const WSOL_MINT = "So11111111111111111111111111111111111111112";
+
+function tokenBalances(items, accountKeys, mints) {
+  return (items || []).filter((item) => mints.includes(item.mint)).map((item) => ({
+    mint: item.mint,
     accountIndex: item.accountIndex,
     tokenAccount: keyString(accountKeys[item.accountIndex]),
     owner: item.owner || null,
     rawAmount: item.uiTokenAmount?.amount || "0",
     decimals: item.uiTokenAmount?.decimals ?? null
   }));
+}
+
+function assetBalanceChanges(preItems, postItems, accountKeys, mints) {
+  const pre = tokenBalances(preItems, accountKeys, mints);
+  const post = tokenBalances(postItems, accountKeys, mints);
+  const keys = new Set([...pre, ...post].map((item) => `${item.mint}:${item.accountIndex}`));
+  return [...keys].map((key) => {
+    const [mint, indexText] = key.split(":");
+    const accountIndex = Number(indexText);
+    const before = pre.find((item) => item.mint === mint && item.accountIndex === accountIndex);
+    const after = post.find((item) => item.mint === mint && item.accountIndex === accountIndex);
+    const rawBefore = BigInt(before?.rawAmount || "0");
+    const rawAfter = BigInt(after?.rawAmount || "0");
+    return {
+      mint,
+      accountIndex,
+      tokenAccount: keyString(accountKeys[accountIndex]),
+      ownerBefore: before?.owner || null,
+      ownerAfter: after?.owner || null,
+      rawBefore: rawBefore.toString(),
+      rawAfter: rawAfter.toString(),
+      rawDelta: (rawAfter - rawBefore).toString(),
+      decimals: after?.decimals ?? before?.decimals ?? null
+    };
+  }).filter((item) => item.rawDelta !== "0" || item.ownerBefore !== item.ownerAfter);
 }
 
 function parsedDmrInstructions(tx, dmrTokenAccounts) {
@@ -69,7 +98,7 @@ async function main() {
 
   if (entryIndex === -1) {
     const result = {
-      mode: "READ_ONLY_DMR_WALLET_HISTORY_TRACE",
+      mode: "READ_ONLY_DMR_SOL_USDC_WALLET_HISTORY_TRACE",
       expectedWallet: owner.toBase58(),
       mint: DMR_MINT,
       entrySignature,
@@ -81,7 +110,7 @@ async function main() {
       readOnly: true, transactionCreated: false, transactionSigned: false,
       transactionSubmitted: false, ledgerModified: false
     };
-    console.log("DMR WALLET HISTORY TRACE:", JSON.stringify(result, null, 2));
+    console.log("DMR SOL/USDC WALLET HISTORY TRACE:", JSON.stringify(result, null, 2));
     process.exitCode = 2;
     return;
   }
@@ -112,39 +141,32 @@ async function main() {
       }
       const tx = item.tx;
       const accountKeys = tx.transaction?.message?.accountKeys || [];
-      const pre = tokenBalances(tx.meta?.preTokenBalances, accountKeys);
-      const post = tokenBalances(tx.meta?.postTokenBalances, accountKeys);
-      const indexes = new Set([...pre, ...post].map((balance) => balance.accountIndex));
-      const changes = [...indexes].map((accountIndex) => {
-        const beforeBalance = pre.find((balance) => balance.accountIndex === accountIndex);
-        const afterBalance = post.find((balance) => balance.accountIndex === accountIndex);
-        const beforeAmount = BigInt(beforeBalance?.rawAmount || "0");
-        const afterAmount = BigInt(afterBalance?.rawAmount || "0");
-        return {
-          accountIndex,
-          tokenAccount: keyString(accountKeys[accountIndex]),
-          ownerBefore: beforeBalance?.owner || null,
-          ownerAfter: afterBalance?.owner || null,
-          rawBefore: beforeAmount.toString(),
-          rawAfter: afterAmount.toString(),
-          rawDelta: (afterAmount - beforeAmount).toString(),
-          decimals: afterBalance?.decimals ?? beforeBalance?.decimals ?? null
-        };
-      }).filter((change) => change.rawDelta !== "0" || change.ownerBefore !== change.ownerAfter);
-      const dmrTokenAccounts = new Set([...pre, ...post].map((balance) => balance.tokenAccount).filter(Boolean));
+      const trackedMints = [DMR_MINT, USDC_MINT, WSOL_MINT];
+      const assetChanges = assetBalanceChanges(
+        tx.meta?.preTokenBalances, tx.meta?.postTokenBalances, accountKeys, trackedMints
+      );
+      const walletIndex = accountKeys.findIndex((key) => keyString(key) === owner.toBase58());
+      const nativeSolBefore = walletIndex >= 0 ? BigInt(tx.meta?.preBalances?.[walletIndex] ?? 0) : null;
+      const nativeSolAfter = walletIndex >= 0 ? BigInt(tx.meta?.postBalances?.[walletIndex] ?? 0) : null;
+      const dmrTokenAccounts = new Set(assetChanges
+        .filter((balance) => balance.mint === DMR_MINT)
+        .map((balance) => balance.tokenAccount).filter(Boolean));
       const instructions = parsedDmrInstructions(tx, dmrTokenAccounts);
-      if (changes.length || instructions.length) {
-        transactions.push({
-          signature: item.signature,
-          blockTime: item.blockTime,
-          slot: item.slot,
-          transactionError: tx.meta?.err ?? null,
-          feePayer: keyString(accountKeys[0]),
-          expectedWalletIsSigner: accountKeys.some((key) => key.signer === true && keyString(key) === owner.toBase58()),
-          dmrBalanceChanges: changes,
-          dmrInstructions: instructions
-        });
-      }
+      transactions.push({
+        signature: item.signature,
+        blockTime: item.blockTime,
+        slot: item.slot,
+        transactionError: tx.meta?.err ?? null,
+        feePayer: keyString(accountKeys[0]),
+        expectedWalletIsSigner: accountKeys.some((key) => key.signer === true && keyString(key) === owner.toBase58()),
+        feeLamports: String(tx.meta?.fee ?? 0),
+        nativeSolBalanceBeforeLamports: nativeSolBefore?.toString() ?? null,
+        nativeSolBalanceAfterLamports: nativeSolAfter?.toString() ?? null,
+        nativeSolBalanceDeltaLamports: nativeSolBefore === null || nativeSolAfter === null
+          ? null : (nativeSolAfter - nativeSolBefore).toString(),
+        assetBalanceChanges: assetChanges,
+        dmrInstructions: instructions
+      });
     }
   }
 
@@ -158,7 +180,8 @@ async function main() {
     entrySignatureBlockTime: signatures[entryIndex].blockTime,
     signaturesInspected: signatures.length,
     laterWalletSignaturesParsed: laterSignatures.length,
-    dmrRelatedTransactionsFound: transactions.length,
+    laterWalletTransactionsReported: transactions.length,
+    trackedAssets: { DMR_MINT, USDC_MINT, WSOL_MINT, nativeSol: true },
     historyComplete: signatures.length < MAX_SIGNATURES,
     historyLimit: MAX_SIGNATURES,
     transactions,
