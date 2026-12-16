@@ -521,21 +521,34 @@ function getPairQuality(pair) {
 }
 
 function selectBestPair(pairs) {
+  // First identify real, priceable Solana pairs without applying the liquidity
+  // gate. Applying that gate here incorrectly labels low-liquidity markets as
+  // "no pair", hiding the actual rejection reason from scanner diagnostics.
   const validPairs = pairs.filter(pair =>
     pair.chainId === "solana" &&
-    number(pair.liquidity?.usd) >= SETTINGS.minLiquidity &&
     number(pair.priceUsd) > 0 &&
-    pair.baseToken?.address
+    typeof pair.baseToken?.address === "string" &&
+    pair.baseToken.address.length > 0 &&
+    typeof pair.pairAddress === "string" &&
+    pair.pairAddress.length > 0
   );
 
   if (!validPairs.length) return null;
 
-  validPairs.sort((a, b) => {
+  // Prefer pairs that satisfy the existing liquidity floor. Only fall back
+  // to a lower-liquidity pair when none qualify, so it can be rejected with
+  // LOW_LIQUIDITY rather than being misreported as a missing pair.
+  const liquidPairs = validPairs.filter(
+    pair => number(pair.liquidity?.usd) >= SETTINGS.minLiquidity
+  );
+  const pool = liquidPairs.length ? liquidPairs : validPairs;
+
+  pool.sort((a, b) => {
     const volumeDifference = number(b.volume?.h24) - number(a.volume?.h24);
     return volumeDifference || getPairQuality(b) - getPairQuality(a);
   });
 
-  return validPairs[0];
+  return pool[0];
 }
 
 // =======================================================
@@ -979,5 +992,6 @@ module.exports = {
   fetchAllMarketPairs,
   calculateScore,
   getRejectionReasons,
+  selectBestPair,
   SETTINGS
 };

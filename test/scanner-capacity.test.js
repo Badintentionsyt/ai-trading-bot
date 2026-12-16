@@ -87,3 +87,65 @@ test("scanner search discovery is expanded without changing strict eligibility t
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.minLiquidity, 10_000);
 });
+
+
+test("pair selection reports low-liquidity markets instead of mislabeling them as missing pairs", () => {
+  const { selectBestPair, SETTINGS } = require("../scanner");
+  const lowLiquidityPair = {
+    chainId: "solana",
+    pairAddress: "pair-low",
+    baseToken: { address: "mint-low" },
+    priceUsd: "0.001",
+    liquidity: { usd: SETTINGS.minLiquidity - 1 },
+    volume: { h24: 20_000_000 },
+    txns: { h24: { buys: 1000, sells: 500 } }
+  };
+
+  assert.equal(selectBestPair([lowLiquidityPair]), lowLiquidityPair);
+  const { getRejectionReasons } = require("../scanner");
+  const rejected = getRejectionReasons({
+    address: "mint-low", pairAddress: "pair-low", price: 0.001,
+    liquidity: SETTINGS.minLiquidity - 1, volume24h: 20_000_000,
+    transactions24h: 150, buyRatio24h: 0.66,
+    priceChanges: { fiveMinutes: 0 }
+  });
+  assert.ok(rejected.includes("LOW_LIQUIDITY"));
+  assert.ok(!rejected.includes("MISSING_PAIR_ADDRESS"));
+  assert.equal(selectBestPair([]), null);
+});
+
+test("pair selection still prefers a pair that meets the liquidity floor", () => {
+  const { selectBestPair, SETTINGS } = require("../scanner");
+  const lowLiquidityHighVolume = {
+    chainId: "solana",
+    pairAddress: "pair-low",
+    baseToken: { address: "mint-a" },
+    priceUsd: "0.001",
+    liquidity: { usd: SETTINGS.minLiquidity - 1 },
+    volume: { h24: 50_000_000 },
+    txns: { h24: { buys: 1000, sells: 500 } }
+  };
+  const qualifyingPair = {
+    chainId: "solana",
+    pairAddress: "pair-qualified",
+    baseToken: { address: "mint-a" },
+    priceUsd: "0.001",
+    liquidity: { usd: SETTINGS.minLiquidity },
+    volume: { h24: 12_000_000 },
+    txns: { h24: { buys: 500, sells: 300 } }
+  };
+
+  assert.equal(
+    selectBestPair([lowLiquidityHighVolume, qualifyingPair]),
+    qualifyingPair
+  );
+});
+
+test("pair selection rejects non-Solana, unpriced, or incomplete pair records", () => {
+  const { selectBestPair } = require("../scanner");
+  assert.equal(selectBestPair([
+    { chainId: "ethereum", pairAddress: "eth", baseToken: { address: "mint" }, priceUsd: "1" },
+    { chainId: "solana", pairAddress: "unpriced", baseToken: { address: "mint" }, priceUsd: "0" },
+    { chainId: "solana", baseToken: { address: "mint" }, priceUsd: "1" }
+  ]), null);
+});
