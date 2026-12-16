@@ -191,6 +191,8 @@ class JupiterTriggerReadOnlyClient {
     const orders = [];
     let reportedTotal = null;
     for (let page = 0; page < maxPages; page++) {
+      // Stay within Jupiter's free-tier 1 request/second limit when paging.
+      if (page > 0) await new Promise(resolve => setTimeout(resolve, 1100));
       const response = await this.getOrderHistory({
         state, mint, limit: pageSize, offset: page * pageSize,
         sort: "created_at", dir: "asc"
