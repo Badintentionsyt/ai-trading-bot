@@ -81,6 +81,14 @@ class RiskManager {
     };
   }
 
+  async getPositions() {
+    return this.withLock(async () => {
+      return Object.values(this.state.openPositions).map(position => ({
+        ...position
+      }));
+    });
+  }
+
   async canOpen({ mint, costUsd }) {
     return this.withLock(async () => {
       if (this.rollDay()) await this.save();
