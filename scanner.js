@@ -381,7 +381,7 @@ function extractSolanaMetaTokens(metaResponse, slug) {
   for (const pair of metaResponse.pairs) {
     const rawAddress = pair?.baseToken?.address;
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
-    if (pair?.chainId !== "solana" || !isValidSolanaAddress(address) || seen.has(address)) continue;
+    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -396,7 +396,7 @@ function extractSolanaSearchTokens(searchResponse, query) {
   for (const pair of searchResponse.pairs) {
     const rawAddress = pair?.baseToken?.address;
     const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
-    if (pair?.chainId !== "solana" || !isValidSolanaAddress(address) || seen.has(address)) continue;
+    if (pair?.chainId !== "solana" || !address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({ address, source });
   }
@@ -427,7 +427,7 @@ function extractJupiterDiscoveryTokens(payload, source) {
   const tokens = [];
   for (const item of payload) {
     const address = typeof item?.id === "string" ? item.id.trim() : "";
-    if (!isValidSolanaAddress(address) || seen.has(address)) continue;
+    if (!address || seen.has(address)) continue;
     seen.add(address);
     tokens.push({
       address,
@@ -943,11 +943,12 @@ function getLiquidityMetrics(pair) {
   const liquidity = valid ? number(rawLiquidity) : 0;
   const volume24h = valid ? number(rawVolume24h) : 0;
 
-  return {
+  const metrics = {
     usd: liquidity,
-    valid,
     volumeLiquidityRatio: liquidity > 0 ? volume24h / liquidity : 0
   };
+  Object.defineProperty(metrics, "valid", { value: valid, enumerable: false });
+  return metrics;
 }
 
 // =======================================================

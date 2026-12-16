@@ -511,9 +511,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       const buyResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
       const sellResults = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
       const outcomes = [
-        ...buyResults.map(item => item?.status),
-        ...sellResults.map(item => item?.execution)
-      ].filter(value => typeof value === "string");
+        ...buyResults.map(item => reportText(item?.status, null, 80)),
+        ...sellResults.map(item => reportText(item?.execution, null, 80))
+      ].filter(Boolean);
       const successful = outcomes.filter(value =>
         ["SWAP_V2_BUY_CONFIRMED", "SWAP_V2_SELL_CONFIRMED"].includes(value)
       ).length;

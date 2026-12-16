@@ -2265,7 +2265,7 @@ test("run report normalizes malformed records and bounds untrusted scalar teleme
   assert.equal(report.timestamp.length > 0, true);
   assert.equal(report.scan.approvedByTier.premium, 1);
   assert.equal(report.preflight.results[0].mint, null);
-  assert.equal(report.preflight.results[0].symbol, "TEST");
+  assert.equal(report.preflight.results[0].symbol, "UNKNOWN");
   assert.equal(report.preflight.results[0].estimatedTokenOut, null);
   assert.equal(report.preflight.results[0].entryTiming, null);
   assert.equal(report.preflight.results[0].rugRisk, null);
