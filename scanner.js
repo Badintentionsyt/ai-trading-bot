@@ -709,9 +709,7 @@ async function discoverTokens() {
   );
   const selectedBySource = addresses.sourceCounts || [];
   const discoveryDiagnostics = queues.map((queue, index) => ({
-    ...(queue.diagnostic || {
-      source: queue.source || "UNKNOWN", status: "UNKNOWN", count: queue.length, error: null
-    }),
+    ...queue.diagnostic,
     selectedCount: selectedBySource[index]?.selectedCount || 0
   }));
 
