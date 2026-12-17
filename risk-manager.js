@@ -9,7 +9,8 @@ const CONFIG = Object.freeze({
   tradeSizeUsd: 20,
   maxOpenPositions: 5,
   maxPositionExposureUsd: 100,
-  maxDailyLossUsd: 50
+  maxDailyLossUsd: 50,
+  reentryCooldownMs: 24 * 60 * 60 * 1000
 });
 
 class RiskManager {
@@ -69,6 +70,36 @@ class RiskManager {
       (trade.learningConfidence !== undefined &&
         (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1))
     )) fail();
+
+    // External/manual sales are deliberate operator decisions. Preserve a
+    // durable mint-level block even after the bounded close-history rolls over.
+    if (state.manualReentryBlocks === undefined) state.manualReentryBlocks = [];
+    if (!Array.isArray(state.manualReentryBlocks)) fail();
+    const manualBlocks = new Map();
+    for (const block of state.manualReentryBlocks) {
+      if (!block || typeof block !== "object" || Array.isArray(block) ||
+          typeof block.mint !== "string" || !block.mint ||
+          typeof block.symbol !== "string" ||
+          typeof block.closedAt !== "string" || !Number.isFinite(Date.parse(block.closedAt)) ||
+          (block.reason !== undefined && typeof block.reason !== "string") ||
+          (block.orderId !== undefined && typeof block.orderId !== "string") ||
+          manualBlocks.has(block.mint)) fail();
+      manualBlocks.set(block.mint, block);
+    }
+    for (const trade of state.closedTrades) {
+      if (trade.externalClose === true && !manualBlocks.has(trade.mint)) {
+        manualBlocks.set(trade.mint, {
+          mint: trade.mint,
+          symbol: trade.symbol || "UNKNOWN",
+          closedAt: trade.closedAt,
+          reason: trade.closeReason || "EXTERNAL_SALE",
+          ...(trade.orderId ? { orderId: trade.orderId } : {})
+        });
+      }
+    }
+    if (manualBlocks.size > 1000) fail();
+    state.manualReentryBlocks = [...manualBlocks.values()];
+
     const pendingIds = new Set();
     const pendingMints = new Set();
     const reservedOrderIds = new Set();
@@ -404,7 +435,14 @@ class RiskManager {
       return { ok: false, reason: "INVALID_MINT" };
     }
     if (this.state.openPositions[mint]) return { ok: false, reason: "POSITION_ALREADY_OPEN" };
+    if ((this.state.manualReentryBlocks || []).some(block => block.mint === mint)) {
+      return { ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED" };
+    }
     const now = Date.now();
+    const recentClose = (this.state.closedTrades || []).find(trade =>
+      trade.mint === mint && now - Date.parse(trade.closedAt) < CONFIG.reentryCooldownMs
+    );
+    if (recentClose) return { ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN" };
     const stalePosition = Object.values(this.state.openPositions).some(position => {
       const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
       return !Number.isFinite(markTimestamp) ||
@@ -555,6 +593,18 @@ class RiskManager {
       return this.persistMutation(() => {
         delete position.exitPending;
         return { cleared: true };
+      });
+    });
+  }
+
+  async clearManualReentryBlock(mint) {
+    return this.withLock(async () => {
+      if (typeof mint !== "string" || !mint.trim()) throw new Error("INVALID_MINT");
+      const existing = (this.state.manualReentryBlocks || []).some(block => block.mint === mint);
+      if (!existing) return { cleared: false, reason: "MANUAL_REENTRY_BLOCK_NOT_FOUND" };
+      return this.persistMutation(() => {
+        this.state.manualReentryBlocks = this.state.manualReentryBlocks.filter(block => block.mint !== mint);
+        return { cleared: true, mint };
       });
     });
   }
