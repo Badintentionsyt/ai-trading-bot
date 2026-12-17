@@ -1306,3 +1306,34 @@ test("manual sale cooldown blocks a reissued mint with the same ticker", async t
     mint: "new-mcu-mint", symbol: "MCU", costUsd: 20
   }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
 });
+
+
+test("accepts exact-signature absence proof only after its last valid block height expires", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "signed-expired-mint", symbol: "SIGNED", costUsd: 20, intentId: "signed-expired-intent"
+  });
+  await manager.markPendingEntryUnknown("signed-expired-intent", "signed-expired-signature", {
+    lastValidBlockHeight: 500
+  });
+  const evidence = {
+    type: "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 120000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0,
+    signature: "signed-expired-signature",
+    signatureStatus: "NOT_FOUND",
+    lastValidBlockHeight: 500,
+    observedBlockHeight: 501
+  };
+  await manager.releasePendingEntry({
+    intentId: "signed-expired-intent",
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: evidence
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
