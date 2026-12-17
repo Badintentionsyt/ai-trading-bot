@@ -6,13 +6,13 @@
       "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
       "symbol": "MCU",
       "entryPriceUsd": 5.16,
-      "lastPriceUsd": 5.32,
-      "peakPriceUsd": 5.32,
+      "lastPriceUsd": 5.33,
+      "peakPriceUsd": 5.33,
       "troughPriceUsd": 5.16,
       "qualityScore": 76.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T07:39:25.933Z",
+      "lastObservedAt": "2026-12-17T07:51:13.533Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -76,13 +76,13 @@
       "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.09033,
-      "peakPriceUsd": 0.09033,
+      "lastPriceUsd": 0.09078,
+      "peakPriceUsd": 0.09078,
       "troughPriceUsd": 0.08952,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T07:39:25.933Z",
+      "lastObservedAt": "2026-12-17T07:51:13.533Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -90,13 +90,27 @@
       "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
       "symbol": "USDG",
       "entryPriceUsd": 1.00083,
-      "lastPriceUsd": 1.00083,
-      "peakPriceUsd": 1.00083,
+      "lastPriceUsd": 1.001,
+      "peakPriceUsd": 1.001,
       "troughPriceUsd": 1.00083,
       "qualityScore": 68.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:39:25.933Z",
-      "lastObservedAt": "2026-12-17T07:39:25.933Z",
+      "lastObservedAt": "2026-12-17T07:51:13.533Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt:2026-12-17",
+      "mint": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt",
+      "symbol": "ANTFUN",
+      "entryPriceUsd": 0.004494,
+      "lastPriceUsd": 0.004494,
+      "peakPriceUsd": 0.004494,
+      "troughPriceUsd": 0.004494,
+      "qualityScore": 66.1,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T07:51:13.533Z",
+      "lastObservedAt": "2026-12-17T07:51:13.533Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -108,6 +122,7 @@
     "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump:2026-12-17",
     "2NHSNdg71NDnF1qA5JX36r93gUG6Y57peFqhiAJhbFWj:2026-12-17",
     "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump:2026-12-17",
-    "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH:2026-12-17"
+    "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH:2026-12-17",
+    "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt:2026-12-17"
   ]
 }
