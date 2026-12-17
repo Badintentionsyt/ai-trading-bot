@@ -232,9 +232,27 @@
   "symbolReentryBlocks": [
     {
       "symbol": "MCU",
-      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
       "closedAt": "2026-12-16T20:38:31.000Z",
-      "reason": "USER_CONFIRMED_MCU_24H_BAN"
+      "reason": "USER_CONFIRMED_MCU_24H_BAN",
+      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump"
+    },
+    {
+      "symbol": "DMR",
+      "closedAt": "2026-12-16T08:50:56.000Z",
+      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
+      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump"
+    },
+    {
+      "symbol": "BROK",
+      "closedAt": "2026-12-16T20:38:20.000Z",
+      "reason": "CONFIRMED_EXTERNAL_SALE",
+      "mint": "2eqFvLZTCUNxNPSKVdcpjFPuudvP44fHSQVJHyVgETCH"
+    },
+    {
+      "symbol": "NOAH",
+      "closedAt": "2026-12-16T20:59:29.000Z",
+      "reason": "CONFIRMED_EXTERNAL_SALE",
+      "mint": "5ncjxroYnJJ9DaXQA3gCNRCVDx6XgdioHb1BCXxrcMYt"
     }
   ]
 }
