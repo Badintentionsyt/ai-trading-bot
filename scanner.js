@@ -1459,7 +1459,7 @@ function getRejectionReasons(token) {
     reasons.push("LOW_TRANSACTION_ACTIVITY");
   }
 
-  if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
+  if (number(token.buyRatio24h) < 0.30 && token.activity?.twentyFourHours?.valid !== false) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
     reasons.push("CONFIRMED_1H_SELL_PRESSURE");
   }
