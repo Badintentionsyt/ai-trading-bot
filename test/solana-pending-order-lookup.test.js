@@ -378,6 +378,7 @@ test("recovers a delayed fill well after the reservation timestamp", async () =>
   const lookup = createSolanaPendingOrderLookup({
     now: () => now,
     connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
       async getSignaturesForAddress(address, options) {
         assert.equal(address.toBase58(), wallet);
         assert.equal(options.limit, 100);
@@ -400,6 +401,7 @@ test("keeps history incomplete when transaction bodies cannot be fetched", async
   const lookup = createSolanaPendingOrderLookup({
     now: () => Date.parse("2026-12-17T01:31:35.000Z"),
     connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
       async getSignaturesForAddress() {
         return [{ signature: "unavailable-tx", blockTime: Math.floor(Date.parse("2026-12-17T01:12:00Z") / 1000), err: null }];
       },
