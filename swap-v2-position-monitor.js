@@ -201,7 +201,7 @@ class SwapV2PositionMonitor {
 
     const steadyWindowElapsed = nowMs - referenceAtMs >= this.steadyCheckMs;
     steadyDriftUsd = steadyWindowElapsed ? valueUsd - referenceValueUsd : null;
-    const signal = chooseExitSignal({
+    let signal = chooseExitSignal({
       forceExitAll: this.forceExitAll,
       liquidityShock: liquidityShock.triggered,
       stopLoss: pnlPercent <= -this.stopLossPercent,
