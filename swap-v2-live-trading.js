@@ -114,7 +114,8 @@ async function executeLiveSwapCandidates({
       typeof token.address === "string" && token.address.trim())
     .map(token => [token.address, token]));
   const seenPreflightMints = new Set();
-  const portfolioPositions = await riskManager.getPositions();
+  const portfolioPositions = typeof riskManager.getPositions === "function"
+    ? await riskManager.getPositions() : [];
   const correlationRejections = [];
   const eligible = preflight.results.filter(result => {
     if (!result || result.mode !== "QUOTE_ONLY" || result.liveExecution !== false ||
