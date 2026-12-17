@@ -12,7 +12,7 @@
       "qualityScore": 76.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -76,13 +76,13 @@
       "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.09511,
-      "peakPriceUsd": 0.09511,
+      "lastPriceUsd": 0.0955,
+      "peakPriceUsd": 0.0955,
       "troughPriceUsd": 0.08952,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -90,13 +90,13 @@
       "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
       "symbol": "USDG",
       "entryPriceUsd": 1.00083,
-      "lastPriceUsd": 1.00052,
+      "lastPriceUsd": 0.9998,
       "peakPriceUsd": 1.0012,
-      "troughPriceUsd": 1.00052,
+      "troughPriceUsd": 0.9998,
       "qualityScore": 68.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:39:25.933Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -124,7 +124,7 @@
       "qualityScore": 69.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -132,13 +132,13 @@
       "mint": "2GLjcE2i1KDHcYzse9HCAEGsdZapV1FK6dG5WNfZXJoc",
       "symbol": "Christmas",
       "entryPriceUsd": 0.00007298,
-      "lastPriceUsd": 0.00007298,
-      "peakPriceUsd": 0.00007298,
+      "lastPriceUsd": 0.00007347,
+      "peakPriceUsd": 0.00007347,
       "troughPriceUsd": 0.00007298,
       "qualityScore": 67,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -146,13 +146,13 @@
       "mint": "9XoRJNkmc5zQ1BvZdQU8jMTj2UA6uYJmH728AYTopump",
       "symbol": "ASSTRA",
       "entryPriceUsd": 0.0009064,
-      "lastPriceUsd": 0.0009064,
+      "lastPriceUsd": 0.0008096,
       "peakPriceUsd": 0.0009064,
-      "troughPriceUsd": 0.0009064,
+      "troughPriceUsd": 0.0008096,
       "qualityScore": 65.2,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -160,13 +160,13 @@
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
       "symbol": "JUP",
       "entryPriceUsd": 0.1918,
-      "lastPriceUsd": 0.1918,
-      "peakPriceUsd": 0.1918,
+      "lastPriceUsd": 0.1919,
+      "peakPriceUsd": 0.1919,
       "troughPriceUsd": 0.1918,
       "qualityScore": 65.1,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
