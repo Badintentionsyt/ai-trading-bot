@@ -14,6 +14,15 @@ function safeAddress(value) {
   return typeof value === "string" && value.trim() && value.length <= 128 ? value.trim() : null;
 }
 
+function finiteTokenAmount(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 function pearsonCorrelation(left, right) {
   if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length || left.length < 8) return null;
   const pairs = left.map((x, index) => [x, right[index]])
@@ -55,10 +64,11 @@ function extractWalletEvidence(transactions, tokenAccountOwners, nowMs = Date.no
     const meta = transaction?.meta;
     const pre = Array.isArray(meta?.preTokenBalances) ? meta.preTokenBalances : [];
     const post = Array.isArray(meta?.postTokenBalances) ? meta.postTokenBalances : [];
-    const before = new Map(pre.map(item => [String(item.accountIndex), Number(item.uiTokenAmount?.uiAmountString ?? item.uiTokenAmount?.uiAmount)]));
+    const before = new Map(pre.map(item => [String(item.accountIndex),
+      finiteTokenAmount(item.uiTokenAmount?.uiAmountString ?? item.uiTokenAmount?.uiAmount)]));
     for (const item of post) {
       const prior = before.get(String(item.accountIndex));
-      const after = Number(item.uiTokenAmount?.uiAmountString ?? item.uiTokenAmount?.uiAmount);
+      const after = finiteTokenAmount(item.uiTokenAmount?.uiAmountString ?? item.uiTokenAmount?.uiAmount);
       if (Number.isFinite(prior) && Number.isFinite(after) && Math.abs(after - prior) > 0) {
         events.push({ type: "TOKEN_BALANCE_CHANGE", timestamp, signature,
           accountIndex: item.accountIndex, deltaUi: Number((after - prior).toFixed(9)) });
@@ -176,7 +186,7 @@ function createAdvancedIntelligenceProvider({
       rpc("getTokenLargestAccounts", [mint, { commitment: "confirmed" }]),
       rpc("getTokenSupply", [mint, { commitment: "confirmed" }]).catch(() => null)
     ]);
-    const supplyUi = Number(supplyResponse?.value?.uiAmountString ?? supplyResponse?.value?.uiAmount);
+    const supplyUi = finiteTokenAmount(supplyResponse?.value?.uiAmountString ?? supplyResponse?.value?.uiAmount);
     const accounts = (Array.isArray(largest?.value) ? largest.value : []).slice(0, MAX_HOLDER_ACCOUNTS);
     const accountDetails = await Promise.all(accounts.map(async item => {
       const address = safeAddress(item?.address);
@@ -228,9 +238,9 @@ function createAdvancedIntelligenceProvider({
     const payload = await requestJson(url, { headers: { "accept": "application/json;version=20230302" } });
     const rows = payload?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(rows)) return null;
-    const candles = rows.filter(row => Array.isArray(row) && Number.isFinite(Number(row[0])) &&
-      Number(row[0]) <= now() / 1000 && Number.isFinite(Number(row[4])) && Number(row[4]) > 0)
-      .map(row => ({ timestamp: Number(row[0]), close: Number(row[4]) }))
+    const candles = rows.filter(row => Array.isArray(row) && finiteTokenAmount(row[0]) !== null &&
+      finiteTokenAmount(row[0]) <= now() / 1000 && finiteTokenAmount(row[4]) !== null && finiteTokenAmount(row[4]) > 0)
+      .map(row => ({ timestamp: finiteTokenAmount(row[0]), close: finiteTokenAmount(row[4]) }))
       .sort((a, b) => a.timestamp - b.timestamp);
     if (candles.length < 9 || now() / 1000 - candles[candles.length - 1].timestamp > 7200) return null;
     const returns = new Map();
