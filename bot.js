@@ -527,6 +527,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
+    candidateDecisionTrace: buildCandidateDecisionTrace({ scan, preflight, liveExecution: liveExecution || {} }),
     liveExecutionHealth: analyzeLiveExecutionHealth(liveExecution || {}),
     learningReadiness: (() => {
       const intelligence = isRecord(scan.intelligence) ? scan.intelligence : {};
