@@ -6,6 +6,7 @@ const { evaluateDipRunnerIntelligence } = require("../dip-runner-intelligence");
 function sample(overrides = {}) {
   return {
     marketMetricsValid: true,
+    buyRatio24h: 0.65,
     liquidityMetricsValid: true,
     liquidity: 90_000,
     activity: {
