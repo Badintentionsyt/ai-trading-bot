@@ -35,6 +35,7 @@ class SwapV2PositionMonitor {
     steadyBandUsd = 0.10,
     trailingStopActivationPercent = 12,
     trailingStopDrawdownPercent = 8,
+    momentumDrawdownExitPercent = 8,
     forceExitAll = false,
     tokenBalanceProvider,
     pendingExitReconciler
@@ -80,6 +81,11 @@ class SwapV2PositionMonitor {
     }
     this.trailingStopActivationPercent = trailingStopActivationPercent;
     this.trailingStopDrawdownPercent = trailingStopDrawdownPercent;
+    if (!Number.isFinite(momentumDrawdownExitPercent) || momentumDrawdownExitPercent <= 0 ||
+        momentumDrawdownExitPercent >= stopLossPercent) {
+      throw new Error("MOMENTUM_DRAWDOWN_EXIT_THRESHOLD_INVALID");
+    }
+    this.momentumDrawdownExitPercent = momentumDrawdownExitPercent;
     this.confirmation = confirmation;
     if (tokenBalanceProvider !== undefined && typeof tokenBalanceProvider !== "function") {
       throw new Error("TOKEN_BALANCE_PROVIDER_INVALID");
@@ -212,6 +218,8 @@ class SwapV2PositionMonitor {
       forceExitAll: this.forceExitAll,
       liquidityShock: liquidityShock.triggered,
       stopLoss: pnlPercent <= -this.stopLossPercent,
+      momentumDrawdown: pnlPercent <= -this.momentumDrawdownExitPercent &&
+        profitVelocity.status === "LOSING" && profitVelocity.elapsedMinutes >= 4,
       trailingProfit: trailingExit.triggered,
       maxHold: heldMs >= this.maxHoldMs,
       stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
@@ -226,7 +234,7 @@ class SwapV2PositionMonitor {
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
     const retryState = position.exitRetry;
     const emergencyExit = ["MANUAL_EXIT_ALL", "LIQUIDITY_SHOCK", "STOP_LOSS",
-      "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
+      "MOMENTUM_DRAWDOWN_EXIT", "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
     if (retryState && Number.isInteger(retryState.attemptCount) && !this.forceExitAll) {
       if (retryState.attemptCount >= 3) {
         return { mint: position.mint, symbol: position.symbol, signal,
