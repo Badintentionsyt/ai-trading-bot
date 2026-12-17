@@ -8,6 +8,7 @@ const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./mark
 const { evaluateLiquidityTrap } = require("./predator-gadgets");
 const { evaluateFakeVolume, evaluateMicrostructure, evaluateMomentumExhaustion } = require("./predator-elite-intelligence");
 const { evaluateEarlyEntry } = require("./early-entry");
+const { evaluateDipRunnerIntelligence } = require("./dip-runner-intelligence");
 
 /*
 =========================================================
@@ -1650,6 +1651,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
   token.microstructureIntelligence = evaluateMicrostructure(token);
   token.momentumExhaustion = evaluateMomentumExhaustion(token);
   token.earlyEntry = evaluateEarlyEntry(token);
+  token.dipRunnerIntelligence = evaluateDipRunnerIntelligence(token);
   // Advisory penalties affect ranking only; they do not relax existing eligibility gates.
   token.eliteIntelligencePenalty = Math.min(12,
     token.fakeVolumeIntelligence.penalty + token.momentumExhaustion.penalty);
