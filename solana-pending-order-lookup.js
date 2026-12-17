@@ -288,13 +288,15 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           return { status: "UNRESOLVED", reason: "EXACT_SIGNATURE_PRESENT_BUT_FILL_NOT_RECONSTRUCTED" };
         }
       }
-      if (expiredSignatureEvidence) {
+      if (expiredSignatureEvidence || expiredBlockhashEvidence) {
         return {
           status: "CONFIRMED_NO_SUBMISSION",
           evidence: {
-            type: expiredSignatureEvidence.legacyGraceElapsed
-              ? "SIGNATURE_ABSENT_AFTER_LEGACY_GRACE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL"
-              : "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+            type: expiredBlockhashEvidence
+              ? "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL"
+              : expiredSignatureEvidence.legacyGraceElapsed
+                ? "SIGNATURE_ABSENT_AFTER_LEGACY_GRACE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL"
+                : "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
             commitment: "confirmed",
             historyComplete: true,
             transactionBodiesComplete: true,
@@ -302,11 +304,11 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
             intentAgeMs: nowMs - createdAt,
             signaturesInspected: signatures.length,
             successfulTransactionsInspected: recent.length,
-            signatureStatus: "NOT_FOUND",
-            ...(expiredSignatureEvidence.legacyGraceElapsed
+            ...(expiredSignatureEvidence ? { signatureStatus: "NOT_FOUND" } : {}),
+            ...(expiredSignatureEvidence?.legacyGraceElapsed
               ? { graceMs: NO_SUBMISSION_GRACE_MS }
               : {}),
-            ...expiredSignatureEvidence
+            ...(expiredSignatureEvidence || expiredBlockhashEvidence)
           }
         };
       }
