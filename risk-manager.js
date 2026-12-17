@@ -179,7 +179,8 @@ class RiskManager {
         parsed.trackedRealizedPnlUsd === undefined ||
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
-        parsed.closedTrades === undefined;
+        parsed.closedTrades === undefined ||
+        parsed.manualReentryBlocks === undefined;
       this.state = this.validateState(parsed);
       if (needsLedgerMigration) await this.save();
     } catch (error) {
@@ -192,6 +193,7 @@ class RiskManager {
         trackedRealizedPnlBaselineAt: new Date().toISOString(),
         totalClosedTradeCount: 0,
         closedTrades: [],
+        manualReentryBlocks: [],
         openPositions: {},
         pendingEntries: [],
         processedOrderIds: []
@@ -297,7 +299,7 @@ class RiskManager {
       trackedRealizedPnlBaselineAt: this.state.trackedRealizedPnlBaselineAt,
       totalClosedTradeCount: this.state.totalClosedTradeCount,
       recentClosedTrades: this.state.closedTrades.slice(-20),
-      manualReentryBlockCount: this.state.manualReentryBlocks.length,
+      manualReentryBlockCount: (this.state.manualReentryBlocks || []).length,
       reentryCooldownHours: CONFIG.reentryCooldownMs / (60 * 60 * 1000),
       openPositions: positions.length,
       pendingEntries: pending.length,
