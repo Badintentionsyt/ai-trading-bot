@@ -187,11 +187,11 @@ class ShadowTradingLab {
     }
     const day = new Date(now).toISOString().slice(0, 10);
     const byMint = new Map(candidates.filter(item => typeof item?.address === "string" &&
-      finite(item.priceUsd) !== null && item.priceUsd > 0).map(item => [item.address, item]));
+      finite(item.priceUsd ?? item.price) !== null && (item.priceUsd ?? item.price) > 0).map(item => [item.address, item]));
     for (const position of this.state.open) {
       const mark = byMint.get(position.mint);
       if (!mark) continue;
-      const price = mark.priceUsd;
+      const price = mark.priceUsd ?? mark.price;
       position.lastPriceUsd = price;
       position.lastObservedAt = new Date(now).toISOString();
       position.peakPriceUsd = Math.max(position.peakPriceUsd, price);
@@ -213,15 +213,15 @@ class ShadowTradingLab {
     const openMints = new Set(this.state.open.map(item => item.mint));
     const newRows = candidates.filter(item => item?.eligible === true &&
       item.qualityScore?.status === "SCORED" && item.qualityScore.score >= minScore &&
-      typeof item.address === "string" && finite(item.priceUsd) !== null && item.priceUsd > 0 &&
+      typeof item.address === "string" && finite(item.priceUsd ?? item.price) !== null && (item.priceUsd ?? item.price) > 0 &&
       !openMints.has(item.address) && !seen.has(item.address + ":" + day))
       .sort((a, b) => b.qualityScore.score - a.qualityScore.score)
       .slice(0, maxNewEntries);
     for (const item of newRows) {
       const shadowId = item.address + ":" + day;
       this.state.open.push({ shadowId, mint: item.address, symbol: item.symbol || "UNKNOWN",
-        entryPriceUsd: item.priceUsd, lastPriceUsd: item.priceUsd,
-        peakPriceUsd: item.priceUsd, troughPriceUsd: item.priceUsd,
+        entryPriceUsd: item.priceUsd ?? item.price, lastPriceUsd: item.priceUsd ?? item.price,
+        peakPriceUsd: item.priceUsd ?? item.price, troughPriceUsd: item.priceUsd ?? item.price,
         qualityScore: item.qualityScore.score, notionalUsd: 20,
         openedAt: new Date(now).toISOString(), lastObservedAt: new Date(now).toISOString(),
         mode: "SHADOW_ONLY_NO_TRANSACTIONS" });
