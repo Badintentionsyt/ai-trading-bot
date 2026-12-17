@@ -198,5 +198,35 @@
       "feesUsd": null,
       "reconciliationNote": "Reconciled from read-only Phantom transaction history and zero wallet token balance. Proceeds are confirmed USDC credit; SOL network/priority fees are not separately converted or deducted."
     }
+  ],
+  "manualReentryBlocks": [
+    {
+      "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
+      "symbol": "DMR",
+      "closedAt": "2026-12-16T08:50:56.000Z",
+      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
+      "orderId": "4wfdw5Dy3X4SKdN5u4pwXL4xQznNYmKbTi5BTRGqGSX4QeJew2GDBWNeEmsTHnFNnFmu7BBxbQFoBkd3EgbozPfB"
+    },
+    {
+      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
+      "symbol": "MCU",
+      "closedAt": "2026-12-16T20:38:31.000Z",
+      "reason": "CONFIRMED_EXTERNAL_SALE",
+      "orderId": "3BK9Wysqr8KrfSTs5DFXx9JNoxpeKsxT7kYXanq8EHtZiwc6qKjtVE2ob7bQXqGJt64GmKtXWjnwyAzJsj7KimPS"
+    },
+    {
+      "mint": "2eqFvLZTCUNxNPSKVdcpjFPuudvP44fHSQVJHyVgETCH",
+      "symbol": "BROK",
+      "closedAt": "2026-12-16T20:38:20.000Z",
+      "reason": "CONFIRMED_EXTERNAL_SALE",
+      "orderId": "2gFv9vYoAvj7hkxsM7eSfwWBupNiZV4GcmMttP2CBm8EiVZPbMRzVbb4NLgGPArcfJ4uytfZEBe7sxLFUmNagMZu"
+    },
+    {
+      "mint": "5ncjxroYnJJ9DaXQA3gCNRCVDx6XgdioHb1BCXxrcMYt",
+      "symbol": "NOAH",
+      "closedAt": "2026-12-16T20:59:29.000Z",
+      "reason": "CONFIRMED_EXTERNAL_SALE",
+      "orderId": "5RXtKHwgEGgtnqTeUpUaHjUybV4siqcTLYzqYP2ps6bu7tEZmwB5gyeXupiStMLDevcuSsfcY92dH9ZViE9n81ns"
+    }
   ]
 }
