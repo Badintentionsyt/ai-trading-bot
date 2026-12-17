@@ -65,6 +65,8 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
     ...classifySellOutcome(result),
     proceedsRaw: /^\\d+$/.test(String(result?.proceedsRaw ?? "")) ? String(result.proceedsRaw) : null,
     proceedsUsd: Number.isFinite(result?.proceedsUsd) ? result.proceedsUsd : null,
+    retryAttemptCount: Number.isInteger(result?.retryAttemptCount) ? result.retryAttemptCount : null,
+    retryAt: typeof result?.retryAt === "string" ? result.retryAt : null,
     signature: typeof result?.signature === "string" ? result.signature : null,
     reason: typeof result?.reason === "string" ? result.reason.slice(0, 240) : null
   }));
