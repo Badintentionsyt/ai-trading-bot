@@ -26,7 +26,7 @@ Solana token discovery and trading-system development project.
 
 ## Advanced intelligence providers
 
-The optional advanced-intelligence provider is enabled when `SOLANA_RPC_URL` is configured, or when `PREDATOR_X_ADVANCED_INTELLIGENCE_ENABLED=true` is explicitly set. The scheduled workflow already passes the optional `SOLANA_RPC_URL` repository secret. No private key is sent to these read-only data requests.
+The optional advanced-intelligence provider is enabled when `SOLANA_RPC_URL` or `HELIUS_API_KEY` is configured, or when `PREDATOR_X_ADVANCED_INTELLIGENCE_ENABLED=true` is explicitly set. It prefers `SOLANA_RPC_URL` and falls back to the Helius mainnet RPC endpoint when only `HELIUS_API_KEY` is present. No wallet private key is sent to these read-only data requests.
 
 - Solana RPC checks up to 4 approved candidate mints per run, reads recent mint/pool signatures, up to 5 largest token accounts per mint, and a bounded sample of recent transactions. The scanner caps candidate history requests and does not enumerate the full chain.
 - Liquidity removals are reported only when the RPC provider returns a recognized parsed DEX instruction from the allowlist and the transaction includes the selected pool address. Unsupported or unparsed DEX instructions are not guessed; the feed can therefore miss removals.
@@ -77,7 +77,7 @@ Set these only in GitHub Actions repository secrets. Never commit or paste them 
 - `BS58_PRIVATE_KEY`
 - `EXPECTED_WALLET`
 - `JUPITER_API_KEY`
-- Optional: `SOLANA_RPC_URL`
+- Optional: `SOLANA_RPC_URL` (or `HELIUS_API_KEY` for the configured Helius RPC fallback)
 
 Never print or expose a wallet recovery phrase or private key. If a recovery phrase has ever been exposed, treat that wallet as compromised and do not fund it.
 
