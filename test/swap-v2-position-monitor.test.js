@@ -90,11 +90,16 @@ test("read-only wallet balance mismatch blocks quote and sell and reports raw am
     return { raw: "900000", decimals: 6, readOnly: true };
   };
   const result = await f.monitor.monitorAll();
-  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
-  assert.equal(result.results[0].error, "POSITION_TOKEN_BALANCE_MISMATCH");
-  assert.deepEqual(result.results[0].balanceDiagnostics, {
+  assert.equal(result.results[0].signal, "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED");
+  assert.equal(result.results[0].execution, "HELD_NO_RETRY");
+  assert.equal(result.results[0].reconciliationRequired, true);
+  assert.equal(result.results[0].reconciliationStatus, "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED");
+  assert.deepEqual(result.results[0].walletBalanceDiagnostics, {
     status: "LEDGER_SHORTFALL", recordedTokenAmount: "1000000", walletTokenAmount: "900000", differenceRaw: "100000", tokenDecimals: 6
   });
+  assert.equal(result.results[0].estimatedRemainingTokenAmount, "900000");
+  assert.equal(result.results[0].estimatedRemainingCostUsd, 18);
+  assert.equal(result.results[0].ledgerUnchanged, true);
   assert.equal(f.calls.length, 0);
   assert.equal(f.state.pending.length, 0);
   assert.equal(f.state.closed.length, 0);
