@@ -14,6 +14,7 @@ function setup({ executeError } = {}) {
   const calls = [];
   const state = { reserved: [], unknown: [], released: [], opened: [] };
   const riskManager = {
+    async getPositions() { return []; },
     async reservePendingEntry(value) { state.reserved.push(value); return { ...value, status: "RESERVED", idempotent: false }; },
     async markPendingEntryUnknown(id, orderId) {
       const existing = state.unknown.find(item => item.id === id);
