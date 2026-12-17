@@ -2779,3 +2779,29 @@ test("all scanner and risk-approved candidates reach quote preflight regardless 
   assert.deepEqual(preflightMints, ["mint-established", "mint-early"]);
   assert.deepEqual(executionMints, ["mint-established", "mint-early"]);
 });
+
+
+test("run report exposes provider health and learning validation progress", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [], rejected: [],
+      scannerHealth: { discoveryFeedFailures: 0, failedMarketBatches: 0, malformedPairs: 0 },
+      discoveryDiagnostics: [{ source: "dex", status: "OK" }],
+      marketDataCoverage: { complete: true },
+      intelligence: {
+        trained: false, examples: 12, minTrainingExamples: 20, confidence: 0.4,
+        learningRateQualityFactor: 0.5,
+        validation: { evaluatedPredictions: 14, directionalAccuracy: 0.6,
+          balancedDirectionalAccuracy: 0.58, validationFactor: 0.52 }
+      }
+    },
+    preflight: { results: [] },
+    liveExecution: { results: [] },
+    state: { recentClosedTrades: [], openPositions: 0 }
+  });
+  assert.equal(report.providerHealth.status, "HEALTHY");
+  assert.equal(report.learningReadiness.trainingExamplesRemaining, 8);
+  assert.equal(report.learningReadiness.validation.evaluatedPredictions, 14);
+  assert.equal(report.learningReadiness.validation.balancedDirectionalAccuracy, 0.58);
+  assert.equal(report.walletReconciliation.checked, 0);
+});
