@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "open": [
+    {
+      "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
+      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
+      "symbol": "MCU",
+      "entryPriceUsd": 5.16,
+      "lastPriceUsd": 5.16,
+      "peakPriceUsd": 5.16,
+      "troughPriceUsd": 5.16,
+      "qualityScore": 76.5,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T06:19:20.735Z",
+      "lastObservedAt": "2026-12-17T06:19:20.735Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh:2026-12-17",
+      "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+      "symbol": "WBTC",
+      "entryPriceUsd": 45056.044,
+      "lastPriceUsd": 45056.044,
+      "peakPriceUsd": 45056.044,
+      "troughPriceUsd": 45056.044,
+      "qualityScore": 65.9,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T06:19:20.735Z",
+      "lastObservedAt": "2026-12-17T06:19:20.735Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    }
+  ],
+  "closed": [],
+  "seenMintDays": [
+    "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
+    "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh:2026-12-17"
+  ]
+}
