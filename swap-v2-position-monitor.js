@@ -170,11 +170,6 @@ class SwapV2PositionMonitor {
       currentValueUsd: valueUsd,
       priceImpactPercent: markPriceImpactPercent
     });
-   const liquidityShock = evaluateLiquidityShock({
-      previousValueUsd: Number(position.lastExecutableSellValueUsd),
-      currentValueUsd: valueUsd,
-      priceImpactPercent: markPriceImpactPercent
-    });
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
     const openedAtMs = Date.parse(position.openedAt);
     if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs) ||
