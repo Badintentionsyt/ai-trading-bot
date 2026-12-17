@@ -647,3 +647,25 @@ test("stagnant-loss exit is explicitly surfaced as a capital-rotation review", a
   assert.equal(result.signal, "STAGNANT_LOSS_EXIT");
   assert.equal(result.capitalRotationReview, "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT");
 });
+
+
+test("exits a losing position early when consecutive executable marks confirm momentum deterioration", async () => {
+  const f = setup({ quoteValue: "18400000" });
+  f.position.lastExecutableSellValueUsd = 19.5;
+  f.position.lastExecutableSellQuoteAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.estimatedPnlPercent, -8);
+  assert.equal(result.profitVelocity.status, "LOSING");
+  assert.equal(result.signal, "MOMENTUM_DRAWDOWN_EXIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.state.closed.length, 1);
+});
+
+test("does not trigger early momentum drawdown exit without consecutive executable mark history", async () => {
+  const f = setup({ quoteValue: "18400000" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.profitVelocity.status, "INSUFFICIENT_MARK_HISTORY");
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(f.state.closed.length, 0);
+});
