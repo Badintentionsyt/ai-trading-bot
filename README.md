@@ -55,7 +55,7 @@ The run report exposes these results under `advancedIntelligence.providerHealth`
 - Ambiguous submissions remain locked. They are never blindly retried; retry is allowed only after finalized block-height expiry and unchanged wallet token balance prove no fill.
 - The sell watchdog reports triggered exits, confirmed full/partial sells, definitive failures, retry backoff/exhaustion, ambiguous locked exits, unavailable marks, and triggered exits that were not executed.
 - Confirmed sell output is recorded in exact raw USDC units. Read-only USDC balance snapshots before and after the monitor run provide a wallet-level delta check; unrelated wallet transfers can cause a mismatch, so this is a reconciliation signal rather than per-transaction proof.
-- Partial sales update remaining token quantity and allocated cost only after the swap is confirmed. A confirmed sell is not treated as realized until the ledger accepts the exact exit reservation and transaction ID.
+- Partial sales update remaining token quantity and allocated cost only after the swap is confirmed. The monitor then verifies the persisted remaining token amount/cost basis against a fresh read-only wallet token balance; mismatches or unavailable reads are surfaced and block new entries for operator review. A confirmed sell is not treated as realized until the ledger accepts the exact exit reservation and transaction ID.
 - A sell-operation attention state blocks new entries while position exits continue to be monitored. This does not change the $20 position size, five-position limit, $100 exposure cap, or $50 daily loss shutdown.
 
 ## Current risk settings
