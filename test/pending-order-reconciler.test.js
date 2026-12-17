@@ -265,3 +265,30 @@ test("terminal refund release persistence failures remain unresolved", async () 
   assert.match(result.results[0].reason, /ledger unavailable/);
   assert.equal(rm.state.length, 1);
 });
+
+
+test("releases a signed pending entry only after its blockhash expires and complete history proves no fill", async () => {
+  const signed = { ...unknown, orderId: "signature-1", lastValidBlockHeight: 500 };
+  const rm = manager([signed]);
+  const evidence = {
+    type: "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 120000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0,
+    signature: "signature-1",
+    signatureStatus: "NOT_FOUND",
+    lastValidBlockHeight: 500,
+    observedBlockHeight: 501
+  };
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({ status: "CONFIRMED_NO_SUBMISSION", evidence })
+  });
+  assert.equal(result.results[0].status, "CONFIRMED_NO_SUBMISSION");
+  assert.equal(result.entryGateBlocked, false);
+  assert.equal(rm.released[0].reconciliationEvidence, evidence);
+});
