@@ -2,6 +2,7 @@
 const { Connection, PublicKey } = require("@solana/web3.js");
 const USDC_MINT = "EPjFWdd5AufQSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const WALLET_HISTORY_LIMIT = 100;
+const MAX_WALLET_HISTORY_SIGNATURES = 1000;
 const HISTORY_CLOCK_SKEW_MS = 2 * 60 * 1000;
 
 function sumOwnedMintBalances(balances, mint, owner) {
@@ -119,22 +120,49 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       if (!Number.isFinite(createdAt) || !Number.isFinite(nowMs) || nowMs < createdAt) {
         return { status: "UNRESOLVED" };
       }
-      const signatures = await connection.getSignaturesForAddress(
-        new PublicKey(owner),
-        { limit: WALLET_HISTORY_LIMIT, commitment: "finalized" },
-        "finalized"
-      );
-      if (!Array.isArray(signatures)) return { status: "UNRESOLVED" };
+      // The reservation timestamp precedes the network submission. Search
+      // from that timestamp through now, not just a tiny window around the
+      // reservation time; otherwise a delayed execute can never be recovered.
+      // Page backwards so a busy wallet cannot silently hide an older match.
+      const historyStartMs = createdAt - HISTORY_CLOCK_SKEW_MS;
+      const signatures = [];
+      let before;
+      let historyComplete = false;
+      while (signatures.length < MAX_WALLET_HISTORY_SIGNATURES) {
+        const pageLimit = Math.min(WALLET_HISTORY_LIMIT, MAX_WALLET_HISTORY_SIGNATURES - signatures.length);
+        const page = await connection.getSignaturesForAddress(
+          new PublicKey(owner),
+          { limit: pageLimit, commitment: "finalized", ...(before ? { before } : {}) },
+          "finalized"
+        );
+        if (!Array.isArray(page)) return { status: "UNRESOLVED", reason: "WALLET_HISTORY_RESPONSE_INVALID" };
+        if (page.length === 0) {
+          historyComplete = true;
+          break;
+        }
+        if (page.some(item => !item || typeof item.signature !== "string" || !item.signature.trim() ||
+            !Number.isFinite(item.blockTime))) {
+          return { status: "UNRESOLVED", reason: "WALLET_HISTORY_TIMESTAMP_INCOMPLETE" };
+        }
+        signatures.push(...page);
+        const oldest = page[page.length - 1];
+        if (oldest.blockTime * 1000 < historyStartMs || page.length < pageLimit) {
+          historyComplete = true;
+          break;
+        }
+        before = oldest.signature;
+      }
+      // Never claim uniqueness if the provider's bounded history window was
+      // truncated before reaching the intent timestamp.
+      if (!historyComplete) return { status: "UNRESOLVED", reason: "WALLET_HISTORY_WINDOW_INCOMPLETE" };
       const recent = signatures.filter(item =>
-        item && typeof item.signature === "string" && item.signature.trim() &&
-        item.err == null && Number.isFinite(item.blockTime) &&
-        item.blockTime * 1000 >= createdAt - HISTORY_CLOCK_SKEW_MS &&
-        item.blockTime * 1000 <= createdAt + HISTORY_CLOCK_SKEW_MS &&
+        item.err == null &&
+        item.blockTime * 1000 >= historyStartMs &&
         item.blockTime * 1000 <= nowMs
       );
       const transactions = [];
       // Keep RPC pressure bounded; a reconciliation pass must not fan out
-      // one hundred simultaneous transaction requests against the provider.
+      // more than eight simultaneous transaction requests.
       for (let offset = 0; offset < recent.length; offset += 8) {
         const batch = await Promise.all(recent.slice(offset, offset + 8).map(async item => {
           try {
@@ -147,6 +175,10 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           }
         }));
         transactions.push(...batch);
+      }
+      // A missing transaction body could conceal another matching fill.
+      if (transactions.some(item => !item.transaction)) {
+        return { status: "UNRESOLVED", reason: "WALLET_HISTORY_TRANSACTION_INCOMPLETE" };
       }
       const matches = transactions.map(item =>
         reconstructFinalizedFill(item.transaction, item.signature, entry, owner, mint)
