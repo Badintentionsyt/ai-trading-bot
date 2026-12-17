@@ -77,7 +77,7 @@ test("qualified tier requires at least 60 percent daily, hourly and six-hour buy
   assert.deepEqual(getRejectionReasons(candidate({
     activity: {
       oneHour: { transactions: 40, buyRatio: 0.60 },
-      sixHours: { transactions: 150, buyRatio: 0.55 }
+      sixHours: { transactions: 150, buyRatio: 0.60 }
     }
   })), []);
 });
