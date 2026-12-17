@@ -929,6 +929,9 @@ test("serializes Jupiter Token API requests and retries HTTP 429 using Retry-Aft
   let calls = 0;
   const waits = [];
   const checker = new JupiterTokenSafetyChecker({
+    // Freeze the clock so this tests the requested Retry-After duration,
+    // not scheduler jitter between the retry loop's clock reads.
+    now: () => 10_000,
     waitImpl: async ms => waits.push(ms),
     fetchImpl: async () => {
       calls++;

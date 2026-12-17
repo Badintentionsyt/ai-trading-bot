@@ -175,6 +175,10 @@ function rankCandidates(candidates, limit = 50) {
       return { ...token, selectionBreakdown: breakdown, score: breakdown.total };
     })
     .sort((a, b) => b.score - a.score ||
+      (b.pairAgeStatus === "NEW_LAUNCH" ? 1 : 0) - (a.pairAgeStatus === "NEW_LAUNCH" ? 1 : 0) ||
+      (Number.isFinite(a.ageHours) ? a.ageHours : Number.POSITIVE_INFINITY) -
+        (Number.isFinite(b.ageHours) ? b.ageHours : Number.POSITIVE_INFINITY) ||
+      (b.jupiterVerified === true ? 1 : 0) - (a.jupiterVerified === true ? 1 : 0) ||
       n(b.jupiterOrganicScore) - n(a.jupiterOrganicScore) ||
       n(b.liquidity) - n(a.liquidity) ||
       n(b.volume24h) - n(a.volume24h) ||
