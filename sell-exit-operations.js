@@ -37,6 +37,8 @@ function classifySellOutcome(result) {
   if (execution === "SWAP_V2_SELL_CONFIRMED" || execution === "SWAP_V2_PARTIAL_SELL_CONFIRMED") {
     return { state: "CONFIRMED", retry: "NOT_NEEDED", attention: false };
   }
+  if (execution === "SELL_RETRY_BACKOFF") return { state: "RETRY_BACKOFF", retry: "WAIT_FOR_BACKOFF", attention: false };
+  if (execution === "SELL_RETRY_EXHAUSTED") return { state: "RETRY_EXHAUSTED", retry: "OPERATOR_REVIEW_REQUIRED", attention: true };
   if (execution === "SELL_CONFIRMED_FAILED") {
     return { state: "DEFINITIVE_FAILURE", retry: "NEXT_MONITOR_CYCLE", attention: true };
   }
@@ -97,6 +99,8 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
     confirmedFullSells: classified.filter(row => row.execution === "SWAP_V2_SELL_CONFIRMED").length,
     confirmedPartialSells: classified.filter(row => row.execution === "SWAP_V2_PARTIAL_SELL_CONFIRMED").length,
     definitiveFailures: classified.filter(row => row.state === "DEFINITIVE_FAILURE").length,
+    retryBackoff: classified.filter(row => row.state === "RETRY_BACKOFF").length,
+    retryExhausted: classified.filter(row => row.state === "RETRY_EXHAUSTED").length,
     ambiguousLocked: classified.filter(row => row.state === "AMBIGUOUS_LOCKED").length,
     missedOrBlockedExits: classified.filter(row => row.state === "EXIT_TRIGGER_NOT_EXECUTED").length,
     markUnavailable: classified.filter(row => row.state === "MARK_UNAVAILABLE").length,
