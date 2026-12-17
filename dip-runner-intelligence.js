@@ -29,8 +29,8 @@ function evaluateDipRunnerIntelligence(token = {}) {
   const reasons = [];
   if (!valid) reasons.push("DIP_RUNNER_MARKET_DATA_INCOMPLETE");
   if (liquidity === null || liquidity < 50_000) reasons.push("DIP_RUNNER_LIQUIDITY_BELOW_50000");
-  if (buy5 !== null && (buy5 < 0.52 || buy5 > 0.90)) reasons.push("DIP_RUNNER_5M_BUY_PRESSURE_UNCONFIRMED");
-  if (buy1 !== null && (buy1 < 0.50 || buy1 > 0.90)) reasons.push("DIP_RUNNER_1H_BUY_PRESSURE_UNCONFIRMED");
+  if (buy5 !== null && (buy5 < 0.60 || buy5 > 0.90)) reasons.push("DIP_RUNNER_5M_BUY_PRESSURE_UNCONFIRMED");
+  if (buy1 !== null && (buy1 < 0.60 || buy1 > 0.90)) reasons.push("DIP_RUNNER_1H_BUY_PRESSURE_UNCONFIRMED");
   if (tx5 !== null && tx5 < 10) reasons.push("DIP_RUNNER_5M_ACTIVITY_TOO_LOW");
   if (tx1 !== null && tx1 < 30) reasons.push("DIP_RUNNER_1H_ACTIVITY_TOO_LOW");
   if (acceleration !== null && acceleration < 0.8) reasons.push("DIP_RUNNER_ACTIVITY_NOT_RECOVERING");
