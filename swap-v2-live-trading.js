@@ -190,7 +190,13 @@ async function executeLiveSwapCandidates({
       executionPhase = "EXECUTE_SUBMITTED";
       const executed = await executor.executeOrder(order, {
         keypair,
-        confirmation: env.PREDATOR_X_LIVE_CONFIRMATION
+        confirmation: env.PREDATOR_X_LIVE_CONFIRMATION,
+        onSigned: async ({ signature, lastValidBlockHeight }) => {
+          executionSignature = signature;
+          await riskManager.markPendingEntryUnknown(intentId, signature, {
+            ...(lastValidBlockHeight !== null ? { lastValidBlockHeight } : {})
+          });
+        }
       });
       executionSignature = executed.signature || null;
       executionPhase = "FILL_VALIDATION";
@@ -256,7 +262,9 @@ async function executeLiveSwapCandidates({
         if (preSubmissionFailure || definitiveFailure) {
           try {
             await riskManager.releasePendingEntry({
-              intentId, reconciliationStatus: "CONFIRMED_NO_ORDER"
+              intentId,
+              reconciliationStatus: executionSignature ? "CONFIRMED_TERMINAL_REFUND" : "CONFIRMED_NO_ORDER",
+              ...(executionSignature ? { orderId: executionSignature } : {})
             });
             reserved = false;
           } catch (cleanupError) {
