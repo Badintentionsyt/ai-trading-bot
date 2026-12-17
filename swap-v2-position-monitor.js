@@ -42,8 +42,7 @@ class SwapV2PositionMonitor {
         typeof riskManager.updateMark !== "function" ||
         typeof riskManager.markExitPending !== "function" ||
         typeof riskManager.clearExitPending !== "function" ||
-        typeof riskManager.recordClose !== "function" ||
-        typeof riskManager.recordPartialClose !== "function") {
+        typeof riskManager.recordClose !== "function") {
       throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
     }
     if (!executor || typeof executor.getOrder !== "function" ||
@@ -259,6 +258,10 @@ class SwapV2PositionMonitor {
     if (partialTakeProfit && BigInt(sellAmount) <= 0n) {
       return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_SKIPPED",
         execution: "NOT_EXECUTED", reason: "POSITION_TOO_SMALL_TO_SPLIT" };
+    }
+    if (partialTakeProfit && typeof this.riskManager.recordPartialClose !== "function") {
+      return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_BLOCKED",
+        execution: "NOT_EXECUTED", reason: "PARTIAL_EXIT_LEDGER_UNAVAILABLE" };
     }
     if (partialTakeProfit) signal = "TAKE_PROFIT_PARTIAL";
     const sellOrder = await this.executor.getOrder({
