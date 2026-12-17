@@ -34,13 +34,13 @@
       "mint": "nti5rQLTGsoxTLGzQq4eyvBFZ8bGxX12yFYQbuMpump",
       "symbol": "MCU",
       "entryPriceUsd": 3.84,
-      "lastPriceUsd": 4.86,
-      "peakPriceUsd": 4.86,
+      "lastPriceUsd": 4.89,
+      "peakPriceUsd": 4.89,
       "troughPriceUsd": 3.84,
       "qualityScore": 82,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:27:46.363Z",
-      "lastObservedAt": "2026-12-17T10:31:28.845Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -76,13 +76,13 @@
       "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.1036,
-      "peakPriceUsd": 0.1036,
+      "lastPriceUsd": 0.1037,
+      "peakPriceUsd": 0.1037,
       "troughPriceUsd": 0.08952,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T10:31:28.845Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -90,13 +90,13 @@
       "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
       "symbol": "USDG",
       "entryPriceUsd": 1.00083,
-      "lastPriceUsd": 0.9974,
+      "lastPriceUsd": 0.9901,
       "peakPriceUsd": 1.0012,
-      "troughPriceUsd": 0.9974,
+      "troughPriceUsd": 0.9901,
       "qualityScore": 68.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:39:25.933Z",
-      "lastObservedAt": "2026-12-17T10:31:28.845Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -118,13 +118,13 @@
       "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
       "symbol": "JLP",
       "entryPriceUsd": 3.18,
-      "lastPriceUsd": 3.19,
-      "peakPriceUsd": 3.19,
+      "lastPriceUsd": 3.2,
+      "peakPriceUsd": 3.2,
       "troughPriceUsd": 3.17,
       "qualityScore": 69.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T10:31:28.845Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -174,13 +174,13 @@
       "mint": "G7vQWurMkMMm2dU3iZpXYFTHT9Biio4F4gZCrwFpKNwG",
       "symbol": "BIRB",
       "entryPriceUsd": 0.07145,
-      "lastPriceUsd": 0.07051,
+      "lastPriceUsd": 0.07074,
       "peakPriceUsd": 0.07145,
       "troughPriceUsd": 0.07051,
       "qualityScore": 65.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T09:31:21.237Z",
-      "lastObservedAt": "2026-12-17T10:31:28.845Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -230,13 +230,27 @@
       "mint": "Bcn3gHR644doK29TtRq5e8m2hVMptoEqvajWkLkjebRt",
       "symbol": "MONA",
       "entryPriceUsd": 0.00007363,
-      "lastPriceUsd": 0.00007993,
-      "peakPriceUsd": 0.00007993,
+      "lastPriceUsd": 0.00008042,
+      "peakPriceUsd": 0.00008042,
       "troughPriceUsd": 0.00007363,
       "qualityScore": 70.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T10:20:11.781Z",
-      "lastObservedAt": "2026-12-17T10:31:28.845Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn:2026-12-17",
+      "mint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+      "symbol": "PUMP",
+      "entryPriceUsd": 0.002567,
+      "lastPriceUsd": 0.002567,
+      "peakPriceUsd": 0.002567,
+      "troughPriceUsd": 0.002567,
+      "qualityScore": 73.3,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T10:33:26.711Z",
+      "lastObservedAt": "2026-12-17T10:33:26.711Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -279,6 +293,7 @@
     "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB:2026-12-17",
     "J3sj6oiGtJ1rrH2itqhQYn8xTLELnMLQ3udbz2RoEyRy:2026-12-17",
     "9okPqLc6M5rQjtfYUKcb8MHefimAJ76bvE4fLSVYVKtP:2026-12-17",
-    "Bcn3gHR644doK29TtRq5e8m2hVMptoEqvajWkLkjebRt:2026-12-17"
+    "Bcn3gHR644doK29TtRq5e8m2hVMptoEqvajWkLkjebRt:2026-12-17",
+    "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn:2026-12-17"
   ]
 }
