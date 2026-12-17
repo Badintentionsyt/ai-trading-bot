@@ -76,13 +76,13 @@
       "mint": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt",
       "symbol": "ANTFUN",
       "entryPriceUsd": 0.004494,
-      "lastPriceUsd": 0.004472,
+      "lastPriceUsd": 0.004494,
       "peakPriceUsd": 0.004494,
       "troughPriceUsd": 0.004472,
       "qualityScore": 66.1,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:51:13.533Z",
-      "lastObservedAt": "2026-12-17T12:41:00.883Z",
+      "lastObservedAt": "2026-12-17T14:01:21.196Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
