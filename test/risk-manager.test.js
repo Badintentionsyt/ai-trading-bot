@@ -1413,3 +1413,46 @@ test("confirmed partial close atomically realizes proportional PnL and preserves
     orderId: "duplicate-partial-sell", exitRequestId: "partial-close-request"
   }), /CONFIRMED_EXIT_RESERVATION_REQUIRED/);
 });
+
+
+test("persists bounded backoff and exhausts after three definitive sell failures", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-sell-retry-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const manager = new RiskManager(file);
+  await manager.init();
+  await manager.recordOpen({
+    mint: "retry-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "retry-buy"
+  });
+  const base = Date.parse("2026-12-17T00:00:00.000Z");
+  await manager.markExitPending("retry-mint", "exit-1");
+  const first = await manager.recordExitFailure({
+    mint: "retry-mint", requestId: "exit-1", reason: "confirmed failure", nowMs: base
+  });
+  assert.equal(first.attemptCount, 1);
+  assert.equal(Date.parse(first.nextAttemptAt), base + 5 * 60 * 1000);
+
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  let [position] = await restarted.getPositions();
+  assert.equal(position.exitRetry.attemptCount, 1);
+  assert.equal(position.exitPending, undefined);
+
+  await restarted.markExitPending("retry-mint", "exit-2");
+  const second = await restarted.recordExitFailure({
+    mint: "retry-mint", requestId: "exit-2", reason: "confirmed failure", nowMs: base + 5 * 60 * 1000
+  });
+  assert.equal(Date.parse(second.nextAttemptAt), base + 20 * 60 * 1000);
+
+  await restarted.markExitPending("retry-mint", "exit-3");
+  const third = await restarted.recordExitFailure({
+    mint: "retry-mint", requestId: "exit-3", reason: "confirmed failure", nowMs: base + 20 * 60 * 1000
+  });
+  assert.equal(third.attemptCount, 3);
+  assert.equal(third.nextAttemptAt, null);
+  assert.equal(third.exhausted, true);
+  [position] = await restarted.getPositions();
+  assert.equal(position.exitRetry.attemptCount, 3);
+  assert.equal(position.exitPending, undefined);
+});
