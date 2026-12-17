@@ -169,6 +169,11 @@ class SwapV2PositionMonitor {
       currentValueUsd: valueUsd,
       priceImpactPercent: markPriceImpactPercent
     });
+    const liquidityShock = evaluateLiquidityShock({
+      previousValueUsd: Number(position.lastExecutableSellValueUsd),
+      currentValueUsd: valueUsd,
+      priceImpactPercent: markPriceImpactPercent
+    });
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
     const openedAtMs = Date.parse(position.openedAt);
     if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs) ||
@@ -201,6 +206,7 @@ class SwapV2PositionMonitor {
     let signal = "HOLD";
     if (this.forceExitAll) signal = "MANUAL_EXIT_ALL";
     else if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
+    else if (liquidityShock.triggered) signal = "LIQUIDITY_SHOCK";
     else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
     else if (trailingExit.triggered) signal = "TRAILING_PROFIT_EXIT";
     else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
@@ -252,17 +258,24 @@ class SwapV2PositionMonitor {
       };
     }
 
+    const partialTakeProfit = signal === "TAKE_PROFIT";
+    const sellAmount = partialTakeProfit ? (BigInt(tokenAmount) / 2n).toString() : tokenAmount;
+    if (partialTakeProfit && BigInt(sellAmount) <= 0n) {
+      return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_SKIPPED",
+        execution: "NOT_EXECUTED", reason: "POSITION_TOO_SMALL_TO_SPLIT" };
+    }
+    if (partialTakeProfit) signal = "TAKE_PROFIT_PARTIAL";
     const sellOrder = await this.executor.getOrder({
       inputMint: position.mint,
       outputMint: USDC_MINT,
-      amount: tokenAmount,
+      amount: sellAmount,
       taker: this.walletAddress
     });
     if (!sellOrder || sellOrder.request?.taker !== this.walletAddress ||
         sellOrder.request?.inputMint !== position.mint ||
         sellOrder.request?.outputMint !== USDC_MINT ||
-        String(sellOrder.request?.amount) !== tokenAmount ||
-        String(sellOrder.response?.inAmount) !== tokenAmount ||
+        String(sellOrder.request?.amount) !== sellAmount ||
+        String(sellOrder.response?.inAmount) !== sellAmount ||
         !sellOrder.response?.transaction ||
         (typeof sellOrder.response?.requestId !== "string" || !sellOrder.response.requestId.trim())) {
       throw new Error("SWAP_V2_SELL_ORDER_MISMATCH");
@@ -276,7 +289,8 @@ class SwapV2PositionMonitor {
       ...(Number.isSafeInteger(sellOrder.response.lastValidBlockHeight)
         ? { lastValidBlockHeight: sellOrder.response.lastValidBlockHeight } : {}),
       ...(Number.isFinite(estimatedSellValueUsd) && estimatedSellValueUsd > 0
-        ? { estimatedOutputUsd: estimatedSellValueUsd } : {})
+        ? { estimatedOutputUsd: estimatedSellValueUsd } : {}),
+      ...(partialTakeProfit ? { expectedInputAmount: sellAmount } : {})
     });
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
