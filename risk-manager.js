@@ -1,5 +1,7 @@
 "use strict";
 
+const MIN_NO_SUBMISSION_GRACE_MS = 15 * 60 * 1000;
+
 // Predator X risk ledger. Durable risk state only; no transaction signing.
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -419,9 +421,9 @@ class RiskManager {
     });
   }
 
-  async releasePendingEntry({ intentId, reconciliationStatus, orderId }) {
+  async releasePendingEntry({ intentId, reconciliationStatus, orderId, reconciliationEvidence }) {
     return this.withLock(async () => {
-      if (!["CONFIRMED_NO_ORDER", "CONFIRMED_TERMINAL_REFUND"].includes(reconciliationStatus)) {
+      if (!["CONFIRMED_NO_ORDER", "CONFIRMED_TERMINAL_REFUND", "CONFIRMED_NO_SUBMISSION"].includes(reconciliationStatus)) {
         throw new Error("PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND");
       }
       const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
@@ -433,7 +435,26 @@ class RiskManager {
         throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
+          reconciliationStatus === "CONFIRMED_NO_SUBMISSION") {
+        const evidence = reconciliationEvidence;
+        const validEvidence = !pending.orderId &&
+          evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+          evidence.commitment === "confirmed" &&
+          evidence.historyComplete === true &&
+          evidence.transactionBodiesComplete === true &&
+          evidence.matchingFillCount === 0 &&
+          Number.isFinite(evidence.intentAgeMs) &&
+          Number.isFinite(evidence.graceMs) &&
+          evidence.graceMs >= MIN_NO_SUBMISSION_GRACE_MS &&
+          evidence.intentAgeMs >= evidence.graceMs &&
+          Number.isSafeInteger(evidence.signaturesInspected) && evidence.signaturesInspected >= 0 &&
+          Number.isSafeInteger(evidence.successfulTransactionsInspected) &&
+          evidence.successfulTransactionsInspected >= 0;
+        if (!validEvidence) throw new Error("UNKNOWN_SUBMISSION_REQUIRES_COMPLETE_EXPIRED_WALLET_HISTORY_PROOF");
+      }
+      if (pending.status === "SUBMISSION_UNKNOWN" &&
           !((reconciliationStatus === "CONFIRMED_NO_ORDER" && !pending.orderId) ||
+            (reconciliationStatus === "CONFIRMED_NO_SUBMISSION" && reconciliationEvidence) ||
             (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" && orderId && pending.orderId === orderId))) {
         throw new Error("UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND");
       }
