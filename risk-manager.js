@@ -68,7 +68,8 @@ class RiskManager {
       (trade.learningPrediction !== undefined &&
         (!Number.isFinite(trade.learningPrediction) || trade.learningPrediction < -1 || trade.learningPrediction > 1)) ||
       (trade.learningConfidence !== undefined &&
-        (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1))
+        (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1)) ||
+      (trade.reentryAllowed !== undefined && typeof trade.reentryAllowed !== "boolean")
     )) fail();
 
     // External/manual sales are deliberate operator decisions. Preserve a
@@ -440,7 +441,8 @@ class RiskManager {
     }
     const now = Date.now();
     const recentClose = (this.state.closedTrades || []).find(trade =>
-      trade.mint === mint && now - Date.parse(trade.closedAt) < CONFIG.reentryCooldownMs
+      trade.mint === mint && trade.reentryAllowed !== true &&
+      now - Date.parse(trade.closedAt) < CONFIG.reentryCooldownMs
     );
     if (recentClose) return { ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN" };
     const stalePosition = Object.values(this.state.openPositions).some(position => {
@@ -604,6 +606,10 @@ class RiskManager {
       if (!existing) return { cleared: false, reason: "MANUAL_REENTRY_BLOCK_NOT_FOUND" };
       return this.persistMutation(() => {
         this.state.manualReentryBlocks = this.state.manualReentryBlocks.filter(block => block.mint !== mint);
+        // An explicit operator clearance overrides the ordinary cooldown too.
+        for (const trade of this.state.closedTrades) {
+          if (trade.mint === mint) trade.reentryAllowed = true;
+        }
         return { cleared: true, mint };
       });
     });
