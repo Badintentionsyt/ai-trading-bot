@@ -118,6 +118,7 @@ class SwapV2PositionMonitor {
     }
 
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
+    let walletBalanceDiagnostics = null;
     if (this.tokenBalanceProvider) {
       const balance = await this.tokenBalanceProvider({
         walletAddress: this.walletAddress,
@@ -127,14 +128,18 @@ class SwapV2PositionMonitor {
       if (!/^\d+$/.test(walletTokenAmount)) {
         throw new Error("POSITION_WALLET_TOKEN_BALANCE_INVALID");
       }
-      const balanceDiagnostics = {
+      const recordedRaw = BigInt(tokenAmount);
+      const walletRaw = BigInt(walletTokenAmount);
+      walletBalanceDiagnostics = {
+        status: walletRaw === recordedRaw ? "EXACT_MATCH" : walletRaw > recordedRaw ? "WALLET_SURPLUS" : "LEDGER_SHORTFALL",
         recordedTokenAmount: tokenAmount,
         walletTokenAmount,
+        differenceRaw: (walletRaw >= recordedRaw ? walletRaw - recordedRaw : recordedRaw - walletRaw).toString(),
         tokenDecimals: Number.isInteger(balance?.decimals) ? balance.decimals : null
       };
-      if (BigInt(walletTokenAmount) < BigInt(tokenAmount)) {
+      if (walletRaw < recordedRaw) {
         const error = new Error("POSITION_TOKEN_BALANCE_MISMATCH");
-        error.balanceDiagnostics = balanceDiagnostics;
+        error.balanceDiagnostics = walletBalanceDiagnostics;
         throw error;
       }
     }
@@ -227,6 +232,7 @@ class SwapV2PositionMonitor {
         estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
         estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
         markPriceImpactPercent,
+        ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
@@ -300,6 +306,7 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
         execution: "SWAP_V2_SELL_CONFIRMED",
+        ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,
         liquidityWarning: sellLiquidityWarning || markLiquidityWarning,
