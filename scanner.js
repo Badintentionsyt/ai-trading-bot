@@ -107,7 +107,7 @@ const SETTINGS = {
   jupiterPriceDivergenceWarningPercent: 15,
   jupiterPriceDivergenceSeverePercent: 30,
   // Broader but bounded fresh-launch coverage; the overall 2,000-token cap remains unchanged.
-  maxTrendingMetasToFetch: 50,
+  maxTrendingMetasToFetch: 100,
   searchDiscoveryQueries: [
     "pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump",
     "pumpfun", "solana", "raydium", "jupiter", "launch", "solana meme", "new pair solana",
