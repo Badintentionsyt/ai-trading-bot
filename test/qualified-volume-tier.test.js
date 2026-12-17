@@ -33,6 +33,10 @@ test("volume tiers classify premium, qualified, exploratory, active and rejected
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.minQualifiedVolume24h, 2_000_000);
   assert.equal(SETTINGS.minActiveVolume24h, 150_000);
+  assert.equal(SETTINGS.minQualifiedBuyRatio24h, 0.52);
+  assert.equal(SETTINGS.minQualifiedOneHourBuyRatio, 0.52);
+  assert.equal(SETTINGS.minExploratoryBuyRatio24h, 0.50);
+  assert.equal(SETTINGS.minExploratoryOneHourBuyRatio, 0.50);
 });
 
 test("qualified $2M-$10M candidate passes only with stronger depth and activity", () => {
@@ -47,12 +51,12 @@ test("qualified candidate is rejected when liquidity, volume or activity is insu
   const lowTransactions = getRejectionReasons(candidate({ transactions24h: 249 }));
   assert.ok(lowTransactions.includes("QUALIFIED_TIER_TRANSACTIONS_BELOW_250"));
 
-  const weakDailyPressure = getRejectionReasons(candidate({ buyRatio24h: 0.54 }));
+  const weakDailyPressure = getRejectionReasons(candidate({ buyRatio24h: 0.51 }));
   assert.ok(weakDailyPressure.includes("QUALIFIED_TIER_WEAK_24H_BUY_PRESSURE"));
 
   const weakOneHour = getRejectionReasons(candidate({
     activity: {
-      oneHour: { transactions: 40, buyRatio: 0.54 },
+      oneHour: { transactions: 40, buyRatio: 0.51 },
       sixHours: { transactions: 150, buyRatio: 0.55 }
     }
   }));
@@ -65,6 +69,38 @@ test("qualified candidate is rejected when liquidity, volume or activity is insu
     }
   }));
   assert.ok(weakSixHour.includes("QUALIFIED_TIER_LOW_6H_ACTIVITY"));
+});
+
+
+test("qualified buy-pressure tolerance is widened only to 52 percent", () => {
+  assert.deepEqual(getRejectionReasons(candidate({ buyRatio24h: 0.52 })), []);
+  assert.deepEqual(getRejectionReasons(candidate({
+    activity: {
+      oneHour: { transactions: 40, buyRatio: 0.52 },
+      sixHours: { transactions: 150, buyRatio: 0.55 }
+    }
+  })), []);
+});
+
+test("exploratory tier accepts 50 percent daily and hourly buy pressure but keeps six-hour confirmation", () => {
+  const base = candidate({ volume24h: 1_500_000 });
+  assert.deepEqual(getRejectionReasons(base), []);
+  assert.ok(getRejectionReasons(candidate({ volume24h: 1_500_000, buyRatio24h: 0.49 }))
+    .includes("EXPLORATORY_TIER_WEAK_24H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons(candidate({
+    volume24h: 1_500_000,
+    activity: {
+      oneHour: { transactions: 40, buyRatio: 0.49 },
+      sixHours: { transactions: 150, buyRatio: 0.55 }
+    }
+  })).includes("EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons(candidate({
+    volume24h: 1_500_000,
+    activity: {
+      oneHour: { transactions: 40, buyRatio: 0.62 },
+      sixHours: { transactions: 150, buyRatio: 0.49 }
+    }
+  })).includes("EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE"));
 });
 
 test("below $150K remains rejected and premium tier keeps original eligibility gates", () => {
