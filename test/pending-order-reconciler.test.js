@@ -47,6 +47,62 @@ test("keeps unknown and submitted orders held when no authoritative provider ada
   assert.equal(rm.opened.length, 0);
 });
 
+test("releases a signature-less unknown entry only with complete expired confirmed-history proof", async () => {
+  const rm = manager([unknown]);
+  const evidence = {
+    type: "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 20 * 60 * 1000,
+    graceMs: 15 * 60 * 1000,
+    signaturesInspected: 40,
+    successfulTransactionsInspected: 0
+  };
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({ status: "CONFIRMED_NO_SUBMISSION", evidence })
+  });
+  assert.equal(result.results[0].status, "CONFIRMED_NO_SUBMISSION");
+  assert.equal(result.entryGateBlocked, false);
+  assert.equal(rm.released[0].reconciliationStatus, "CONFIRMED_NO_SUBMISSION");
+  assert.deepEqual(rm.released[0].reconciliationEvidence, evidence);
+  assert.equal(rm.state.length, 0);
+});
+
+test("rejects incomplete or premature no-submission evidence", async () => {
+  const base = {
+    type: "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 20 * 60 * 1000,
+    graceMs: 15 * 60 * 1000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0
+  };
+  const bad = [
+    { ...base, historyComplete: false },
+    { ...base, transactionBodiesComplete: false },
+    { ...base, commitment: "finalized" },
+    { ...base, matchingFillCount: 1 },
+    { ...base, intentAgeMs: 5 * 60 * 1000 },
+    { ...base, graceMs: 5 * 60 * 1000 }
+  ];
+  for (const evidence of bad) {
+    const rm = manager([unknown]);
+    const result = await reconcilePendingOrders({
+      riskManager: rm,
+      lookupOrder: async () => ({ status: "CONFIRMED_NO_SUBMISSION", evidence })
+    });
+    assert.equal(result.entryGateBlocked, true);
+    assert.equal(result.results[0].reason, "NO_SUBMISSION_EVIDENCE_INCOMPLETE");
+    assert.equal(rm.released.length, 0);
+  }
+});
+
 test("provider-confirmed active order remains held", async () => {
   const rm = manager([submitted]);
   const result = await reconcilePendingOrders({ riskManager: rm, lookupOrder: async () => ({ status: "OPEN" }) });

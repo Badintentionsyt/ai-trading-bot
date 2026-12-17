@@ -290,6 +290,40 @@ test("pending reservations survive restart and unknown submissions cannot be rel
   assert.equal((await restarted.getPendingEntries()).length, 0);
 });
 
+test("unknown submissions require complete expired confirmed-history evidence for no-submission release", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "expired-unknown-mint", costUsd: 20, intentId: "expired-unknown-intent"
+  });
+  await manager.markPendingEntryUnknown("expired-unknown-intent");
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "expired-unknown-intent",
+      reconciliationStatus: "CONFIRMED_NO_SUBMISSION"
+    }),
+    /COMPLETE_EXPIRED_WALLET_HISTORY_PROOF/
+  );
+  assert.equal((await manager.getPendingEntries()).length, 1);
+
+  const evidence = {
+    type: "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 20 * 60 * 1000,
+    graceMs: 15 * 60 * 1000,
+    signaturesInspected: 40,
+    successfulTransactionsInspected: 0
+  };
+  await manager.releasePendingEntry({
+    intentId: "expired-unknown-intent",
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: evidence
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
+
 test("confirmed fill converts a matching pending reservation into an open position atomically", async t => {
   const manager = await fixture(t);
   await manager.reservePendingEntry({

@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { PublicKey } = require("@solana/web3.js");
-const { USDC_MINT, sumOwnedMintBalances, resolveSolanaRpcUrl, createSolanaPendingOrderLookup } = require("../solana-pending-order-lookup");
+const { USDC_MINT, NO_SUBMISSION_GRACE_MS, sumOwnedMintBalances, resolveSolanaRpcUrl, createSolanaPendingOrderLookup } = require("../solana-pending-order-lookup");
 const wallet = new PublicKey("11111111111111111111111111111111").toBase58();
 const tokenMint = new PublicKey("So11111111111111111111111111111111111111112").toBase58();
 const signature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
@@ -297,12 +297,12 @@ test("recovers a signature-less pending swap from one unique finalized wallet-hi
     async getSignaturesForAddress(address, options, commitment) {
       assert.equal(address.toBase58(), wallet);
       assert.equal(options.limit, 100);
-      assert.equal(commitment, "finalized");
+      assert.equal(commitment, "confirmed");
       return [{ signature: foundSignature, blockTime: intentBlockTime, err: null }];
     },
     async getTransaction(sig, options) {
       assert.equal(sig, foundSignature);
-      assert.equal(options.commitment, "finalized");
+      assert.equal(options.commitment, "confirmed");
       return tx;
     }
   };
@@ -312,6 +312,21 @@ test("recovers a signature-less pending swap from one unique finalized wallet-hi
   assert.equal(result.fill.orderId, foundSignature);
   assert.equal(result.fill.costUsd, 20);
   assert.equal(result.fill.tokenAmount, "2000000000");
+});
+
+test("keeps a signature-less absence unresolved until the conservative expiry grace passes", async () => {
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => Date.parse(createdAt) + NO_SUBMISSION_GRACE_MS - 1,
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress() { return []; },
+      async getTransaction() { throw new Error("must not fetch"); }
+    }
+  });
+  assert.deepEqual(await lookup({
+    walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt
+  }), { status: "NOT_FOUND" });
 });
 
 test("does not guess when signature-less wallet history has zero or multiple matching fills", async () => {
@@ -334,7 +349,14 @@ test("does not guess when signature-less wallet history has zero or multiple mat
     }
   });
   const entry = { walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt };
-  assert.deepEqual(await makeLookup([])(entry), { status: "NOT_FOUND" });
+  const noFill = await makeLookup([])(entry);
+  assert.equal(noFill.status, "CONFIRMED_NO_SUBMISSION");
+  assert.equal(noFill.evidence.type, "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL");
+  assert.equal(noFill.evidence.commitment, "confirmed");
+  assert.equal(noFill.evidence.historyComplete, true);
+  assert.equal(noFill.evidence.transactionBodiesComplete, true);
+  assert.equal(noFill.evidence.matchingFillCount, 0);
+  assert.ok(noFill.evidence.intentAgeMs >= NO_SUBMISSION_GRACE_MS);
   const duplicate = await makeLookup([
     { signature: "signature-one", blockTime: intentBlockTime, err: null },
     { signature: "signature-two", blockTime: intentBlockTime, err: null }
@@ -356,7 +378,9 @@ test("ignores wallet transactions before the pending intent timestamp", async ()
     }
   });
   const result = await lookup({ walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt: "2026-12-17T00:44:50.232Z" });
-  assert.deepEqual(result, { status: "NOT_FOUND" });
+  assert.equal(result.status, "CONFIRMED_NO_SUBMISSION");
+  assert.equal(result.evidence.historyComplete, true);
+  assert.equal(result.evidence.successfulTransactionsInspected, 0);
   assert.equal(fetched, false);
 });
 
@@ -386,7 +410,7 @@ test("recovers a delayed fill well after the reservation timestamp", async () =>
       },
       async getTransaction(signature, options) {
         assert.equal(signature, foundSignature);
-        assert.equal(options.commitment, "finalized");
+        assert.equal(options.commitment, "confirmed");
         return tx;
       }
     }

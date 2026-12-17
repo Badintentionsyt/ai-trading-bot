@@ -4,6 +4,10 @@ const USDC_MINT = "EPjFWdd5AufQSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const WALLET_HISTORY_LIMIT = 100;
 const MAX_WALLET_HISTORY_SIGNATURES = 1000;
 const HISTORY_CLOCK_SKEW_MS = 2 * 60 * 1000;
+// Jupiter Swap V2 orders use recent blockhashes. After this conservative grace
+// period, complete confirmed wallet history with no matching fill proves the
+// ambiguous submission did not land; before then, absence remains unresolved.
+const NO_SUBMISSION_GRACE_MS = 15 * 60 * 1000;
 const RPC_MAX_RETRIES = 4;
 const RPC_RETRY_BASE_DELAY_MS = 250;
 const RPC_RETRY_MAX_DELAY_MS = 4000;
@@ -141,9 +145,9 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
 
       // Jupiter /execute can time out after the transaction lands but before
       // returning its signature. Search a bounded slice of this wallet's
-      // finalized history for a unique USDC debit + requested-mint credit
-      // after the persisted intent timestamp. A match is recoverable; no match
-      // is deliberately NOT proof of no submission and remains fail-closed.
+      // confirmed history for a unique USDC debit + requested-mint credit
+      // after the persisted intent timestamp. A match is recoverable; absence
+      // becomes proof only after a complete scan and conservative expiry grace.
       if (typeof connection.getSignaturesForAddress !== "function") {
         return { status: "UNRESOLVED", reason: "AUTHORITATIVE_WALLET_HISTORY_LOOKUP_UNAVAILABLE" };
       }
@@ -165,8 +169,8 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
         const page = await withRateLimitRetry(
           () => connection.getSignaturesForAddress(
             new PublicKey(owner),
-            { limit: pageLimit, commitment: "finalized", ...(before ? { before } : {}) },
-            "finalized"
+            { limit: pageLimit, commitment: "confirmed", ...(before ? { before } : {}) },
+            "confirmed"
           ),
           retryOptions
         );
@@ -204,7 +208,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           try {
             const tx = await withRateLimitRetry(
               () => connection.getTransaction(item.signature, {
-                commitment: "finalized", maxSupportedTransactionVersion: 0
+                commitment: "confirmed", maxSupportedTransactionVersion: 0
               }),
               retryOptions
             );
@@ -224,6 +228,22 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       ).filter(Boolean);
       if (matches.length === 1) return matches[0];
       if (matches.length > 1) return { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" };
+      if (nowMs - createdAt >= NO_SUBMISSION_GRACE_MS) {
+        return {
+          status: "CONFIRMED_NO_SUBMISSION",
+          evidence: {
+            type: "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+            commitment: "confirmed",
+            historyComplete: true,
+            transactionBodiesComplete: true,
+            matchingFillCount: 0,
+            intentAgeMs: nowMs - createdAt,
+            graceMs: NO_SUBMISSION_GRACE_MS,
+            signaturesInspected: signatures.length,
+            successfulTransactionsInspected: recent.length
+          }
+        };
+      }
       return { status: "NOT_FOUND" };
     } catch {
       return { status: "UNRESOLVED" };
@@ -232,6 +252,6 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
 }
 
 module.exports = {
-   USDC_MINT, WALLET_HISTORY_LIMIT, RPC_MAX_RETRIES, RPC_TRANSACTION_BATCH_SIZE, isRateLimitError, withRateLimitRetry,
+   USDC_MINT, WALLET_HISTORY_LIMIT, RPC_MAX_RETRIES, RPC_TRANSACTION_BATCH_SIZE, NO_SUBMISSION_GRACE_MS, isRateLimitError, withRateLimitRetry,
   sumOwnedMintBalances, resolveSolanaRpcUrl, reconstructFinalizedFill, createSolanaPendingOrderLookup
 };

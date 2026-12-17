@@ -62,6 +62,42 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
       continue;
     }
 
+    if (outcome.status === "CONFIRMED_NO_SUBMISSION") {
+      const evidence = outcome.evidence;
+      const validEvidence = evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+        evidence.commitment === "confirmed" &&
+        evidence.historyComplete === true &&
+        evidence.transactionBodiesComplete === true &&
+        evidence.matchingFillCount === 0 &&
+        Number.isFinite(evidence.intentAgeMs) &&
+        Number.isFinite(evidence.graceMs) &&
+        evidence.graceMs >= 15 * 60 * 1000 &&
+        evidence.intentAgeMs >= evidence.graceMs &&
+        Number.isSafeInteger(evidence.signaturesInspected) && evidence.signaturesInspected >= 0 &&
+        Number.isSafeInteger(evidence.successfulTransactionsInspected) &&
+        evidence.successfulTransactionsInspected >= 0;
+      if (!validEvidence || entry.orderId) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "NO_SUBMISSION_EVIDENCE_INCOMPLETE" });
+        continue;
+      }
+      try {
+        await riskManager.releasePendingEntry({
+          intentId: entry.intentId,
+          reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+          reconciliationEvidence: evidence
+        });
+        results.push({
+          intentId: entry.intentId,
+          status: "CONFIRMED_NO_SUBMISSION",
+          reason: "COMPLETE_CONFIRMED_WALLET_HISTORY_AFTER_BLOCKHASH_EXPIRY",
+          evidence
+        });
+      } catch (error) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: safeReason(error) });
+      }
+      continue;
+    }
+
     if (outcome.status === "FILLED") {
       const fill = outcome.fill;
       const orderId = typeof fill?.orderId === "string" && fill.orderId.trim()
