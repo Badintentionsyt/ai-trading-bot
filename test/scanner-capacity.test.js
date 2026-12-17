@@ -1075,6 +1075,7 @@ test("active-market tier admits established liquid markets only with hourly and 
   const base = {
     address: validMint, pairAddress, price: 1, liquidity: 100_000,
     volume24h: 500_000, transactions24h: 300, buyRatio24h: 0.55,
+    marketMetricsValid: true, liquidityMetricsValid: true, ageHours: 72,
     pairAgeStatus: "ESTABLISHED",
     priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 5, twentyFourHours: 12 },
     activity: {
