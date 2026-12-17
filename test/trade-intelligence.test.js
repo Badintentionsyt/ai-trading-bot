@@ -275,9 +275,9 @@ test("liquidity shock requires both a sharp executable-value drop and elevated q
 
 test("adaptive trailing protection tightens progressively as executable peak profit grows", () => {
   const base = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 23, highWaterValueUsd: 25 });
-  const thirty = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 29, highWaterValueUsd: 26 });
-  const sixty = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 38, highWaterValueUsd: 32 });
-  const hundred = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 58, highWaterValueUsd: 40 });
+  const thirty = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 25.5, highWaterValueUsd: 26 });
+  const sixty = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 29, highWaterValueUsd: 32 });
+  const hundred = evaluateAdaptiveTrailingExit({ costUsd: 20, currentValueUsd: 38, highWaterValueUsd: 40 });
   assert.equal(base.configuredDrawdownPercent, 8);
   assert.equal(thirty.configuredDrawdownPercent, 6);
   assert.equal(sixty.configuredDrawdownPercent, 5);
