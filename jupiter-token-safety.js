@@ -108,8 +108,7 @@ class JupiterTokenSafetyChecker {
         }
         this.cache.set(address, result);
       }
-      return Object.fromEntries(addresses.map(address => [address, this.cache.get(address)]));
-    }
+    return Object.fromEntries(addresses.map(address => [address, this.cache.get(address)]));
   }
 
   async fetchTokenSearch(params) {
