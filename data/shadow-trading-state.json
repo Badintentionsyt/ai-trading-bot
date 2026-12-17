@@ -286,13 +286,13 @@
       "mint": "NVDAVuiB7hwd3m5Wa1JuHNovPaPG6BH1QNztbKFxNjv",
       "symbol": "NVDA",
       "entryPriceUsd": 135.76,
-      "lastPriceUsd": 137.87,
-      "peakPriceUsd": 137.87,
+      "lastPriceUsd": 138.17,
+      "peakPriceUsd": 138.17,
       "troughPriceUsd": 135.76,
       "qualityScore": 72.1,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T16:28:16.404Z",
-      "lastObservedAt": "2026-12-17T19:16:51.781Z",
+      "lastObservedAt": "2026-12-17T20:30:34.992Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
