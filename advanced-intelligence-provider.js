@@ -77,7 +77,8 @@ function createAdvancedIntelligenceProvider({
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = () => Date.now(),
-  geckoTerminalBaseUrl = "https://api.geckoterminal.com/api/v2"
+  geckoTerminalBaseUrl = "https://api.geckoterminal.com/api/v2",
+  enabled = process.env.PREDATOR_X_ADVANCED_INTELLIGENCE_ENABLED === "true" || Boolean(rpcUrl)
 } = {}) {
   if (typeof fetchImpl !== "function") throw new Error("ADVANCED_INTELLIGENCE_FETCH_REQUIRED");
 
@@ -215,6 +216,12 @@ function createAdvancedIntelligenceProvider({
         providers: {}
       }
     };
+    if (!enabled) {
+      result.providerHealth.status = "DISABLED";
+      result.providerHealth.providers.solanaRpc = { status: "DISABLED", reason: "ADVANCED_INTELLIGENCE_PROVIDER_NOT_ENABLED" };
+      result.providerHealth.providers.geckoTerminal = { status: "DISABLED", reason: "ADVANCED_INTELLIGENCE_PROVIDER_NOT_ENABLED" };
+      return result;
+    }
     if (!selected.length) {
       result.providerHealth.status = "NO_CANDIDATES";
       return result;
