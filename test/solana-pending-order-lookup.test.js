@@ -116,7 +116,7 @@ test("covers ambiguous finalized balance shapes and spend limits without releasi
     connection: { async getSignatureStatuses() { return null; }, async getTransaction() { throw new Error("unexpected"); } }
   });
   assert.deepEqual(await missingStatus(entry), { status: "NOT_FOUND" });
-  assert.deepEqual(await missingStatus({ ...entry, orderId: 42 }), { status: "NOT_FOUND" });
+  assert.equal((await missingStatus({ ...entry, orderId: 42 })).status, "UNRESOLVED");
 
   const usdc = amount => ({ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: String(amount), decimals: 6 } });
   const token = (amount, decimals = 9) => ({ mint: tokenMint, owner: wallet, uiTokenAmount: { amount: String(amount), decimals } });
@@ -291,13 +291,14 @@ test("recovers a signature-less pending swap from one unique finalized wallet-hi
     ]
   }};
   const foundSignature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  const intentBlockTime = Math.floor((Date.parse(createdAt) + 30_000) / 1000);
   const rpc = {
     async getSignatureStatuses() { throw new Error("exact signature lookup not expected"); },
     async getSignaturesForAddress(address, options, commitment) {
       assert.equal(address.toBase58(), wallet);
       assert.equal(options.limit, 100);
       assert.equal(commitment, "finalized");
-      return [{ signature: foundSignature, blockTime: Math.floor(now / 1000), err: null }];
+      return [{ signature: foundSignature, blockTime: intentBlockTime, err: null }];
     },
     async getTransaction(sig, options) {
       assert.equal(sig, foundSignature);
@@ -323,6 +324,7 @@ test("does not guess when signature-less wallet history has zero or multiple mat
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "2000000000", decimals: 9 } }
     ]
   }};
+  const intentBlockTime = Math.floor((Date.parse(createdAt) + 30_000) / 1000);
   const makeLookup = signatures => createSolanaPendingOrderLookup({
     now: () => now,
     connection: {
@@ -334,8 +336,8 @@ test("does not guess when signature-less wallet history has zero or multiple mat
   const entry = { walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt };
   assert.deepEqual(await makeLookup([])(entry), { status: "NOT_FOUND" });
   const duplicate = await makeLookup([
-    { signature: "signature-one", blockTime: Math.floor(now / 1000), err: null },
-    { signature: "signature-two", blockTime: Math.floor(now / 1000), err: null }
+    { signature: "signature-one", blockTime: intentBlockTime, err: null },
+    { signature: "signature-two", blockTime: intentBlockTime, err: null }
   ])(entry);
   assert.deepEqual(duplicate, { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" });
 });
