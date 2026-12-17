@@ -46,7 +46,9 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
     },
     async executeOrder(order) {
       if (executeError) throw executeError;
-      return { status: "Success", signature: "sell-signature", totalInputAmount: "1000000", totalOutputAmount: "16800000" };
+      const partial = order.request.amount === "500000";
+      return { status: "Success", signature: "sell-signature", totalInputAmount: order.request.amount,
+        totalOutputAmount: partial ? "8400000" : "16800000" };
     }
   };
   const monitor = new SwapV2PositionMonitor({
@@ -528,4 +530,17 @@ test("reports exact and surplus wallet balances without silently changing the le
     assert.equal(f.calls.length, 1);
     assert.equal(f.state.closed.length, 0);
   }
+});
+
+
+test("takes half the position at the take-profit threshold and retains the confirmed remainder", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(f.calls[1].amount, "500000");
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.partial.soldTokenAmount, "500000");
+  assert.equal(result.remainingTokenAmount, "500000");
+  assert.equal(result.realizedPnlUsd, 3);
 });
