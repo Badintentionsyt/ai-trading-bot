@@ -898,3 +898,305 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       scope: "NEW_ENTRIES_ONLY",
       blockers,
       marketDataComplete,
+      marketRegime: scan.marketRegime?.status || "UNKNOWN",
+      riskManagerHalted: state?.tradingHalted === true,
+      staleMarkCount: nonNegativeInteger(state?.staleMarkCount),
+      liveAutomationConfigured: CONFIG.liveTradingEnabled
+    },
+    risk: state || null,
+    safety: (() => {
+      const buyResults = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
+      const sellResults = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
+      const outcomes = [
+        ...buyResults.map(item => reportText(item?.status, null, 80)),
+        ...sellResults.map(item => reportText(item?.execution, null, 80))
+      ].filter(Boolean);
+      const successful = outcomes.filter(value =>
+        ["SWAP_V2_BUY_CONFIRMED", "SWAP_V2_SELL_CONFIRMED"].includes(value)
+      ).length;
+      const failed = outcomes.filter(value =>
+        ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED",
+          "SELL_CONFIRMED_FAILED"].includes(value)
+      ).length;
+      const ambiguous = outcomes.filter(value =>
+        ["BUY_SUBMISSION_UNKNOWN_HOLD", "SELL_OUTCOME_UNKNOWN_HOLD"].includes(value)
+      ).length;
+      const reportedSubmitted = nonNegativeInteger(liveExecution?.submitted) ?? 0;
+      const transactionsSubmitted = reportedSubmitted > 0 || successful + failed + ambiguous > 0;
+      return {
+        transactionsSubmitted,
+        swapTransactionsSubmitted: transactionsSubmitted,
+        successfulTransactions: successful,
+        failedTransactions: failed,
+        ambiguousTransactions: ambiguous,
+        liveTradingEnabled: CONFIG.liveTradingEnabled
+      };
+    })()
+  };
+}
+
+async function writeRunReport(report, reportPath = path.join(process.cwd(), "data", "latest-run-report.json")) {
+  if (!isRecord(report)) throw new Error("RUN_REPORT_INVALID");
+  if (typeof reportPath !== "string" || !reportPath.trim()) {
+    throw new Error("RUN_REPORT_PATH_INVALID");
+  }
+  const serializedReport = JSON.stringify(report, null, 2);
+  if (typeof serializedReport !== "string") throw new Error("RUN_REPORT_SERIALIZATION_INVALID");
+  await fs.mkdir(path.dirname(reportPath), { recursive: true });
+  // Concurrent bot invocations must never share a temporary report path.
+  // Exclusive creation also prevents accidental reuse of an existing file.
+  const temporaryPath = `${reportPath}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporaryPath, serializedReport, {
+      flag: "wx",
+      mode: 0o600
+    });
+    await fs.rename(temporaryPath, reportPath);
+    return reportPath;
+  } catch (error) {
+    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+async function startBot({
+  scanner = scanTokens,
+  riskManager = new RiskManager(),
+  executor = new JupiterExecutor(),
+  mintSafetyChecker = new JupiterTokenSafetyChecker(),
+  candidatePreflight = runCandidatePreflight,
+  liveCandidateExecutor = executeLiveSwapCandidates,
+  pendingOrderLookup = createSolanaPendingOrderLookup(),
+  reportPath = path.join(process.cwd(), "data", "latest-run-report.json"),
+  positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true"
+} = {}) {
+  validateConfig();
+  if (!isRecord(riskManager) || typeof riskManager.init !== "function") {
+    throw new Error("PERSISTENT_RISK_MANAGER_INVALID");
+  }
+  if (typeof scanner !== "function" || typeof candidatePreflight !== "function" ||
+      typeof liveCandidateExecutor !== "function") {
+    throw new Error("BOT_DEPENDENCY_INVALID");
+  }
+  let state = await riskManager.init();
+  const pendingReconciliation = typeof riskManager.getPendingEntries === "function"
+    ? await reconcilePendingOrders({ riskManager, lookupOrder: pendingOrderLookup, walletAddress: process.env.EXPECTED_WALLET })
+    : { checked: 0, resolved: 0, unresolved: 0, entryGateBlocked: false, results: [] };
+  state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+  const walletAddress = process.env.EXPECTED_WALLET;
+  if (!walletAddress && (CONFIG.liveTradingEnabled || typeof riskManager.getPositions === "function")) {
+    throw new Error("EXPECTED_WALLET_REQUIRED");
+  }
+  const pacedExecutor = createRateLimitedExecutor(executor);
+  const readOnlyBalanceChecker = new ReadOnlyBalanceChecker();
+  let positionMonitoring = null;
+  if (typeof riskManager.getPositions === "function") {
+    const monitor = new SwapV2PositionMonitor({
+      riskManager,
+      executor: pacedExecutor,
+      walletAddress,
+      stopLossPercent: CONFIG.stopLossPercent,
+      takeProfitPercent: CONFIG.takeProfitPercent,
+      autoSell: CONFIG.liveTradingEnabled,
+      forceExitAll: CONFIG.forceExitAllPositions,
+      confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION,
+      tokenBalanceProvider: ({ walletAddress: ownerAddress, mint }) =>
+        readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint),
+      pendingExitReconciler: async ({ position, exitPending }) => {
+        const connection = readOnlyBalanceChecker.connection;
+        if (!connection || !Number.isSafeInteger(exitPending?.lastValidBlockHeight)) {
+          return { status: "UNRESOLVED" };
+        }
+        const finalizedBlockHeight = await connection.getBlockHeight("finalized");
+        if (!Number.isSafeInteger(finalizedBlockHeight) ||
+            finalizedBlockHeight <= exitPending.lastValidBlockHeight) {
+          return { status: "STILL_VALID_OR_UNFINALIZED", finalizedBlockHeight };
+        }
+        const balance = await readOnlyBalanceChecker.getTokenBalance(walletAddress, position.mint);
+        if (String(balance.raw) !== String(position.tokenAmount)) {
+          return { status: "WALLET_BALANCE_CHANGED", finalizedBlockHeight };
+        }
+        return {
+          status: "CONFIRMED_EXPIRED_NO_FILL",
+          finalizedBlockHeight,
+          walletTokenAmount: balance.raw,
+          readOnly: true
+        };
+      }
+    });
+    positionMonitoring = await monitor.monitorAll();
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+    console.log("SWAP V2 POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
+  }
+
+  if (typeof positionMonitorOnly !== "boolean") {
+    throw new Error("POSITION_MONITOR_ONLY_FLAG_INVALID");
+  }
+  if (positionMonitorOnly) {
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+    const scan = {
+      approved: [],
+      rejected: [],
+      selectionDiagnostics: {
+        candidatesRanked: 0,
+        eligibleBeforePortfolioRisk: 0,
+        rejectedByScanner: 0,
+        invalidMarketMetricCandidates: 0
+      },
+      marketDataCoverage: { complete: true },
+      marketRegime: { status: "NOT_RUN_POSITION_MONITOR_ONLY", entryAllowed: true }
+    };
+    const preflight = {
+      mode: "SKIPPED_POSITION_MONITOR_ONLY",
+      checked: 0,
+      skipped: 0,
+      results: [],
+      noOrdersCreated: true
+    };
+    const liveExecution = {
+      mode: "POSITION_MONITOR_ONLY_NO_BUYS",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "POSITION_MONITOR_ONLY_MODE"
+    };
+    const report = buildRunReport({
+      scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation
+    });
+    await writeRunReport(report, reportPath);
+    console.log("POSITION-MONITOR-ONLY REPORT SAVED:", reportPath);
+    return { ...scan, positionMonitoring, preflight, liveExecution, report };
+  }
+
+  if (CONFIG.forceExitAllPositions) {
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+    const scan = { approved: [], rejected: [] };
+    const preflight = { mode: "EXIT_ALL_ONLY", checked: 0, skipped: 0, results: [] };
+    const liveExecution = {
+      mode: "EXIT_ALL_ONLY_NO_BUYS",
+      submitted: 0,
+      results: [],
+      noTransactionsSubmitted: true,
+      reason: "FORCE_EXIT_ALL_MODE"
+    };
+    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
+    await writeRunReport(report, reportPath);
+    console.log("EXIT-ALL-ONLY REPORT SAVED:", reportPath);
+    return { ...scan, positionMonitoring, preflight, liveExecution, report };
+  }
+
+  console.log("\n================================");
+  console.log("PREDATOR X INITIALIZED");
+  console.log("Network: Solana");
+  console.log("Bankroll reference: $" + CONFIG.bankrollUSD);
+  console.log("Trade size limit: $" + CONFIG.tradeSizeUSD);
+  console.log("Maximum positions: " + CONFIG.maxOpenPositions);
+  console.log("Stop loss target: " + CONFIG.stopLossPercent + "%");
+  console.log("Take profit target: " + CONFIG.takeProfitPercent + "%");
+  console.log("Daily loss shutdown: $" + CONFIG.maxDailyLossUSD);
+  console.log("Persistent open positions: " + state.openPositions);
+  console.log("Mode: " + (CONFIG.liveTradingEnabled ? "LIVE JUPITER SWAP V2 AUTOMATION" : "READ-ONLY SCAN / RISK PREFLIGHT"));
+  console.log("Auto buy: " + (CONFIG.autoBuy ? "ON" : "OFF") + " | Auto sell: " + (CONFIG.autoSell ? "ON (BOT-MANAGED SWAP V2)" : "OFF") + " | Live: " + (CONFIG.liveTradingEnabled ? "ON" : "OFF"));
+  console.log("================================\n");
+
+  const scan = validateScanResult(await runScanner({ scanner, riskManager }));
+  const emergencyShield = applyPositionMonitorGate(evaluateEmergencyShield({
+    scannerHealth: scan.scannerHealth,
+    marketDataCoverage: scan.marketDataCoverage,
+    riskState: state,
+    pendingReconciliation
+  }), positionMonitoring);
+  scan.emergencyShield = emergencyShield;
+  console.log("PREDATOR EMERGENCY SHIELD:", JSON.stringify(emergencyShield));
+  const preflightNow = Date.now();
+  // A partial market-data scan cannot prove that the top-ranked shortlist is
+  // complete. Keep position exits running, but fail closed on new entries.
+  const marketDataIncomplete = scan.marketDataCoverage?.complete !== true;
+  const preflight = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: (scan.entryCandidates || scan.approved).length,
+        results: [],
+        warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : marketDataIncomplete
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: (scan.entryCandidates || scan.approved).length,
+        results: [],
+        warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
+      }
+    : !emergencyShield.allowNewEntries
+    ? {
+        mode: "SWAP_V2_PREFLIGHT_BLOCKED",
+        checked: 0,
+        skipped: (scan.entryCandidates || scan.approved).length,
+        results: [],
+        warning: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
+        blockers: emergencyShield.blockers
+      }
+    : await candidatePreflight({
+        candidates: scan.entryCandidates || scan.approved,
+        riskManager,
+        executor,
+        mintSafetyChecker,
+        walletAddress: process.env.EXPECTED_WALLET,
+        now: preflightNow
+      });
+  if (!isRecord(preflight)) throw new Error("BOT_PREFLIGHT_RESULT_INVALID");
+  console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
+  const liveExecution = pendingReconciliation.entryGateBlocked
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_PENDING_RECONCILIATION",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      }
+    : !emergencyShield.allowNewEntries
+    ? {
+        mode: "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD",
+        submitted: 0,
+        results: [],
+        noTransactionsSubmitted: true,
+        reason: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
+        blockers: emergencyShield.blockers
+      }
+    : await liveCandidateExecutor({
+    candidates: scan.entryCandidates || scan.approved,
+    preflight,
+    riskManager,
+    mintSafetyChecker,
+    walletAddress: process.env.EXPECTED_WALLET,
+    executor: pacedExecutor,
+    env: process.env,
+    now: preflightNow
+  });
+  if (!isRecord(liveExecution)) throw new Error("BOT_LIVE_EXECUTION_RESULT_INVALID");
+  console.log("LIVE SWAP V2 EXECUTION:", JSON.stringify(liveExecution, null, 2));
+  state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+  const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
+  await writeRunReport(report, reportPath);
+  console.log("RUN REPORT SAVED:", reportPath);
+  return { ...scan, positionMonitoring, preflight, liveExecution, report };
+}
+
+if (require.main === module) {
+  startBot().catch(error => {
+    console.error("\nPREDATOR X ERROR:", error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  CONFIG,
+  validateConfig,
+  runScanner,
+  validateScanResult,
+  applyPositionMonitorGate,
+  buildRunReport,
+  writeRunReport,
+  startBot
+};
