@@ -28,6 +28,7 @@ const { createAdvancedIntelligenceProvider } = require("./advanced-intelligence-
 const { scoreTradeQuality, attributeClosedTrades, analyzeCoordinatedWalletActivity, ShadowTradingLab } = require("./predator-next-level");
 const { optimizeEntryTiming, runStrategyTournament, analyzeExecutionQuality } = require("./predator-optimization-lab");
 const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerformance } = require("./predator-evidence-lab");
+const { buildPerformanceIntelligence } = require("./performance-intelligence");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -360,6 +361,14 @@ async function runScanner({ scanner = scanTokens, riskManager,
       entryTiming: optimizeEntryTiming(learningTrades),
       strategyTournament: runStrategyTournament(learningTrades)
     },
+    performanceIntelligence: buildPerformanceIntelligence({
+      scan: { nextLevelIntelligence: { optimizationResearch: {
+        entryTiming: optimizeEntryTiming(learningTrades),
+        strategyTournament: runStrategyTournament(learningTrades)
+      } } },
+      state: ledger,
+      liveExecution: {}
+    }),
     policy: "ALL_INTELLIGENCE_AND_OPTIMIZATION_RESEARCH_IS_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
   };
   console.log("Tokens scanned:", tokens.length);
@@ -800,6 +809,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    performanceIntelligence: buildPerformanceIntelligence({
+      scan, preflight, positionMonitoring, liveExecution: liveExecution || {}, state
+    }),
     executionQuality: (() => {
       const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED");
       const slippage = confirmed.map(item => item?.executionSlippagePercent)
