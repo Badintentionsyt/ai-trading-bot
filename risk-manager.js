@@ -258,6 +258,7 @@ class RiskManager {
         trackedRealizedPnlBaselineAt: new Date().toISOString(),
         totalClosedTradeCount: 0,
         closedTrades: [],
+        partialCloseEvents: [],
         manualReentryBlocks: [],
         symbolReentryBlocks: [],
         openPositions: {},
