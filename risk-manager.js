@@ -6,6 +6,7 @@ const MIN_NO_SUBMISSION_GRACE_MS = 15 * 60 * 1000;
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const { buildTradeAutopsy } = require("./trade-intelligence");
 
 const CONFIG = Object.freeze({
   tradeSizeUsd: 20,
@@ -73,6 +74,16 @@ class RiskManager {
         (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1)) ||
       (trade.reentryAllowed !== undefined && typeof trade.reentryAllowed !== "boolean")
     )) fail();
+
+    if (state.partialCloseEvents === undefined) state.partialCloseEvents = [];
+    if (!Array.isArray(state.partialCloseEvents) || state.partialCloseEvents.length > 1000 ||
+        state.partialCloseEvents.some(event => !event || typeof event !== "object" ||
+          typeof event.mint !== "string" || !event.mint ||
+          typeof event.orderId !== "string" || !event.orderId ||
+          !Number.isFinite(event.costUsd) || event.costUsd <= 0 ||
+          !Number.isFinite(event.proceedsUsd) || event.proceedsUsd < 0 ||
+          !Number.isFinite(event.realizedPnlUsd) ||
+          typeof event.closedAt !== "string" || !Number.isFinite(Date.parse(event.closedAt)))) fail();
 
     // External/manual sales are deliberate operator decisions. Preserve a
     // durable mint-level block even after the bounded close-history rolls over.
@@ -693,7 +704,8 @@ class RiskManager {
           requestId,
           createdAt: new Date().toISOString(),
           ...(metadata.lastValidBlockHeight !== undefined ? { lastValidBlockHeight: metadata.lastValidBlockHeight } : {}),
-          ...(metadata.estimatedOutputUsd !== undefined ? { estimatedOutputUsd: metadata.estimatedOutputUsd } : {})
+          ...(metadata.estimatedOutputUsd !== undefined ? { estimatedOutputUsd: metadata.estimatedOutputUsd } : {}),
+          ...(metadata.expectedInputAmount !== undefined ? { expectedInputAmount: metadata.expectedInputAmount } : {})
         };
         return { ...position.exitPending, idempotent: false };
       });
@@ -726,6 +738,64 @@ class RiskManager {
           if (trade.mint === mint || trade.symbol === existing.symbol) trade.reentryAllowed = true;
         }
         return { cleared: true, mint };
+      });
+    });
+  }
+
+
+  async recordPartialClose({ mint, proceedsUsd, soldTokenAmount, orderId, exitRequestId }) {
+    return this.withLock(async () => {
+      await this.persistDayRoll();
+      const p = this.state.openPositions[mint];
+      if (!p) throw new Error("POSITION_NOT_FOUND");
+      if (!p.exitPending || p.exitPending.requestId !== exitRequestId ||
+          typeof exitRequestId !== "string") throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
+      if (!orderId || this.state.processedOrderIds.includes(orderId)) throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
+      if (!Number.isFinite(proceedsUsd) || proceedsUsd < 0) throw new Error("INVALID_PROCEEDS");
+      if (typeof soldTokenAmount !== "string" || !/^\\d+$/.test(soldTokenAmount) ||
+          BigInt(soldTokenAmount) <= 0n || BigInt(soldTokenAmount) >= BigInt(p.tokenAmount) ||
+          p.exitPending.expectedInputAmount !== soldTokenAmount) {
+        throw new Error("PARTIAL_FILL_AMOUNT_MISMATCH");
+      }
+      return this.persistMutation(() => {
+        const totalRaw = BigInt(p.tokenAmount);
+        const soldRaw = BigInt(soldTokenAmount);
+        const remainingRaw = totalRaw - soldRaw;
+        const allocatedCostUsd = p.costUsd * Number(soldRaw) / Number(totalRaw);
+        const remainingCostUsd = p.costUsd - allocatedCostUsd;
+        const realizedPnlUsd = proceedsUsd - allocatedCostUsd;
+        const closedAt = new Date().toISOString();
+        this.state.processedOrderIds.push(orderId);
+        this.state.dailyRealizedPnlUsd += realizedPnlUsd;
+        this.state.trackedRealizedPnlUsd += realizedPnlUsd;
+        const autopsy = buildTradeAutopsy({
+          costUsd: allocatedCostUsd, proceedsUsd, openedAt: p.openedAt, closedAt,
+          partial: true, learningPrediction: p.learningPrediction,
+          learningConfidence: p.learningConfidence
+        });
+        this.state.partialCloseEvents.push({
+          mint, symbol: p.symbol || "UNKNOWN", costUsd: allocatedCostUsd,
+          proceedsUsd, realizedPnlUsd, soldTokenAmount, remainingTokenAmount: remainingRaw.toString(),
+          entryOrderId: p.entryOrderId, orderId, openedAt: p.openedAt, closedAt, autopsy
+        });
+        if (this.state.partialCloseEvents.length > 1000) {
+          this.state.partialCloseEvents = this.state.partialCloseEvents.slice(-1000);
+        }
+        p.tokenAmount = remainingRaw.toString();
+        p.costUsd = remainingCostUsd;
+        p.unrealizedPnlUsd = 0;
+        p.highWaterValueUsd = remainingCostUsd;
+        p.highestExecutableSellValueUsd = remainingCostUsd;
+        p.maxDrawdownPercent = 0;
+        delete p.lastExecutableSellValueUsd;
+        delete p.lastExecutableSellQuoteAt;
+        delete p.lastMarkedAt;
+        delete p.timeExitReferenceValueUsd;
+        delete p.timeExitReferenceAt;
+        delete p.exitPending;
+        this.pruneProcessedOrderIds();
+        return { partial: true, remainingTokenAmount: p.tokenAmount,
+          remainingCostUsd: p.costUsd, realizedPnlUsd, autopsy };
       });
     });
   }
