@@ -593,3 +593,25 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
   assert.equal(recorded.requestId, "sell-request-1");
   assert.equal(result.retryAttemptCount, 1);
 });
+
+
+test("verifies partial-sale remaining token balance and cost basis", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "500000", decimals: 6, readOnly: true });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.partialSaleVerification.status, "MATCH");
+  assert.equal(result.partialSaleVerification.expectedRemainingTokenAmount, "500000");
+  assert.equal(result.partialSaleVerification.ledgerRemainingTokenAmount, "500000");
+  assert.equal(result.partialSaleVerification.ledgerRemainingCostUsd, 10);
+});
+
+test("flags a wallet mismatch after a confirmed partial sale without attempting another sell", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "400000", decimals: 6, readOnly: true });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.partialSaleVerification.status, "WALLET_MISMATCH");
+  assert.equal(f.state.partial.remainingTokenAmount, "500000");
+  assert.equal(f.state.pending.length, 1);
+});
