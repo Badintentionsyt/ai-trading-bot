@@ -1038,3 +1038,75 @@ test("executor rejects blank Jupiter base URLs before parsing", () => {
     );
   }
 });
+
+
+test("accepts a Jupiter-sponsored fee payer only when the order explicitly declares it and the taker is a required signer", async () => {
+  const taker = Keypair.generate();
+  const sponsor = Keypair.generate();
+  const { SystemProgram } = require("@solana/web3.js");
+  const transaction = new VersionedTransaction(new TransactionMessage({
+    payerKey: sponsor.publicKey,
+    recentBlockhash: sponsor.publicKey.toBase58(),
+    instructions: [SystemProgram.transfer({
+      fromPubkey: taker.publicKey,
+      toPubkey: Keypair.generate().publicKey,
+      lamports: 1
+    })]
+  }).compileToV0Message());
+  const encoded = Buffer.from(transaction.serialize()).toString("base64");
+  let submitted = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async (_url, options) => {
+      submitted = true;
+      const body = JSON.parse(options.body);
+      const signed = VersionedTransaction.deserialize(Buffer.from(body.signedTransaction, "base64"));
+      assert.ok(signed.signatures.some(signature => signature.some(byte => byte !== 0)));
+      return { ok: true, json: async () => ({
+        status: "Success", code: 0, signature: bs58.encode(Buffer.alloc(64, 6)),
+        totalInputAmount: "20000000", totalOutputAmount: "123456"
+      }) };
+    }
+  });
+  const result = await executor.executeOrder({
+    request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: taker.publicKey.toBase58() },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000", outAmount: "123456",
+      transaction: encoded, requestId: "sponsored-order",
+      gasless: true, signatureFeePayer: sponsor.publicKey.toBase58()
+    }
+  }, { keypair: taker, confirmation: LIVE_CONFIRMATION });
+  assert.equal(result.status, "Success");
+  assert.equal(submitted, true);
+});
+
+test("rejects a mismatched fee payer unless Jupiter's exact order response proves a gasless fee payer", async () => {
+  const taker = Keypair.generate();
+  const sponsor = Keypair.generate();
+  const transaction = new VersionedTransaction(new TransactionMessage({
+    payerKey: sponsor.publicKey,
+    recentBlockhash: sponsor.publicKey.toBase58(),
+    instructions: []
+  }).compileToV0Message());
+  const encoded = Buffer.from(transaction.serialize()).toString("base64");
+  let called = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { called = true; throw new Error("execute must not be called"); }
+  });
+  for (const patch of [
+    { gasless: true },
+    { gasless: false, signatureFeePayer: sponsor.publicKey.toBase58() },
+    { gasless: true, signatureFeePayer: Keypair.generate().publicKey.toBase58() }
+  ]) {
+    await assert.rejects(executor.executeOrder({
+      request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: taker.publicKey.toBase58() },
+      response: {
+        inputMint: SOL, outputMint: USDC, inAmount: "20000000", outAmount: "123456",
+        transaction: encoded, requestId: "untrusted-sponsor", ...patch
+      }
+    }, { keypair: taker, confirmation: LIVE_CONFIRMATION }), error =>
+      error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED" &&
+      error.executionSubmitted === false &&
+      /FEE_PAYER_MISMATCH/.test(error.message));
+  }
+  assert.equal(called, false);
+});
