@@ -157,10 +157,18 @@ async function runScanner({ scanner = scanTokens, riskManager,
       brainScore: Number((Number(token.brainScore || 0) - regimeRankingPenalty).toFixed(2)) };
   }).sort((a, b) => b.brainScore - a.brainScore ||
     Number(b.liquidity || 0) - Number(a.liquidity || 0));
-  const shadowLab = new ShadowTradingLab();
-  await shadowLab.init();
-  const shadowTrading = await shadowLab.observe(rankedTokens.filter(token => token?.eligible === true)
-    .slice(0, 100));
+  let shadowTrading = { status: "UNAVAILABLE", reason: "SHADOW_LAB_NOT_RUN",
+    policy: "SHADOW_ONLY_NO_WALLET_ACCESS_NO_ORDER_SUBMISSION" };
+  try {
+    const shadowLab = new ShadowTradingLab();
+    await shadowLab.init();
+    shadowTrading = await shadowLab.observe(rankedTokens.filter(token => token?.eligible === true)
+      .slice(0, 100));
+  } catch (error) {
+    shadowTrading = { status: "UNAVAILABLE",
+      reason: String(error?.message || error).slice(0, 120),
+      policy: "SHADOW_LAB_FAILURE_DOES_NOT_CHANGE_LIVE_TRADING_GATES" };
+  }
   const profitAttribution = attributeClosedTrades(learningTrades);
   const coordinatedWalletActivity = analyzeCoordinatedWalletActivity(
     advancedFeeds.walletNetwork?.events || []
