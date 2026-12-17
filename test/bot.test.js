@@ -716,9 +716,10 @@ test("startup monitors existing positions before a read-only scan when a wallet 
       mode: "READ_ONLY_DISABLED", submitted: 0, results: [], noTransactionsSubmitted: true
     })
   });
-  assert.deepEqual(result.positionMonitoring, {
-    checked: 0, results: [], warning: "NO_OPEN_POSITIONS"
-  });
+  assert.equal(result.positionMonitoring.checked, 0);
+  assert.deepEqual(result.positionMonitoring.results, []);
+  assert.equal(result.positionMonitoring.warning, "NO_OPEN_POSITIONS");
+  assert.equal(result.positionMonitoring.sellOperations.status, "HEALTHY");
   assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
   assert.equal((await fs.stat(path.join(dir, "latest-run-report.json"))).isFile(), true);
 });

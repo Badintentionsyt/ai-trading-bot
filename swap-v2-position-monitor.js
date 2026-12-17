@@ -2,6 +2,7 @@
 
 const { USDC_MINT } = require("./trading-constants");
 const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
+const { chooseExitSignal } = require("./sell-exit-operations");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -198,24 +199,40 @@ class SwapV2PositionMonitor {
       baseDrawdownPercent: this.trailingStopDrawdownPercent
     });
 
-    let signal = "HOLD";
-    if (this.forceExitAll) signal = "MANUAL_EXIT_ALL";
-    else if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
-    else if (liquidityShock.triggered) signal = "LIQUIDITY_SHOCK";
-    else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
-    else if (trailingExit.triggered) signal = "TRAILING_PROFIT_EXIT";
-    else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
-    else if (nowMs - referenceAtMs >= this.steadyCheckMs) {
-      steadyDriftUsd = valueUsd - referenceValueUsd;
-      if (pnlPercent < 0 && Math.abs(steadyDriftUsd) <= this.steadyBandUsd) {
-        signal = "STAGNANT_LOSS_EXIT";
-      } else {
-        referenceValueUsd = valueUsd;
-        referenceAtMs = nowMs;
-        timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
-      }
+    const steadyWindowElapsed = nowMs - referenceAtMs >= this.steadyCheckMs;
+    steadyDriftUsd = steadyWindowElapsed ? valueUsd - referenceValueUsd : null;
+    let signal = chooseExitSignal({
+      forceExitAll: this.forceExitAll,
+      liquidityShock: liquidityShock.triggered,
+      stopLoss: pnlPercent <= -this.stopLossPercent,
+      trailingProfit: trailingExit.triggered,
+      maxHold: heldMs >= this.maxHoldMs,
+      stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
+        Math.abs(steadyDriftUsd) <= this.steadyBandUsd,
+      takeProfit: pnlPercent >= this.takeProfitPercent
+    });
+    if (signal === "HOLD" && steadyWindowElapsed) {
+      referenceValueUsd = valueUsd;
+      referenceAtMs = nowMs;
+      timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
     }
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
+    const retryState = position.exitRetry;
+    const emergencyExit = ["MANUAL_EXIT_ALL", "LIQUIDITY_SHOCK", "STOP_LOSS",
+      "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
+    if (retryState && Number.isInteger(retryState.attemptCount) && !this.forceExitAll) {
+      if (retryState.attemptCount >= 3) {
+        return { mint: position.mint, symbol: position.symbol, signal,
+          execution: "SELL_RETRY_EXHAUSTED", retryBlocked: true,
+          retryAttemptCount: retryState.attemptCount, lastFailure: retryState.lastReason || null };
+      }
+      const retryAtMs = Date.parse(retryState.nextAttemptAt);
+      if (!emergencyExit && Number.isFinite(retryAtMs) && nowMs < retryAtMs) {
+        return { mint: position.mint, symbol: position.symbol, signal,
+          execution: "SELL_RETRY_BACKOFF", retryBlocked: true,
+          retryAttemptCount: retryState.attemptCount, retryAt: retryState.nextAttemptAt, retryStatus: "BACKOFF" };
+      }
+    }
     const takeProfitAlert = pnlPercent >= this.takeProfitPercent
       ? {
           type: "TAKE_PROFIT_THRESHOLD_REACHED",
@@ -315,6 +332,40 @@ class SwapV2PositionMonitor {
             mint: position.mint, proceedsUsd, orderId: sold.signature,
             exitRequestId: sellOrder.response.requestId
           });
+      let partialSaleVerification = null;
+      if (partialClose) {
+        const expectedRemainingRaw = (BigInt(tokenAmount) - BigInt(soldInputRaw)).toString();
+        const ledgerMatches = ledgerResult?.remainingTokenAmount === expectedRemainingRaw &&
+          Number.isFinite(ledgerResult?.remainingCostUsd) && ledgerResult.remainingCostUsd > 0;
+        let walletVerification = { status: "NOT_CONFIGURED" };
+        if (this.tokenBalanceProvider) {
+          try {
+            const remainingBalance = await this.tokenBalanceProvider({
+              walletAddress: this.walletAddress, mint: position.mint
+            });
+            const actualRaw = String(remainingBalance?.raw ?? "");
+            walletVerification = /^\d+$/.test(actualRaw)
+              ? { status: actualRaw === expectedRemainingRaw ? "MATCH" : "MISMATCH",
+                  expectedRaw: expectedRemainingRaw, actualRaw,
+                  tokenDecimals: Number.isInteger(remainingBalance?.decimals) ? remainingBalance.decimals : null }
+              : { status: "UNAVAILABLE", expectedRaw: expectedRemainingRaw };
+          } catch (verificationError) {
+            walletVerification = { status: "UNAVAILABLE", expectedRaw: expectedRemainingRaw,
+              reason: String(verificationError.message || "POST_SELL_BALANCE_READ_FAILED").slice(0, 180) };
+          }
+        }
+        partialSaleVerification = {
+          status: !ledgerMatches ? "LEDGER_MISMATCH" :
+            walletVerification.status === "MATCH" ? "MATCH" :
+            walletVerification.status === "MISMATCH" ? "WALLET_MISMATCH" :
+            walletVerification.status === "UNAVAILABLE" ? "UNAVAILABLE" : "NOT_CONFIGURED",
+          expectedRemainingTokenAmount: expectedRemainingRaw,
+          ledgerRemainingTokenAmount: ledgerResult?.remainingTokenAmount || null,
+          ledgerRemainingCostUsd: Number.isFinite(ledgerResult?.remainingCostUsd)
+            ? Number(ledgerResult.remainingCostUsd.toFixed(6)) : null,
+          wallet: walletVerification
+        };
+      }
       return {
         mint: position.mint,
         symbol: position.symbol,
@@ -334,23 +385,36 @@ class SwapV2PositionMonitor {
           realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
           tradeAutopsy: ledgerResult.autopsy
         } : {}),
+        ...(partialClose ? { partialSaleVerification } : {}),
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,
         liquidityWarning: sellLiquidityWarning || markLiquidityWarning,
         proceedsUsd: Number(proceedsUsd.toFixed(4)),
+        proceedsRaw: proceedsRaw.toString(),
         signature: sold.signature,
         solscanUrl: sold.solscanUrl
       };
     } catch (error) {
       if (error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-        await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId);
+        const reason = String(error.message || "JUPITER_SELL_FAILED").slice(0, 240);
+        const retryState = typeof this.riskManager.recordExitFailure === "function"
+          ? await this.riskManager.recordExitFailure({
+              mint: position.mint, requestId: sellOrder.response.requestId,
+              reason, nowMs: Date.now()
+            })
+          : (await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId), null);
         return {
           mint: position.mint,
           symbol: position.symbol,
           signal,
-          execution: "SELL_CONFIRMED_FAILED",
-          reason: String(error.message || "JUPITER_SELL_FAILED").slice(0, 240)
+          execution: retryState?.exhausted ? "SELL_RETRY_EXHAUSTED" : "SELL_CONFIRMED_FAILED",
+          ...(retryState ? {
+            retryAttemptCount: retryState.attemptCount,
+            retryAt: retryState.nextAttemptAt,
+            retryExhausted: retryState.exhausted
+          } : {}),
+          reason
         };
       }
       return {

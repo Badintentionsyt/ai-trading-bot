@@ -417,7 +417,7 @@ test("continues monitoring other positions when one position mark is stale or un
   const report = await f.monitor.monitorAll();
   assert.equal(report.checked, 2);
   assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
-  // The second position needs one mark quote and one separate exit quote.
+  // First position mark failed; second position needed a mark quote and a sell quote.
   assert.equal(count, 3);
   assert.equal(f.state.marks.length, 1);
   assert.equal(report.results[1].execution, "NOT_EXECUTED");
@@ -543,4 +543,82 @@ test("takes half the position at the take-profit threshold and retains the confi
   assert.equal(f.state.partial.soldTokenAmount, "500000");
   assert.equal(result.remainingTokenAmount, "500000");
   assert.equal(result.realizedPnlUsd, 3);
+});
+
+
+test("waits for persisted sell retry backoff before requesting another sell", async () => {
+  const f = setup({ quoteValue: "19000000" });
+  f.position.exitRetry = {
+    attemptCount: 1,
+    lastFailedAt: new Date(BASE_TIME).toISOString(),
+    nextAttemptAt: new Date(BASE_TIME + 5 * 60 * 1000).toISOString()
+  };
+  f.position.openedAt = new Date(BASE_TIME).toISOString();
+  const before = f.calls.length;
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 1000);
+  assert.equal(result.execution, "SELL_RETRY_BACKOFF");
+  assert.equal(result.retryAttemptCount, 1);
+  assert.equal(f.calls.length, before + 1); // fresh executable mark only; no sell order
+});
+
+test("stops automatic sells after three definitive failures", async () => {
+  const f = setup();
+  f.position.exitRetry = {
+    attemptCount: 3,
+    lastFailedAt: new Date(BASE_TIME).toISOString(),
+    nextAttemptAt: null,
+    lastReason: "confirmed failure"
+  };
+  f.position.openedAt = new Date(BASE_TIME).toISOString();
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 60 * 1000);
+  assert.equal(result.execution, "SELL_RETRY_EXHAUSTED");
+  assert.equal(result.retryBlocked, true);
+  assert.equal(f.calls.length, 1); // fresh executable mark only; no sell order
+});
+
+test("persists a retry schedule after a definitive Jupiter sell failure", async () => {
+  const f = setup();
+  let recorded = null;
+  f.monitor.riskManager.recordExitFailure = async value => {
+    recorded = value;
+    return { attemptCount: 1, nextAttemptAt: new Date(Date.now() + 300000).toISOString(), exhausted: false };
+  };
+  const error = new Error("Jupiter confirmed failure");
+  error.code = "JUPITER_EXECUTION_FAILED";
+  error.definitive = true;
+  f.monitor.executor.executeOrder = async () => { throw error; };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_CONFIRMED_FAILED");
+  assert.equal(recorded.mint, MINT);
+  assert.equal(recorded.requestId, "sell-request-1");
+  assert.equal(result.retryAttemptCount, 1);
+});
+
+
+test("verifies partial-sale remaining token balance and cost basis", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => ({
+    raw: ++balanceReads === 1 ? "1000000" : "500000", decimals: 6, readOnly: true
+  });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.partialSaleVerification.status, "MATCH");
+  assert.equal(result.partialSaleVerification.expectedRemainingTokenAmount, "500000");
+  assert.equal(result.partialSaleVerification.ledgerRemainingTokenAmount, "500000");
+  assert.equal(result.partialSaleVerification.ledgerRemainingCostUsd, 10);
+});
+
+test("flags a wallet mismatch after a confirmed partial sale without attempting another sell", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => ({
+    raw: ++balanceReads === 1 ? "1000000" : "400000", decimals: 6, readOnly: true
+  });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.partialSaleVerification.status, "WALLET_MISMATCH");
+  assert.equal(result.remainingTokenAmount, "500000");
+  assert.equal(f.state.partial.soldTokenAmount, "500000");
+  assert.equal(f.state.pending.length, 1);
 });

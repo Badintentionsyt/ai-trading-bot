@@ -202,6 +202,14 @@ class RiskManager {
               !/^\d+$/.test(p.exitPending.expectedInputAmount) ||
               BigInt(p.exitPending.expectedInputAmount) <= 0n ||
               BigInt(p.exitPending.expectedInputAmount) >= BigInt(p.tokenAmount))))) fail();
+      if (p.exitRetry !== undefined &&
+          (!p.exitRetry || typeof p.exitRetry !== "object" || Array.isArray(p.exitRetry) ||
+           !Number.isInteger(p.exitRetry.attemptCount) || p.exitRetry.attemptCount < 1 ||
+           p.exitRetry.attemptCount > 3 ||
+           typeof p.exitRetry.lastFailedAt !== "string" || !Number.isFinite(Date.parse(p.exitRetry.lastFailedAt)) ||
+           (p.exitRetry.nextAttemptAt !== null &&
+             (typeof p.exitRetry.nextAttemptAt !== "string" || !Number.isFinite(Date.parse(p.exitRetry.nextAttemptAt)))) ||
+           (p.exitRetry.lastReason !== undefined && typeof p.exitRetry.lastReason !== "string"))) fail();
       if ((p.timeExitReferenceValueUsd !== undefined &&
            (!Number.isFinite(p.timeExitReferenceValueUsd) || p.timeExitReferenceValueUsd <= 0)) ||
           (p.timeExitReferenceAt !== undefined &&
@@ -735,6 +743,35 @@ class RiskManager {
     });
   }
 
+  async recordExitFailure({ mint, requestId, reason, nowMs = Date.now() }) {
+    return this.withLock(async () => {
+      const position = this.state.openPositions[mint];
+      if (!position || !position.exitPending || position.exitPending.requestId !== requestId) {
+        throw new Error("EXIT_FAILURE_RESERVATION_MISMATCH");
+      }
+      if (!Number.isFinite(nowMs) || nowMs < 0 ||
+          (reason !== undefined && typeof reason !== "string")) {
+        throw new Error("EXIT_FAILURE_METADATA_INVALID");
+      }
+      return this.persistMutation(() => {
+        const previousAttempts = Number.isInteger(position.exitRetry?.attemptCount)
+          ? position.exitRetry.attemptCount : 0;
+        const attemptCount = Math.min(3, previousAttempts + 1);
+        const delayMs = [5, 15, 30][attemptCount - 1] * 60 * 1000;
+        const nextAttemptAt = attemptCount >= 3 ? null : new Date(nowMs + delayMs).toISOString();
+        position.exitRetry = {
+          attemptCount,
+          lastFailedAt: new Date(nowMs).toISOString(),
+          nextAttemptAt,
+          ...(typeof reason === "string" && reason.trim()
+            ? { lastReason: reason.trim().slice(0, 180) } : {})
+        };
+        delete position.exitPending;
+        return { ...position.exitRetry, exhausted: attemptCount >= 3 };
+      });
+    });
+  }
+
   async clearManualReentryBlock(mint) {
     return this.withLock(async () => {
       if (typeof mint !== "string" || !mint.trim()) throw new Error("INVALID_MINT");
@@ -805,6 +842,7 @@ class RiskManager {
         delete p.timeExitReferenceValueUsd;
         delete p.timeExitReferenceAt;
         delete p.exitPending;
+        delete p.exitRetry;
         this.pruneProcessedOrderIds();
         return { partial: true, remainingTokenAmount: p.tokenAmount,
           remainingCostUsd: p.costUsd, realizedPnlUsd, autopsy };
