@@ -278,6 +278,37 @@ function analyzeMarketDataCoverage(coverage = {}) {
   };
 }
 
+
+function analyzeProviderHealth({ scannerHealth = null, discoveryDiagnostics = [], marketDataCoverage = null } = {}) {
+  const feeds = Array.isArray(discoveryDiagnostics) ? discoveryDiagnostics : [];
+  const failedFeeds = feeds.filter(item => item?.ok === false || item?.success === false ||
+    item?.status === "FAILED" || typeof item?.error === "string");
+  const skippedFeeds = feeds.filter(item => String(item?.status || "").startsWith("SKIPPED") ||
+    item?.status === "DISABLED");
+  const coverageComplete = marketDataCoverage?.complete === true;
+  const failedDiscoveryFeeds = Number.isSafeInteger(scannerHealth?.discoveryFeedFailures)
+    ? scannerHealth.discoveryFeedFailures : failedFeeds.length;
+  const failedMarketBatches = Number.isSafeInteger(scannerHealth?.failedMarketBatches)
+    ? scannerHealth.failedMarketBatches
+    : Number.isSafeInteger(marketDataCoverage?.failedBatchCount) ? marketDataCoverage.failedBatchCount : null;
+  const malformedPairs = Number.isSafeInteger(scannerHealth?.malformedPairs)
+    ? scannerHealth.malformedPairs
+    : Number.isSafeInteger(marketDataCoverage?.malformedPairCount) ? marketDataCoverage.malformedPairCount : null;
+  const hasEvidence = Boolean(scannerHealth || feeds.length || marketDataCoverage);
+  const degraded = failedDiscoveryFeeds > 0 || (failedMarketBatches !== null && failedMarketBatches > 0) ||
+    (malformedPairs !== null && malformedPairs > 0) || !coverageComplete;
+  return {
+    status: !hasEvidence ? "UNKNOWN" : degraded ? "DEGRADED" :
+      skippedFeeds.length ? "HEALTHY_WITH_SKIPPED_SOURCES" : "HEALTHY",
+    coverageComplete, discoveryFeedCount: feeds.length, failedDiscoveryFeeds,
+    skippedDiscoveryFeeds: skippedFeeds.length, failedMarketBatches, malformedPairs,
+    providerCrossCheckStatus: typeof scannerHealth?.providerCrossCheckStatus === "string"
+      ? scannerHealth.providerCrossCheckStatus : null,
+    entryPolicy: "INCOMPLETE_MARKET_DATA_BLOCKS_NEW_ENTRIES; POSITION_EXITS_CONTINUE",
+    note: "Reported health does not prove provider data is accurate or complete."
+  };
+}
+
 function analyzeLiveExecutionHealth(liveExecution = {}) {
   const execution = liveExecution && typeof liveExecution === "object" && !Array.isArray(liveExecution)
     ? liveExecution : {};
@@ -344,6 +375,7 @@ module.exports = {
   buildConversionFunnel,
   buildCandidateDecisionTrace,
   analyzeMarketDataCoverage,
+  analyzeProviderHealth,
   analyzeLiveExecutionHealth,
   evaluateTrailingExit
 };
