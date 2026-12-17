@@ -26,8 +26,20 @@ function resolveSolanaRpcUrl(env = process.env) {
       : null);
 }
 
+function transactionFeePayerMatches(transaction, owner) {
+  const message = transaction?.transaction?.message;
+  const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
+    Array.isArray(message?.accountKeys) ? message.accountKeys : [];
+  const first = keys[0];
+  const feePayer = typeof first === "string" ? first :
+    first?.pubkey?.toBase58?.() || first?.pubkey?.toString?.() ||
+    first?.toBase58?.() || first?.toString?.();
+  return feePayer === owner;
+}
+
 function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
-  if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
+  if (!transactionFeePayerMatches(transaction, owner) ||
+      !transaction || !transaction.meta || typeof transaction.meta !== "object" ||
       transaction.meta.err !== null ||
       !Array.isArray(transaction.meta.preTokenBalances) ||
       !Array.isArray(transaction.meta.postTokenBalances)) return null;
@@ -117,18 +129,25 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
         item && typeof item.signature === "string" && item.signature.trim() &&
         item.err == null && Number.isFinite(item.blockTime) &&
         item.blockTime * 1000 >= createdAt - HISTORY_CLOCK_SKEW_MS &&
+        item.blockTime * 1000 <= createdAt + HISTORY_CLOCK_SKEW_MS &&
         item.blockTime * 1000 <= nowMs
       );
-      const transactions = await Promise.all(recent.map(async item => {
-        try {
-          const tx = await connection.getTransaction(item.signature, {
-            commitment: "finalized", maxSupportedTransactionVersion: 0
-          });
-          return { signature: item.signature, transaction: tx };
-        } catch {
-          return { signature: item.signature, transaction: null };
-        }
-      }));
+      const transactions = [];
+      // Keep RPC pressure bounded; a reconciliation pass must not fan out
+      // one hundred simultaneous transaction requests against the provider.
+      for (let offset = 0; offset < recent.length; offset += 8) {
+        const batch = await Promise.all(recent.slice(offset, offset + 8).map(async item => {
+          try {
+            const tx = await connection.getTransaction(item.signature, {
+              commitment: "finalized", maxSupportedTransactionVersion: 0
+            });
+            return { signature: item.signature, transaction: tx };
+          } catch {
+            return { signature: item.signature, transaction: null };
+          }
+        }));
+        transactions.push(...batch);
+      }
       const matches = transactions.map(item =>
         reconstructFinalizedFill(item.transaction, item.signature, entry, owner, mint)
       ).filter(Boolean);
