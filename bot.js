@@ -125,6 +125,20 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     ? await riskManager.getClosedTradesForLearning()
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
+  // Calibrate entry-direction buckets only from confirmed closed ledger trades
+  // that retained a finite entry prediction and realized outcome.
+  const signalOutcomes = learningTrades
+    .filter(trade => trade && typeof trade.orderId === "string" && trade.orderId.trim() &&
+      Number.isFinite(trade.costUsd) && trade.costUsd > 0 &&
+      Number.isFinite(trade.realizedPnlUsd) &&
+      Number.isFinite(trade.learningPrediction) &&
+      trade.learningPrediction >= -1 && trade.learningPrediction <= 1)
+    .map(trade => ({
+      signal: trade.learningPrediction >= 0.1 ? "MODEL_BULLISH" :
+        trade.learningPrediction <= -0.1 ? "MODEL_BEARISH" : "MODEL_NEUTRAL",
+      profitable: trade.realizedPnlUsd > 0,
+      pnlPercent: Number(((trade.realizedPnlUsd / trade.costUsd) * 100).toFixed(4))
+    }));
   const marketRegime = analyzeMarketRegime(tokens);
   const rawRankedTokens = brain.rankCandidates(tokens);
   if (!Array.isArray(rawRankedTokens)) {
@@ -374,6 +388,7 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     portfolioPositions,
     portfolioExposureCandidates,
     portfolioPositionFeedStatus,
+    signalOutcomes,
     intelligence: brain.snapshot(),
     marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
