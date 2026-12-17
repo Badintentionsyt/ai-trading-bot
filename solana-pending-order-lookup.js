@@ -12,7 +12,7 @@ function sumOwnedMintBalances(balances, mint, owner) {
   for (const item of balances || []) {
     if (item?.mint !== mint || item?.owner !== owner) continue;
     const raw = item.uiTokenAmount?.amount, precision = item.uiTokenAmount?.decimals;
-    if (typeof raw !== "string" || !/^\\d+$/.test(raw) || !Number.isInteger(precision) || precision < 0 || precision > 18) throw new Error("SOLANA_RECONCILIATION_TOKEN_BALANCE_INVALID");
+    if (typeof raw !== "string" || !/^\d+$/.test(raw) || !Number.isInteger(precision) || precision < 0 || precision > 18) throw new Error("SOLANA_RECONCILIATION_TOKEN_BALANCE_INVALID");
     if (decimals !== null && decimals !== precision) throw new Error("SOLANA_RECONCILIATION_TOKEN_DECIMALS_CONFLICT");
     amount += BigInt(raw); decimals = precision;
   }
