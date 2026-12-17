@@ -55,6 +55,22 @@ test("can qualify despite incomplete 24h metrics when 5m, 1h, and 6h evidence is
   assert.equal(result.buyPermission, true);
 });
 
+test("dip-runner entry requires 60 percent buying in both short windows", () => {
+  assert.equal(evaluateDipRunnerIntelligence(sample({
+    activity: {
+      fiveMinutes: { valid: true, volume: 8_000, transactions: 24, buyRatio: 0.60 },
+      oneHour: { valid: true, volume: 60_000, transactions: 90, buyRatio: 0.60 },
+      sixHours: { valid: true }
+    }
+  })).buyPermission, true);
+  assert.equal(evaluateDipRunnerIntelligence(sample({
+    activity: {
+      fiveMinutes: { valid: true, volume: 8_000, transactions: 24, buyRatio: 0.59 },
+      oneHour: { valid: true, volume: 60_000, transactions: 90, buyRatio: 0.60 },
+      sixHours: { valid: true }
+    }
+  })).buyPermission, false);
+});
 test("weak buyers and fading activity do not qualify", () => {
   const result = evaluateDipRunnerIntelligence(sample({
     priceChanges: { fiveMinutes: 0, oneHour: -16, sixHours: -24 },
