@@ -19,7 +19,8 @@ const { reconcilePendingOrders } = require("./pending-order-reconciler");
 const { buildConversionFunnel, buildCandidateDecisionTrace, analyzeMarketDataCoverage, analyzeLiveExecutionHealth, analyzeProviderHealth } = require("./trade-intelligence");
 const {
   analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
-  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy
+  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy,
+  auditAdvancedIntelligenceInputs
 } = require("./advanced-intelligence");
 const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
@@ -602,16 +603,28 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           preflight: preflightResult, execution,
           marketAfter: execution?.marketAfter || null });
       });
+      const walletNetworkInput = isRecord(scan.walletNetwork) ? scan.walletNetwork : {};
+      const portfolioPositions = Array.isArray(scan.portfolioPositions) ? scan.portfolioPositions : [];
+      const portfolioExposureCandidates = Array.isArray(scan.portfolioExposureCandidates)
+        ? scan.portfolioExposureCandidates : [];
+      const correlationPairs = Array.isArray(scan.correlationPairs) ? scan.correlationPairs : [];
+      const onChainEvents = Array.isArray(scan.onChainEvents) ? scan.onChainEvents : [];
+      const signalOutcomes = Array.isArray(scan.signalOutcomes) ? scan.signalOutcomes : [];
+      const executionRoutes = rankExecutionRoutes(routeOptions);
       return {
-        walletNetwork: analyzeWalletNetwork(scan.walletNetwork || {}),
-        portfolioExposure: assessPortfolioExposure({
-          positions: Array.isArray(scan.portfolioPositions) ? scan.portfolioPositions : [],
-          candidates: Array.isArray(scan.portfolioExposureCandidates) ? scan.portfolioExposureCandidates : [],
-          correlationPairs: Array.isArray(scan.correlationPairs) ? scan.correlationPairs : []
+        integrationStatus: auditAdvancedIntelligenceInputs({
+          walletNetwork: walletNetworkInput, portfolioPositions, portfolioExposureCandidates,
+          correlationPairs, onChainEvents, signalOutcomes, routeOptions
         }),
-        onChainEvents: analyzeOnChainEvents(Array.isArray(scan.onChainEvents) ? scan.onChainEvents : []),
-        signalCalibration: calibrateSignals(Array.isArray(scan.signalOutcomes) ? scan.signalOutcomes : []),
-        executionRoutes: rankExecutionRoutes(routeOptions),
+        walletNetwork: analyzeWalletNetwork(walletNetworkInput),
+        portfolioExposure: assessPortfolioExposure({
+          positions: portfolioPositions,
+          candidates: portfolioExposureCandidates,
+          correlationPairs
+        }),
+        onChainEvents: analyzeOnChainEvents(onChainEvents),
+        signalCalibration: calibrateSignals(signalOutcomes),
+        executionRoutes,
         tradeAutopsies: autopsies
       };
     })(),
