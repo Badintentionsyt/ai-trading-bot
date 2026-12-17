@@ -135,7 +135,7 @@ test("early-entry classification does not block scanner and portfolio-approved c
       { address: "mint-qualified", symbol: "QUALIFIED", eligible: true, score: 90,
         earlyEntry: { eligible: true, reasons: [] } },
       { address: "mint-standard", symbol: "STANDARD", eligible: true, score: 80,
-        earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_24H_OR_UNKNOWN"] } }
+        earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"] } }
     ]
   });
 
@@ -2764,7 +2764,7 @@ test("early-entry qualification rejects stale, thin, weakly bought, or extended 
       oneHour: { volume: 250_000, transactions: 450, buyRatio: 0.64 }
     }
   };
-  assert.ok(evaluateEarlyEntry({ ...base, ageHours: 24.01 }).reasons.includes("EARLY_ENTRY_PAIR_AGE_OVER_24H_OR_UNKNOWN"));
+  assert.ok(evaluateEarlyEntry({ ...base, ageHours: 24.01 }).reasons.includes("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"));
   assert.ok(evaluateEarlyEntry({ ...base, liquidity: 49_999 }).reasons.includes("EARLY_ENTRY_LIQUIDITY_BELOW_50000"));
   assert.ok(evaluateEarlyEntry({ ...base, priceChanges: { ...base.priceChanges, fiveMinutes: 9 } }).reasons.includes("EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE"));
   assert.ok(evaluateEarlyEntry({ ...base, activity: { ...base.activity, fiveMinutes: { volume: 35_000, transactions: 80, buyRatio: 0.50 } } }).reasons.includes("EARLY_ENTRY_5M_BUY_RATIO_OUTSIDE_RANGE"));
@@ -2777,7 +2777,7 @@ test("all scanner and risk-approved candidates reach quote preflight regardless 
   const riskManager = fakeRiskManager();
   const tokens = [
     { address: "mint-established", symbol: "EST", eligible: true, score: 95,
-      earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_24H_OR_UNKNOWN"] } },
+      earlyEntry: { eligible: false, reasons: ["EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"] } },
     { address: "mint-early", symbol: "EARLY", eligible: true, score: 80,
       earlyEntry: { eligible: true, reasons: [] } }
   ];
