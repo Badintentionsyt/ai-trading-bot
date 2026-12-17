@@ -272,13 +272,13 @@
       "mint": "BHF5Z9irpsygdPuFrNLoTUYXh68NdWWBoPJ1rcPVKDJD",
       "symbol": "X Money",
       "entryPriceUsd": 0.0001023,
-      "lastPriceUsd": 0.0001254,
-      "peakPriceUsd": 0.0001254,
+      "lastPriceUsd": 0.0001309,
+      "peakPriceUsd": 0.0001309,
       "troughPriceUsd": 0.0001023,
       "qualityScore": 67.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-17T17:14:47.960Z",
+      "lastObservedAt": "2026-12-17T17:52:33.515Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -286,13 +286,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01624,
-      "lastPriceUsd": 0.01624,
-      "peakPriceUsd": 0.01624,
+      "lastPriceUsd": 0.01627,
+      "peakPriceUsd": 0.01627,
       "troughPriceUsd": 0.01624,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-17T15:48:44.723Z",
+      "lastObservedAt": "2026-12-17T17:52:33.515Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -307,6 +307,20 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-17T16:28:16.404Z",
       "lastObservedAt": "2026-12-17T17:14:47.960Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "FWBXZU2M2QBYsPFKG7p8CbLkzwjsz2xKB46RuNHRkvmu:2026-12-17",
+      "mint": "FWBXZU2M2QBYsPFKG7p8CbLkzwjsz2xKB46RuNHRkvmu",
+      "symbol": "GWEI",
+      "entryPriceUsd": 0.00009138,
+      "lastPriceUsd": 0.00009138,
+      "peakPriceUsd": 0.00009138,
+      "troughPriceUsd": 0.00009138,
+      "qualityScore": 67.4,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T17:52:33.515Z",
+      "lastObservedAt": "2026-12-17T17:52:33.515Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -434,6 +448,7 @@
     "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ:2026-12-17",
     "BHF5Z9irpsygdPuFrNLoTUYXh68NdWWBoPJ1rcPVKDJD:2026-12-17",
     "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump:2026-12-17",
-    "NVDAVuiB7hwd3m5Wa1JuHNovPaPG6BH1QNztbKFxNjv:2026-12-17"
+    "NVDAVuiB7hwd3m5Wa1JuHNovPaPG6BH1QNztbKFxNjv:2026-12-17",
+    "FWBXZU2M2QBYsPFKG7p8CbLkzwjsz2xKB46RuNHRkvmu:2026-12-17"
   ]
 }
