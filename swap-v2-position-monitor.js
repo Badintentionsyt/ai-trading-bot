@@ -2,6 +2,7 @@
 
 const { USDC_MINT } = require("./trading-constants");
 const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
+const { chooseExitSignal } = require("./sell-exit-operations");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -198,22 +199,22 @@ class SwapV2PositionMonitor {
       baseDrawdownPercent: this.trailingStopDrawdownPercent
     });
 
-    let signal = "HOLD";
-    if (this.forceExitAll) signal = "MANUAL_EXIT_ALL";
-    else if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
-    else if (liquidityShock.triggered) signal = "LIQUIDITY_SHOCK";
-    else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
-    else if (trailingExit.triggered) signal = "TRAILING_PROFIT_EXIT";
-    else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
-    else if (nowMs - referenceAtMs >= this.steadyCheckMs) {
-      steadyDriftUsd = valueUsd - referenceValueUsd;
-      if (pnlPercent < 0 && Math.abs(steadyDriftUsd) <= this.steadyBandUsd) {
-        signal = "STAGNANT_LOSS_EXIT";
-      } else {
-        referenceValueUsd = valueUsd;
-        referenceAtMs = nowMs;
-        timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
-      }
+    const steadyWindowElapsed = nowMs - referenceAtMs >= this.steadyCheckMs;
+    steadyDriftUsd = steadyWindowElapsed ? valueUsd - referenceValueUsd : null;
+    const signal = chooseExitSignal({
+      forceExitAll: this.forceExitAll,
+      liquidityShock: liquidityShock.triggered,
+      stopLoss: pnlPercent <= -this.stopLossPercent,
+      trailingProfit: trailingExit.triggered,
+      maxHold: heldMs >= this.maxHoldMs,
+      stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
+        Math.abs(steadyDriftUsd) <= this.steadyBandUsd,
+      takeProfit: pnlPercent >= this.takeProfitPercent
+    });
+    if (signal === "HOLD" && steadyWindowElapsed) {
+      referenceValueUsd = valueUsd;
+      referenceAtMs = nowMs;
+      timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
     }
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
     const takeProfitAlert = pnlPercent >= this.takeProfitPercent
@@ -339,6 +340,7 @@ class SwapV2PositionMonitor {
         sellPriceImpactPercent,
         liquidityWarning: sellLiquidityWarning || markLiquidityWarning,
         proceedsUsd: Number(proceedsUsd.toFixed(4)),
+        proceedsRaw: proceedsRaw.toString(),
         signature: sold.signature,
         solscanUrl: sold.solscanUrl
       };
