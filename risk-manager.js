@@ -505,7 +505,14 @@ class RiskManager {
           evidence.graceMs >= MIN_NO_SUBMISSION_GRACE_MS &&
           evidence.intentAgeMs >= evidence.graceMs &&
           completeHistory;
-        const validEvidence = signatureExpired || legacyNoSignature;
+        const signedLegacyGrace = Boolean(pending.orderId) &&
+          evidence?.type === "SIGNATURE_ABSENT_AFTER_LEGACY_GRACE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+          evidence.signature === pending.orderId &&
+          evidence.signatureStatus === "NOT_FOUND" &&
+          Number.isFinite(evidence.graceMs) && evidence.graceMs >= MIN_NO_SUBMISSION_GRACE_MS &&
+          evidence.intentAgeMs >= evidence.graceMs &&
+          completeHistory;
+        const validEvidence = signatureExpired || legacyNoSignature || signedLegacyGrace;
         if (!validEvidence) throw new Error("UNKNOWN_SUBMISSION_REQUIRES_COMPLETE_EXPIRED_WALLET_HISTORY_PROOF");
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
