@@ -42,7 +42,8 @@ class SwapV2PositionMonitor {
         typeof riskManager.updateMark !== "function" ||
         typeof riskManager.markExitPending !== "function" ||
         typeof riskManager.clearExitPending !== "function" ||
-        typeof riskManager.recordClose !== "function" ||\n        typeof riskManager.recordPartialClose !== "function") {
+        typeof riskManager.recordClose !== "function" ||
+        typeof riskManager.recordPartialClose !== "function") {
       throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
     }
     if (!executor || typeof executor.getOrder !== "function" ||
@@ -243,6 +244,12 @@ class SwapV2PositionMonitor {
         estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
         estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
         markPriceImpactPercent,
+        ...(partialClose ? {
+          remainingTokenAmount: ledgerResult.remainingTokenAmount,
+          remainingCostUsd: Number(ledgerResult.remainingCostUsd.toFixed(6)),
+          realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
+          tradeAutopsy: ledgerResult.autopsy
+        } : {}),
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
@@ -306,12 +313,16 @@ class SwapV2PositionMonitor {
         throw new Error("SWAP_V2_SELL_PARTIAL_INPUT_REQUIRES_RECONCILIATION");
       }
       const proceedsUsd = Number(BigInt(proceedsRaw)) / Number(USDC_DECIMALS);
-      await this.riskManager.recordClose({
-        mint: position.mint,
-        proceedsUsd,
-        orderId: sold.signature,
-        exitRequestId: sellOrder.response.requestId
-      });
+      const partialClose = BigInt(sellAmount) < BigInt(tokenAmount);
+      const ledgerResult = partialClose
+        ? await this.riskManager.recordPartialClose({
+            mint: position.mint, proceedsUsd, soldTokenAmount: soldInputRaw,
+            orderId: sold.signature, exitRequestId: sellOrder.response.requestId
+          })
+        : await this.riskManager.recordClose({
+            mint: position.mint, proceedsUsd, orderId: sold.signature,
+            exitRequestId: sellOrder.response.requestId
+          });
       return {
         mint: position.mint,
         symbol: position.symbol,
@@ -324,7 +335,7 @@ class SwapV2PositionMonitor {
         ).toFixed(4)),
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
-        execution: "SWAP_V2_SELL_CONFIRMED",
+        execution: partialClose ? "SWAP_V2_PARTIAL_SELL_CONFIRMED" : "SWAP_V2_SELL_CONFIRMED",
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,
