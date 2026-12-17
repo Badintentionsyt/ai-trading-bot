@@ -261,11 +261,17 @@ test("rejects malformed base64 transaction data before deserialization", async (
 });
 
 
-function makeOrderTransaction(feePayer) {
+function makeOrderTransaction(feePayer, additionalSigner = null) {
+  const { SystemProgram } = require("@solana/web3.js");
+  const instructions = additionalSigner ? [SystemProgram.transfer({
+    fromPubkey: additionalSigner.publicKey,
+    toPubkey: Keypair.generate().publicKey,
+    lamports: 1
+  })] : [];
   const transaction = new VersionedTransaction(new TransactionMessage({
     payerKey: feePayer.publicKey,
     recentBlockhash: feePayer.publicKey.toBase58(),
-    instructions: []
+    instructions
   }).compileToV0Message());
   return Buffer.from(transaction.serialize()).toString("base64");
 }
@@ -324,7 +330,7 @@ test("signs and executes a structurally valid order whose transaction fee payer 
 test("refuses a validly encoded transaction whose fee payer differs from the requested wallet", async () => {
   const wallet = Keypair.generate();
   const otherFeePayer = Keypair.generate();
-  const transaction = makeOrderTransaction(otherFeePayer);
+  const transaction = makeOrderTransaction(otherFeePayer, wallet);
   let called = false;
   const executor = new JupiterExecutor({
     fetchImpl: async () => { called = true; throw new Error("Execution endpoint must not be called"); }
