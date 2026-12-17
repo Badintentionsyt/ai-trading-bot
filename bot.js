@@ -29,6 +29,7 @@ const { scoreTradeQuality, attributeClosedTrades, analyzeCoordinatedWalletActivi
 const { optimizeEntryTiming, runStrategyTournament, analyzeExecutionQuality } = require("./predator-optimization-lab");
 const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerformance } = require("./predator-evidence-lab");
 const { buildPerformanceIntelligence } = require("./performance-intelligence");
+const { buildSellOperationsReport } = require("./sell-exit-operations");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -499,8 +500,9 @@ function applyPositionMonitorGate(emergencyShield, positionMonitoring) {
   const unhealthy = results.some(result =>
     result?.signal === "MARK_UNAVAILABLE" ||
     result?.execution === "SELL_OUTCOME_UNKNOWN_HOLD" ||
-    result?.execution === "HELD_NO_RETRY"
-  );
+    result?.execution === "HELD_NO_RETRY" ||
+    result?.execution === "SELL_CONFIRMED_FAILED"
+  ) || positionMonitoring?.sellOperations?.status === "ATTENTION_REQUIRED";
   if (!unhealthy) return emergencyShield;
   return {
     ...emergencyShield,
@@ -809,6 +811,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       }))
     },
     positions: positionMonitoring || { checked: 0, results: [], warning: "POSITION_MONITOR_NOT_RUN" },
+    sellOperations: positionMonitoring?.sellOperations || buildSellOperationsReport({
+      results: Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : []
+    }),
     performanceIntelligence: buildPerformanceIntelligence({
       scan, preflight, positionMonitoring, liveExecution: liveExecution || {}, state
     }),
@@ -938,7 +943,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         ...sellResults.map(item => reportText(item?.execution, null, 80))
       ].filter(Boolean);
       const successful = outcomes.filter(value =>
-        ["SWAP_V2_BUY_CONFIRMED", "SWAP_V2_SELL_CONFIRMED"].includes(value)
+        ["SWAP_V2_BUY_CONFIRMED", "SWAP_V2_SELL_CONFIRMED", "SWAP_V2_PARTIAL_SELL_CONFIRMED"].includes(value)
       ).length;
       const failed = outcomes.filter(value =>
         ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED",
@@ -1050,9 +1055,29 @@ async function startBot({
         };
       }
     });
+    let usdcBalanceBeforeRaw = null;
+    try {
+      const beforeBalances = await readOnlyBalanceChecker.getOwnerBalances(walletAddress);
+      usdcBalanceBeforeRaw = beforeBalances.usdcRaw;
+    } catch (error) {
+      console.warn("SELL USDC PRE-SNAPSHOT UNAVAILABLE:", String(error.message || "BALANCE_READ_FAILED"));
+    }
     positionMonitoring = await monitor.monitorAll();
+    let usdcBalanceAfterRaw = null;
+    try {
+      const afterBalances = await readOnlyBalanceChecker.getOwnerBalances(walletAddress);
+      usdcBalanceAfterRaw = afterBalances.usdcRaw;
+    } catch (error) {
+      console.warn("SELL USDC POST-SNAPSHOT UNAVAILABLE:", String(error.message || "BALANCE_READ_FAILED"));
+    }
+    positionMonitoring.sellOperations = buildSellOperationsReport({
+      results: positionMonitoring.results,
+      usdcBeforeRaw: usdcBalanceBeforeRaw,
+      usdcAfterRaw: usdcBalanceAfterRaw
+    });
     state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
     console.log("SWAP V2 POSITION MONITOR:", JSON.stringify(positionMonitoring, null, 2));
+    console.log("PREDATOR X SELL OPERATIONS:", JSON.stringify(positionMonitoring.sellOperations, null, 2));
   }
 
   if (typeof positionMonitorOnly !== "boolean") {
