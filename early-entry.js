@@ -5,8 +5,8 @@ function finite(value) {
 }
 function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
-// A deliberately separate early-launch lane. It relaxes accumulated-volume
-// requirements, not liquidity, observed trading activity, market integrity,
+// A deliberately separate early-launch lane. It broadens the age and activity
+// envelope modestly, but still requires real liquidity, observed trading activity,
 // token safety, quote, wallet, or portfolio-risk controls.
 const EARLY_ENTRY_LIMITS = Object.freeze({
   maxPairAgeHours: 48,
@@ -113,7 +113,7 @@ function evaluateEarlyEntry(token = {}) {
   }
 
   const eligible = reasons.length === 0;
-  const ageScore = ageHours === null ? 0 : clamp((24 - ageHours) / 24, 0, 1) * 3;
+  const ageScore = ageHours === null ? 0 : clamp((EARLY_ENTRY_LIMITS.maxPairAgeHours - ageHours) / EARLY_ENTRY_LIMITS.maxPairAgeHours, 0, 1) * 3;
   const fiveMinutePressureScore = buyRatio5m === null ? 0 :
     clamp((buyRatio5m - 0.50) / 0.30, 0, 1) * 2;
   const hourlyPressureScore = buyRatio1h === null ? 0 :
