@@ -160,7 +160,9 @@ const SETTINGS = {
   useDexPaprikaDiscovery: true,
   dexPaprikaMaxPages: 8,
   useGeckoTerminalDiscovery: true,
-  geckoTerminalMaxPages: 8
+  geckoTerminalMaxPages: 8,
+  // Conservative pacing for GeckoTerminal's shared public API.
+  geckoTerminalPageDelayMs: 7_000
 };
 
 // =======================================================
@@ -234,7 +236,7 @@ function filterValidDiscoveryQueue(queue) {
   return filtered;
 }
 
-function tagDiscoveryFeed(items, source, status = "OK", error = null) {
+function tagDiscoveryFeed(items, source, status = "OK", error = null, metadata = {}) {
   const feed = Array.isArray(items) ? items : [];
   Object.defineProperty(feed, "source", {
     value: source, enumerable: false, configurable: true
@@ -242,7 +244,8 @@ function tagDiscoveryFeed(items, source, status = "OK", error = null) {
   Object.defineProperty(feed, "diagnostic", {
     value: Object.freeze({
       source, status, count: feed.length,
-      error: error === null ? null : String(error).slice(0, 180)
+      error: error === null ? null : String(error).slice(0, 180),
+      ...(metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {})
     }),
     enumerable: false, configurable: true
   });
@@ -345,11 +348,11 @@ async function fetchJSON(url, extraHeaders = {}) {
         if (retryAfter !== null && retryAfter !== undefined) {
           const seconds = Number(retryAfter);
           if (Number.isFinite(seconds) && seconds >= 0) {
-            error.retryAfterMs = Math.min(30_000, seconds * 1000);
+            error.retryAfterMs = Math.min(120_000, seconds * 1000);
           } else {
             const dateDelay = Date.parse(retryAfter) - Date.now();
             if (Number.isFinite(dateDelay) && dateDelay > 0) {
-              error.retryAfterMs = Math.min(30_000, dateDelay);
+              error.retryAfterMs = Math.min(120_000, dateDelay);
             }
           }
         }
@@ -510,48 +513,67 @@ async function fetchDexPaprikaNewPoolFeed() {
   if (!SETTINGS.useDexPaprikaDiscovery) {
     return tagDiscoveryFeed([], "DEXPAPRIKA_NEW_POOLS", "DISABLED");
   }
-  // The free/keyless search index can lag the newest hour. Page through a
-  // bounded slice of the 24-hour window so a busy launch day is not capped
-  // at the first 100 pools. Every discovered token still faces normal gates.
-  const maxPages = Number.isSafeInteger(SETTINGS.dexPaprikaMaxPages)
+  const configuredPages = Number.isSafeInteger(SETTINGS.dexPaprikaMaxPages)
     ? Math.max(1, Math.min(8, SETTINGS.dexPaprikaMaxPages)) : 1;
+  const apiKey = typeof process.env.DEXPAPRIKA_API_KEY === "string"
+    ? process.env.DEXPAPRIKA_API_KEY.trim() : "";
+  // Keyless search is first-page-only. Free keys allow five pages per search;
+  // cap at five because the configured key's plan is not known to the bot.
+  const maxPages = apiKey ? Math.min(5, configuredPages) : 1;
   const baseUrl = DEXPAPRIKA_API_BASE_URL +
     "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h&liquidity_usd_min=50000";
-  const headers = {};
-  const apiKey = process.env.DEXPAPRIKA_API_KEY;
-  if (typeof apiKey === "string" && apiKey.trim()) headers.Authorization = apiKey.trim();
+  const headers = apiKey ? { Authorization: apiKey } : {};
   const pools = [];
   let cursor = null;
+  let pagesFetched = 0;
+  let paginationLimitedByCredentials = false;
+  let hasMorePages = false;
   for (let page = 0; page < maxPages; page++) {
-    const url = cursor
-      ? baseUrl + "&cursor=" + encodeURIComponent(cursor)
-      : baseUrl;
+    const url = cursor ? baseUrl + "&cursor=" + encodeURIComponent(cursor) : baseUrl;
     try {
       const payload = await fetchJSON(url, headers);
+      pagesFetched++;
       if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
           !Array.isArray(payload.results)) {
         const status = pools.length ? "PARTIAL" : "INVALID_RESPONSE";
         return tagDiscoveryFeed(extractDexPaprikaNewPoolTokens({ results: pools }),
-          "DEXPAPRIKA_NEW_POOLS", status, "DEXPAPRIKA_NEW_POOLS_RESPONSE_INVALID");
+          "DEXPAPRIKA_NEW_POOLS", status, "DEXPAPRIKA_NEW_POOLS_RESPONSE_INVALID",
+          { pagesFetched, credentialMode: apiKey ? "KEY_CONFIGURED" : "KEYLESS" });
       }
       pools.push(...payload.results);
-      if (payload.has_next_page !== true) break;
+      hasMorePages = payload.has_next_page === true;
+      if (!hasMorePages) break;
       if (typeof payload.next_cursor !== "string" || !payload.next_cursor.trim()) {
         return tagDiscoveryFeed(extractDexPaprikaNewPoolTokens({ results: pools }),
-          "DEXPAPRIKA_NEW_POOLS", "PARTIAL", "DEXPAPRIKA_NEXT_CURSOR_MISSING");
+          "DEXPAPRIKA_NEW_POOLS", "PARTIAL", "DEXPAPRIKA_NEXT_CURSOR_MISSING",
+          { pagesFetched, hasMorePages: true, credentialMode: apiKey ? "KEY_CONFIGURED" : "KEYLESS" });
       }
+      if (!apiKey) {
+        paginationLimitedByCredentials = true;
+        break;
+      }
+      if (page + 1 >= maxPages) break;
       cursor = payload.next_cursor;
     } catch (error) {
       const message = getErrorMessage(error);
       console.error("DexPaprika new-pool discovery failed:", message);
       return tagDiscoveryFeed(extractDexPaprikaNewPoolTokens({ results: pools }),
-        "DEXPAPRIKA_NEW_POOLS", pools.length ? "PARTIAL" : "FAILED", message);
+        "DEXPAPRIKA_NEW_POOLS", pools.length ? "PARTIAL" : "FAILED", message,
+        { pagesFetched, credentialMode: apiKey ? "KEY_CONFIGURED" : "KEYLESS" });
     }
   }
   return tagDiscoveryFeed(
     extractDexPaprikaNewPoolTokens({ results: pools }),
     "DEXPAPRIKA_NEW_POOLS",
-    "OK"
+    pools.length ? "OK" : "EMPTY",
+    null,
+    {
+      pagesFetched,
+      hasMorePages,
+      paginationLimitedByCredentials,
+      credentialMode: apiKey ? "KEY_CONFIGURED" : "KEYLESS",
+      pageLimit: maxPages
+    }
   );
 }
 
@@ -583,41 +605,48 @@ async function fetchGeckoTerminalNewPoolFeed() {
   }
   const maxPages = Number.isSafeInteger(SETTINGS.geckoTerminalMaxPages)
     ? Math.max(1, Math.min(8, SETTINGS.geckoTerminalMaxPages)) : 1;
+  const pageDelayMs = Number.isFinite(SETTINGS.geckoTerminalPageDelayMs)
+    ? Math.max(0, Math.min(60_000, SETTINGS.geckoTerminalPageDelayMs)) : 7_000;
   const pools = [];
+  let pagesFetched = 0;
   for (let page = 1; page <= maxPages; page++) {
-    // GeckoTerminal has a shared public API rate limit. Pace page requests and
-    // retain earlier pages if a later page is rate-limited or unavailable.
-    if (page > 1) await wait(1_000);
+    // Seven seconds between pages stays below the public API's approximate
+    // ten-calls-per-minute limit and leaves headroom for shared-IP traffic.
+    if (page > 1) await wait(pageDelayMs);
     const url = GECKOTERMINAL_API_BASE_URL +
       "/networks/solana/new_pools?page=" + page + "&include=base_token,quote_token";
     try {
       const payload = await fetchJSON(url, {
         Accept: "application/json;version=20230203"
       });
+      pagesFetched++;
       if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
           !Array.isArray(payload.data)) {
         const status = pools.length ? "PARTIAL" : "INVALID_RESPONSE";
         return tagDiscoveryFeed(
           extractGeckoTerminalNewPoolTokens({ data: pools }),
-          "GECKOTERMINAL_NEW_POOLS", status, "GECKOTERMINAL_NEW_POOLS_RESPONSE_INVALID_PAGE_" + page
+          "GECKOTERMINAL_NEW_POOLS", status, "GECKOTERMINAL_NEW_POOLS_RESPONSE_INVALID_PAGE_" + page,
+          { pagesFetched, pageDelayMs, rateLimitPolicy: "ONE_REQUEST_PER_7_SECONDS" }
         );
       }
       pools.push(...payload.data);
-      // An empty page is the provider's natural end-of-results signal.
       if (payload.data.length === 0) break;
     } catch (error) {
       const message = getErrorMessage(error);
       console.error("GeckoTerminal new-pool discovery failed:", message);
       return tagDiscoveryFeed(
         extractGeckoTerminalNewPoolTokens({ data: pools }),
-        "GECKOTERMINAL_NEW_POOLS", pools.length ? "PARTIAL" : "FAILED", message
+        "GECKOTERMINAL_NEW_POOLS", pools.length ? "PARTIAL" : "FAILED", message,
+        { pagesFetched, failedPage: page, pageDelayMs, rateLimitPolicy: "ONE_REQUEST_PER_7_SECONDS" }
       );
     }
   }
   return tagDiscoveryFeed(
     extractGeckoTerminalNewPoolTokens({ data: pools }),
     "GECKOTERMINAL_NEW_POOLS",
-    "OK"
+    pools.length ? "OK" : "EMPTY",
+    null,
+    { pagesFetched, pageDelayMs, rateLimitPolicy: "ONE_REQUEST_PER_7_SECONDS" }
   );
 }
 

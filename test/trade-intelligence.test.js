@@ -193,7 +193,11 @@ test("per-mint decision trace joins scanner, quote, and execution outcomes witho
   const trace = buildCandidateDecisionTrace({
     scan: {
       approved: [{ address: "mint-a", symbol: "AAA", eligible: true, score: 82 }],
-      selectionDiagnostics: { topCandidates: [{ mint: "mint-a", symbol: "AAA", eligible: true, score: 82 }] }
+      rejected: [{ mint: "mint-b", symbol: "BBB", stage: "PORTFOLIO_RISK", reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" }],
+      selectionDiagnostics: { topCandidates: [
+        { mint: "mint-a", symbol: "AAA", eligible: true, score: 82 },
+        { mint: "mint-b", symbol: "BBB", eligible: true, score: 79 }
+      ] }
     },
     preflight: { results: [
       { mint: "mint-a", mode: "QUOTE_ONLY" },
@@ -208,6 +212,8 @@ test("per-mint decision trace joins scanner, quote, and execution outcomes witho
   assert.equal(trace.confirmedBuys, 0);
   assert.equal(trace.candidates.find(row => row.mint === "mint-a").executionStatus, "BUY_NOT_SUBMITTED");
   assert.equal(trace.candidates.find(row => row.mint === "mint-b").preflightReason, "NO_REVERSE_QUOTE");
+  assert.equal(trace.candidates.find(row => row.mint === "mint-b").portfolioStatus, "REJECTED");
+  assert.equal(trace.candidates.find(row => row.mint === "mint-b").portfolioReason, "RECENTLY_CLOSED_SYMBOL_COOLDOWN");
 });
 
 

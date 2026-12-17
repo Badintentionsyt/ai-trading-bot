@@ -112,6 +112,17 @@ function withFetch(mock, run) {
     .finally(() => { global.fetch = previous; });
 }
 
+function withEnv(name, value, run) {
+  const previous = process.env[name];
+  process.env[name] = value;
+  return Promise.resolve()
+    .then(run)
+    .finally(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+}
+
 function withConsoleLog(run) {
   const previousLog = console.log;
   const previousError = console.error;
@@ -204,7 +215,7 @@ test("fetchJSON returns parsed JSON and sends no-cache request options", async (
   }));
 });
 
-test("fetchJSON caps an excessive numeric Retry-After delay at thirty seconds", async () => {
+test("fetchJSON caps an excessive numeric Retry-After delay at two minutes", async () => {
   await withSettings({ retryAttempts: 2, retryDelayMs: 0 }, async () => {
     let calls = 0;
     const delays = [];
@@ -220,7 +231,7 @@ test("fetchJSON caps an excessive numeric Retry-After delay at thirty seconds", 
           return {
             ok: false,
             status: 429,
-            headers: { get: name => name === "retry-after" ? "90" : null }
+            headers: { get: name => name === "retry-after" ? "900" : null }
           };
         }
         return { ok: true, status: 200, json: async () => ({ recovered: true }) };
@@ -228,7 +239,7 @@ test("fetchJSON caps an excessive numeric Retry-After delay at thirty seconds", 
         assert.deepEqual(await fetchJSON("https://unit.test/retry-after-cap"), { recovered: true });
         assert.equal(calls, 2);
       });
-      assert.ok(delays.includes(30_000), "retry delay should be capped at 30 seconds");
+      assert.ok(delays.includes(120_000), "retry delay should be capped at 120 seconds");
     } finally {
       global.setTimeout = originalSetTimeout;
     }
@@ -442,7 +453,8 @@ test("DexPaprika new-pool extraction validates Solana token ids and excludes quo
 });
 
 test("DexPaprika discovery paginates recent pools within a fixed request budget", async () => {
-  await withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
+  await withEnv("DEXPAPRIKA_API_KEY", "unit-test-api-key", () =>
+    withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
     const requested = [];
     await withFetch(async url => {
       requested.push(String(url));
@@ -466,11 +478,13 @@ test("DexPaprika discovery paginates recent pools within a fixed request budget"
     assert.ok(requested[0].includes("liquidity_usd_min=50000"));
     assert.ok(!requested[0].includes("txns_24h_min"));
     assert.ok(requested[1].includes("cursor=cursor%20%2F%20one"));
-  });
+    })
+  );
 });
 
 test("DexPaprika discovery preserves earlier pages when a later page fails", async () => {
-  await withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
+  await withEnv("DEXPAPRIKA_API_KEY", "unit-test-api-key", () =>
+    withSettings({ useDexPaprikaDiscovery: true, dexPaprikaMaxPages: 3, retryAttempts: 1 }, async () => {
     let calls = 0;
     await withFetch(async () => {
       calls++;
@@ -484,7 +498,8 @@ test("DexPaprika discovery preserves earlier pages when a later page fails", asy
       assert.equal(feed.diagnostic.status, "PARTIAL");
       assert.deepEqual(feed.map(item => item.address), [validMint]);
     });
-  });
+    })
+  );
 });
 
 test("DexPaprika discovery classifies disabled and malformed first-page responses", async () => {
@@ -541,7 +556,7 @@ test("GeckoTerminal discovery requests one bounded page and isolates disabled, m
       return { ok: true, status: 200, json: async () => ({ data: [] }) };
     }, async () => {
       const healthy = await fetchGeckoTerminalNewPoolFeed();
-      assert.equal(healthy.diagnostic.status, "OK");
+      assert.equal(healthy.diagnostic.status, "EMPTY");
     });
     await withFetch(async () => ({ ok: true, status: 200, json: async () => ({ malformed: true }) }), async () => {
       const invalid = await fetchGeckoTerminalNewPoolFeed();

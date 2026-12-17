@@ -507,6 +507,7 @@ test("GeckoTerminal new-pool discovery paginates and preserves unique Solana min
   const oldFetch = global.fetch;
   const oldAttempts = SETTINGS.retryAttempts;
   const oldPages = SETTINGS.geckoTerminalMaxPages;
+  const oldPageDelay = SETTINGS.geckoTerminalPageDelayMs;
   const requested = [];
   const makePool = address => ({
     relationships: {
@@ -517,6 +518,7 @@ test("GeckoTerminal new-pool discovery paginates and preserves unique Solana min
   try {
     SETTINGS.retryAttempts = 1;
     SETTINGS.geckoTerminalMaxPages = 3;
+    SETTINGS.geckoTerminalPageDelayMs = 0;
     global.fetch = async url => {
       requested.push(String(url));
       const page = Number(new URL(String(url)).searchParams.get("page"));
@@ -542,6 +544,7 @@ test("GeckoTerminal new-pool discovery paginates and preserves unique Solana min
     global.fetch = oldFetch;
     SETTINGS.retryAttempts = oldAttempts;
     SETTINGS.geckoTerminalMaxPages = oldPages;
+    SETTINGS.geckoTerminalPageDelayMs = oldPageDelay;
   }
 });
 
@@ -550,9 +553,11 @@ test("GeckoTerminal retains first-page discoveries when a later page fails", asy
   const oldFetch = global.fetch;
   const oldAttempts = SETTINGS.retryAttempts;
   const oldPages = SETTINGS.geckoTerminalMaxPages;
+  const oldPageDelay = SETTINGS.geckoTerminalPageDelayMs;
   try {
     SETTINGS.retryAttempts = 1;
     SETTINGS.geckoTerminalMaxPages = 2;
+    SETTINGS.geckoTerminalPageDelayMs = 0;
     global.fetch = async url => {
       const page = Number(new URL(String(url)).searchParams.get("page"));
       if (page === 2) return { ok: false, status: 503, headers: { get: () => null } };
@@ -576,5 +581,53 @@ test("GeckoTerminal retains first-page discoveries when a later page fails", asy
     global.fetch = oldFetch;
     SETTINGS.retryAttempts = oldAttempts;
     SETTINGS.geckoTerminalMaxPages = oldPages;
+    SETTINGS.geckoTerminalPageDelayMs = oldPageDelay;
   }
+});
+
+
+test("DexPaprika keyless discovery never sends a cursor and reports pagination limits", async () => {
+  const { fetchDexPaprikaNewPoolFeed } = require("../scanner");
+  const oldFetch = global.fetch, oldAttempts = SETTINGS.retryAttempts, oldPages = SETTINGS.dexPaprikaMaxPages;
+  const oldKey = process.env.DEXPAPRIKA_API_KEY;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 1; SETTINGS.dexPaprikaMaxPages = 8; delete process.env.DEXPAPRIKA_API_KEY;
+    global.fetch = async url => {
+      calls++; assert.doesNotMatch(String(url), /cursor=/);
+      return { ok: true, status: 200, json: async () => ({ results: [], has_next_page: true, next_cursor: "opaque" }) };
+    };
+    const feed = await fetchDexPaprikaNewPoolFeed();
+    assert.equal(calls, 1);
+    assert.equal(feed.diagnostic.paginationLimitedByCredentials, true);
+    assert.equal(feed.diagnostic.credentialMode, "KEYLESS");
+    assert.equal(feed.diagnostic.pagesFetched, 1);
+  } finally {
+    global.fetch = oldFetch; SETTINGS.retryAttempts = oldAttempts; SETTINGS.dexPaprikaMaxPages = oldPages;
+    if (oldKey === undefined) delete process.env.DEXPAPRIKA_API_KEY; else process.env.DEXPAPRIKA_API_KEY = oldKey;
+  }
+});
+
+test("DexPaprika keyed discovery sends the bare Authorization key and caps pagination at five pages", async () => {
+  const { fetchDexPaprikaNewPoolFeed } = require("../scanner");
+  const oldFetch = global.fetch, oldAttempts = SETTINGS.retryAttempts, oldPages = SETTINGS.dexPaprikaMaxPages;
+  const oldKey = process.env.DEXPAPRIKA_API_KEY;
+  let calls = 0;
+  try {
+    SETTINGS.retryAttempts = 1; SETTINGS.dexPaprikaMaxPages = 8; process.env.DEXPAPRIKA_API_KEY = "api_test_key";
+    global.fetch = async (_url, options) => {
+      calls++; assert.equal(options.headers.Authorization, "api_test_key");
+      return { ok: true, status: 200, json: async () => ({ results: [], has_next_page: true, next_cursor: "cursor-" + calls }) };
+    };
+    const feed = await fetchDexPaprikaNewPoolFeed();
+    assert.equal(calls, 5); assert.equal(feed.diagnostic.pagesFetched, 5);
+    assert.equal(feed.diagnostic.pageLimit, 5); assert.equal(feed.diagnostic.credentialMode, "KEY_CONFIGURED");
+  } finally {
+    global.fetch = oldFetch; SETTINGS.retryAttempts = oldAttempts; SETTINGS.dexPaprikaMaxPages = oldPages;
+    if (oldKey === undefined) delete process.env.DEXPAPRIKA_API_KEY; else process.env.DEXPAPRIKA_API_KEY = oldKey;
+  }
+});
+
+test("GeckoTerminal discovery defaults to conservative public API pacing", () => {
+  assert.ok(SETTINGS.geckoTerminalPageDelayMs >= 6_000);
 });
