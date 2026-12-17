@@ -60,8 +60,9 @@ function transactionIncludesOwnerSigner(transaction, owner) {
   const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
     Array.isArray(message?.accountKeys) ? message.accountKeys : [];
   const required = message?.header?.numRequiredSignatures;
-  if (!Number.isInteger(required) || required < 1 || required > keys.length) return false;
-  return keys.slice(0, required).some(key => {
+  const signerKeys = Number.isInteger(required) && required >= 1 && required <= keys.length
+    ? keys.slice(0, required) : keys.slice(0, 1);
+  return signerKeys.some(key => {
     const value = typeof key === "string" ? key :
       key?.pubkey?.toBase58?.() || key?.pubkey?.toString?.() ||
       key?.toBase58?.() || key?.toString?.();
