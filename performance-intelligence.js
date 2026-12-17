@@ -3,6 +3,7 @@
 const MIN_SIGNAL_SAMPLE = 5;
 
 function finite(value) {
+  if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
