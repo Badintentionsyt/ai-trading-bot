@@ -76,13 +76,13 @@
       "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.09711,
+      "lastPriceUsd": 0.09702,
       "peakPriceUsd": 0.09711,
       "troughPriceUsd": 0.08952,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T09:10:28.029Z",
+      "lastObservedAt": "2026-12-17T09:16:33.041Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -90,13 +90,13 @@
       "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
       "symbol": "USDG",
       "entryPriceUsd": 1.00083,
-      "lastPriceUsd": 1.0011,
+      "lastPriceUsd": 0.9997,
       "peakPriceUsd": 1.0012,
-      "troughPriceUsd": 0.9998,
+      "troughPriceUsd": 0.9997,
       "qualityScore": 68.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:39:25.933Z",
-      "lastObservedAt": "2026-12-17T09:10:28.029Z",
+      "lastObservedAt": "2026-12-17T09:16:33.041Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -124,7 +124,7 @@
       "qualityScore": 69.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T09:10:28.029Z",
+      "lastObservedAt": "2026-12-17T09:16:33.041Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -146,13 +146,13 @@
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
       "symbol": "JUP",
       "entryPriceUsd": 0.1918,
-      "lastPriceUsd": 0.1919,
+      "lastPriceUsd": 0.1916,
       "peakPriceUsd": 0.1919,
-      "troughPriceUsd": 0.1918,
+      "troughPriceUsd": 0.1916,
       "qualityScore": 65.1,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:47:11.918Z",
+      "lastObservedAt": "2026-12-17T09:16:33.041Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -160,13 +160,13 @@
       "mint": "8SAdAbBNHKVeqWWVrmUNePi3oXhAwun3PLKjkGxtzBce",
       "symbol": "FISH",
       "entryPriceUsd": 0.00008761,
-      "lastPriceUsd": 0.00008761,
-      "peakPriceUsd": 0.00008761,
+      "lastPriceUsd": 0.00008926,
+      "peakPriceUsd": 0.00008926,
       "troughPriceUsd": 0.00008761,
       "qualityScore": 66.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T09:10:28.029Z",
-      "lastObservedAt": "2026-12-17T09:10:28.029Z",
+      "lastObservedAt": "2026-12-17T09:16:33.041Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],

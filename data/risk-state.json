@@ -9,8 +9,8 @@
       "costUsd": 19.936204,
       "tokenAmount": "219384617",
       "entryPrice": 0.09087329947112928,
-      "unrealizedPnlUsd": 1.2274460000000005,
-      "highWaterValueUsd": 21.16365,
+      "unrealizedPnlUsd": 1.3460180000000008,
+      "highWaterValueUsd": 21.282222,
       "maxDrawdownPercent": 0.20484842550767585,
       "openedAt": "2026-12-17T07:39:47.087Z",
       "entryOrderId": "2g5Ta6zGbYkxPfBvWDhq5unz9HhH4PgPpQyrzR11ZvNhnqMLgtunZZSfEN5yCw3SX6ChEgePxioy7R1K1AKoX89q",
@@ -36,10 +36,10 @@
       },
       "learningPrediction": 0.0046,
       "learningConfidence": 0,
-      "lastExecutableSellValueUsd": 21.16365,
-      "lastExecutableSellQuoteAt": "2026-12-17T09:09:53.691Z",
-      "highestExecutableSellValueUsd": 21.16365,
-      "lastMarkedAt": "2026-12-17T09:09:53.692Z",
+      "lastExecutableSellValueUsd": 21.282222,
+      "lastExecutableSellQuoteAt": "2026-12-17T09:16:01.312Z",
+      "highestExecutableSellValueUsd": 21.282222,
+      "lastMarkedAt": "2026-12-17T09:16:01.312Z",
       "timeExitReferenceValueUsd": 21.16365,
       "timeExitReferenceAt": "2026-12-17T09:09:53.305Z"
     }
@@ -390,21 +390,21 @@
     },
     {
       "symbol": "FODF",
-      "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "closedAt": "2026-12-17T09:09:56.710Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN"
+      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
+      "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump"
     },
     {
       "symbol": "CATE",
-      "mint": "Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump",
       "closedAt": "2026-12-17T09:09:58.854Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN"
+      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
+      "mint": "Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump"
     },
     {
       "symbol": "NOAF",
-      "mint": "jY8DH3P138xCXCEiYLC359TJRwUo2GviQbu6R47pump",
       "closedAt": "2026-12-17T09:10:00.999Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN"
+      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
+      "mint": "jY8DH3P138xCXCEiYLC359TJRwUo2GviQbu6R47pump"
     }
   ],
   "partialCloseEvents": []
