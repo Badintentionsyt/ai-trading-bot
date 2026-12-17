@@ -10,7 +10,7 @@ const entry = { orderId: signature, walletAddress: wallet, mint: tokenMint, cost
 function connection(status, transaction) {
   return {
     async getSignatureStatuses(signatures, options) { assert.deepEqual(signatures, [signature]); assert.equal(options.searchTransactionHistory, true); return { value: [status] }; },
-    async getTransaction(sig, options) { assert.equal(sig, signature); assert.equal(options.commitment, "confirmed"); return transaction; },
+    async getTransaction(sig, options) { assert.equal(sig, signature); assert.equal(options.commitment, "finalized"); return transaction; },
     async getSignaturesForAddress() { return []; }
   };
 }
