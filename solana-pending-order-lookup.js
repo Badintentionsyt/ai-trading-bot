@@ -124,6 +124,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       // after its signed transaction blockhash expires, fall back to a complete
       // confirmed wallet-history proof instead of a fixed 15-minute timer.
       let expiredSignatureEvidence = null;
+      let expiredBlockhashEvidence = null;
       if (typeof entry.orderId === "string" && entry.orderId.trim()) {
         const signature = entry.orderId;
         const statusResponse = await withRateLimitRetry(
@@ -171,6 +172,24 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
             signature,
             legacyGraceElapsed: true,
             intentAgeMs: currentTime - intentCreatedAt
+          };
+        }
+      }
+
+      // Sponsored fee-payer orders do not expose the final transaction ID until
+      // Jupiter returns it. Their signed order still carries a last-valid block
+      // height, allowing a complete wallet-history scan immediately after expiry.
+      if (!entry.orderId && Number.isSafeInteger(entry.lastValidBlockHeight) &&
+          typeof connection.getBlockHeight === "function") {
+        const observedBlockHeight = await withRateLimitRetry(
+          () => connection.getBlockHeight("confirmed"),
+          retryOptions
+        );
+        if (!Number.isSafeInteger(observedBlockHeight)) return { status: "UNRESOLVED" };
+        if (observedBlockHeight > entry.lastValidBlockHeight) {
+          expiredBlockhashEvidence = {
+            lastValidBlockHeight: entry.lastValidBlockHeight,
+            observedBlockHeight
           };
         }
       }
