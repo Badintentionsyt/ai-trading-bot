@@ -2831,7 +2831,7 @@ test("advanced portfolio diagnostics use authoritative persistent positions with
     preflight: { results: [] },
     state: scan.state
   });
-  assert.equal(report.advancedIntelligence.integrationStatus.portfolioExposure.status, "DATA_AVAILABLE");
+  assert.equal(report.advancedIntelligence.integrationStatus.systems.portfolioExposure.status, "DATA_AVAILABLE");
   assert.equal(report.advancedIntelligence.portfolioExposure.openExposureUsd, 22.5);
   assert.equal(report.advancedIntelligence.portfolioExposure.proposedExposureUsd, 0);
 });
