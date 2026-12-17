@@ -48,7 +48,7 @@ test("classifies finalized failed transaction as definitive no-fill", async () =
   assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
 });
 test("reconstructs finalized fill from wallet-owned USDC and token deltas", async () => {
-  const tx = { meta: { err: null,
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
@@ -280,7 +280,7 @@ test("resolves the reconciliation RPC from SOLANA_RPC_URL or Helius key", () => 
 test("recovers a signature-less pending swap from one unique finalized wallet-history fill", async () => {
   const createdAt = "2026-12-17T00:44:50.232Z";
   const now = Date.parse("2026-12-17T01:03:21.121Z");
-  const tx = { meta: { err: null,
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
@@ -316,7 +316,7 @@ test("recovers a signature-less pending swap from one unique finalized wallet-hi
 test("does not guess when signature-less wallet history has zero or multiple matching fills", async () => {
   const now = Date.parse("2026-12-17T01:03:21.121Z");
   const createdAt = "2026-12-17T00:44:50.232Z";
-  const tx = { meta: { err: null,
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
     postTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
