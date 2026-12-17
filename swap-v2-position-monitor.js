@@ -385,6 +385,7 @@ class SwapV2PositionMonitor {
           realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
           tradeAutopsy: ledgerResult.autopsy
         } : {}),
+        ...(partialClose ? { partialSaleVerification } : {}),
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,
