@@ -8,6 +8,7 @@ const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./mark
 const { evaluateLiquidityTrap } = require("./predator-gadgets");
 const { evaluateFakeVolume, evaluateMicrostructure, evaluateMomentumExhaustion } = require("./predator-elite-intelligence");
 const { evaluateEarlyEntry } = require("./early-entry");
+const { evaluateDipRunnerIntelligence } = require("./dip-runner-intelligence");
 
 /*
 =========================================================
@@ -1420,6 +1421,8 @@ function getRejectionReasons(token) {
   const sixHours = token.activity?.sixHours || {};
   const changes = token.priceChanges || {};
   const earlyEntry = evaluateEarlyEntry(token);
+  const dipRunner = token.dipRunnerIntelligence || evaluateDipRunnerIntelligence(token);
+  const alternateEntryQualified = earlyEntry.eligible || dipRunner.buyPermission === true;
   for (const [field, label] of [
     ["fiveMinutes", "5M"], ["oneHour", "1H"], ["sixHours", "6H"], ["twentyFourHours", "24H"]
   ]) {
@@ -1427,12 +1430,12 @@ function getRejectionReasons(token) {
     // The dedicated early-entry evaluator requires verified 5m/1h/6h momentum
     // and explicitly treats missing 24h momentum as unknown, not as a failure.
     if (optionalNumber(changes[field]) === null &&
-        !(field === "twentyFourHours" && earlyEntry.eligible)) {
+        !(field === "twentyFourHours" && alternateEntryQualified)) {
       reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
     }
   }
 
-  if (token.marketMetricsValid === false) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
+  if (token.marketMetricsValid === false && !dipRunner.buyPermission) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
   if (token.liquidityMetricsValid === false) reasons.push("INVALID_LIQUIDITY_DATA");
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
@@ -1447,16 +1450,16 @@ function getRejectionReasons(token) {
   // Only the REJECTED volume tier needs the separate early-launch exception.
   // ACTIVE markets qualify through their own established-market activity gates;
   // do not force them through the new-pair early-entry checklist.
-  if (volumeTier === "REJECTED" && !earlyEntry.eligible) {
+  if (volumeTier === "REJECTED" && !alternateEntryQualified) {
     reasons.push("LOW_24H_VOLUME", ...earlyEntry.reasons);
   }
   // Early launches use their own strict 5m/1h activity and buy-pressure checks.
   // Do not make them wait for arbitrary accumulated 24h transaction totals.
-  if (number(token.transactions24h) < SETTINGS.minTransactions24h && !earlyEntry.eligible) {
+  if (number(token.transactions24h) < SETTINGS.minTransactions24h && !alternateEntryQualified) {
     reasons.push("LOW_TRANSACTION_ACTIVITY");
   }
 
-  if (number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
+  if (number(token.buyRatio24h) < 0.30 && token.activity?.twentyFourHours?.valid !== false) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
     reasons.push("CONFIRMED_1H_SELL_PRESSURE");
   }
@@ -1469,7 +1472,7 @@ function getRejectionReasons(token) {
 
   // The $2M-$10M tier must compensate for lower turnover with deeper,
   // more active markets and sustained buying pressure across multiple windows.
-  if (volumeTier === "QUALIFIED" && !earlyEntry.eligible) {
+  if (volumeTier === "QUALIFIED" && !alternateEntryQualified) {
     if (number(token.liquidity) < SETTINGS.minQualifiedLiquidity) {
       reasons.push("QUALIFIED_TIER_LIQUIDITY_BELOW_50000");
     }
@@ -1496,7 +1499,7 @@ function getRejectionReasons(token) {
   // Active tier ($150K-$1M): admit established, liquid markets with current
   // hourly turnover and sustained activity. Quote, mint, LP, rug, timing and
   // portfolio-risk checks remain mandatory downstream.
-  if (volumeTier === "ACTIVE") {
+  if (volumeTier === "ACTIVE" && !dipRunner.buyPermission) {
     if (number(token.liquidity) < SETTINGS.minActiveLiquidity) {
       reasons.push("ACTIVE_TIER_LIQUIDITY_BELOW_75000");
     }
@@ -1525,7 +1528,7 @@ function getRejectionReasons(token) {
 
   // Exploratory $1M-$2M tier: deeper liquidity and sustained buy activity.
   // Retain the existing six-hour confirmation checks used by QUALIFIED.
-  if (volumeTier === "EXPLORATORY" && !earlyEntry.eligible) {
+  if (volumeTier === "EXPLORATORY" && !alternateEntryQualified) {
     if (number(token.liquidity) < SETTINGS.minExploratoryLiquidity) {
       reasons.push("EXPLORATORY_TIER_LIQUIDITY_BELOW_75000");
     }
@@ -1650,6 +1653,8 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
   token.microstructureIntelligence = evaluateMicrostructure(token);
   token.momentumExhaustion = evaluateMomentumExhaustion(token);
   token.earlyEntry = evaluateEarlyEntry(token);
+  token.dipRunnerIntelligence = evaluateDipRunnerIntelligence(token);
+  token.dipRunnerIntelligence.buyPermission = token.dipRunnerIntelligence.buyPermission === true;
   // Advisory penalties affect ranking only; they do not relax existing eligibility gates.
   token.eliteIntelligencePenalty = Math.min(12,
     token.fakeVolumeIntelligence.penalty + token.momentumExhaustion.penalty);
