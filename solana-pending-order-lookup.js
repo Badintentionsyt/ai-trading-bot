@@ -12,7 +12,7 @@ const RPC_TRANSACTION_BATCH_SIZE = 2;
 function isRateLimitError(error) {
   const message = String(error?.message || error || "");
   return error?.status === 429 || error?.statusCode === 429 ||
-    error?.code === 429 || /\\b429\\b|too many requests|rate.?limit|resource exhausted/i.test(message);
+    error?.code === 429 || /\b429\b|too many requests|rate.?limit|resource exhausted/i.test(message);
 }
 
 async function withRateLimitRetry(operation, { sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
