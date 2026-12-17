@@ -499,6 +499,13 @@ class RiskManager {
           Number.isSafeInteger(evidence.observedBlockHeight) &&
           evidence.observedBlockHeight > pending.lastValidBlockHeight &&
           completeHistory;
+        const blockhashExpired = !pending.orderId &&
+          evidence?.type === "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+          Number.isSafeInteger(pending.lastValidBlockHeight) &&
+          evidence.lastValidBlockHeight === pending.lastValidBlockHeight &&
+          Number.isSafeInteger(evidence.observedBlockHeight) &&
+          evidence.observedBlockHeight > pending.lastValidBlockHeight &&
+          completeHistory;
         const legacyNoSignature = !pending.orderId &&
           evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
           Number.isFinite(evidence.graceMs) &&
@@ -512,7 +519,7 @@ class RiskManager {
           Number.isFinite(evidence.graceMs) && evidence.graceMs >= MIN_NO_SUBMISSION_GRACE_MS &&
           evidence.intentAgeMs >= evidence.graceMs &&
           completeHistory;
-        const validEvidence = signatureExpired || legacyNoSignature || signedLegacyGrace;
+        const validEvidence = signatureExpired || blockhashExpired || legacyNoSignature || signedLegacyGrace;
         if (!validEvidence) throw new Error("UNKNOWN_SUBMISSION_REQUIRES_COMPLETE_EXPIRED_WALLET_HISTORY_PROOF");
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
