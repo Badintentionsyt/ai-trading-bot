@@ -95,8 +95,8 @@ test("rejects absent and blank reconciliation entries before making RPC calls", 
     async getSignaturesForAddress() { throw new Error("must not query RPC"); }
   };
   const lookup = createSolanaPendingOrderLookup({ connection: rpc });
-  assert.deepEqual(await lookup(null), { status: "NOT_FOUND" });
-  assert.deepEqual(await lookup({ orderId: "" }), { status: "NOT_FOUND" });
+  assert.deepEqual(await lookup(null), { status: "UNRESOLVED" });
+  assert.deepEqual(await lookup({ orderId: "" }), { status: "UNRESOLVED" });
   assert.deepEqual(await lookup({ orderId: "   " }), { status: "UNRESOLVED" });
 });
 
