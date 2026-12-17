@@ -26,6 +26,7 @@ const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 const { createAdvancedIntelligenceProvider } = require("./advanced-intelligence-provider");
 const { scoreTradeQuality, attributeClosedTrades, analyzeCoordinatedWalletActivity, ShadowTradingLab } = require("./predator-next-level");
+const { optimizeEntryTiming, runStrategyTournament, analyzeExecutionQuality } = require("./predator-optimization-lab");
 const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerformance } = require("./predator-evidence-lab");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
@@ -354,7 +355,11 @@ async function runScanner({ scanner = scanTokens, riskManager,
     shadowTrading,
     coordinatedWalletActivity,
     evidenceLab,
-    policy: "ALL_INTELLIGENCE_AND_EVIDENCE_LAB_OUTPUTS_ARE_DIAGNOSTIC_OR_SHADOW_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
+    optimizationResearch: {
+      entryTiming: optimizeEntryTiming(learningTrades),
+      strategyTournament: runStrategyTournament(learningTrades)
+    },
+    policy: "ALL_INTELLIGENCE_AND_OPTIMIZATION_RESEARCH_IS_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
   };
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);
@@ -655,6 +660,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     candidateDecisionTrace: buildCandidateDecisionTrace({ scan, preflight, liveExecution: liveExecution || {} }),
+    executionQuality: analyzeExecutionQuality(liveExecution || {}),
     providerHealth: analyzeProviderHealth({
       scannerHealth: scan.scannerHealth,
       discoveryDiagnostics: scan.discoveryDiagnostics,
