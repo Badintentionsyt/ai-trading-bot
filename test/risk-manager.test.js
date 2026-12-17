@@ -1367,3 +1367,20 @@ test("accepts blockhash-expiry evidence for a sponsored pending entry without a 
   });
   assert.equal((await manager.getPendingEntries()).length, 0);
 });
+
+
+test("a profitable close also prevents buying the same ticker again within 24 hours", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "first-profit-mint", symbol: "REPEAT", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "repeat-buy"
+  });
+  await manager.markExitPending("first-profit-mint", "repeat-exit");
+  await manager.recordClose({
+    mint: "first-profit-mint", proceedsUsd: 22, orderId: "repeat-sell",
+    exitRequestId: "repeat-exit"
+  });
+  assert.deepEqual(await manager.canOpen({
+    mint: "new-mint-same-ticker", symbol: "REPEAT", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+});
