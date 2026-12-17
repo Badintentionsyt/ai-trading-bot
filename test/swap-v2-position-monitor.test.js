@@ -544,3 +544,50 @@ test("takes half the position at the take-profit threshold and retains the confi
   assert.equal(result.remainingTokenAmount, "500000");
   assert.equal(result.realizedPnlUsd, 3);
 });
+
+
+test("waits for persisted sell retry backoff before requesting another sell", async () => {
+  const f = setup();
+  f.position.exitRetry = {
+    attemptCount: 1,
+    lastFailedAt: new Date(BASE_TIME).toISOString(),
+    nextAttemptAt: new Date(BASE_TIME + 5 * 60 * 1000).toISOString()
+  };
+  const before = f.calls.length;
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 1000);
+  assert.equal(result.execution, "SELL_RETRY_BACKOFF");
+  assert.equal(result.retryAttemptCount, 1);
+  assert.equal(f.calls.length, before);
+});
+
+test("stops automatic sells after three definitive failures", async () => {
+  const f = setup();
+  f.position.exitRetry = {
+    attemptCount: 3,
+    lastFailedAt: new Date(BASE_TIME).toISOString(),
+    nextAttemptAt: null,
+    lastReason: "confirmed failure"
+  };
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 60 * 1000);
+  assert.equal(result.execution, "SELL_RETRY_EXHAUSTED");
+  assert.equal(result.retryBlocked, true);
+  assert.equal(f.calls.length, 0);
+});
+
+test("persists a retry schedule after a definitive Jupiter sell failure", async () => {
+  const f = setup();
+  let recorded = null;
+  f.monitor.riskManager.recordExitFailure = async value => {
+    recorded = value;
+    return { attemptCount: 1, nextAttemptAt: new Date(Date.now() + 300000).toISOString(), exhausted: false };
+  };
+  const error = new Error("Jupiter confirmed failure");
+  error.code = "JUPITER_EXECUTION_FAILED";
+  error.definitive = true;
+  f.monitor.executor.executeOrder = async () => { throw error; };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_CONFIRMED_FAILED");
+  assert.equal(recorded.mint, MINT);
+  assert.equal(recorded.requestId, "sell-request-1");
+  assert.equal(result.retryAttemptCount, 1);
+});
