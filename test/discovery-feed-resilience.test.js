@@ -545,7 +545,6 @@ test("GeckoTerminal new-pool discovery paginates and preserves unique Solana min
     SETTINGS.retryAttempts = oldAttempts;
     SETTINGS.geckoTerminalMaxPages = oldPages;
     SETTINGS.geckoTerminalPageDelayMs = oldPageDelay;
-    SETTINGS.geckoTerminalPageDelayMs = 0;
   }
 });
 
@@ -583,7 +582,6 @@ test("GeckoTerminal retains first-page discoveries when a later page fails", asy
     SETTINGS.retryAttempts = oldAttempts;
     SETTINGS.geckoTerminalMaxPages = oldPages;
     SETTINGS.geckoTerminalPageDelayMs = oldPageDelay;
-    SETTINGS.geckoTerminalPageDelayMs = 0;
   }
 });
 
