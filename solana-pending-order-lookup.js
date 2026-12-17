@@ -64,8 +64,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
     connection = new Connection(rpcUrl, commitment);
   }
   if (typeof connection.getSignatureStatuses !== "function" ||
-      typeof connection.getTransaction !== "function" ||
-      typeof connection.getSignaturesForAddress !== "function") {
+      typeof connection.getTransaction !== "function") {
     throw new Error("SOLANA_RECONCILIATION_CONNECTION_INVALID");
   }
 
@@ -100,6 +99,9 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       // finalized history for a unique USDC debit + requested-mint credit
       // after the persisted intent timestamp. A match is recoverable; no match
       // is deliberately NOT proof of no submission and remains fail-closed.
+      if (typeof connection.getSignaturesForAddress !== "function") {
+        return { status: "UNRESOLVED", reason: "AUTHORITATIVE_WALLET_HISTORY_LOOKUP_UNAVAILABLE" };
+      }
       const createdAt = Date.parse(entry.createdAt);
       const nowMs = typeof now === "function" ? now() : now;
       if (!Number.isFinite(createdAt) || !Number.isFinite(nowMs) || nowMs < createdAt) {
