@@ -6,6 +6,7 @@ const {
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
+  buildCandidateDecisionTrace,
   analyzeMarketDataCoverage,
   analyzeLiveExecutionHealth,
   evaluateTrailingExit
@@ -169,4 +170,38 @@ test("live execution health reports ambiguity and provider quote/execute telemet
   assert.equal(result.providerTelemetry.quote.samples, 2);
   assert.equal(result.providerTelemetry.execute.samples, 2);
   assert.equal(result.providerTelemetry.execute.averageLatencyMs, 350);
+});
+
+
+test("entry timing recognizes early momentum confirmation without changing eligibility", () => {
+  const early = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: 3, oneHour: 8, sixHours: 14 },
+    marketAcceleration: { volumeGrowthPercent: 25, transactionGrowthPercent: 30, liquidityGrowthPercent: 8 },
+    activity: { oneHour: { buyRatio: 0.64, transactions: 80 } }
+  });
+  assert.equal(early.status, "EARLY_MOMENTUM_CONFIRMED");
+  assert.equal(early.phase, "EARLY");
+  assert.equal(early.penalty, 0);
+  assert.equal(early.accelerationSignals, 4);
+});
+
+test("per-mint decision trace joins scanner, quote, and execution outcomes without calling quotes fills", () => {
+  const trace = buildCandidateDecisionTrace({
+    scan: {
+      approved: [{ address: "mint-a", symbol: "AAA", eligible: true, score: 82 }],
+      selectionDiagnostics: { topCandidates: [{ mint: "mint-a", symbol: "AAA", eligible: true, score: 82 }] }
+    },
+    preflight: { results: [
+      { mint: "mint-a", mode: "QUOTE_ONLY" },
+      { mint: "mint-b", mode: "REJECTED", reason: "NO_REVERSE_QUOTE" }
+    ] },
+    liveExecution: { results: [
+      { mint: "mint-a", status: "BUY_NOT_SUBMITTED", reason: "LIVE_EXECUTION_DISABLED" }
+    ] }
+  });
+  assert.equal(trace.candidateCount, 2);
+  assert.equal(trace.quotePreflightPassed, 1);
+  assert.equal(trace.confirmedBuys, 0);
+  assert.equal(trace.candidates.find(row => row.mint === "mint-a").executionStatus, "BUY_NOT_SUBMITTED");
+  assert.equal(trace.candidates.find(row => row.mint === "mint-b").preflightReason, "NO_REVERSE_QUOTE");
 });
