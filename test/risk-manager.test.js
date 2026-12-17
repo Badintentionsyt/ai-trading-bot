@@ -1266,3 +1266,121 @@ test("expired external-sale blocks are not recreated from historical close recor
   assert.deepEqual(manager.state.manualReentryBlocks, []);
   assert.equal((await manager.canOpen({ mint: "old-sold-mint", costUsd: 20 })).ok, true);
 });
+
+
+test("a realized loss blocks the same ticker on a different mint for 24 hours", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "first-mcu-mint", symbol: "MCU", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "mcu-buy"
+  });
+  await manager.markExitPending("first-mcu-mint", "mcu-exit");
+  await manager.recordClose({
+    mint: "first-mcu-mint", proceedsUsd: 17, orderId: "mcu-sell",
+    exitRequestId: "mcu-exit"
+  });
+
+  assert.deepEqual(await manager.canOpen({
+    mint: "reissued-mcu-mint", symbol: "mcu", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+  assert.deepEqual(await manager.canOpen({
+    mint: "different-token", symbol: "OTHER", costUsd: 20
+  }), { ok: true });
+  const restarted = new RiskManager(manager.filePath);
+  await restarted.init();
+  assert.deepEqual(await restarted.canOpen({
+    mint: "another-mcu-mint", symbol: "MCU", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+});
+
+test("manual sale cooldown blocks a reissued mint with the same ticker", async t => {
+  const manager = await fixture(t);
+  manager.state.manualReentryBlocks.push({
+    mint: "old-mcu-mint", symbol: "MCU", closedAt: new Date().toISOString(),
+    reason: "USER_CONFIRMED_EXTERNAL_SALE"
+  });
+  await manager.save();
+  const restarted = new RiskManager(manager.filePath);
+  await restarted.init();
+  assert.deepEqual(await restarted.canOpen({
+    mint: "new-mcu-mint", symbol: "MCU", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+});
+
+
+test("accepts exact-signature absence proof only after its last valid block height expires", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "signed-expired-mint", symbol: "SIGNED", costUsd: 20, intentId: "signed-expired-intent"
+  });
+  await manager.markPendingEntryUnknown("signed-expired-intent", "signed-expired-signature", {
+    lastValidBlockHeight: 500
+  });
+  const evidence = {
+    type: "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 120000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0,
+    signature: "signed-expired-signature",
+    signatureStatus: "NOT_FOUND",
+    lastValidBlockHeight: 500,
+    observedBlockHeight: 501
+  };
+  await manager.releasePendingEntry({
+    intentId: "signed-expired-intent",
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: evidence
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
+
+
+test("accepts blockhash-expiry evidence for a sponsored pending entry without a signature", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "sponsored-expired-mint", symbol: "SPONSORED", costUsd: 20,
+    intentId: "sponsored-expired-intent"
+  });
+  await manager.markPendingEntryUnknown("sponsored-expired-intent", null, {
+    lastValidBlockHeight: 700
+  });
+  const evidence = {
+    type: "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 80000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0,
+    lastValidBlockHeight: 700,
+    observedBlockHeight: 701
+  };
+  await manager.releasePendingEntry({
+    intentId: "sponsored-expired-intent",
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: evidence
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
+
+
+test("a profitable close also prevents buying the same ticker again within 24 hours", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "first-profit-mint", symbol: "REPEAT", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "repeat-buy"
+  });
+  await manager.markExitPending("first-profit-mint", "repeat-exit");
+  await manager.recordClose({
+    mint: "first-profit-mint", proceedsUsd: 22, orderId: "repeat-sell",
+    exitRequestId: "repeat-exit"
+  });
+  assert.deepEqual(await manager.canOpen({
+    mint: "new-mint-same-ticker", symbol: "REPEAT", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+});

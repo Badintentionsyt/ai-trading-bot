@@ -224,7 +224,8 @@ class JupiterExecutor {
 
   async executeOrder(orderEnvelope, {
     keypair = createKeypairFromEnvironment(),
-    confirmation = process.env.PREDATOR_X_LIVE_CONFIRMATION
+    confirmation = process.env.PREDATOR_X_LIVE_CONFIRMATION,
+    onSigned = null
   } = {}) {
     if (confirmation !== LIVE_CONFIRMATION) {
       throw new Error("LIVE_EXECUTION_LOCKED: explicit confirmation is not configured.");
@@ -301,6 +302,49 @@ class JupiterExecutor {
       }
     }
     transaction.sign([keypair]);
+    const takerSignerIndex = staticKeys.findIndex(key => key?.toBase58?.() === taker);
+    const takerSignatureBytes = transaction.signatures[takerSignerIndex];
+    if (!takerSignatureBytes || takerSignatureBytes.every(byte => byte === 0)) {
+      const error = new Error("JUPITER_TAKER_SIGNATURE_NOT_CREATED");
+      error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      error.definitive = true;
+      error.executionSubmitted = false;
+      throw error;
+    }
+    // Solana's transaction ID is the fee-payer's first signature. For a
+    // sponsored JupiterZ order that signature is added by the sponsor after
+    // this client submits, so never mistake the taker's signature for the tx ID.
+    let signedSignature = null;
+    if (feePayer === taker) {
+      const transactionIdBytes = transaction.signatures[0];
+      if (!transactionIdBytes || transactionIdBytes.every(byte => byte === 0)) {
+        const error = new Error("JUPITER_TRANSACTION_ID_SIGNATURE_NOT_CREATED");
+        error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+        error.definitive = true;
+        error.executionSubmitted = false;
+        throw error;
+      }
+      signedSignature = validateSignature(bs58.encode(transactionIdBytes));
+    }
+    if (onSigned !== null && typeof onSigned !== "function") {
+      throw new Error("JUPITER_ON_SIGNED_CALLBACK_INVALID");
+    }
+    if (onSigned) {
+      try {
+        await onSigned({
+          signature: signedSignature,
+          lastValidBlockHeight: Number.isSafeInteger(order.lastValidBlockHeight) &&
+            order.lastValidBlockHeight >= 0 ? order.lastValidBlockHeight : null
+        });
+      } catch (cause) {
+        const error = new Error("JUPITER_SIGNED_INTENT_PERSIST_FAILED");
+        error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+        error.definitive = true;
+        error.executionSubmitted = false;
+        error.cause = cause;
+        throw error;
+      }
+    }
 
     const signedTransaction = Buffer.from(transaction.serialize()).toString("base64");
     const executionRequest = await this.fetchJsonWithTimeout(this.baseUrl + "/execute", {

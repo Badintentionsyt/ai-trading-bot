@@ -83,6 +83,7 @@ class TradeCoordinator {
 
     const risk = await this.riskManager.canOpen({
       mint,
+      symbol: token.symbol || "UNKNOWN",
       costUsd: estimatedUsd
     });
     if (!risk || risk.ok !== true) {

@@ -55,19 +55,23 @@ function resolveSolanaRpcUrl(env = process.env) {
       : null);
 }
 
-function transactionFeePayerMatches(transaction, owner) {
+function transactionIncludesOwnerSigner(transaction, owner) {
   const message = transaction?.transaction?.message;
   const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
     Array.isArray(message?.accountKeys) ? message.accountKeys : [];
-  const first = keys[0];
-  const feePayer = typeof first === "string" ? first :
-    first?.pubkey?.toBase58?.() || first?.pubkey?.toString?.() ||
-    first?.toBase58?.() || first?.toString?.();
-  return feePayer === owner;
+  const required = message?.header?.numRequiredSignatures;
+  const signerKeys = Number.isInteger(required) && required >= 1 && required <= keys.length
+    ? keys.slice(0, required) : keys.slice(0, 1);
+  return signerKeys.some(key => {
+    const value = typeof key === "string" ? key :
+      key?.pubkey?.toBase58?.() || key?.pubkey?.toString?.() ||
+      key?.toBase58?.() || key?.toString?.();
+    return value === owner;
+  });
 }
 
 function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
-  if (!transactionFeePayerMatches(transaction, owner) ||
+  if (!transactionIncludesOwnerSigner(transaction, owner) ||
       !transaction || !transaction.meta || typeof transaction.meta !== "object" ||
       transaction.meta.err !== null ||
       !Array.isArray(transaction.meta.preTokenBalances) ||
@@ -117,30 +121,78 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       const owner = new PublicKey(entry.walletAddress || "").toBase58();
       const mint = new PublicKey(entry.mint || "").toBase58();
 
-      // Prefer the exact signature whenever it was persisted. This is the
-      // strongest correlation and avoids searching unrelated wallet activity.
+      // Prefer the exact signature whenever it was persisted. If it is absent
+      // after its signed transaction blockhash expires, fall back to a complete
+      // confirmed wallet-history proof instead of a fixed 15-minute timer.
+      let expiredSignatureEvidence = null;
+      let expiredBlockhashEvidence = null;
       if (typeof entry.orderId === "string" && entry.orderId.trim()) {
         const signature = entry.orderId;
         const statusResponse = await withRateLimitRetry(
           () => connection.getSignatureStatuses([signature], { searchTransactionHistory: true }),
           retryOptions
         );
-        if (statusResponse === null) return { status: "NOT_FOUND" };
-        if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) return { status: "UNRESOLVED" };
-        const status = statusResponse.value[0];
-        if (status === null) return { status: "NOT_FOUND" };
-        if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
-        if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
-        const transaction = await withRateLimitRetry(
-          () => connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 }),
+        if (statusResponse !== null &&
+            (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1)) {
+          return { status: "UNRESOLVED" };
+        }
+        const status = statusResponse?.value?.[0] ?? null;
+        if (status !== null) {
+          if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
+          if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
+          const transaction = await withRateLimitRetry(
+            () => connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 }),
+            retryOptions
+          );
+          if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
+              !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
+          if (transaction.meta.err !== null) {
+            return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+          }
+          return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
+        }
+        if (Number.isSafeInteger(entry.lastValidBlockHeight) &&
+            typeof connection.getBlockHeight === "function") {
+          const observedBlockHeight = await withRateLimitRetry(
+            () => connection.getBlockHeight("confirmed"),
+            retryOptions
+          );
+          if (!Number.isSafeInteger(observedBlockHeight) ||
+              observedBlockHeight <= entry.lastValidBlockHeight) return { status: "NOT_FOUND" };
+          expiredSignatureEvidence = {
+            signature,
+            lastValidBlockHeight: entry.lastValidBlockHeight,
+            observedBlockHeight
+          };
+        } else {
+          const intentCreatedAt = Date.parse(entry.createdAt);
+          const currentTime = typeof now === "function" ? now() : now;
+          if (!Number.isFinite(intentCreatedAt) || !Number.isFinite(currentTime) ||
+              currentTime - intentCreatedAt < NO_SUBMISSION_GRACE_MS) return { status: "NOT_FOUND" };
+          expiredSignatureEvidence = {
+            signature,
+            legacyGraceElapsed: true,
+            intentAgeMs: currentTime - intentCreatedAt
+          };
+        }
+      }
+
+      // Sponsored fee-payer orders do not expose the final transaction ID until
+      // Jupiter returns it. Their signed order still carries a last-valid block
+      // height, allowing a complete wallet-history scan immediately after expiry.
+      if (!entry.orderId && Number.isSafeInteger(entry.lastValidBlockHeight) &&
+          typeof connection.getBlockHeight === "function") {
+        const observedBlockHeight = await withRateLimitRetry(
+          () => connection.getBlockHeight("confirmed"),
           retryOptions
         );
-        if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
-            !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
-        if (transaction.meta.err !== null) {
-          return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+        if (!Number.isSafeInteger(observedBlockHeight)) return { status: "UNRESOLVED" };
+        if (observedBlockHeight > entry.lastValidBlockHeight) {
+          expiredBlockhashEvidence = {
+            lastValidBlockHeight: entry.lastValidBlockHeight,
+            observedBlockHeight
+          };
         }
-        return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
       }
 
       // Jupiter /execute can time out after the transaction lands but before
@@ -228,6 +280,39 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       ).filter(Boolean);
       if (matches.length === 1) return matches[0];
       if (matches.length > 1) return { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" };
+      if (expiredSignatureEvidence?.signature) {
+        const exactHistoryItem = signatures.find(item => item.signature === entry.orderId);
+        if (exactHistoryItem?.err != null) {
+          return { status: "FAILED_NO_FILL", orderId: entry.orderId, refundConfirmed: true, final: true };
+        }
+        if (exactHistoryItem) {
+          return { status: "UNRESOLVED", reason: "EXACT_SIGNATURE_PRESENT_BUT_FILL_NOT_RECONSTRUCTED" };
+        }
+      }
+      if (expiredSignatureEvidence || expiredBlockhashEvidence) {
+        return {
+          status: "CONFIRMED_NO_SUBMISSION",
+          evidence: {
+            type: expiredBlockhashEvidence
+              ? "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL"
+              : expiredSignatureEvidence.legacyGraceElapsed
+                ? "SIGNATURE_ABSENT_AFTER_LEGACY_GRACE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL"
+                : "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+            commitment: "confirmed",
+            historyComplete: true,
+            transactionBodiesComplete: true,
+            matchingFillCount: 0,
+            intentAgeMs: nowMs - createdAt,
+            signaturesInspected: signatures.length,
+            successfulTransactionsInspected: recent.length,
+            ...(expiredSignatureEvidence ? { signatureStatus: "NOT_FOUND" } : {}),
+            ...(expiredSignatureEvidence?.legacyGraceElapsed
+              ? { graceMs: NO_SUBMISSION_GRACE_MS }
+              : {}),
+            ...(expiredSignatureEvidence || expiredBlockhashEvidence)
+          }
+        };
+      }
       if (nowMs - createdAt >= NO_SUBMISSION_GRACE_MS) {
         return {
           status: "CONFIRMED_NO_SUBMISSION",

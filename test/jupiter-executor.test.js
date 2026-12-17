@@ -717,6 +717,7 @@ test("forwards optional block-height and actual amount-result metadata on confir
       };
     }
   });
+  let signedMetadata;
   const result = await executor.executeOrder({
     request: {
       inputMint: SOL, outputMint: USDC, amount: "20000000",
@@ -727,8 +728,12 @@ test("forwards optional block-height and actual amount-result metadata on confir
       outAmount: "123456", transaction: makeOrderTransaction(keypair),
       requestId: "block-height-order", lastValidBlockHeight: 987654
     }
-  }, { keypair, confirmation: LIVE_CONFIRMATION });
+  }, { keypair, confirmation: LIVE_CONFIRMATION,
+    onSigned: async value => { signedMetadata = value; } });
   assert.equal(submittedBody.lastValidBlockHeight, 987654);
+  assert.equal(signedMetadata.lastValidBlockHeight, 987654);
+  assert.equal(typeof signedMetadata.signature, "string");
+  assert.equal(bs58.decode(signedMetadata.signature).length, 64);
   assert.equal(result.inputAmountResult, "20000000");
   assert.equal(result.outputAmountResult, "123456");
 });

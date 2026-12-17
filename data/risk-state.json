@@ -228,5 +228,13 @@
       "reason": "CONFIRMED_EXTERNAL_SALE",
       "orderId": "5RXtKHwgEGgtnqTeUpUaHjUybV4siqcTLYzqYP2ps6bu7tEZmwB5gyeXupiStMLDevcuSsfcY92dH9ZViE9n81ns"
     }
+  ],
+  "symbolReentryBlocks": [
+    {
+      "symbol": "MCU",
+      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
+      "closedAt": "2026-12-16T20:38:31.000Z",
+      "reason": "USER_CONFIRMED_MCU_24H_BAN"
+    }
   ]
 }

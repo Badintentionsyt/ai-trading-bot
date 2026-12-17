@@ -222,6 +222,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
     // and downstream approval. Whitespace must never create a second ledger key.
     const risk = await riskManager.canOpen({
       mint,
+      symbol: token.symbol || "UNKNOWN",
       costUsd: CONFIG.tradeSizeUSD
     });
 

@@ -190,9 +190,18 @@ async function executeLiveSwapCandidates({
       executionPhase = "EXECUTE_SUBMITTED";
       const executed = await executor.executeOrder(order, {
         keypair,
-        confirmation: env.PREDATOR_X_LIVE_CONFIRMATION
+        confirmation: env.PREDATOR_X_LIVE_CONFIRMATION,
+        onSigned: async ({ signature, lastValidBlockHeight }) => {
+          await riskManager.markPendingEntryUnknown(intentId, signature, {
+            ...(lastValidBlockHeight !== null ? { lastValidBlockHeight } : {})
+          });
+          executionSignature = signature;
+        }
       });
-      executionSignature = executed.signature || null;
+      if (executionSignature && executed.signature !== executionSignature) {
+        throw new Error("SWAP_V2_EXECUTION_SIGNATURE_MISMATCH");
+      }
+      executionSignature = executed.signature || executionSignature || null;
       executionPhase = "FILL_VALIDATION";
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
       const quotedTokenAmount = /^\d+$/.test(String(order.response?.outAmount || "")) &&
@@ -256,7 +265,9 @@ async function executeLiveSwapCandidates({
         if (preSubmissionFailure || definitiveFailure) {
           try {
             await riskManager.releasePendingEntry({
-              intentId, reconciliationStatus: "CONFIRMED_NO_ORDER"
+              intentId,
+              reconciliationStatus: executionSignature ? "CONFIRMED_TERMINAL_REFUND" : "CONFIRMED_NO_ORDER",
+              ...(executionSignature ? { orderId: executionSignature } : {})
             });
             reserved = false;
           } catch (cleanupError) {
