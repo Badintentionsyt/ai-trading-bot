@@ -28,10 +28,15 @@ function pearsonCorrelation(left, right) {
   return Math.max(-1, Math.min(1, numerator / (denominatorX * denominatorY)));
 }
 
-function extractWalletEvidence(transactions, tokenAccountOwners) {
+function extractWalletEvidence(transactions, tokenAccountOwners, nowMs = Date.now(), maxAgeMs = 24 * 60 * 60_000) {
   const feePayersByOwner = new Map();
   const events = [];
-  for (const transaction of transactions) {
+  const recentTransactions = transactions.filter(transaction => {
+    const blockTime = finite(transaction?.blockTime);
+    return blockTime !== null && blockTime * 1000 <= nowMs &&
+      nowMs - blockTime * 1000 <= maxAgeMs;
+  });
+  for (const transaction of recentTransactions) {
     const message = transaction?.transaction?.message;
     const keys = Array.isArray(message?.accountKeys) ? message.accountKeys : [];
     const keyStrings = keys.map(key => typeof key === "string" ? key : key?.pubkey?.toString?.() || key?.pubkey || null);
@@ -69,7 +74,10 @@ function extractWalletEvidence(transactions, tokenAccountOwners) {
         evidenceCount: shared.length, evidence: "COMMON_TRANSACTION_FEE_PAYER" });
     }
   }
-  return { wallets: owners.map(address => ({ address })), edges, transactionEvidenceCount: transactions.length, events };
+  const newestTransactionTimestamp = recentTransactions.length
+    ? Math.max(...recentTransactions.map(item => item.blockTime * 1000)) : null;
+  return { wallets: owners.map(address => ({ address })), edges,
+    transactionEvidenceCount: recentTransactions.length, newestTransactionTimestamp, events };
 }
 
 function createAdvancedIntelligenceProvider({
@@ -185,7 +193,7 @@ function createAdvancedIntelligenceProvider({
     const holderTransactions = await Promise.all(allSignatures.map(signature =>
       rpc("getTransaction", [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }])
         .catch(() => null)));
-    const walletEvidence = extractWalletEvidence(holderTransactions.filter(Boolean), tokenAccountOwners);
+    const walletEvidence = extractWalletEvidence(holderTransactions.filter(Boolean), tokenAccountOwners, now());
     const largeHolderEvents = Number.isFinite(supplyUi) && supplyUi > 0
       ? walletEvidence.events.filter(item => item.timestamp !== null &&
           Math.abs(item.deltaUi) / supplyUi >= 0.05).map(item => ({
@@ -203,6 +211,8 @@ function createAdvancedIntelligenceProvider({
         poolTransactions: poolTransactions.length,
         verifiedLiquidityRemovalEvents: events.filter(event => event.type === "LIQUIDITY_REMOVAL").length,
         holderAccounts: tokenAccountOwners.size, holderTransactions: holderTransactions.filter(Boolean).length,
+        holderEvidenceAgeSeconds: walletEvidence.newestTransactionTimestamp === null ? null :
+          Math.max(0, (now() - walletEvidence.newestTransactionTimestamp) / 1000),
         freshnessSeconds: signatures[0]?.blockTime ? Math.max(0, (now() / 1000) - signatures[0].blockTime) : null,
         liquidityRemovalDetection: "PARSED_DEX_INSTRUCTION_ALLOWLIST_ONLY" }
     };
@@ -217,6 +227,7 @@ function createAdvancedIntelligenceProvider({
     const rows = payload?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(rows)) return null;
     const candles = rows.filter(row => Array.isArray(row) && Number.isFinite(Number(row[0])) &&
+      Number(row[0]) <= now() / 1000 && Number(row[0]) >= now() / 1000 - 7200 &&
       Number.isFinite(Number(row[4])) && Number(row[4]) > 0)
       .map(row => ({ timestamp: Number(row[0]), close: Number(row[4]) }))
       .sort((a, b) => a.timestamp - b.timestamp);
