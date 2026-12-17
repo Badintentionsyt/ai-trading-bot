@@ -22,7 +22,8 @@ function evaluateDipRunnerIntelligence(token = {}) {
   const tx5 = finite(five.transactions), tx1 = finite(hour.transactions);
   const buy5 = finite(five.buyRatio), buy1 = finite(hour.buyRatio);
   const acceleration = v5 !== null && v1 !== null && v1 > 0 ? v5 / (v1 / 12) : null;
-  const valid = token.marketMetricsValid === true && liquidity !== null &&
+  const valid = token.liquidityMetricsValid === true && five.valid === true && hour.valid === true &&
+    token.activity?.sixHours?.valid === true && liquidity !== null &&
     v5 !== null && v1 !== null && tx5 !== null && tx1 !== null &&
     buy5 !== null && buy1 !== null && m5 !== null && h1 !== null && h6 !== null;
   const reasons = [];
@@ -56,7 +57,8 @@ function evaluateDipRunnerIntelligence(token = {}) {
   ).toFixed(2));
   return {
     signal, score, advisoryOnly: true,
-    eligibleForExecution: false,
+    buyPermission: signal !== "NO_SIGNAL",
+    eligibleForExecution: signal !== "NO_SIGNAL",
     reasons,
     evidence: {
       fiveMinuteChangePercent: m5, oneHourChangePercent: h1,
