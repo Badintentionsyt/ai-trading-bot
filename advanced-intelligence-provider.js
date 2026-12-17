@@ -192,24 +192,24 @@ function createAdvancedIntelligenceProvider({
       if (current.timestamp - previous.timestamp !== 3600) continue;
       returns.set(current.timestamp, Math.log(current.close / previous.close));
     }
-    return returns.size >= 8 ? returns : null;
+    return returns.size >= 8 ? { returns, newestCandleTimestamp: candles[candles.length - 1].timestamp } : null;
   }
 
   async function collectCorrelationPairs(candidates) {
     const selected = candidates.slice(0, MAX_CANDIDATES);
     const series = await Promise.all(selected.map(async candidate => {
-      try { return { candidate, returns: await fetchHourlyReturns(candidate) }; }
-      catch (error) { return { candidate, returns: null, error: String(error?.message || error).slice(0, 120) }; }
+      try { return { candidate, series: await fetchHourlyReturns(candidate) }; }
+      catch (error) { return { candidate, series: null, error: String(error?.message || error).slice(0, 120) }; }
     }));
     const pairs = [];
     for (let i = 0; i < series.length; i++) {
       for (let j = i + 1; j < series.length; j++) {
         const left = series[i], right = series[j];
-        if (!left.returns || !right.returns) continue;
-        const alignedTimes = [...left.returns.keys()].filter(timestamp => right.returns.has(timestamp)).sort((a, b) => a - b);
+        if (!left.series || !right.series) continue;
+        const alignedTimes = [...left.series.returns.keys()].filter(timestamp => right.series.returns.has(timestamp)).sort((a, b) => a - b);
         if (alignedTimes.length < 8) continue;
-        const correlation = pearsonCorrelation(alignedTimes.map(timestamp => left.returns.get(timestamp)),
-          alignedTimes.map(timestamp => right.returns.get(timestamp)));
+        const correlation = pearsonCorrelation(alignedTimes.map(timestamp => left.series.returns.get(timestamp)),
+          alignedTimes.map(timestamp => right.series.returns.get(timestamp)));
         if (correlation === null) continue;
         pairs.push({ assetA: left.candidate.address, assetB: right.candidate.address,
           symbolA: left.candidate.symbol || "UNKNOWN", symbolB: right.candidate.symbol || "UNKNOWN",
@@ -217,8 +217,12 @@ function createAdvancedIntelligenceProvider({
           interval: "1h", source: "GECKOTERMINAL_OHLCV" });
       }
     }
-    return { pairs, checkedPools: series.filter(item => Array.isArray(item.returns)).length,
-      failedPools: series.filter(item => !Array.isArray(item.returns)).length,
+    const successfulSeries = series.filter(item => item.series);
+    const newestCandleTimestamp = successfulSeries.length
+      ? Math.max(...successfulSeries.map(item => item.series.newestCandleTimestamp)) : null;
+    return { pairs, checkedPools: successfulSeries.length,
+      failedPools: series.filter(item => !item.series).length,
+      newestCandleTimestamp,
       status: pairs.length ? "AVAILABLE" : "NO_ALIGNED_CANDLE_HISTORY" };
   }
 
@@ -291,9 +295,21 @@ function createAdvancedIntelligenceProvider({
       newestEvidenceAgeSeconds: ageSeconds,
       maxAgeSeconds: 900
     };
-    result.providerHealth.status = Object.values(result.providerHealth.providers)
-      .some(item => item.status === "AVAILABLE" || item.status === "NO_ALIGNED_CANDLE_HISTORY")
-      ? "PARTIAL" : "UNAVAILABLE";
+    const availableProviders = Object.values(result.providerHealth.providers)
+      .filter(item => item.status === "AVAILABLE").length;
+    result.providerHealth.status = availableProviders === 2 ? "HEALTHY" :
+      availableProviders === 1 ? "PARTIAL" : "UNAVAILABLE";
+    const marketDataAgeSeconds = Number.isFinite(correlation.newestCandleTimestamp)
+      ? Math.max(0, now() / 1000 - correlation.newestCandleTimestamp) : null;
+    result.providerHealth.freshness = {
+      status: (Number.isFinite(ageSeconds) && ageSeconds <= 900) ||
+        (Number.isFinite(marketDataAgeSeconds) && marketDataAgeSeconds <= 7200)
+        ? "FRESH" : Number.isFinite(ageSeconds) || Number.isFinite(marketDataAgeSeconds) ? "STALE" : "UNKNOWN",
+      onChainAgeSeconds: ageSeconds,
+      marketDataAgeSeconds,
+      maxOnChainAgeSeconds: 900,
+      maxMarketDataAgeSeconds: 7200
+    };
     result.providerHealth.durationMs = Math.max(0, now() - startedAt);
     return result;
   }
