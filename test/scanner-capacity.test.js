@@ -1081,13 +1081,13 @@ test("volume tiers use configured premium, qualified, exploratory, active and re
 test("active-market tier admits established liquid markets only with hourly and six-hour confirmation", () => {
   const base = {
     address: validMint, pairAddress, price: 1, liquidity: 100_000,
-    volume24h: 500_000, transactions24h: 300, buyRatio24h: 0.55,
+    volume24h: 500_000, transactions24h: 300, buyRatio24h: 0.60,
     marketMetricsValid: true, liquidityMetricsValid: true, ageHours: 72,
     pairAgeStatus: "ESTABLISHED",
     priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 5, twentyFourHours: 12 },
     activity: {
-      oneHour: { volume: 20_000, transactions: 100, buyRatio: 0.55 },
-      sixHours: { transactions: 80, buyRatio: 0.52 }
+      oneHour: { volume: 20_000, transactions: 100, buyRatio: 0.60 },
+      sixHours: { transactions: 80, buyRatio: 0.60 }
     }
   };
   assert.deepEqual(getRejectionReasons(base), []);
