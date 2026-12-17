@@ -196,7 +196,12 @@ class RiskManager {
            (p.exitPending.lastValidBlockHeight !== undefined &&
              (!Number.isSafeInteger(p.exitPending.lastValidBlockHeight) || p.exitPending.lastValidBlockHeight < 0)) ||
            (p.exitPending.estimatedOutputUsd !== undefined &&
-             (!Number.isFinite(p.exitPending.estimatedOutputUsd) || p.exitPending.estimatedOutputUsd <= 0)))) fail();
+             (!Number.isFinite(p.exitPending.estimatedOutputUsd) || p.exitPending.estimatedOutputUsd <= 0)) ||
+           (p.exitPending.expectedInputAmount !== undefined &&
+             (typeof p.exitPending.expectedInputAmount !== "string" ||
+              !/^\\d+$/.test(p.exitPending.expectedInputAmount) ||
+              BigInt(p.exitPending.expectedInputAmount) <= 0n ||
+              BigInt(p.exitPending.expectedInputAmount) >= BigInt(p.tokenAmount))))) fail();
       if ((p.timeExitReferenceValueUsd !== undefined &&
            (!Number.isFinite(p.timeExitReferenceValueUsd) || p.timeExitReferenceValueUsd <= 0)) ||
           (p.timeExitReferenceAt !== undefined &&
@@ -696,7 +701,12 @@ class RiskManager {
           (metadata.lastValidBlockHeight !== undefined &&
             (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0)) ||
           (metadata.estimatedOutputUsd !== undefined &&
-            (!Number.isFinite(metadata.estimatedOutputUsd) || metadata.estimatedOutputUsd <= 0))) {
+            (!Number.isFinite(metadata.estimatedOutputUsd) || metadata.estimatedOutputUsd <= 0)) ||
+          (metadata.expectedInputAmount !== undefined &&
+            (typeof metadata.expectedInputAmount !== "string" ||
+             !/^\\d+$/.test(metadata.expectedInputAmount) ||
+             BigInt(metadata.expectedInputAmount) <= 0n ||
+             BigInt(metadata.expectedInputAmount) >= BigInt(position.tokenAmount)))) {
         throw new Error("EXIT_PENDING_METADATA_INVALID");
       }
       return this.persistMutation(() => {
