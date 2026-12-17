@@ -589,15 +589,19 @@ test("does not call the executor when persisting the pre-submission ambiguity st
 });
 
 
-test("refuses live execution when candidate did not pass early-entry qualification", async () => {
-  const f = setup();
-  const args = input(f);
-  args.candidates[0].earlyEntry = { eligible: false };
-  const result = await executeLiveSwapCandidates(args);
-  assert.equal(result.submitted, 0);
-  assert.equal(result.noTransactionsSubmitted, true);
-  assert.equal(f.calls.length, 0);
-  assert.equal(f.state.reserved.length, 0);
+test("allows scanner-approved standard-tier candidates without early-entry qualification", async () => {
+  for (const earlyEntry of [undefined, { eligible: false }]) {
+    const f = setup();
+    const args = input(f);
+    if (earlyEntry === undefined) delete args.candidates[0].earlyEntry;
+    else args.candidates[0].earlyEntry = earlyEntry;
+
+    const result = await executeLiveSwapCandidates(args);
+    assert.equal(result.submitted, 1, JSON.stringify(result));
+    assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+    assert.equal(f.calls.some(call => call.method === "execute"), true);
+    assert.equal(f.state.reserved.length, 1);
+  }
 });
 
 test("refuses live execution when severe provider price divergence is present", async () => {

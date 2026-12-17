@@ -108,7 +108,7 @@ async function executeLiveSwapCandidates({
   // Only a currently scanner-eligible candidate may reach signing. Bind each
   // preflight result to one unique mint to prevent duplicate execution attempts.
   const candidateByMint = new Map(candidates
-    .filter(token => token && token.eligible === true && token.earlyEntry?.eligible === true &&
+    .filter(token => token && token.eligible === true &&
       token.providerPriceCrossCheck?.status !== "SEVERE_DIVERGENCE" &&
       typeof token.address === "string" && token.address.trim())
     .map(token => [token.address, token]));
@@ -123,7 +123,7 @@ async function executeLiveSwapCandidates({
         result.roundTripLossPercent < 0 || result.roundTripLossPercent > 5) return false;
     const candidate = candidateByMint.get(result.mint);
     const currentTiming = evaluateEntryTiming(candidate);
-    if (!currentTiming.safe || candidate.earlyEntry?.eligible !== true ||
+    if (!currentTiming.safe ||
         candidate.providerPriceCrossCheck?.status === "SEVERE_DIVERGENCE") return false;
     seenPreflightMints.add(result.mint);
     return true;
