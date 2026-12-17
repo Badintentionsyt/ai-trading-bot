@@ -52,3 +52,19 @@ test("flags an exit trigger that was not executed", () => {
   assert.equal(report.missedOrBlockedExits, 1);
   assert.equal(report.status, "ATTENTION_REQUIRED");
 });
+
+
+test("flags partial-sale wallet mismatches and exhausted retries for operator review", () => {
+  const report = buildSellOperationsReport({
+    results: [
+      { mint: "partial", signal: "TAKE_PROFIT_PARTIAL", execution: "SWAP_V2_PARTIAL_SELL_CONFIRMED",
+        proceedsRaw: "5000000", partialSaleVerification: { status: "WALLET_MISMATCH" } },
+      { mint: "retry", signal: "EXIT_RETRY_EXHAUSTED", execution: "SELL_RETRY_EXHAUSTED" }
+    ],
+    usdcBeforeRaw: "1000000",
+    usdcAfterRaw: "6000000"
+  });
+  assert.equal(report.status, "ATTENTION_REQUIRED");
+  assert.equal(report.retryExhausted, 1);
+  assert.equal(report.confirmedPartialSells, 1);
+});
