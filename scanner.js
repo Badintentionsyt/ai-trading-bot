@@ -81,14 +81,19 @@ const SETTINGS = {
   minActiveSixHourBuyRatio: 0.48,
   minExploratoryLiquidity: 75_000,
   minExploratoryTransactions24h: 200,
-  minExploratoryBuyRatio24h: 0.52,
+  // Modestly widen the exploratory lane's buy-pressure tolerance while
+  // retaining its liquidity, volume, activity, momentum and six-hour checks.
+  minExploratoryBuyRatio24h: 0.50,
   minExploratoryOneHourTransactions: 25,
-  minExploratoryOneHourBuyRatio: 0.52,
+  minExploratoryOneHourBuyRatio: 0.50,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
-  minQualifiedBuyRatio24h: 0.55,
+  // Qualified markets already require $50K depth and strong transaction
+  // counts; a 52% buy floor broadens borderline candidates without waiving
+  // the independent six-hour confirmation gate.
+  minQualifiedBuyRatio24h: 0.52,
   minQualifiedOneHourTransactions: 30,
-  minQualifiedOneHourBuyRatio: 0.55,
+  minQualifiedOneHourBuyRatio: 0.52,
   minQualifiedSixHourTransactions: 100,
   minQualifiedSixHourBuyRatio: 0.50,
   minTransactions24h: 50,
