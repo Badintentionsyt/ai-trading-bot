@@ -229,11 +229,10 @@ function createAdvancedIntelligenceProvider({
     const rows = payload?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(rows)) return null;
     const candles = rows.filter(row => Array.isArray(row) && Number.isFinite(Number(row[0])) &&
-      Number(row[0]) <= now() / 1000 && Number(row[0]) >= now() / 1000 - 7200 &&
-      Number.isFinite(Number(row[4])) && Number(row[4]) > 0)
+      Number(row[0]) <= now() / 1000 && Number.isFinite(Number(row[4])) && Number(row[4]) > 0)
       .map(row => ({ timestamp: Number(row[0]), close: Number(row[4]) }))
       .sort((a, b) => a.timestamp - b.timestamp);
-    if (candles.length < 9) return null;
+    if (candles.length < 9 || now() / 1000 - candles[candles.length - 1].timestamp > 7200) return null;
     const returns = new Map();
     for (let i = 1; i < candles.length; i++) {
       const previous = candles[i - 1], current = candles[i];
