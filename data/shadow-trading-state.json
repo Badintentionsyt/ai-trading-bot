@@ -62,13 +62,13 @@
       "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.1158,
-      "peakPriceUsd": 0.1158,
+      "lastPriceUsd": 0.1162,
+      "peakPriceUsd": 0.1162,
       "troughPriceUsd": 0.08952,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T13:11:29.008Z",
+      "lastObservedAt": "2026-12-17T13:23:58.922Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
