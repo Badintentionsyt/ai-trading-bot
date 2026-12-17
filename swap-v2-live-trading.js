@@ -198,7 +198,10 @@ async function executeLiveSwapCandidates({
           executionSignature = signature;
         }
       });
-      executionSignature = executed.signature || null;
+      if (executionSignature && executed.signature !== executionSignature) {
+        throw new Error("SWAP_V2_EXECUTION_SIGNATURE_MISMATCH");
+      }
+      executionSignature = executed.signature || executionSignature || null;
       executionPhase = "FILL_VALIDATION";
       const tokenAmount = amountString(executed.totalOutputAmount, "SWAP_V2_BUY_OUTPUT");
       const quotedTokenAmount = /^\d+$/.test(String(order.response?.outAmount || "")) &&
