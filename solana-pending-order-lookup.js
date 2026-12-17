@@ -72,7 +72,7 @@ function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
 function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connection, commitment = "finalized", now = Date.now } = {}) {
   if (!rpcUrl && !connection) return null;
   if (!connection) {
-    if (typeof rpcUrl !== "string" || !/^https?:\\/\\//i.test(rpcUrl)) throw new Error("SOLANA_RECONCILIATION_RPC_URL_INVALID");
+    if (typeof rpcUrl !== "string" || !/^https?:\/\//i.test(rpcUrl)) throw new Error("SOLANA_RECONCILIATION_RPC_URL_INVALID");
     connection = new Connection(rpcUrl, commitment);
   }
   if (typeof connection.getSignatureStatuses !== "function" ||
