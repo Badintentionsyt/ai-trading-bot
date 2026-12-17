@@ -12,7 +12,7 @@
       "qualityScore": 76.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T06:25:43.660Z",
+      "lastObservedAt": "2026-12-17T06:27:46.363Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -20,19 +20,49 @@
       "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
       "symbol": "WBTC",
       "entryPriceUsd": 45056.044,
-      "lastPriceUsd": 45056.044,
+      "lastPriceUsd": 44923.94,
       "peakPriceUsd": 45056.044,
-      "troughPriceUsd": 45056.044,
+      "troughPriceUsd": 44923.94,
       "qualityScore": 65.9,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T06:19:20.735Z",
+      "lastObservedAt": "2026-12-17T06:27:46.363Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "nti5rQLTGsoxTLGzQq4eyvBFZ8bGxX12yFYQbuMpump:2026-12-17",
+      "mint": "nti5rQLTGsoxTLGzQq4eyvBFZ8bGxX12yFYQbuMpump",
+      "symbol": "MCU",
+      "entryPriceUsd": 3.84,
+      "lastPriceUsd": 3.84,
+      "peakPriceUsd": 3.84,
+      "troughPriceUsd": 3.84,
+      "qualityScore": 82,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T06:27:46.363Z",
+      "lastObservedAt": "2026-12-17T06:27:46.363Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump:2026-12-17",
+      "mint": "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump",
+      "symbol": "MCU",
+      "entryPriceUsd": 3.61,
+      "lastPriceUsd": 3.61,
+      "peakPriceUsd": 3.61,
+      "troughPriceUsd": 3.61,
+      "qualityScore": 70.1,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T06:27:46.363Z",
+      "lastObservedAt": "2026-12-17T06:27:46.363Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
   "closed": [],
   "seenMintDays": [
     "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
-    "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh:2026-12-17"
+    "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh:2026-12-17",
+    "nti5rQLTGsoxTLGzQq4eyvBFZ8bGxX12yFYQbuMpump:2026-12-17",
+    "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump:2026-12-17"
   ]
 }
