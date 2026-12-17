@@ -13,13 +13,13 @@ const EARLY_ENTRY_LIMITS = Object.freeze({
   minLiquidityUsd: 25_000,
   minVolume5mUsd: 750,
   minTransactions5m: 8,
-  minBuyRatio5m: 0.50,
+  minBuyRatio5m: 0.60,
   maxBuyRatio5m: 0.90,
   minVolume1hUsd: 7_500,
   minTransactions1h: 20,
-  minBuyRatio1h: 0.50,
+  minBuyRatio1h: 0.60,
   maxBuyRatio1h: 0.90,
-  minBuyRatio24h: 0.30,
+  minBuyRatio24h: 0.60,
   maxBuyRatio24h: 0.90
 });
 

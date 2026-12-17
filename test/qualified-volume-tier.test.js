@@ -17,7 +17,7 @@ function candidate(overrides = {}) {
     priceChanges: { fiveMinutes: 2, oneHour: 3, sixHours: 4, twentyFourHours: 5 },
     activity: {
       oneHour: { transactions: 40, buyRatio: 0.62 },
-      sixHours: { transactions: 150, buyRatio: 0.55 }
+      sixHours: { transactions: 150, buyRatio: 0.60 }
     },
     ...overrides
   };
@@ -33,6 +33,10 @@ test("volume tiers classify premium, qualified, exploratory, active and rejected
   assert.equal(SETTINGS.minVolume24h, 10_000_000);
   assert.equal(SETTINGS.minQualifiedVolume24h, 2_000_000);
   assert.equal(SETTINGS.minActiveVolume24h, 150_000);
+  assert.equal(SETTINGS.minQualifiedBuyRatio24h, 0.60);
+  assert.equal(SETTINGS.minQualifiedOneHourBuyRatio, 0.60);
+  assert.equal(SETTINGS.minExploratoryBuyRatio24h, 0.60);
+  assert.equal(SETTINGS.minExploratoryOneHourBuyRatio, 0.60);
 });
 
 test("qualified $2M-$10M candidate passes only with stronger depth and activity", () => {
@@ -47,13 +51,13 @@ test("qualified candidate is rejected when liquidity, volume or activity is insu
   const lowTransactions = getRejectionReasons(candidate({ transactions24h: 249 }));
   assert.ok(lowTransactions.includes("QUALIFIED_TIER_TRANSACTIONS_BELOW_250"));
 
-  const weakDailyPressure = getRejectionReasons(candidate({ buyRatio24h: 0.54 }));
+  const weakDailyPressure = getRejectionReasons(candidate({ buyRatio24h: 0.59 }));
   assert.ok(weakDailyPressure.includes("QUALIFIED_TIER_WEAK_24H_BUY_PRESSURE"));
 
   const weakOneHour = getRejectionReasons(candidate({
     activity: {
-      oneHour: { transactions: 40, buyRatio: 0.54 },
-      sixHours: { transactions: 150, buyRatio: 0.55 }
+      oneHour: { transactions: 40, buyRatio: 0.59 },
+      sixHours: { transactions: 150, buyRatio: 0.60 }
     }
   }));
   assert.ok(weakOneHour.includes("QUALIFIED_TIER_WEAK_1H_BUY_PRESSURE"));
@@ -67,21 +71,75 @@ test("qualified candidate is rejected when liquidity, volume or activity is insu
   assert.ok(weakSixHour.includes("QUALIFIED_TIER_LOW_6H_ACTIVITY"));
 });
 
+
+test("qualified tier requires at least 60 percent daily, hourly and six-hour buy pressure", () => {
+  assert.deepEqual(getRejectionReasons(candidate({ buyRatio24h: 0.60 })), []);
+  assert.deepEqual(getRejectionReasons(candidate({
+    activity: {
+      oneHour: { transactions: 40, buyRatio: 0.60 },
+      sixHours: { transactions: 150, buyRatio: 0.60 }
+    }
+  })), []);
+});
+
+test("exploratory tier requires 60 percent daily, hourly and six-hour buy pressure", () => {
+  const base = candidate({ volume24h: 1_500_000 });
+  assert.deepEqual(getRejectionReasons(base), []);
+  assert.ok(getRejectionReasons(candidate({ volume24h: 1_500_000, buyRatio24h: 0.49 }))
+    .includes("EXPLORATORY_TIER_WEAK_24H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons(candidate({
+    volume24h: 1_500_000,
+    activity: {
+      oneHour: { transactions: 40, buyRatio: 0.59 },
+      sixHours: { transactions: 150, buyRatio: 0.55 }
+    }
+  })).includes("EXPLORATORY_TIER_WEAK_1H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons(candidate({
+    volume24h: 1_500_000,
+    activity: {
+      oneHour: { transactions: 40, buyRatio: 0.62 },
+      sixHours: { transactions: 150, buyRatio: 0.59 }
+    }
+  })).includes("EXPLORATORY_TIER_WEAK_6H_BUY_PRESSURE"));
+});
+
+
+test("active tier buy-pressure thresholds are all 60 percent", () => {
+  const { SETTINGS } = require("../scanner");
+  assert.equal(SETTINGS.minActiveBuyRatio24h, 0.60);
+  assert.equal(SETTINGS.minActiveOneHourBuyRatio, 0.60);
+  assert.equal(SETTINGS.minActiveSixHourBuyRatio, 0.60);
+});
+
 test("below $150K remains rejected and premium tier keeps original eligibility gates", () => {
   const belowFloor = getRejectionReasons(candidate({ volume24h: 149_999 }));
   assert.ok(belowFloor.includes("LOW_24H_VOLUME"));
 
-  const premium = candidate({
+  const weakPremium = candidate({
     volume24h: 10_000_000,
     liquidity: 10_000,
     transactions24h: 50,
-    buyRatio24h: 0.5,
+    buyRatio24h: 0.59,
     activity: {
-      oneHour: { transactions: 1, buyRatio: 0.1 },
-      sixHours: { transactions: 1, buyRatio: 0.1 }
+      oneHour: { transactions: 1, buyRatio: 0.59 },
+      sixHours: { transactions: 1, buyRatio: 0.59 }
     }
   });
-  assert.deepEqual(getRejectionReasons(premium), []);
+  assert.ok(getRejectionReasons(weakPremium).includes("MINIMUM_24H_BUY_PRESSURE_NOT_MET"));
+  assert.ok(getRejectionReasons(weakPremium).includes("MINIMUM_1H_BUY_PRESSURE_NOT_MET"));
+  assert.ok(getRejectionReasons(weakPremium).includes("MINIMUM_6H_BUY_PRESSURE_NOT_MET"));
+
+  const strongPremium = candidate({
+    volume24h: 10_000_000,
+    liquidity: 10_000,
+    transactions24h: 50,
+    buyRatio24h: 0.60,
+    activity: {
+      oneHour: { transactions: 1, buyRatio: 0.60 },
+      sixHours: { transactions: 1, buyRatio: 0.60 }
+    }
+  });
+  assert.deepEqual(getRejectionReasons(strongPremium), []);
 });
 
 

@@ -73,24 +73,29 @@ const SETTINGS = {
   minActiveVolume24h: 150_000,
   minActiveLiquidity: 75_000,
   minActiveTransactions24h: 100,
-  minActiveBuyRatio24h: 0.50,
+  minActiveBuyRatio24h: 0.60,
   minActiveOneHourVolume: 5_000,
   minActiveOneHourTransactions: 50,
-  minActiveOneHourBuyRatio: 0.50,
+  minActiveOneHourBuyRatio: 0.60,
   minActiveSixHourTransactions: 50,
-  minActiveSixHourBuyRatio: 0.48,
+  minActiveSixHourBuyRatio: 0.60,
   minExploratoryLiquidity: 75_000,
   minExploratoryTransactions24h: 200,
-  minExploratoryBuyRatio24h: 0.52,
+  // Modestly widen the exploratory lane's buy-pressure tolerance while
+  // retaining its liquidity, volume, activity, momentum and six-hour checks.
+  minExploratoryBuyRatio24h: 0.60,
   minExploratoryOneHourTransactions: 25,
-  minExploratoryOneHourBuyRatio: 0.52,
+  minExploratoryOneHourBuyRatio: 0.60,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
-  minQualifiedBuyRatio24h: 0.55,
+  // Qualified markets already require $50K depth and strong transaction
+  // counts; a 52% buy floor broadens borderline candidates without waiving
+  // the independent six-hour confirmation gate.
+  minQualifiedBuyRatio24h: 0.60,
   minQualifiedOneHourTransactions: 30,
-  minQualifiedOneHourBuyRatio: 0.55,
+  minQualifiedOneHourBuyRatio: 0.60,
   minQualifiedSixHourTransactions: 100,
-  minQualifiedSixHourBuyRatio: 0.50,
+  minQualifiedSixHourBuyRatio: 0.60,
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
@@ -1465,6 +1470,11 @@ function getRejectionReasons(token) {
     reasons.push("LOW_TRANSACTION_ACTIVITY");
   }
 
+  // Universal entry floor: every market tier and alternate entry lane must
+  // show at least 60% buying across daily, hourly and six-hour windows.
+  if (number(token.buyRatio24h) < 0.60) reasons.push("MINIMUM_24H_BUY_PRESSURE_NOT_MET");
+  if (number(oneHour.buyRatio) < 0.60) reasons.push("MINIMUM_1H_BUY_PRESSURE_NOT_MET");
+  if (number(sixHours.buyRatio) < 0.60) reasons.push("MINIMUM_6H_BUY_PRESSURE_NOT_MET");
   if (number(token.buyRatio24h) < 0.30 && token.activity?.twentyFourHours?.valid !== false) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
     reasons.push("CONFIRMED_1H_SELL_PRESSURE");
