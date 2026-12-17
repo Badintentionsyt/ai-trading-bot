@@ -19,7 +19,7 @@ test("wallet graph edges require shared transaction fee-payer evidence", () => {
     ] } },
     blockTime: 1_800_000_000,
     meta: { preTokenBalances: [], postTokenBalances: [] }
-  }], owners);
+}], owners, 1_800_000_000_000);
   assert.deepEqual(result.wallets.map(item => item.address).sort(), ["holder-a", "holder-b"]);
   assert.equal(result.edges.length, 1);
   assert.equal(result.edges[0].type, "SHARED_FUNDER");
