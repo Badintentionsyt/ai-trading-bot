@@ -1,7 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
-const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
+const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock, evaluateProfitVelocity } = require("./trade-intelligence");
 const { chooseExitSignal } = require("./sell-exit-operations");
 
 const USDC_DECIMALS = 1_000_000n;
@@ -199,6 +199,13 @@ class SwapV2PositionMonitor {
       baseDrawdownPercent: this.trailingStopDrawdownPercent
     });
 
+    const profitVelocity = evaluateProfitVelocity({
+      previousValueUsd: Number(position.lastExecutableSellValueUsd),
+      currentValueUsd: valueUsd,
+      previousAt: position.lastExecutableSellQuoteAt,
+      currentAt: new Date(nowMs).toISOString()
+    });
+
     const steadyWindowElapsed = nowMs - referenceAtMs >= this.steadyCheckMs;
     steadyDriftUsd = steadyWindowElapsed ? valueUsd - referenceValueUsd : null;
     let signal = chooseExitSignal({
@@ -260,6 +267,8 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
         trailingExit,
+        profitVelocity,
+        capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",
         takeProfitAlert,
         highestExecutableSellValueUsd: Number(Math.max(
           Number(position.highestExecutableSellValueUsd || position.highWaterValueUsd || position.costUsd),
@@ -371,6 +380,8 @@ class SwapV2PositionMonitor {
         symbol: position.symbol,
         signal,
         trailingExit,
+        profitVelocity,
+        capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",
         takeProfitAlert,
         highestExecutableSellValueUsd: Number(Math.max(
           Number(position.highestExecutableSellValueUsd || position.highWaterValueUsd || position.costUsd),
