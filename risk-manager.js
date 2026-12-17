@@ -297,6 +297,8 @@ class RiskManager {
       trackedRealizedPnlBaselineAt: this.state.trackedRealizedPnlBaselineAt,
       totalClosedTradeCount: this.state.totalClosedTradeCount,
       recentClosedTrades: this.state.closedTrades.slice(-20),
+      manualReentryBlockCount: this.state.manualReentryBlocks.length,
+      reentryCooldownHours: CONFIG.reentryCooldownMs / (60 * 60 * 1000),
       openPositions: positions.length,
       pendingEntries: pending.length,
       pendingEntriesByStatus,
