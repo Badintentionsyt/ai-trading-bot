@@ -70,8 +70,12 @@ function extractWalletEvidence(transactions, tokenAccountOwners, nowMs = Date.no
       const prior = before.get(String(item.accountIndex));
       const after = finiteTokenAmount(item.uiTokenAmount?.uiAmountString ?? item.uiTokenAmount?.uiAmount);
       if (Number.isFinite(prior) && Number.isFinite(after) && Math.abs(after - prior) > 0) {
+        const accountKey = keyStrings[Number(item.accountIndex)];
+        const owner = tokenAccountOwners.get(accountKey) || null;
+        const deltaUi = Number((after - prior).toFixed(9));
         events.push({ type: "TOKEN_BALANCE_CHANGE", timestamp, signature,
-          accountIndex: item.accountIndex, deltaUi: Number((after - prior).toFixed(9)) });
+          accountIndex: item.accountIndex, owner, mint: item.mint || null, deltaUi,
+          side: deltaUi > 0 ? "BUY" : "SELL" });
       }
     }
   }
@@ -216,6 +220,7 @@ function createAdvancedIntelligenceProvider({
       : [];
     return {
       walletNetwork: { wallets: walletEvidence.wallets, edges: walletEvidence.edges,
+        events: walletEvidence.events,
         source: "SOLANA_RPC_TOKEN_ACCOUNT_HISTORY", evidenceCount: walletEvidence.transactionEvidenceCount },
       events: [...events, ...largeHolderEvents],
       health: { status: "AVAILABLE", source: "SOLANA_RPC", checkedAt: now(),
@@ -322,6 +327,7 @@ function createAdvancedIntelligenceProvider({
     result.walletNetwork = {
       wallets: [...new Map(walletFeeds.flatMap(item => item.wallets).map(item => [item.address, item])).values()],
       edges: walletFeeds.flatMap(item => item.edges),
+      events: walletFeeds.flatMap(item => Array.isArray(item.events) ? item.events : []),
       source: "SOLANA_RPC_TOKEN_ACCOUNT_HISTORY",
       evidenceCount: walletFeeds.reduce((sum, item) => sum + (item.evidenceCount || 0), 0)
     };
