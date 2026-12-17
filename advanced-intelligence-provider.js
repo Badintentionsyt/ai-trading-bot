@@ -213,6 +213,8 @@ function createAdvancedIntelligenceProvider({
         holderAccounts: tokenAccountOwners.size, holderTransactions: holderTransactions.filter(Boolean).length,
         holderEvidenceAgeSeconds: walletEvidence.newestTransactionTimestamp === null ? null :
           Math.max(0, (now() - walletEvidence.newestTransactionTimestamp) / 1000),
+        poolHistoryAgeSeconds: poolSignatures[0]?.blockTime ?
+          Math.max(0, (now() / 1000) - poolSignatures[0].blockTime) : null,
         freshnessSeconds: signatures[0]?.blockTime ? Math.max(0, (now() / 1000) - signatures[0].blockTime) : null,
         liquidityRemovalDetection: "PARSED_DEX_INSTRUCTION_ALLOWLIST_ONLY" }
     };
@@ -331,7 +333,11 @@ function createAdvancedIntelligenceProvider({
       sampleWindow: "up to 48 hourly candles"
     };
     const eventTimes = result.onChainEvents.map(item => item.timestamp).filter(Number.isFinite);
-    const rpcAges = rpcResults.map(item => item.value?.health?.freshnessSeconds).filter(Number.isFinite);
+    const rpcAges = rpcResults.flatMap(item => [
+      item.value?.health?.freshnessSeconds,
+      item.value?.health?.holderEvidenceAgeSeconds,
+      item.value?.health?.poolHistoryAgeSeconds
+    ]).filter(Number.isFinite);
     const newestAge = rpcAges.length ? Math.min(...rpcAges) : null;
     const newest = eventTimes.length ? Math.max(...eventTimes) : null;
     const eventAge = newest === null ? null : Math.max(0, (now() - newest) / 1000);
