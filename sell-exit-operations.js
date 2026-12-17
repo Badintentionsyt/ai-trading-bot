@@ -63,6 +63,8 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
     signal: typeof result?.signal === "string" ? result.signal : "UNKNOWN",
     execution: typeof result?.execution === "string" ? result.execution : "UNKNOWN",
     ...classifySellOutcome(result),
+    partialSaleVerification: result?.partialSaleVerification && typeof result.partialSaleVerification === "object"
+      ? result.partialSaleVerification : null,
     proceedsRaw: /^\d+$/.test(String(result?.proceedsRaw ?? "")) ? String(result.proceedsRaw) : null,
     proceedsUsd: Number.isFinite(result?.proceedsUsd) ? result.proceedsUsd : null,
     retryAttemptCount: Number.isInteger(result?.retryAttemptCount) ? result.retryAttemptCount : null,
@@ -93,7 +95,8 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
         note: "Wallet-wide balance deltas can include unrelated transfers; this is a reconciliation signal, not per-transaction proof." };
     }
   }
-  const attention = classified.filter(row => row.attention);
+  const attention = classified.filter(row => row.attention ||
+    ["LEDGER_MISMATCH", "WALLET_MISMATCH", "UNAVAILABLE"].includes(row.partialSaleVerification?.status));
   return {
     status: attention.length || usdcReconciliation.status === "DELTA_MISMATCH" ? "ATTENTION_REQUIRED" : "HEALTHY",
     positionsChecked: rows.length,
