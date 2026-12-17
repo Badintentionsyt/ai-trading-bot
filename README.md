@@ -18,6 +18,7 @@ Solana token discovery and trading-system development project.
 - Persists ambiguous buy and sell attempts and blocks automatic retries when an execution outcome is unknown.
 - Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
 - Tracks mark freshness, unrealized P&L, portfolio drawdown from position high-water marks, and a bounded realized-close ledger. Reports distinguish lifetime tracked P&L baseline, recent trade sample win rate, unrealized P&L, and stale marks.
+- Calibrates bullish, bearish, and neutral model-entry buckets from confirmed closed trades only when the entry prediction and realized P&L are present; legacy trades without prediction evidence are excluded.
 
 ## Current risk settings
 

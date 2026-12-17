@@ -2807,6 +2807,32 @@ test("run report exposes provider health and learning validation progress", () =
 });
 
 
+test("signal calibration uses only confirmed closed trades with recorded entry predictions", async () => {
+  const riskManager = fakeRiskManager();
+  riskManager.getClosedTradesForLearning = async () => [
+    { orderId: "confirmed-win", costUsd: 20, realizedPnlUsd: 4, learningPrediction: 0.45 },
+    { orderId: "confirmed-loss", costUsd: 20, realizedPnlUsd: -2, learningPrediction: -0.3 },
+    { orderId: "legacy-no-prediction", costUsd: 20, realizedPnlUsd: 3 },
+    { costUsd: 20, realizedPnlUsd: 2, learningPrediction: 0.5 },
+    { orderId: "bad-cost", costUsd: 0, realizedPnlUsd: 2, learningPrediction: 0.5 }
+  ];
+  const scan = await runScanner({ riskManager, scanner: async () => [] });
+  assert.deepEqual(scan.signalOutcomes, [
+    { signal: "MODEL_BULLISH", profitable: true, pnlPercent: 20 },
+    { signal: "MODEL_BEARISH", profitable: false, pnlPercent: -10 }
+  ]);
+  const report = buildRunReport({
+    scan,
+    preflight: { results: [] },
+    liveExecution: { results: [] },
+    state: scan.state
+  });
+  assert.equal(report.advancedIntelligence.signalCalibration.status, "INSUFFICIENT_HISTORY");
+  assert.equal(report.advancedIntelligence.signalCalibration.signals.length, 2);
+  assert.equal(report.advancedIntelligence.signalCalibration.signals[0].sampleCount, 1);
+  assert.equal(report.advancedIntelligence.integrationStatus.systems.signalCalibration.status, "DATA_AVAILABLE");
+});
+
 test("advanced portfolio diagnostics use authoritative persistent positions without changing entry gates", async () => {
   const riskManager = fakeRiskManager();
   riskManager.getPositions = async () => [{
