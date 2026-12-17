@@ -26,6 +26,7 @@ const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 const { createAdvancedIntelligenceProvider } = require("./advanced-intelligence-provider");
 const { scoreTradeQuality, attributeClosedTrades, analyzeCoordinatedWalletActivity, ShadowTradingLab } = require("./predator-next-level");
+const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerformance } = require("./predator-evidence-lab");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -335,6 +336,11 @@ async function runScanner({ scanner = scanTokens, riskManager,
   const coordinatedWalletActivity = analyzeCoordinatedWalletActivity(
     advancedFeeds.walletNetwork?.events || []
   );
+  const evidenceLab = {
+    liveVsShadow: compareLiveAndShadow(learningTrades, shadowTrading.recentClosed || []),
+    falsePositiveSignals: detectFalsePositiveSignals(learningTrades),
+    marketRegimePerformance: analyzeRegimePerformance(learningTrades)
+  };
   const nextLevelIntelligence = {
     tradeQuality: {
       scoredCandidates: rankedTokens.filter(token => token.qualityScore?.status === "SCORED").length,
@@ -347,7 +353,8 @@ async function runScanner({ scanner = scanTokens, riskManager,
     profitAttribution,
     shadowTrading,
     coordinatedWalletActivity,
-    policy: "ALL_FOUR_SYSTEMS_ARE_ADVISORY_OR_SHADOW_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
+    evidenceLab,
+    policy: "ALL_INTELLIGENCE_AND_EVIDENCE_LAB_OUTPUTS_ARE_DIAGNOSTIC_OR_SHADOW_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
   };
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);
