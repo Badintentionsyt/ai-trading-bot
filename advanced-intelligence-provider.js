@@ -325,9 +325,11 @@ function createAdvancedIntelligenceProvider({
       source: "SOLANA_RPC_TOKEN_ACCOUNT_HISTORY",
       evidenceCount: walletFeeds.reduce((sum, item) => sum + (item.evidenceCount || 0), 0)
     };
+    const eventCutoff = now() - 15 * 60_000;
     result.onChainEvents = rpcResults.flatMap(item => (item.value?.events || []).map(event => ({
       ...event, mint: event.mint || item.candidate.address
-    })));
+    }))).filter(event => Number.isFinite(event.timestamp) &&
+      event.timestamp <= now() && event.timestamp >= eventCutoff);
     result.providerHealth.providers.solanaRpc = {
       status: !rpcEnabled ? "DISABLED" : rpcResults.some(item => item.value) ? "AVAILABLE" : "FAILED",
       candidatesChecked: rpcResults.length,
