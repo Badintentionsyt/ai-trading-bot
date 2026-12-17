@@ -1444,7 +1444,10 @@ function getRejectionReasons(token) {
   }
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
-  if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h && !earlyEntry.eligible) {
+  // Only the REJECTED volume tier needs the separate early-launch exception.
+  // ACTIVE markets qualify through their own established-market activity gates;
+  // do not force them through the new-pair early-entry checklist.
+  if (volumeTier === "REJECTED" && !earlyEntry.eligible) {
     reasons.push("LOW_24H_VOLUME", ...earlyEntry.reasons);
   }
   // Early launches use their own strict 5m/1h activity and buy-pressure checks.
@@ -1493,7 +1496,7 @@ function getRejectionReasons(token) {
   // Active tier ($150K-$1M): admit established, liquid markets with current
   // hourly turnover and sustained activity. Quote, mint, LP, rug, timing and
   // portfolio-risk checks remain mandatory downstream.
-  if (volumeTier === "ACTIVE" && !earlyEntry.eligible) {
+  if (volumeTier === "ACTIVE") {
     if (number(token.liquidity) < SETTINGS.minActiveLiquidity) {
       reasons.push("ACTIVE_TIER_LIQUIDITY_BELOW_75000");
     }
