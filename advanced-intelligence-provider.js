@@ -110,11 +110,43 @@ function createAdvancedIntelligenceProvider({
     if (!mint || !rpcUrl) return { walletNetwork: null, events: [], health: { status: "DISABLED", reason: "SOLANA_RPC_URL_UNAVAILABLE" } };
     const signatures = await rpc("getSignaturesForAddress", [mint, { limit: 12, commitment: "confirmed" }]);
     if (!Array.isArray(signatures)) throw new Error("MINT_SIGNATURES_INVALID");
+    const poolAddress = safeAddress(candidate?.pairAddress);
+    const poolSignatures = poolAddress
+      ? await rpc("getSignaturesForAddress", [poolAddress, { limit: 8, commitment: "confirmed" }]).catch(() => [])
+      : [];
     const txResults = await Promise.all(signatures.slice(0, 8).map(item =>
       rpc("getTransaction", [item.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }])
         .catch(() => null)));
     const mintTransactions = txResults.filter(Boolean);
+    const poolTxResults = await Promise.all((Array.isArray(poolSignatures) ? poolSignatures : []).slice(0, 6).map(item =>
+      rpc("getTransaction", [item.signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }])
+        .catch(() => null)));
+    const poolTransactions = poolTxResults.filter(Boolean);
     const events = [];
+    const liquidityRemovalTypes = new Set([
+      "removeLiquidity", "removeLiquidityV2", "removeLiquidityOneCoin",
+      "removeLiquiditySingleToken", "remove_liquidity", "remove_liquidity_v2"
+    ]);
+    for (const transaction of poolTransactions) {
+      const message = transaction.transaction?.message;
+      const keys = Array.isArray(message?.accountKeys) ? message.accountKeys.map(key =>
+        typeof key === "string" ? key : key?.pubkey?.toString?.() || key?.pubkey || null) : [];
+      if (!poolAddress || !keys.includes(poolAddress)) continue;
+      const instructions = [
+        ...(Array.isArray(message?.instructions) ? message.instructions : []),
+        ...(Array.isArray(transaction.meta?.innerInstructions)
+          ? transaction.meta.innerInstructions.flatMap(group => Array.isArray(group?.instructions) ? group.instructions : [])
+          : [])
+      ];
+      for (const instruction of instructions) {
+        const parsedType = instruction?.parsed?.type;
+        if (typeof parsedType !== "string" || !liquidityRemovalTypes.has(parsedType)) continue;
+        events.push({ type: "LIQUIDITY_REMOVAL",
+          timestamp: finite(transaction.blockTime) === null ? null : transaction.blockTime * 1000,
+          signature: transaction.transaction?.signatures?.[0] || null,
+          mint, poolAddress, instructionType: parsedType, verifiedBy: "PARSED_ONCHAIN_POOL_INSTRUCTION" });
+      }
+    }
     for (const transaction of mintTransactions) {
       const timestamp = finite(transaction.blockTime) === null ? null : transaction.blockTime * 1000;
       const signature = transaction.transaction?.signatures?.[0] || null;
@@ -167,9 +199,12 @@ function createAdvancedIntelligenceProvider({
       events: [...events, ...largeHolderEvents],
       health: { status: "AVAILABLE", source: "SOLANA_RPC", checkedAt: now(),
         mintSignatures: signatures.length, mintTransactions: mintTransactions.length,
+        poolSignatures: Array.isArray(poolSignatures) ? poolSignatures.length : 0,
+        poolTransactions: poolTransactions.length,
+        verifiedLiquidityRemovalEvents: events.filter(event => event.type === "LIQUIDITY_REMOVAL").length,
         holderAccounts: tokenAccountOwners.size, holderTransactions: holderTransactions.filter(Boolean).length,
         freshnessSeconds: signatures[0]?.blockTime ? Math.max(0, (now() / 1000) - signatures[0].blockTime) : null,
-        liquidityRemovalDetection: "NOT_AVAILABLE_WITH_GENERIC_TOKEN_ACCOUNT_RPC" }
+        liquidityRemovalDetection: "PARSED_DEX_INSTRUCTION_ALLOWLIST_ONLY" }
     };
   }
 
