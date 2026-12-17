@@ -6,13 +6,13 @@
       "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
       "symbol": "MCU",
       "entryPriceUsd": 5.16,
-      "lastPriceUsd": 5.16,
-      "peakPriceUsd": 5.16,
+      "lastPriceUsd": 5.23,
+      "peakPriceUsd": 5.23,
       "troughPriceUsd": 5.16,
       "qualityScore": 76.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T06:27:46.363Z",
+      "lastObservedAt": "2026-12-17T06:37:29.456Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -20,13 +20,13 @@
       "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
       "symbol": "WBTC",
       "entryPriceUsd": 45056.044,
-      "lastPriceUsd": 44923.94,
-      "peakPriceUsd": 45056.044,
+      "lastPriceUsd": 45130.089,
+      "peakPriceUsd": 45130.089,
       "troughPriceUsd": 44923.94,
       "qualityScore": 65.9,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T06:27:46.363Z",
+      "lastObservedAt": "2026-12-17T06:37:29.456Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
