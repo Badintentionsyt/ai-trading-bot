@@ -292,3 +292,27 @@ test("releases a signed pending entry only after its blockhash expires and compl
   assert.equal(result.entryGateBlocked, false);
   assert.equal(rm.released[0].reconciliationEvidence, evidence);
 });
+
+
+test("accepts blockhash-expiry proof for a sponsored pending entry with no returned signature", async () => {
+  const sponsored = { ...unknown, lastValidBlockHeight: 700 };
+  const rm = manager([sponsored]);
+  const evidence = {
+    type: "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 80000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0,
+    lastValidBlockHeight: 700,
+    observedBlockHeight: 701
+  };
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({ status: "CONFIRMED_NO_SUBMISSION", evidence })
+  });
+  assert.equal(result.results[0].status, "CONFIRMED_NO_SUBMISSION");
+  assert.equal(result.entryGateBlocked, false);
+});
