@@ -1,7 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
-const { evaluateTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
+const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -190,12 +190,12 @@ class SwapV2PositionMonitor {
     const priorHighWaterValueUsd = Number.isFinite(position.highWaterValueUsd) &&
       position.highWaterValueUsd >= position.costUsd ? position.highWaterValueUsd : position.costUsd;
     const highWaterValueUsd = Math.max(priorHighWaterValueUsd, valueUsd);
-    const trailingExit = evaluateTrailingExit({
+    const trailingExit = evaluateAdaptiveTrailingExit({
       costUsd: position.costUsd,
       currentValueUsd: valueUsd,
       highWaterValueUsd,
       activationPercent: this.trailingStopActivationPercent,
-      drawdownPercent: this.trailingStopDrawdownPercent
+      baseDrawdownPercent: this.trailingStopDrawdownPercent
     });
 
     let signal = "HOLD";

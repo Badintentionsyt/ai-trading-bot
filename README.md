@@ -24,6 +24,15 @@ Solana token discovery and trading-system development project.
 - Calculates pairwise Pearson return correlations from timestamp-aligned GeckoTerminal hourly OHLCV candles (minimum 8 aligned hourly returns); missing or misaligned history remains unavailable rather than being guessed.
 - Reports per-provider status, observation counts, and on-chain/market-data freshness. Optional intelligence feeds are diagnostics-only and do not alter scanner eligibility, position sizing, quote preflight, or execution.
 
+## Performance intelligence and position health
+
+- Closed-trade performance is grouped only by explicit entry-strategy labels and uses confirmed realized P&L; unlabelled trades remain unattributed and small samples are not ranked.
+- Position health is an advisory score based on executable mark availability, sell-quote impact, liquidity warnings/shocks, drawdown, and pending-exit state.
+- Entry failure diagnosis separates scanner rejections, quote-preflight rejections, and live execution outcomes so a quote pass is never mistaken for a confirmed buy.
+- Trailing profit protection uses executable sell values and progressively tightens the peak drawdown trigger from the existing 8% base to 6% after a 30% peak gain, 5% after 60%, and 4% after 100%.
+- Strategy testing combines shadow/tournament research with realized closed-trade outcomes. It does not automatically promote strategies or claim historical replay without timestamped historical candidate data.
+
+All performance and strategy diagnostics are advisory. Existing token-safety, quote, portfolio, ambiguous-order, and confirmed-fill controls remain authoritative. No change is made to the $20 position size, five-position limit, $100 exposure cap, or $50 daily loss shutdown.
 ## Advanced intelligence providers
 
 The optional advanced-intelligence provider is enabled when `SOLANA_RPC_URL` or `HELIUS_API_KEY` is configured, or when `PREDATOR_X_ADVANCED_INTELLIGENCE_ENABLED=true` is explicitly set. It prefers `SOLANA_RPC_URL` and falls back to the Helius mainnet RPC endpoint when only `HELIUS_API_KEY` is present. No wallet private key is sent to these read-only data requests.

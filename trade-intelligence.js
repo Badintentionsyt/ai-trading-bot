@@ -239,6 +239,23 @@ function evaluateTrailingExit({
 }
 
 
+function evaluateAdaptiveTrailingExit({
+  costUsd, currentValueUsd, highWaterValueUsd, activationPercent = 12,
+  baseDrawdownPercent = 8
+} = {}) {
+  if (!Number.isFinite(baseDrawdownPercent) || baseDrawdownPercent <= 0 || baseDrawdownPercent >= 100) {
+    throw new Error("ADAPTIVE_TRAILING_INPUT_INVALID");
+  }
+  const peakGainPercent = costUsd > 0 && Number.isFinite(highWaterValueUsd)
+    ? ((highWaterValueUsd - costUsd) / costUsd) * 100 : null;
+  const drawdownPercent = peakGainPercent !== null && peakGainPercent >= 100 ? Math.min(baseDrawdownPercent, 4) :
+    peakGainPercent !== null && peakGainPercent >= 60 ? Math.min(baseDrawdownPercent, 5) :
+    peakGainPercent !== null && peakGainPercent >= 30 ? Math.min(baseDrawdownPercent, 6) : baseDrawdownPercent;
+  const result = evaluateTrailingExit({ costUsd, currentValueUsd, highWaterValueUsd, activationPercent, drawdownPercent });
+  return { ...result, configuredDrawdownPercent: drawdownPercent, protectionTier:
+    drawdownPercent <= 4 ? "PEAK_GAIN_100_PERCENT" : drawdownPercent <= 5 ? "PEAK_GAIN_60_PERCENT" :
+    drawdownPercent <= 6 ? "PEAK_GAIN_30_PERCENT" : "BASE_TRAILING_PROTECTION" };
+}
 function analyzeMarketDataCoverage(coverage = {}) {
   if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) {
     return { status: "UNKNOWN", complete: false, integrity: "UNVERIFIED", ratios: {}, anomalies: ["COVERAGE_RECORD_MISSING"] };
@@ -424,6 +441,7 @@ function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpact
 }
 
 module.exports = {
+  evaluateAdaptiveTrailingExit,
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
