@@ -9,7 +9,10 @@ const {
   buildCandidateDecisionTrace,
   analyzeMarketDataCoverage,
   analyzeLiveExecutionHealth,
-  evaluateTrailingExit
+  evaluateTrailingExit,
+  buildTradeAutopsy,
+  evaluatePortfolioCorrelation,
+  evaluateLiquidityShock
 } = require("../trade-intelligence");
 
 test("false-breakout intelligence flags a short spike with fading trend and selling pressure", () => {
@@ -228,4 +231,43 @@ test("provider health marks complete clean feeds healthy while exposing skipped 
   });
   assert.equal(healthy.status, "HEALTHY_WITH_SKIPPED_SOURCES");
   assert.equal(healthy.skippedDiscoveryFeeds, 1);
+});
+
+
+test("trade autopsy uses confirmed proceeds and frozen entry prediction only", () => {
+  const result = buildTradeAutopsy({
+    costUsd: 10, proceedsUsd: 12, openedAt: "2026-12-16T00:00:00.000Z",
+    closedAt: "2026-12-16T01:30:00.000Z", learningPrediction: 0.4,
+    learningConfidence: 0.7, partial: true
+  });
+  assert.equal(result.outcome, "WIN");
+  assert.equal(result.realizedPnlUsd, 2);
+  assert.equal(result.realizedReturnPercent, 20);
+  assert.equal(result.heldMinutes, 90);
+  assert.equal(result.partial, true);
+  assert.equal(result.predictionDirectionCorrect, true);
+  assert.equal(result.evidence, "CONFIRMED_FILL_ONLY");
+});
+
+test("portfolio correlation guard blocks only supplied high-correlation evidence", () => {
+  const positions = [{ mint: "open-a" }];
+  assert.equal(evaluatePortfolioCorrelation({
+    correlationSignals: [{ mint: "open-a", coefficient: 0.91 }]
+  }, positions).blocked, true);
+  assert.equal(evaluatePortfolioCorrelation({
+    correlationSignals: [{ mint: "open-a", coefficient: 0.4 }]
+  }, positions).blocked, false);
+  assert.equal(evaluatePortfolioCorrelation({}, positions).status, "CORRELATION_DATA_UNAVAILABLE");
+});
+
+test("liquidity shock requires both a sharp executable-value drop and elevated quote impact", () => {
+  assert.equal(evaluateLiquidityShock({
+    previousValueUsd: 20, currentValueUsd: 14, priceImpactPercent: 3
+  }).triggered, true);
+  assert.equal(evaluateLiquidityShock({
+    previousValueUsd: 20, currentValueUsd: 14, priceImpactPercent: 1
+  }).triggered, false);
+  assert.equal(evaluateLiquidityShock({
+    previousValueUsd: 20, currentValueUsd: 19, priceImpactPercent: 3
+  }).triggered, false);
 });
