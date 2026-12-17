@@ -344,7 +344,7 @@ class SwapV2PositionMonitor {
               walletAddress: this.walletAddress, mint: position.mint
             });
             const actualRaw = String(remainingBalance?.raw ?? "");
-            walletVerification = /^\\d+$/.test(actualRaw)
+            walletVerification = /^\d+$/.test(actualRaw)
               ? { status: actualRaw === expectedRemainingRaw ? "MATCH" : "MISMATCH",
                   expectedRaw: expectedRemainingRaw, actualRaw,
                   tokenDecimals: Number.isInteger(remainingBalance?.decimals) ? remainingBalance.decimals : null }
