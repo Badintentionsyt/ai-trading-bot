@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-17T20:31:11.191Z",
+  "timestamp": "2026-12-17T21:09:42.550Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -1017,7 +1017,7 @@
         "reconciliationNote": "Confirmed wallet sale from read-only wallet transaction history. USDC proceeds match the token outflow for this mint; network/priority fees are not separately converted or deducted."
       }
     ],
-    "manualReentryBlockCount": 8,
+    "manualReentryBlockCount": 5,
     "reentryCooldownHours": 24,
     "openPositions": 0,
     "pendingEntries": 0,
