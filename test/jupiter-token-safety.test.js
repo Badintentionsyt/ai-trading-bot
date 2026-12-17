@@ -923,3 +923,24 @@ test("on-chain authority fallback rejects active authorities and mismatched summ
   await mismatchedSummary.checkMints([MINT_A]);
   await assert.rejects(mismatchedSummary.checkMint(MINT_A), /RUGCHECK_SUMMARY_MINT_MISMATCH/);
 });
+
+
+test("serializes Jupiter Token API requests and retries HTTP 429 using Retry-After", async () => {
+  let calls = 0;
+  const waits = [];
+  const checker = new JupiterTokenSafetyChecker({
+    waitImpl: async ms => waits.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return {
+        ok: false, status: 429,
+        headers: { get: name => name === "retry-after" ? "1" : null }
+      };
+      return response([token(MINT_A)]);
+    }
+  });
+  const result = await checker.checkMints([MINT_A]);
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1000]);
+  assert.equal(result[MINT_A].safeForPreflight, true);
+});
