@@ -359,3 +359,56 @@ test("ignores wallet transactions before the pending intent timestamp", async ()
   assert.deepEqual(result, { status: "NOT_FOUND" });
   assert.equal(fetched, false);
 });
+
+
+test("recovers a delayed fill well after the reservation timestamp", async () => {
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const now = Date.parse("2026-12-17T01:31:35.000Z");
+  const fillTime = Math.floor(Date.parse("2026-12-17T01:12:00.000Z") / 1000);
+  const foundSignature = "delayed-finalized-fill";
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+    preTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }
+    ],
+    postTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "2000000000", decimals: 9 } }
+    ]
+  }};
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => now,
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress(address, options) {
+        assert.equal(address.toBase58(), wallet);
+        assert.equal(options.limit, 100);
+        return [{ signature: foundSignature, blockTime: fillTime, err: null }];
+      },
+      async getTransaction(signature, options) {
+        assert.equal(signature, foundSignature);
+        assert.equal(options.commitment, "finalized");
+        return tx;
+      }
+    }
+  });
+  const result = await lookup({ walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt });
+  assert.equal(result.status, "FILLED");
+  assert.equal(result.fill.orderId, foundSignature);
+  assert.equal(result.fill.costUsd, 20);
+});
+
+test("keeps history incomplete when transaction bodies cannot be fetched", async () => {
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => Date.parse("2026-12-17T01:31:35.000Z"),
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress() {
+        return [{ signature: "unavailable-tx", blockTime: Math.floor(Date.parse("2026-12-17T01:12:00Z") / 1000), err: null }];
+      },
+      async getTransaction() { return null; }
+    }
+  });
+  assert.deepEqual(await lookup({
+    walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt: "2026-12-17T00:44:50.232Z"
+  }), { status: "UNRESOLVED", reason: "WALLET_HISTORY_TRANSACTION_INCOMPLETE" });
+});
