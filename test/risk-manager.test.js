@@ -1337,3 +1337,33 @@ test("accepts exact-signature absence proof only after its last valid block heig
   });
   assert.equal((await manager.getPendingEntries()).length, 0);
 });
+
+
+test("accepts blockhash-expiry evidence for a sponsored pending entry without a signature", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({
+    mint: "sponsored-expired-mint", symbol: "SPONSORED", costUsd: 20,
+    intentId: "sponsored-expired-intent"
+  });
+  await manager.markPendingEntryUnknown("sponsored-expired-intent", null, {
+    lastValidBlockHeight: 700
+  });
+  const evidence = {
+    type: "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 80000,
+    signaturesInspected: 0,
+    successfulTransactionsInspected: 0,
+    lastValidBlockHeight: 700,
+    observedBlockHeight: 701
+  };
+  await manager.releasePendingEntry({
+    intentId: "sponsored-expired-intent",
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: evidence
+  });
+  assert.equal((await manager.getPendingEntries()).length, 0);
+});
