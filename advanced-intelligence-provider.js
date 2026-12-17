@@ -132,7 +132,11 @@ function createAdvancedIntelligenceProvider({
       }
     }
 
-    const largest = await rpc("getTokenLargestAccounts", [mint, { commitment: "confirmed" }]);
+    const [largest, supplyResponse] = await Promise.all([
+      rpc("getTokenLargestAccounts", [mint, { commitment: "confirmed" }]),
+      rpc("getTokenSupply", [mint, { commitment: "confirmed" }]).catch(() => null)
+    ]);
+    const supplyUi = Number(supplyResponse?.value?.uiAmountString ?? supplyResponse?.value?.uiAmount);
     const accounts = (Array.isArray(largest?.value) ? largest.value : []).slice(0, MAX_HOLDER_ACCOUNTS);
     const accountDetails = await Promise.all(accounts.map(async item => {
       const address = safeAddress(item?.address);
@@ -150,14 +154,22 @@ function createAdvancedIntelligenceProvider({
       rpc("getTransaction", [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }])
         .catch(() => null)));
     const walletEvidence = extractWalletEvidence(holderTransactions.filter(Boolean), tokenAccountOwners);
+    const largeHolderEvents = Number.isFinite(supplyUi) && supplyUi > 0
+      ? walletEvidence.events.filter(item => item.timestamp !== null &&
+          Math.abs(item.deltaUi) / supplyUi >= 0.05).map(item => ({
+            type: "LARGE_HOLDER_TRANSFER", timestamp: item.timestamp, signature: item.signature,
+            mint, accountIndex: item.accountIndex, supplySharePercent: Number((Math.abs(item.deltaUi) / supplyUi * 100).toFixed(3))
+          }))
+      : [];
     return {
       walletNetwork: { wallets: walletEvidence.wallets, edges: walletEvidence.edges,
         source: "SOLANA_RPC_TOKEN_ACCOUNT_HISTORY", evidenceCount: walletEvidence.transactionEvidenceCount },
-      events: [...events, ...walletEvidence.events.filter(item => item.timestamp !== null)],
+      events: [...events, ...largeHolderEvents],
       health: { status: "AVAILABLE", source: "SOLANA_RPC", checkedAt: now(),
         mintSignatures: signatures.length, mintTransactions: mintTransactions.length,
         holderAccounts: tokenAccountOwners.size, holderTransactions: holderTransactions.filter(Boolean).length,
-        freshnessSeconds: signatures[0]?.blockTime ? Math.max(0, (now() / 1000) - signatures[0].blockTime) : null }
+        freshnessSeconds: signatures[0]?.blockTime ? Math.max(0, (now() / 1000) - signatures[0].blockTime) : null,
+        liquidityRemovalDetection: "NOT_AVAILABLE_WITH_GENERIC_TOKEN_ACCOUNT_RPC" }
     };
   }
 
@@ -169,12 +181,18 @@ function createAdvancedIntelligenceProvider({
     const payload = await requestJson(url, { headers: { "accept": "application/json;version=20230302" } });
     const rows = payload?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(rows)) return null;
-    const closes = rows.map(row => Array.isArray(row) ? Number(row[4]) : NaN)
-      .filter(value => Number.isFinite(value) && value > 0).reverse();
-    if (closes.length < 9) return null;
-    const returns = [];
-    for (let i = 1; i < closes.length; i++) returns.push(Math.log(closes[i] / closes[i - 1]));
-    return returns;
+    const candles = rows.filter(row => Array.isArray(row) && Number.isFinite(Number(row[0])) &&
+      Number.isFinite(Number(row[4])) && Number(row[4]) > 0)
+      .map(row => ({ timestamp: Number(row[0]), close: Number(row[4]) }))
+      .sort((a, b) => a.timestamp - b.timestamp);
+    if (candles.length < 9) return null;
+    const returns = new Map();
+    for (let i = 1; i < candles.length; i++) {
+      const previous = candles[i - 1], current = candles[i];
+      if (current.timestamp - previous.timestamp !== 3600) continue;
+      returns.set(current.timestamp, Math.log(current.close / previous.close));
+    }
+    return returns.size >= 8 ? returns : null;
   }
 
   async function collectCorrelationPairs(candidates) {
@@ -187,12 +205,15 @@ function createAdvancedIntelligenceProvider({
     for (let i = 0; i < series.length; i++) {
       for (let j = i + 1; j < series.length; j++) {
         const left = series[i], right = series[j];
-        if (!left.returns || !right.returns || left.returns.length !== right.returns.length) continue;
-        const correlation = pearsonCorrelation(left.returns, right.returns);
+        if (!left.returns || !right.returns) continue;
+        const alignedTimes = [...left.returns.keys()].filter(timestamp => right.returns.has(timestamp)).sort((a, b) => a - b);
+        if (alignedTimes.length < 8) continue;
+        const correlation = pearsonCorrelation(alignedTimes.map(timestamp => left.returns.get(timestamp)),
+          alignedTimes.map(timestamp => right.returns.get(timestamp)));
         if (correlation === null) continue;
         pairs.push({ assetA: left.candidate.address, assetB: right.candidate.address,
           symbolA: left.candidate.symbol || "UNKNOWN", symbolB: right.candidate.symbol || "UNKNOWN",
-          correlation: Number(correlation.toFixed(4)), sampleCount: left.returns.length,
+          correlation: Number(correlation.toFixed(4)), sampleCount: alignedTimes.length,
           interval: "1h", source: "GECKOTERMINAL_OHLCV" });
       }
     }
@@ -260,8 +281,11 @@ function createAdvancedIntelligenceProvider({
       sampleWindow: "up to 48 hourly candles"
     };
     const eventTimes = result.onChainEvents.map(item => item.timestamp).filter(Number.isFinite);
+    const rpcAges = rpcResults.map(item => item.value?.health?.freshnessSeconds).filter(Number.isFinite);
+    const newestAge = rpcAges.length ? Math.min(...rpcAges) : null;
     const newest = eventTimes.length ? Math.max(...eventTimes) : null;
-    const ageSeconds = newest === null ? null : Math.max(0, (now() - newest) / 1000);
+    const eventAge = newest === null ? null : Math.max(0, (now() - newest) / 1000);
+    const ageSeconds = newestAge === null ? eventAge : eventAge === null ? newestAge : Math.min(newestAge, eventAge);
     result.providerHealth.freshness = {
       status: ageSeconds === null ? "UNKNOWN" : ageSeconds <= 900 ? "FRESH" : "STALE",
       newestEvidenceAgeSeconds: ageSeconds,
