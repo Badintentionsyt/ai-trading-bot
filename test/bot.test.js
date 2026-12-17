@@ -2830,7 +2830,7 @@ test("signal calibration uses only confirmed closed trades with recorded entry p
   assert.equal(report.advancedIntelligence.signalCalibration.status, "INSUFFICIENT_HISTORY");
   assert.equal(report.advancedIntelligence.signalCalibration.signals.length, 2);
   assert.equal(report.advancedIntelligence.signalCalibration.signals[0].sampleCount, 1);
-  assert.equal(report.advancedIntelligence.integrationStatus.systems.signalOutcomes.status, "DATA_AVAILABLE");
+  assert.equal(report.advancedIntelligence.integrationStatus.systems.signalCalibration.status, "DATA_AVAILABLE");
 });
 
 test("advanced portfolio diagnostics use authoritative persistent positions without changing entry gates", async () => {
