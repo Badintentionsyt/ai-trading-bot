@@ -55,19 +55,22 @@ function resolveSolanaRpcUrl(env = process.env) {
       : null);
 }
 
-function transactionFeePayerMatches(transaction, owner) {
+function transactionIncludesOwnerSigner(transaction, owner) {
   const message = transaction?.transaction?.message;
   const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
     Array.isArray(message?.accountKeys) ? message.accountKeys : [];
-  const first = keys[0];
-  const feePayer = typeof first === "string" ? first :
-    first?.pubkey?.toBase58?.() || first?.pubkey?.toString?.() ||
-    first?.toBase58?.() || first?.toString?.();
-  return feePayer === owner;
+  const required = message?.header?.numRequiredSignatures;
+  if (!Number.isInteger(required) || required < 1 || required > keys.length) return false;
+  return keys.slice(0, required).some(key => {
+    const value = typeof key === "string" ? key :
+      key?.pubkey?.toBase58?.() || key?.pubkey?.toString?.() ||
+      key?.toBase58?.() || key?.toString?.();
+    return value === owner;
+  });
 }
 
 function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
-  if (!transactionFeePayerMatches(transaction, owner) ||
+  if (!transactionIncludesOwnerSigner(transaction, owner) ||
       !transaction || !transaction.meta || typeof transaction.meta !== "object" ||
       transaction.meta.err !== null ||
       !Array.isArray(transaction.meta.preTokenBalances) ||
@@ -146,19 +149,30 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           }
           return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
         }
-        if (!Number.isSafeInteger(entry.lastValidBlockHeight) ||
-            typeof connection.getBlockHeight !== "function") return { status: "NOT_FOUND" };
-        const observedBlockHeight = await withRateLimitRetry(
-          () => connection.getBlockHeight("confirmed"),
-          retryOptions
-        );
-        if (!Number.isSafeInteger(observedBlockHeight) ||
-            observedBlockHeight <= entry.lastValidBlockHeight) return { status: "NOT_FOUND" };
-        expiredSignatureEvidence = {
-          signature,
-          lastValidBlockHeight: entry.lastValidBlockHeight,
-          observedBlockHeight
-        };
+        if (Number.isSafeInteger(entry.lastValidBlockHeight) &&
+            typeof connection.getBlockHeight === "function") {
+          const observedBlockHeight = await withRateLimitRetry(
+            () => connection.getBlockHeight("confirmed"),
+            retryOptions
+          );
+          if (!Number.isSafeInteger(observedBlockHeight) ||
+              observedBlockHeight <= entry.lastValidBlockHeight) return { status: "NOT_FOUND" };
+          expiredSignatureEvidence = {
+            signature,
+            lastValidBlockHeight: entry.lastValidBlockHeight,
+            observedBlockHeight
+          };
+        } else {
+          const intentCreatedAt = Date.parse(entry.createdAt);
+          const currentTime = typeof now === "function" ? now() : now;
+          if (!Number.isFinite(intentCreatedAt) || !Number.isFinite(currentTime) ||
+              currentTime - intentCreatedAt < NO_SUBMISSION_GRACE_MS) return { status: "NOT_FOUND" };
+          expiredSignatureEvidence = {
+            signature,
+            legacyGraceElapsed: true,
+            intentAgeMs: currentTime - intentCreatedAt
+          };
+        }
       }
 
       // Jupiter /execute can time out after the transaction lands but before
@@ -246,11 +260,22 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       ).filter(Boolean);
       if (matches.length === 1) return matches[0];
       if (matches.length > 1) return { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" };
+      if (expiredSignatureEvidence?.signature) {
+        const exactHistoryItem = signatures.find(item => item.signature === entry.orderId);
+        if (exactHistoryItem?.err != null) {
+          return { status: "FAILED_NO_FILL", orderId: entry.orderId, refundConfirmed: true, final: true };
+        }
+        if (exactHistoryItem) {
+          return { status: "UNRESOLVED", reason: "EXACT_SIGNATURE_PRESENT_BUT_FILL_NOT_RECONSTRUCTED" };
+        }
+      }
       if (expiredSignatureEvidence) {
         return {
           status: "CONFIRMED_NO_SUBMISSION",
           evidence: {
-            type: "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+            type: expiredSignatureEvidence.legacyGraceElapsed
+              ? "SIGNATURE_ABSENT_AFTER_LEGACY_GRACE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL"
+              : "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
             commitment: "confirmed",
             historyComplete: true,
             transactionBodiesComplete: true,
@@ -259,6 +284,9 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
             signaturesInspected: signatures.length,
             successfulTransactionsInspected: recent.length,
             signatureStatus: "NOT_FOUND",
+            ...(expiredSignatureEvidence.legacyGraceElapsed
+              ? { graceMs: NO_SUBMISSION_GRACE_MS }
+              : {}),
             ...expiredSignatureEvidence
           }
         };
