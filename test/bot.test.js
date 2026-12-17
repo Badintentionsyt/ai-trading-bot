@@ -94,6 +94,15 @@ test("scanner wires read-only advanced intelligence feeds and reports provider f
     advancedIntelligenceProvider: { collect: async () => { throw new Error("provider unavailable"); } } });
   assert.equal(failed.advancedProviderHealth.status, "FAILED");
   assert.match(failed.advancedProviderHealth.reason, /provider unavailable/);
+
+  const incomplete = await runScanner({ riskManager: fakeRiskManager(), scanner: async () => [],
+    advancedIntelligenceProvider: { collect: async () => ({}) } });
+  assert.equal(incomplete.advancedProviderHealth.status, "INVALID_PROVIDER_HEALTH");
+  assert.deepEqual(incomplete.walletNetwork, { wallets: [], edges: [] });
+
+  const disabled = await runScanner({ riskManager: fakeRiskManager(), scanner: async () => [],
+    advancedIntelligenceProvider: null });
+  assert.equal(disabled.advancedProviderHealth.status, "UNAVAILABLE");
 });
 
 test("scanner only approves eligible tokens that pass persistent risk checks", async () => {
