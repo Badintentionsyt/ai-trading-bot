@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { PublicKey } = require("@solana/web3.js");
-const { USDC_MINT, sumOwnedMintBalances, createSolanaPendingOrderLookup } = require("../solana-pending-order-lookup");
+const { USDC_MINT, sumOwnedMintBalances, resolveSolanaRpcUrl, createSolanaPendingOrderLookup } = require("../solana-pending-order-lookup");
 const wallet = new PublicKey("11111111111111111111111111111111").toBase58();
 const tokenMint = new PublicKey("So11111111111111111111111111111111111111112").toBase58();
 const signature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
@@ -10,7 +10,8 @@ const entry = { orderId: signature, walletAddress: wallet, mint: tokenMint, cost
 function connection(status, transaction) {
   return {
     async getSignatureStatuses(signatures, options) { assert.deepEqual(signatures, [signature]); assert.equal(options.searchTransactionHistory, true); return { value: [status] }; },
-    async getTransaction(sig, options) { assert.equal(sig, signature); assert.equal(options.commitment, "finalized"); return transaction; }
+    async getTransaction(sig, options) { assert.equal(sig, signature); assert.equal(options.commitment, "finalized"); return transaction; },
+    async getSignaturesForAddress() { return []; }
   };
 }
 test("sums wallet-owned token balances using exact integers", () => {
@@ -264,4 +265,94 @@ test("treats incomplete transaction metadata as unresolved rather than a confirm
     { status: "UNRESOLVED" });
   assert.deepEqual(await lookupFor({ err: null, preTokenBalances: {} , postTokenBalances: [] })(entry),
     { status: "UNRESOLVED" });
+});
+
+
+test("resolves the reconciliation RPC from SOLANA_RPC_URL or Helius key", () => {
+  assert.equal(resolveSolanaRpcUrl({ SOLANA_RPC_URL: "https://custom-rpc.example" , HELIUS_API_KEY: "secret" }),
+    "https://custom-rpc.example");
+  assert.equal(resolveSolanaRpcUrl({ HELIUS_API_KEY: "key with spaces" }),
+    "https://mainnet.helius-rpc.com/?api-key=key%20with%20spaces");
+  assert.equal(resolveSolanaRpcUrl({}), null);
+});
+
+test("recovers a signature-less pending swap from one unique finalized wallet-history fill", async () => {
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const now = Date.parse("2026-12-17T01:03:21.121Z");
+  const tx = { meta: { err: null,
+    preTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
+    ],
+    postTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "3000000000", decimals: 9 } }
+    ]
+  }};
+  const foundSignature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  const rpc = {
+    async getSignatureStatuses() { throw new Error("exact signature lookup not expected"); },
+    async getSignaturesForAddress(address, options, commitment) {
+      assert.equal(address.toBase58(), wallet);
+      assert.equal(options.limit, 100);
+      assert.equal(commitment, "finalized");
+      return [{ signature: foundSignature, blockTime: Math.floor(now / 1000), err: null }];
+    },
+    async getTransaction(sig, options) {
+      assert.equal(sig, foundSignature);
+      assert.equal(options.commitment, "finalized");
+      return tx;
+    }
+  };
+  const lookup = createSolanaPendingOrderLookup({ connection: rpc, now: () => now });
+  const result = await lookup({ walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt });
+  assert.equal(result.status, "FILLED");
+  assert.equal(result.fill.orderId, foundSignature);
+  assert.equal(result.fill.costUsd, 20);
+  assert.equal(result.fill.tokenAmount, "2000000000");
+});
+
+test("does not guess when signature-less wallet history has zero or multiple matching fills", async () => {
+  const now = Date.parse("2026-12-17T01:03:21.121Z");
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const tx = { meta: { err: null,
+    preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
+    postTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "2000000000", decimals: 9 } }
+    ]
+  }};
+  const makeLookup = signatures => createSolanaPendingOrderLookup({
+    now: () => now,
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress() { return signatures; },
+      async getTransaction() { return tx; }
+    }
+  });
+  const entry = { walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt };
+  assert.deepEqual(await makeLookup([])(entry), { status: "NOT_FOUND" });
+  const duplicate = await makeLookup([
+    { signature: "signature-one", blockTime: Math.floor(now / 1000), err: null },
+    { signature: "signature-two", blockTime: Math.floor(now / 1000), err: null }
+  ])(entry);
+  assert.deepEqual(duplicate, { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" });
+});
+
+test("ignores wallet transactions before the pending intent timestamp", async () => {
+  const now = Date.parse("2026-12-17T01:03:21.121Z");
+  let fetched = false;
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => now,
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress() {
+        return [{ signature: "old-signature", blockTime: Math.floor(Date.parse("2026-12-17T00:40:00Z") / 1000), err: null }];
+      },
+      async getTransaction() { fetched = true; return null; }
+    }
+  });
+  const result = await lookup({ walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt: "2026-12-17T00:44:50.232Z" });
+  assert.deepEqual(result, { status: "NOT_FOUND" });
+  assert.equal(fetched, false);
 });
