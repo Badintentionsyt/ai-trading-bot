@@ -108,7 +108,7 @@ class RiskManager {
     state.manualReentryBlocks = [...manualBlocks.values()];
 
     // Ticker-level cooldown prevents a reissued mint with the same symbol
-    // from bypassing a recent realized loss or operator-confirmed sale.
+    // from bypassing a recent close or operator-confirmed sale.
     if (state.symbolReentryBlocks === undefined) state.symbolReentryBlocks = [];
     if (!Array.isArray(state.symbolReentryBlocks)) fail();
     const symbolBlocks = new Map();
@@ -134,7 +134,7 @@ class RiskManager {
     }
     for (const block of state.manualReentryBlocks) addSymbolBlock(block);
     for (const trade of state.closedTrades) {
-      if (trade.reentryAllowed !== true && trade.realizedPnlUsd < -0.000001) {
+      if (trade.reentryAllowed !== true) {
         addSymbolBlock({ symbol: trade.symbol, mint: trade.mint, closedAt: trade.closedAt,
           reason: "RECENT_REALIZED_LOSS" });
       }
@@ -749,11 +749,11 @@ class RiskManager {
         this.state.processedOrderIds.push(orderId);
         const realizedPnlUsd = proceedsUsd - p.costUsd;
         const closedAt = new Date().toISOString();
-        if (realizedPnlUsd < -0.000001 && typeof p.symbol === "string" && p.symbol.trim()) {
+        if (typeof p.symbol === "string" && p.symbol.trim()) {
           const symbol = p.symbol.trim().toUpperCase();
           this.state.symbolReentryBlocks = (this.state.symbolReentryBlocks || [])
             .filter(block => block.symbol !== symbol);
-          this.state.symbolReentryBlocks.push({ symbol, mint, closedAt, reason: "RECENT_REALIZED_LOSS" });
+          this.state.symbolReentryBlocks.push({ symbol, mint, closedAt, reason: "RECENT_CLOSED_SYMBOL_COOLDOWN" });
         }
         this.state.dailyRealizedPnlUsd += realizedPnlUsd;
         this.state.trackedRealizedPnlUsd += realizedPnlUsd;
