@@ -8,9 +8,9 @@ function finite(value) {
 function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
 /**
- * Snapshot-only discovery signals. These are advisory labels for ranking and
- * diagnostics, never trade authorization. A single snapshot cannot prove a
- * local bottom or forecast a 50x/100x return.
+ * Snapshot-based alternate entry permission. A signal may enter the existing
+ * buy pipeline, but it never bypasses downstream security, quote, slippage,
+ * portfolio, or execution checks. A snapshot cannot predict 50x/100x returns.
  */
 function evaluateDipRunnerIntelligence(token = {}) {
   const changes = token.priceChanges || {};
