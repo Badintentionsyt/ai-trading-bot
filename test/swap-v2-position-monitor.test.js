@@ -547,7 +547,7 @@ test("takes half the position at the take-profit threshold and retains the confi
 
 
 test("waits for persisted sell retry backoff before requesting another sell", async () => {
-  const f = setup();
+  const f = setup({ quoteValue: "19000000" });
   f.position.exitRetry = {
     attemptCount: 1,
     lastFailedAt: new Date(BASE_TIME).toISOString(),
@@ -597,7 +597,10 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
 
 test("verifies partial-sale remaining token balance and cost basis", async () => {
   const f = setup({ quoteValue: "26000000" });
-  f.monitor.tokenBalanceProvider = async () => ({ raw: "500000", decimals: 6, readOnly: true });
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => ({
+    raw: ++balanceReads === 1 ? "1000000" : "500000", decimals: 6, readOnly: true
+  });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
   assert.equal(result.partialSaleVerification.status, "MATCH");
@@ -608,7 +611,10 @@ test("verifies partial-sale remaining token balance and cost basis", async () =>
 
 test("flags a wallet mismatch after a confirmed partial sale without attempting another sell", async () => {
   const f = setup({ quoteValue: "26000000" });
-  f.monitor.tokenBalanceProvider = async () => ({ raw: "400000", decimals: 6, readOnly: true });
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => ({
+    raw: ++balanceReads === 1 ? "1000000" : "400000", decimals: 6, readOnly: true
+  });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
   assert.equal(result.partialSaleVerification.status, "WALLET_MISMATCH");
