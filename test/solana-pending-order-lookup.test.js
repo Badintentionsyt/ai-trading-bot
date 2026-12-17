@@ -412,3 +412,65 @@ test("keeps history incomplete when transaction bodies cannot be fetched", async
     walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt: "2026-12-17T00:44:50.232Z"
   }), { status: "UNRESOLVED", reason: "WALLET_HISTORY_TRANSACTION_INCOMPLETE" });
 });
+
+
+test("retries HTTP 429 wallet-history and transaction RPC calls with bounded backoff", async () => {
+  const { RPC_MAX_RETRIES, RPC_TRANSACTION_BATCH_SIZE } = require("../solana-pending-order-lookup");
+  assert.equal(RPC_TRANSACTION_BATCH_SIZE, 2);
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const now = Date.parse("2026-12-17T01:31:35.000Z");
+  const fillTime = Math.floor(Date.parse("2026-12-17T01:12:00.000Z") / 1000);
+  const foundSignature = "rate-limited-fill";
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+    preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
+    postTokenBalances: [
+      { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+      { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "2000000000", decimals: 9 } }
+    ]
+  }};
+  let historyCalls = 0, transactionCalls = 0;
+  const delays = [];
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => now,
+    maxRpcRetries: RPC_MAX_RETRIES,
+    sleep: async ms => { delays.push(ms); },
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress() {
+        historyCalls++;
+        if (historyCalls === 1) { const error = new Error("429 Too Many Requests"); error.status = 429; throw error; }
+        return [{ signature: foundSignature, blockTime: fillTime, err: null }];
+      },
+      async getTransaction() {
+        transactionCalls++;
+        if (transactionCalls === 1) { const error = new Error("rate limit"); error.statusCode = 429; throw error; }
+        return tx;
+      }
+    }
+  });
+  const result = await lookup({ walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt });
+  assert.equal(result.status, "FILLED");
+  assert.equal(result.fill.orderId, foundSignature);
+  assert.equal(historyCalls, 2);
+  assert.equal(transactionCalls, 2);
+  assert.deepEqual(delays, [250, 250]);
+});
+
+test("keeps reconciliation unresolved when rate limits persist beyond retry budget", async () => {
+  const delays = [];
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => Date.parse("2026-12-17T01:31:35.000Z"),
+    maxRpcRetries: 2,
+    sleep: async ms => { delays.push(ms); },
+    connection: {
+      async getSignatureStatuses() { return { value: [null] }; },
+      async getSignaturesForAddress() { const error = new Error("HTTP 429 Too Many Requests"); error.status = 429; throw error; },
+      async getTransaction() { throw new Error("must not fetch transaction"); }
+    }
+  });
+  const result = await lookup({
+    walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt: "2026-12-17T00:44:50.232Z"
+  });
+  assert.equal(result.status, "UNRESOLVED");
+  assert.deepEqual(delays, [250, 500]);
+});
