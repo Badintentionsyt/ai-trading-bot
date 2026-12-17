@@ -167,5 +167,48 @@ function buildTradeAutopsy({ candidate = {}, preflight = {}, execution = {}, mar
     attribution: "EVIDENCE_BASED_DIAGNOSTICS_NOT_CAUSAL_PROOF" };
 }
 
+
+function auditAdvancedIntelligenceInputs({
+  walletNetwork = {}, portfolioPositions = [], portfolioExposureCandidates = [],
+  correlationPairs = [], onChainEvents = [], signalOutcomes = [], routeOptions = []
+} = {}) {
+  const wallets = Array.isArray(walletNetwork?.wallets) ? walletNetwork.wallets : [];
+  const edges = Array.isArray(walletNetwork?.edges) ? walletNetwork.edges : [];
+  const positions = Array.isArray(portfolioPositions) ? portfolioPositions : [];
+  const candidates = Array.isArray(portfolioExposureCandidates) ? portfolioExposureCandidates : [];
+  const correlations = Array.isArray(correlationPairs) ? correlationPairs : [];
+  const events = Array.isArray(onChainEvents) ? onChainEvents : [];
+  const outcomes = Array.isArray(signalOutcomes) ? signalOutcomes : [];
+  const routes = Array.isArray(routeOptions) ? routeOptions : [];
+  const rows = {
+    walletNetwork: { status: wallets.length && edges.length ? "DATA_AVAILABLE" : "NO_DATA",
+      wallets: wallets.length, edges: edges.length,
+      influence: "REPORT_ONLY_NOT_CONNECTED_TO_ENTRY_OR_EXIT_GATES" },
+    portfolioExposure: { status: positions.length || candidates.length ? "DATA_AVAILABLE" : "NO_DATA",
+      positions: positions.length, candidates: candidates.length,
+      influence: "REPORT_ONLY_NOT_CONNECTED_TO_POSITION_SIZING_OR_ENTRY_GATES" },
+    correlation: { status: correlations.length ? "DATA_AVAILABLE" : "NO_DATA",
+      pairs: correlations.length,
+      influence: "REPORT_ONLY_NOT_CONNECTED_TO_ENTRY_OR_PORTFOLIO_GATES" },
+    onChainEvents: { status: events.length ? "DATA_AVAILABLE" : "NO_DATA",
+      events: events.length,
+      influence: "REPORT_ONLY_NOT_CONNECTED_TO_ENTRY_OR_EXIT_GATES" },
+    signalCalibration: { status: outcomes.length ? "DATA_AVAILABLE" : "NO_DATA",
+      outcomes: outcomes.length, minimumSamplesPerSignal: 20,
+      influence: "ADVISORY_OUTPUT_ONLY_NO_CALIBRATED_WEIGHT_IS_APPLIED_TO_RANKING" },
+    executionRoutes: { status: routes.length ? "DATA_AVAILABLE" : "NO_DATA",
+      alternatives: routes.length,
+      influence: "REPORT_ONLY_JUPITER_ORDER_RESPONSE_CONTROLS_ACTUAL_EXECUTION_ROUTE" }
+  };
+  const available = Object.values(rows).filter(item => item.status === "DATA_AVAILABLE").length;
+  return {
+    status: available === 6 ? "ALL_INPUTS_AVAILABLE" : available ? "PARTIAL_INPUTS_AVAILABLE" : "NO_OPTIONAL_INPUTS_AVAILABLE",
+    availableSystems: available,
+    totalSystems: 6,
+    systems: rows,
+    policy: "MISSING_OPTIONAL_DATA_IS_REPORTED_AS_NO_DATA_NOT_AS_A_POSITIVE_SIGNAL"
+  };
+}
+
 module.exports = { analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
-  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy };
+  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy, auditAdvancedIntelligenceInputs };
