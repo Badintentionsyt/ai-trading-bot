@@ -58,20 +58,6 @@
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
-      "shadowId": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump:2026-12-17",
-      "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
-      "symbol": "USQR",
-      "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.1162,
-      "peakPriceUsd": 0.1162,
-      "troughPriceUsd": 0.08952,
-      "qualityScore": 66.6,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T13:23:58.922Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
       "shadowId": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH:2026-12-17",
       "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
       "symbol": "USDG",
@@ -311,6 +297,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 37.8606,
       "grossPnlUsd": 7.572122
+    },
+    {
+      "shadowId": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump:2026-12-17",
+      "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
+      "symbol": "USQR",
+      "entryPriceUsd": 0.08952,
+      "lastPriceUsd": 0.1167,
+      "peakPriceUsd": 0.1167,
+      "troughPriceUsd": 0.08952,
+      "qualityScore": 66.6,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T07:30:18.276Z",
+      "lastObservedAt": "2026-12-17T13:25:40.797Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.1167,
+      "exitAt": "2026-12-17T13:25:40.797Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 30.3619,
+      "grossPnlUsd": 6.072386
     }
   ],
   "seenMintDays": [
