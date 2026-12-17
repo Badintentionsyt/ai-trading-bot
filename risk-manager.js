@@ -771,7 +771,8 @@ class RiskManager {
         const totalRaw = BigInt(p.tokenAmount);
         const soldRaw = BigInt(soldTokenAmount);
         const remainingRaw = totalRaw - soldRaw;
-        const allocatedCostUsd = p.costUsd * Number(soldRaw) / Number(totalRaw);
+        const totalCostMicros = BigInt(Math.round(p.costUsd * 1_000_000));
+        const allocatedCostUsd = Number(totalCostMicros * soldRaw / totalRaw) / 1_000_000;
         const remainingCostUsd = p.costUsd - allocatedCostUsd;
         const realizedPnlUsd = proceedsUsd - allocatedCostUsd;
         const closedAt = new Date().toISOString();
