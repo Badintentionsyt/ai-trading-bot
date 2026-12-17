@@ -145,9 +145,26 @@ class SwapV2PositionMonitor {
         tokenDecimals: Number.isInteger(balance?.decimals) ? balance.decimals : null
       };
       if (walletRaw < recordedRaw) {
-        const error = new Error("POSITION_TOKEN_BALANCE_MISMATCH");
-        error.balanceDiagnostics = walletBalanceDiagnostics;
-        throw error;
+        // A smaller wallet balance can mean an operator sold tokens directly
+        // in Phantom, but a transfer, burn, or pending transaction can look
+        // identical at the balance layer. Never guess proceeds or mutate the
+        // cost basis here. Hold all automated exits until transaction history
+        // is verified and the ledger is explicitly reconciled.
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
+          execution: "HELD_NO_RETRY",
+          reconciliationRequired: true,
+          reconciliationStatus: "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
+          walletBalanceDiagnostics,
+          estimatedRemainingTokenAmount: walletTokenAmount,
+          estimatedRemainingCostUsd: Number((
+            position.costUsd * Number(walletRaw) / Number(recordedRaw)
+          ).toFixed(6)),
+          ledgerUnchanged: true,
+          reason: "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
+        };
       }
     }
     const quote = await this.executor.getOrder({
