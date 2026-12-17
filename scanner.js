@@ -1470,6 +1470,11 @@ function getRejectionReasons(token) {
     reasons.push("LOW_TRANSACTION_ACTIVITY");
   }
 
+  // Universal entry floor: every market tier and alternate entry lane must
+  // show at least 60% buying across daily, hourly and six-hour windows.
+  if (number(token.buyRatio24h) < 0.60) reasons.push("MINIMUM_24H_BUY_PRESSURE_NOT_MET");
+  if (number(oneHour.buyRatio) < 0.60) reasons.push("MINIMUM_1H_BUY_PRESSURE_NOT_MET");
+  if (number(sixHours.buyRatio) < 0.60) reasons.push("MINIMUM_6H_BUY_PRESSURE_NOT_MET");
   if (number(token.buyRatio24h) < 0.30 && token.activity?.twentyFourHours?.valid !== false) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
     reasons.push("CONFIRMED_1H_SELL_PRESSURE");
