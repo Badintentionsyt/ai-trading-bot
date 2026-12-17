@@ -185,6 +185,13 @@ Position monitoring records read-only on-chain token-balance comparisons against
 
 Run reports classify discovery and market-data provider health, including failed/skipped feeds, failed batches, malformed pairs, and coverage completeness. Incomplete market data remains a hard block on new entries while position exits continue. The learning report exposes training examples remaining, model confidence, out-of-sample directional and balanced accuracy, and the quality factor applied to learning. Learning continues to use confirmed closed trades only and cannot override eligibility, sizing, preflight, or exits.
 
+## Manual wallet-sale detection
+
+- The position monitor now recognizes when the configured wallet holds fewer tokens than the risk ledger records and reports `MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED` instead of a generic unavailable mark.
+- The affected position is held with `HELD_NO_RETRY`; the bot will not submit another sell against a stale token amount.
+- The report includes the verified raw wallet balance and a proportional remaining-cost estimate for operator context, but explicitly leaves the risk ledger unchanged.
+- A balance reduction alone cannot prove a Phantom sale: transfers, burns, account changes, and pending transactions can also reduce the balance. Sale proceeds and realized P&L must not be fabricated. Full automatic ledger reconciliation requires a confirmed wallet transaction-history match before the remaining quantity/cost basis or realized proceeds are committed.
+
 ## Advanced intelligence integration audit
 
 Each run report now includes `advancedIntelligence.integrationStatus`, which separately reports whether wallet-graph, portfolio-exposure, correlation, on-chain-event, signal-outcome, and alternative-route inputs actually arrived for that run. Missing feeds are explicitly marked `NO_DATA`; an implemented analysis function is not counted as an active provider integration. The report also states whether each output currently affects entry/exit gates, sizing, ranking, or only diagnostics. Market-regime analysis remains a separate active ranking and entry-gate component.
