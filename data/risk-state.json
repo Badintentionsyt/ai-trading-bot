@@ -1,8 +1,43 @@
 {
   "version": 1,
-  "day": "2026-12-16",
-  "dailyRealizedPnlUsd": -4.426500999999993,
-  "openPositions": {},
+  "day": "2026-12-17",
+  "dailyRealizedPnlUsd": 0,
+  "openPositions": {
+    "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump": {
+      "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
+      "symbol": "MCU",
+      "costUsd": 19.980019,
+      "tokenAmount": "4381736",
+      "entryPrice": 4.559840894111375,
+      "unrealizedPnlUsd": 0,
+      "highWaterValueUsd": 19.980019,
+      "maxDrawdownPercent": 0,
+      "openedAt": "2026-12-17T00:01:11.420Z",
+      "entryOrderId": "5xgRqNM7WKutgPfvjRv66MUVrSGQJ71ppV6GGQyyoC9hLW6We5i66Pin7tgRAbxD6vS17Xjm4xDE2TJj6MRLK41Z",
+      "learningFeatures": {
+        "liquidity": 0.10338648320642663,
+        "volumeLiquidityRatio": -0.08547661225552083,
+        "buyRatio24h": 0.6727651346125241,
+        "fiveMinuteMomentum": 0.009,
+        "oneHourMomentum": 0.017499999999999998,
+        "oneHourBuyRatio": 0.8645833333333333,
+        "transactions24h": 1,
+        "pairQuality": 0.6910292365319538,
+        "sixHourMomentum": 0.43316666666666664,
+        "sixHourBuyRatio": 0.8691064952192549,
+        "oneHourTransactions": 0.9034365749347586,
+        "sixHourTransactions": 1,
+        "trendAlignment": 1,
+        "downsideRisk": 0,
+        "buyPressureConsistency": 0.8036586393932692,
+        "volumeAcceleration": -0.011819999999999999,
+        "transactionAcceleration": -0.00724,
+        "liquidityAcceleration": 0.00041
+      },
+      "learningPrediction": 0.0052,
+      "learningConfidence": 0
+    }
+  },
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -20,7 +55,8 @@
     "4jtaxADKUkc1B5t4e2LTdgfoLAoJ6XFCScM2pyqAe6fbjUs82swE61FrGES3b61eoAv8SSN4yZeqDqonUcDMuMmW",
     "4kdxZy1swvUnDNPyN9xvvDZAZJ6nebd62kErM1wU5HnRyrW3Dnn8LkKB2BrWhtSHoKEq2akJRbbCKknRoBtXEHoE",
     "2iimEG5yziWozoFdrV5hBpmdoiHSpimLbvFskdUmLRc7wn6PDPGNUk75Yw6dzShJg7MqwNi36dLFq4NemNRLUiCT",
-    "3zm8ppvk7iGC1JzaQ6WS9UpCYa3aqiDR4W5qCQHUheUtUWucJnSo7jGNJNs3mUMTDfwdUPMij4KvunN9pkLtoXwK"
+    "3zm8ppvk7iGC1JzaQ6WS9UpCYa3aqiDR4W5qCQHUheUtUWucJnSo7jGNJNs3mUMTDfwdUPMij4KvunN9pkLtoXwK",
+    "5xgRqNM7WKutgPfvjRv66MUVrSGQJ71ppV6GGQyyoC9hLW6We5i66Pin7tgRAbxD6vS17Xjm4xDE2TJj6MRLK41Z"
   ],
   "pendingEntries": [],
   "trackedRealizedPnlUsd": -4.426500999999993,
