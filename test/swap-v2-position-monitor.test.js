@@ -26,7 +26,8 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
     },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
     async clearExitPending(mint, requestId) { state.cleared.push({ mint, requestId }); },
-    async recordClose(value) { state.closed.push(value); }
+    async recordClose(value) { state.closed.push(value); },
+    async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
   };
   const executor = {
     async getOrder(request) {
