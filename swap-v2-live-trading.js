@@ -3,6 +3,7 @@
 const { randomUUID } = require("node:crypto");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 const { evaluateExecutionQuote, evaluateEntryTiming } = require("./entry-intelligence");
+const { evaluatePortfolioCorrelation } = require("./trade-intelligence");
 
 const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
 
@@ -113,6 +114,8 @@ async function executeLiveSwapCandidates({
       typeof token.address === "string" && token.address.trim())
     .map(token => [token.address, token]));
   const seenPreflightMints = new Set();
+  const portfolioPositions = await riskManager.getPositions();
+  const correlationRejections = [];
   const eligible = preflight.results.filter(result => {
     if (!result || result.mode !== "QUOTE_ONLY" || result.liveExecution !== false ||
         result.mintSafety !== "PASSED_PREFLIGHT_ONLY" ||
@@ -123,6 +126,11 @@ async function executeLiveSwapCandidates({
         result.roundTripLossPercent < 0 || result.roundTripLossPercent > 5) return false;
     const candidate = candidateByMint.get(result.mint);
     const currentTiming = evaluateEntryTiming(candidate);
+    const correlation = evaluatePortfolioCorrelation(candidate, portfolioPositions);
+    if (correlation.blocked) {
+      correlationRejections.push({ mint: result.mint, ...correlation });
+      return false;
+    }
     if (!currentTiming.safe ||
         candidate.providerPriceCrossCheck?.status === "SEVERE_DIVERGENCE") return false;
     seenPreflightMints.add(result.mint);
@@ -134,7 +142,8 @@ async function executeLiveSwapCandidates({
       submitted: 0,
       results: [],
       noTransactionsSubmitted: true,
-      reason: "NO_APPROVED_SWAP_V2_CANDIDATES"
+      reason: "NO_APPROVED_SWAP_V2_CANDIDATES",
+      correlationRejections
     };
   }
 
