@@ -2805,3 +2805,33 @@ test("run report exposes provider health and learning validation progress", () =
   assert.equal(report.learningReadiness.validation.balancedDirectionalAccuracy, 0.58);
   assert.equal(report.walletReconciliation.checked, 0);
 });
+
+
+test("advanced portfolio diagnostics use authoritative persistent positions without changing entry gates", async () => {
+  const riskManager = fakeRiskManager();
+  riskManager.getPositions = async () => [{
+    mint: "position-mint",
+    symbol: "HELD",
+    costUsd: 20,
+    unrealizedPnlUsd: 2.5
+  }];
+  const scan = await runScanner({
+    riskManager,
+    scanner: async () => []
+  });
+  assert.deepEqual(scan.portfolioPositions, [{
+    mint: "position-mint",
+    symbol: "HELD",
+    valueUsd: 22.5
+  }]);
+  assert.equal(scan.portfolioPositionFeedStatus, "AVAILABLE");
+  assert.deepEqual(scan.portfolioExposureCandidates, []);
+  const report = buildRunReport({
+    scan,
+    preflight: { results: [] },
+    state: scan.state
+  });
+  assert.equal(report.advancedIntelligence.integrationStatus.systems.portfolioExposure.status, "DATA_AVAILABLE");
+  assert.equal(report.advancedIntelligence.portfolioExposure.openExposureUsd, 22.5);
+  assert.equal(report.advancedIntelligence.portfolioExposure.proposedExposureUsd, 0);
+});
