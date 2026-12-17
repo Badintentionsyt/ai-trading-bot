@@ -626,3 +626,19 @@ test("rechecks current momentum at execution and blocks a newly overheated candi
   assert.equal(f.calls.length, 0);
   assert.equal(f.state.reserved.length, 0);
 });
+
+
+test("blocks a candidate with confirmed high correlation to an open position", async () => {
+  const f = setup();
+  f.riskManager.getPositions = async () => [{ mint: "correlated-open" }];
+  const args = input(f);
+  args.candidates[0].correlationSignals = [
+    { mint: "correlated-open", coefficient: 0.92 }
+  ];
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 0);
+  assert.equal(result.noTransactionsSubmitted, true);
+  assert.equal(result.correlationRejections[0].status, "HIGH_CORRELATION_WITH_OPEN_POSITION");
+  assert.equal(f.state.reserved.length, 0);
+  assert.equal(f.calls.length, 0);
+});
