@@ -199,7 +199,7 @@ class RiskManager {
              (!Number.isFinite(p.exitPending.estimatedOutputUsd) || p.exitPending.estimatedOutputUsd <= 0)) ||
            (p.exitPending.expectedInputAmount !== undefined &&
              (typeof p.exitPending.expectedInputAmount !== "string" ||
-              !/^\\d+$/.test(p.exitPending.expectedInputAmount) ||
+              !/^\d+$/.test(p.exitPending.expectedInputAmount) ||
               BigInt(p.exitPending.expectedInputAmount) <= 0n ||
               BigInt(p.exitPending.expectedInputAmount) >= BigInt(p.tokenAmount))))) fail();
       if ((p.timeExitReferenceValueUsd !== undefined &&
@@ -704,7 +704,7 @@ class RiskManager {
             (!Number.isFinite(metadata.estimatedOutputUsd) || metadata.estimatedOutputUsd <= 0)) ||
           (metadata.expectedInputAmount !== undefined &&
             (typeof metadata.expectedInputAmount !== "string" ||
-             !/^\\d+$/.test(metadata.expectedInputAmount) ||
+             !/^\d+$/.test(metadata.expectedInputAmount) ||
              BigInt(metadata.expectedInputAmount) <= 0n ||
              BigInt(metadata.expectedInputAmount) >= BigInt(position.tokenAmount)))) {
         throw new Error("EXIT_PENDING_METADATA_INVALID");
@@ -762,7 +762,7 @@ class RiskManager {
           typeof exitRequestId !== "string") throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
       if (!orderId || this.state.processedOrderIds.includes(orderId)) throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       if (!Number.isFinite(proceedsUsd) || proceedsUsd < 0) throw new Error("INVALID_PROCEEDS");
-      if (typeof soldTokenAmount !== "string" || !/^\\d+$/.test(soldTokenAmount) ||
+      if (typeof soldTokenAmount !== "string" || !/^\d+$/.test(soldTokenAmount) ||
           BigInt(soldTokenAmount) <= 0n || BigInt(soldTokenAmount) >= BigInt(p.tokenAmount) ||
           p.exitPending.expectedInputAmount !== soldTokenAmount) {
         throw new Error("PARTIAL_FILL_AMOUNT_MISMATCH");
