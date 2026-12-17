@@ -22,16 +22,7 @@
     "2iimEG5yziWozoFdrV5hBpmdoiHSpimLbvFskdUmLRc7wn6PDPGNUk75Yw6dzShJg7MqwNi36dLFq4NemNRLUiCT",
     "3zm8ppvk7iGC1JzaQ6WS9UpCYa3aqiDR4W5qCQHUheUtUWucJnSo7jGNJNs3mUMTDfwdUPMij4KvunN9pkLtoXwK"
   ],
-  "pendingEntries": [
-    {
-      "intentId": "predator-x-swap-64dad7f4-16d3-4af6-b811-8305a64d4486",
-      "mint": "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump",
-      "symbol": "MCU",
-      "costUsd": 20,
-      "status": "SUBMISSION_UNKNOWN",
-      "createdAt": "2026-12-17T06:27:56.951Z"
-    }
-  ],
+  "pendingEntries": [],
   "trackedRealizedPnlUsd": -4.426500999999993,
   "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
   "totalClosedTradeCount": 5,
