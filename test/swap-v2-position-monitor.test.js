@@ -553,11 +553,12 @@ test("waits for persisted sell retry backoff before requesting another sell", as
     lastFailedAt: new Date(BASE_TIME).toISOString(),
     nextAttemptAt: new Date(BASE_TIME + 5 * 60 * 1000).toISOString()
   };
+  f.position.openedAt = new Date(BASE_TIME).toISOString();
   const before = f.calls.length;
   const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 1000);
   assert.equal(result.execution, "SELL_RETRY_BACKOFF");
   assert.equal(result.retryAttemptCount, 1);
-  assert.equal(f.calls.length, before);
+  assert.equal(f.calls.length, before + 1); // fresh executable mark only; no sell order
 });
 
 test("stops automatic sells after three definitive failures", async () => {
@@ -568,10 +569,11 @@ test("stops automatic sells after three definitive failures", async () => {
     nextAttemptAt: null,
     lastReason: "confirmed failure"
   };
+  f.position.openedAt = new Date(BASE_TIME).toISOString();
   const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 60 * 1000);
   assert.equal(result.execution, "SELL_RETRY_EXHAUSTED");
   assert.equal(result.retryBlocked, true);
-  assert.equal(f.calls.length, 0);
+  assert.equal(f.calls.length, 1); // fresh executable mark only; no sell order
 });
 
 test("persists a retry schedule after a definitive Jupiter sell failure", async () => {
