@@ -1,32 +1,32 @@
 {
   "version": 4,
-  "examples": 7,
+  "examples": 8,
   "legacyExamples": 0,
   "weights": {
-    "liquidity": 0.003330655561120585,
-    "volumeLiquidityRatio": -0.013609686830824986,
-    "buyRatio24h": -0.001631006902373115,
-    "fiveMinuteMomentum": 0.009527402245950138,
-    "oneHourMomentum": 0.015584117785126712,
-    "oneHourBuyRatio": -0.0034784638824455903,
-    "transactions24h": -0.016310017106186868,
-    "pairQuality": -0.004557075598123195,
-    "sixHourMomentum": 0.022239008135090086,
-    "sixHourBuyRatio": -0.0016277167609348995,
-    "oneHourTransactions": -0.012507099598403851,
-    "sixHourTransactions": -0.01566533957795032,
-    "trendAlignment": 0.05232092414609282,
-    "downsideRisk": -0.005317680198359162,
-    "buyPressureConsistency": -0.012940170598422882,
-    "volumeAcceleration": -0.005204202848761001,
-    "transactionAcceleration": -0.004028363268699457,
-    "liquidityAcceleration": 0.0010096975089595053
+    "liquidity": 0.0043130535636187635,
+    "volumeLiquidityRatio": -0.012700353328185008,
+    "buyRatio24h": -0.001980327149011168,
+    "fiveMinuteMomentum": 0.00964227875074225,
+    "oneHourMomentum": 0.01709645378610015,
+    "oneHourBuyRatio": -0.006241328147627054,
+    "transactions24h": -0.019549647663003256,
+    "pairQuality": -0.006632327438596413,
+    "sixHourMomentum": 0.022234004060853577,
+    "sixHourBuyRatio": -0.0013565485975425618,
+    "oneHourTransactions": -0.015327508011345156,
+    "sixHourTransactions": -0.018776625411522994,
+    "trendAlignment": 0.0571168626893115,
+    "downsideRisk": -0.0058772642610614295,
+    "buyPressureConsistency": -0.012352793421927613,
+    "volumeAcceleration": -0.005673919897859201,
+    "transactionAcceleration": -0.00637885193490802,
+    "liquidityAcceleration": 0.0010203979621605061
   },
   "outcomeStats": {
     "wins": 2,
-    "losses": 5,
+    "losses": 6,
     "breakeven": 0,
-    "cumulativeReturnPct": 23.469529671411582
+    "cumulativeReturnPct": 20.27228331557169
   },
   "processedOrderIds": [
     "4kdxZy1swvUnDNPyN9xvvDZAZJ6nebd62kErM1wU5HnRyrW3Dnn8LkKB2BrWhtSHoKEq2akJRbbCKknRoBtXEHoE",
@@ -35,7 +35,8 @@
     "5RXtKHwgEGgtnqTeUpUaHjUybV4siqcTLYzqYP2ps6bu7tEZmwB5gyeXupiStMLDevcuSsfcY92dH9ZViE9n81ns",
     "5J4JUqJzs6uRdHs8ZEfqiM6FAKswPTVV16ytVtgY4PjYpFU16E31paJcT5KgCF47bxJdDAkoKPXxsSgHT1BETrXr",
     "4hBZNSh4N4UD5BWV5Qo69YssHWKpbXmSFD8k2byT7zoQixELKQMmo8QNDmmjAmzq8BPhrD3pq25Gcg9mMhNWpZKs",
-    "2Mzr1cAYudjX82kfr99JyEH1RGemi2qHHrJ5BhXCX2mBGP1cmNQmZAhJSR1PBcMAyxmtRrGKvRWMxWAxFnJYHd42"
+    "2Mzr1cAYudjX82kfr99JyEH1RGemi2qHHrJ5BhXCX2mBGP1cmNQmZAhJSR1PBcMAyxmtRrGKvRWMxWAxFnJYHd42",
+    "4dhzhGoXaEHcPTdkW6io6jxgrJ88fPf7tJmQ6MrKt4SUrFLKoKCwdK6ZDBfRpAvcVezFjL1eNX7YQp2mJM5g7HQv"
   ],
   "recentOutcomes": [
     {
@@ -79,7 +80,13 @@
       "returnPct": -1.4399,
       "prediction": -0.0078,
       "entryConfidence": 0
+    },
+    {
+      "outcome": "LOSS",
+      "returnPct": -3.1972,
+      "prediction": -0.0211,
+      "entryConfidence": 0
     }
   ],
-  "lastTrainedAt": "2026-12-17T09:10:28.007Z"
+  "lastTrainedAt": "2026-12-17T11:42:24.020Z"
 }
