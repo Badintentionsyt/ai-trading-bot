@@ -115,17 +115,31 @@ test("below $150K remains rejected and premium tier keeps original eligibility g
   const belowFloor = getRejectionReasons(candidate({ volume24h: 149_999 }));
   assert.ok(belowFloor.includes("LOW_24H_VOLUME"));
 
-  const premium = candidate({
+  const weakPremium = candidate({
     volume24h: 10_000_000,
     liquidity: 10_000,
     transactions24h: 50,
-    buyRatio24h: 0.5,
+    buyRatio24h: 0.59,
     activity: {
-      oneHour: { transactions: 1, buyRatio: 0.1 },
-      sixHours: { transactions: 1, buyRatio: 0.1 }
+      oneHour: { transactions: 1, buyRatio: 0.59 },
+      sixHours: { transactions: 1, buyRatio: 0.59 }
     }
   });
-  assert.deepEqual(getRejectionReasons(premium), []);
+  assert.ok(getRejectionReasons(weakPremium).includes("MINIMUM_24H_BUY_PRESSURE_NOT_MET"));
+  assert.ok(getRejectionReasons(weakPremium).includes("MINIMUM_1H_BUY_PRESSURE_NOT_MET"));
+  assert.ok(getRejectionReasons(weakPremium).includes("MINIMUM_6H_BUY_PRESSURE_NOT_MET"));
+
+  const strongPremium = candidate({
+    volume24h: 10_000_000,
+    liquidity: 10_000,
+    transactions24h: 50,
+    buyRatio24h: 0.60,
+    activity: {
+      oneHour: { transactions: 1, buyRatio: 0.60 },
+      sixHours: { transactions: 1, buyRatio: 0.60 }
+    }
+  });
+  assert.deepEqual(getRejectionReasons(strongPremium), []);
 });
 
 
