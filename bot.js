@@ -16,7 +16,7 @@ const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
-const { buildConversionFunnel, analyzeMarketDataCoverage, analyzeLiveExecutionHealth } = require("./trade-intelligence");
+const { buildConversionFunnel, buildCandidateDecisionTrace, analyzeMarketDataCoverage, analyzeLiveExecutionHealth } = require("./trade-intelligence");
 const {
   analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
   calibrateSignals, rankExecutionRoutes, buildTradeAutopsy
