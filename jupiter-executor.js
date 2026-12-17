@@ -311,7 +311,21 @@ class JupiterExecutor {
       error.executionSubmitted = false;
       throw error;
     }
-    const signedSignature = validateSignature(bs58.encode(takerSignatureBytes));
+    // Solana's transaction ID is the fee-payer's first signature. For a
+    // sponsored JupiterZ order that signature is added by the sponsor after
+    // this client submits, so never mistake the taker's signature for the tx ID.
+    let signedSignature = null;
+    if (feePayer === taker) {
+      const transactionIdBytes = transaction.signatures[0];
+      if (!transactionIdBytes || transactionIdBytes.every(byte => byte === 0)) {
+        const error = new Error("JUPITER_TRANSACTION_ID_SIGNATURE_NOT_CREATED");
+        error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+        error.definitive = true;
+        error.executionSubmitted = false;
+        throw error;
+      }
+      signedSignature = validateSignature(bs58.encode(transactionIdBytes));
+    }
     if (onSigned !== null && typeof onSigned !== "function") {
       throw new Error("JUPITER_ON_SIGNED_CALLBACK_INVALID");
     }
