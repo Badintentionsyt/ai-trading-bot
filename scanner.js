@@ -1435,7 +1435,7 @@ function getRejectionReasons(token) {
     }
   }
 
-  if (token.marketMetricsValid === false) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
+  if (token.marketMetricsValid === false && !dipRunner.buyPermission) reasons.push("INVALID_MARKET_ACTIVITY_DATA");
   if (token.liquidityMetricsValid === false) reasons.push("INVALID_LIQUIDITY_DATA");
   if (!token.address) reasons.push("MISSING_TOKEN_ADDRESS");
   if (!token.pairAddress) reasons.push("MISSING_PAIR_ADDRESS");
