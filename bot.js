@@ -25,6 +25,7 @@ const {
 const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
 const { createAdvancedIntelligenceProvider } = require("./advanced-intelligence-provider");
+const { scoreTradeQuality, attributeClosedTrades, analyzeCoordinatedWalletActivity, ShadowTradingLab } = require("./predator-next-level");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -146,12 +147,38 @@ async function runScanner({ scanner = scanTokens, riskManager,
   if (!Array.isArray(rawRankedTokens)) {
     throw new Error("RANKED_TOKEN_COLLECTION_INVALID");
   }
-  const rankedTokens = rawRankedTokens.map(token => {
+  const qualityScoredTokens = rawRankedTokens.map(token => ({
+    ...token,
+    qualityScore: scoreTradeQuality(token, { marketRegime })
+  }));
+  const rankedTokens = qualityScoredTokens.map(token => {
     const regimeRankingPenalty = getRegimeRankingPenalty(token, marketRegime);
     return { ...token, regimeRankingPenalty,
       brainScore: Number((Number(token.brainScore || 0) - regimeRankingPenalty).toFixed(2)) };
   }).sort((a, b) => b.brainScore - a.brainScore ||
     Number(b.liquidity || 0) - Number(a.liquidity || 0));
+  const shadowLab = new ShadowTradingLab();
+  await shadowLab.init();
+  const shadowTrading = await shadowLab.observe(rankedTokens.filter(token => token?.eligible === true)
+    .slice(0, 100));
+  const profitAttribution = attributeClosedTrades(learningTrades);
+  const coordinatedWalletActivity = analyzeCoordinatedWalletActivity(
+    advancedFeeds.walletNetwork?.events || []
+  );
+  const nextLevelIntelligence = {
+    tradeQuality: {
+      scoredCandidates: rankedTokens.filter(token => token.qualityScore?.status === "SCORED").length,
+      insufficientEvidence: rankedTokens.filter(token => token.qualityScore?.status !== "SCORED").length,
+      topScores: rankedTokens.filter(token => token.qualityScore?.status === "SCORED")
+        .slice(0, 25).map(token => ({ mint: token.address, symbol: token.symbol || "UNKNOWN",
+          score: token.qualityScore.score, coveragePercent: token.qualityScore.coveragePercent,
+          components: token.qualityScore.components }))
+    },
+    profitAttribution,
+    shadowTrading,
+    coordinatedWalletActivity,
+    policy: "ALL_FOUR_SYSTEMS_ARE_ADVISORY_OR_SHADOW_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
+  };
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
   const approved = [];
   const rejected = [];
@@ -425,6 +452,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
     correlationPairs: advancedFeeds.correlationPairs,
     advancedProviderHealth: advancedFeeds.providerHealth,
     intelligence: brain.snapshot(),
+    nextLevelIntelligence,
     marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
     discoveryDiagnostics: tokens?.discoveryDiagnostics || [],
@@ -673,6 +701,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         policy: "ONLY_CONFIRMED_CLOSED_TRADES_TRAIN_THE_MODEL; RANKING_ONLY_AFTER_MINIMUM_SAMPLE"
       };
     })(),
+    nextLevelIntelligence: isRecord(scan.nextLevelIntelligence) ? scan.nextLevelIntelligence : {
+      status: "NOT_REPORTED", policy: "NO_LIVE_TRADING_EFFECT"
+    },
     advancedIntelligence: (() => {
       const routeOptions = results.flatMap(result =>
         Array.isArray(result?.routeOptions) ? result.routeOptions : []);
