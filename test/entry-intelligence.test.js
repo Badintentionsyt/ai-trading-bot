@@ -147,7 +147,9 @@ test("entry timing treats threshold values as allowed and malformed or absent me
   assert.equal(NOAH.safe, false);
   assert.deepEqual(NOAH.reasons, ["ENTRY_SPIKE_5M"]);
   assert.deepEqual(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 26, sixHours: 20 } }).reasons, ["ENTRY_SPIKE_1H"]);
-  assert.deepEqual(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 10, sixHours: 61 } }).reasons, ["ENTRY_SPIKE_6H"]);
+  assert.equal(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 10, sixHours: 61 } }).safe, true);
+  assert.equal(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 10, sixHours: 120 } }).safe, true);
+  assert.deepEqual(evaluateEntryTiming({ priceChanges: { fiveMinutes: 2, oneHour: 10, sixHours: 120.01 } }).reasons, ["ENTRY_SPIKE_6H"]);
 
   const atDrawdownLimits = evaluateEntryTiming({
     priceChanges: { fiveMinutes: -8, oneHour: -20 }
