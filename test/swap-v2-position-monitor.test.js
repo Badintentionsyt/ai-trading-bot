@@ -90,7 +90,7 @@ test("read-only wallet balance mismatch blocks quote and sell and reports raw am
   assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
   assert.equal(result.results[0].error, "POSITION_TOKEN_BALANCE_MISMATCH");
   assert.deepEqual(result.results[0].balanceDiagnostics, {
-    recordedTokenAmount: "1000000", walletTokenAmount: "900000", tokenDecimals: 6
+    status: "LEDGER_SHORTFALL", recordedTokenAmount: "1000000", walletTokenAmount: "900000", differenceRaw: "100000", tokenDecimals: 6
   });
   assert.equal(f.calls.length, 0);
   assert.equal(f.state.pending.length, 0);
@@ -486,4 +486,20 @@ test("hard stop-loss retains priority and remains unchanged with trailing protec
   assert.equal(result.signal, "STOP_LOSS");
   assert.equal(result.trailingExit.triggered, true);
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+
+test("reports exact and surplus wallet balances without silently changing the ledger amount", async () => {
+  for (const [raw, status, delta] of [
+    ["1000000", "EXACT_MATCH", "0"],
+    ["1250000", "WALLET_SURPLUS", "250000"]
+  ]) {
+    const f = setup({ quoteValue: "20000000" });
+    f.monitor.tokenBalanceProvider = async () => ({ raw, decimals: 6, readOnly: true });
+    const result = await f.monitor.checkPosition(f.position);
+    assert.equal(result.walletBalanceDiagnostics.status, status);
+    assert.equal(result.walletBalanceDiagnostics.differenceRaw, delta);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.state.closed.length, 0);
+  }
 });
