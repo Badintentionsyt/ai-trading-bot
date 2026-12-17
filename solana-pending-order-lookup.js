@@ -145,9 +145,9 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
 
       // Jupiter /execute can time out after the transaction lands but before
       // returning its signature. Search a bounded slice of this wallet's
-      // finalized history for a unique USDC debit + requested-mint credit
-      // after the persisted intent timestamp. A match is recoverable; no match
-      // is deliberately NOT proof of no submission and remains fail-closed.
+      // confirmed history for a unique USDC debit + requested-mint credit
+      // after the persisted intent timestamp. A match is recoverable; absence
+      // becomes proof only after a complete scan and conservative expiry grace.
       if (typeof connection.getSignaturesForAddress !== "function") {
         return { status: "UNRESOLVED", reason: "AUTHORITATIVE_WALLET_HISTORY_LOOKUP_UNAVAILABLE" };
       }
