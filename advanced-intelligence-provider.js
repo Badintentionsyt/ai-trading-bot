@@ -91,7 +91,10 @@ function extractWalletEvidence(transactions, tokenAccountOwners, nowMs = Date.no
 }
 
 function createAdvancedIntelligenceProvider({
-  rpcUrl = process.env.SOLANA_RPC_URL,
+  rpcUrl = process.env.SOLANA_RPC_URL ||
+    (process.env.HELIUS_API_KEY
+      ? "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(process.env.HELIUS_API_KEY)
+      : null),
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = () => Date.now(),
