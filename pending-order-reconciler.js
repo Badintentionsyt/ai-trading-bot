@@ -81,6 +81,13 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         Number.isSafeInteger(evidence.observedBlockHeight) &&
         evidence.observedBlockHeight > entry.lastValidBlockHeight &&
         completeHistory;
+      const blockhashExpired = !entry.orderId &&
+        evidence?.type === "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+        Number.isSafeInteger(entry.lastValidBlockHeight) &&
+        evidence.lastValidBlockHeight === entry.lastValidBlockHeight &&
+        Number.isSafeInteger(evidence.observedBlockHeight) &&
+        evidence.observedBlockHeight > entry.lastValidBlockHeight &&
+        completeHistory;
       const legacyNoSignature = !entry.orderId &&
         evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
         Number.isFinite(evidence.graceMs) &&
@@ -94,7 +101,7 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         Number.isFinite(evidence.graceMs) && evidence.graceMs >= 15 * 60 * 1000 &&
         evidence.intentAgeMs >= evidence.graceMs &&
         completeHistory;
-      if (!(signatureExpired || legacyNoSignature || signedLegacyGrace)) {
+      if (!(signatureExpired || blockhashExpired || legacyNoSignature || signedLegacyGrace)) {
         results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "NO_SUBMISSION_EVIDENCE_INCOMPLETE" });
         continue;
       }
@@ -107,7 +114,9 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         results.push({
           intentId: entry.intentId,
           status: "CONFIRMED_NO_SUBMISSION",
-          reason: signatureExpired ? "EXPIRED_SIGNATURE_AND_COMPLETE_WALLET_HISTORY" : "COMPLETE_CONFIRMED_WALLET_HISTORY_AFTER_LEGACY_GRACE",
+          reason: signatureExpired ? "EXPIRED_SIGNATURE_AND_COMPLETE_WALLET_HISTORY" :
+            blockhashExpired ? "EXPIRED_BLOCKHASH_AND_COMPLETE_WALLET_HISTORY" :
+              "COMPLETE_CONFIRMED_WALLET_HISTORY_AFTER_LEGACY_GRACE",
           evidence
         });
       } catch (error) {
