@@ -1,0 +1,50 @@
+name: Predator X Manual Signal Intake
+
+on:
+  workflow_dispatch:
+    inputs:
+      mint:
+        description: "Solana token mint address from the Discord callout"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: predator-x-manual-signal-intake
+  cancel-in-progress: false
+
+jobs:
+  inspect-signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate and inspect signal (read-only)
+        env:
+          SIGNAL_MINT: ${{ inputs.mint }}
+          JUPITER_API_KEY: ${{ secrets.JUPITER_API_KEY }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+        run: node scripts/manual-signal-intake.js
+
+      - name: Upload signal report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-signal-intake-report
+          path: manual-signal-report.json
+          if-no-files-found: ignore
+          retention-days: 7
