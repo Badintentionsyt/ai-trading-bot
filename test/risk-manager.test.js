@@ -16,6 +16,39 @@ async function fixture(t) {
   return manager;
 }
 
+test("initializes manual re-entry block state for a brand-new ledger", async t => {
+  const manager = await fixture(t);
+  assert.deepEqual(manager.state.manualReentryBlocks, []);
+  assert.equal(manager.snapshot().manualReentryBlockCount, 0);
+  const persisted = JSON.parse(await fs.readFile(manager.filePath, "utf8"));
+  assert.deepEqual(persisted.manualReentryBlocks, []);
+});
+
+test("migrates a legacy ledger without manual re-entry blocks and persists the migration", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-legacy-reentry-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const legacy = {
+    version: 1,
+    day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0,
+    trackedRealizedPnlUsd: 0,
+    trackedRealizedPnlBaselineAt: new Date().toISOString(),
+    totalClosedTradeCount: 0,
+    closedTrades: [],
+    openPositions: {},
+    pendingEntries: [],
+    processedOrderIds: []
+  };
+  await fs.writeFile(file, JSON.stringify(legacy));
+  const manager = new RiskManager(file);
+  await manager.init();
+  assert.deepEqual(manager.state.manualReentryBlocks, []);
+  assert.equal(manager.snapshot().manualReentryBlockCount, 0);
+  const persisted = JSON.parse(await fs.readFile(file, "utf8"));
+  assert.deepEqual(persisted.manualReentryBlocks, []);
+});
+
 test("limits positions to five $20 entries", async t => {
   const manager = await fixture(t);
   for (let i = 0; i < 5; i++) {
