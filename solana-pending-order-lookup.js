@@ -1,6 +1,9 @@
 "use strict";
 const { Connection, PublicKey } = require("@solana/web3.js");
 const USDC_MINT = "EPjFWdd5AufQSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const WALLET_HISTORY_LIMIT = 100;
+const HISTORY_CLOCK_SKEW_MS = 2 * 60 * 1000;
+
 function sumOwnedMintBalances(balances, mint, owner) {
   if (balances !== null && balances !== undefined && !Array.isArray(balances)) {
     throw new Error("SOLANA_RECONCILIATION_TOKEN_BALANCE_LIST_INVALID");
@@ -15,61 +18,149 @@ function sumOwnedMintBalances(balances, mint, owner) {
   }
   return { amount, decimals };
 }
-function createSolanaPendingOrderLookup({ rpcUrl = process.env.SOLANA_RPC_URL, connection, commitment = "finalized" } = {}) {
+
+function resolveSolanaRpcUrl(env = process.env) {
+  return env.SOLANA_RPC_URL ||
+    (env.HELIUS_API_KEY
+      ? "https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(env.HELIUS_API_KEY)
+      : null);
+}
+
+function transactionFeePayerMatches(transaction, owner) {
+  const message = transaction?.transaction?.message;
+  const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
+    Array.isArray(message?.accountKeys) ? message.accountKeys : [];
+  const first = keys[0];
+  const feePayer = typeof first === "string" ? first :
+    first?.pubkey?.toBase58?.() || first?.pubkey?.toString?.() ||
+    first?.toBase58?.() || first?.toString?.();
+  return feePayer === owner;
+}
+
+function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
+  if (!transactionFeePayerMatches(transaction, owner) ||
+      !transaction || !transaction.meta || typeof transaction.meta !== "object" ||
+      transaction.meta.err !== null ||
+      !Array.isArray(transaction.meta.preTokenBalances) ||
+      !Array.isArray(transaction.meta.postTokenBalances)) return null;
+  const pre = transaction.meta.preTokenBalances, post = transaction.meta.postTokenBalances;
+  const usdcBefore = sumOwnedMintBalances(pre, USDC_MINT, owner);
+  const usdcAfter = sumOwnedMintBalances(post, USDC_MINT, owner);
+  const tokenBefore = sumOwnedMintBalances(pre, mint, owner);
+  const tokenAfter = sumOwnedMintBalances(post, mint, owner);
+  if (usdcBefore.decimals !== 6 || usdcAfter.decimals !== 6 ||
+      (tokenBefore.decimals !== null && tokenAfter.decimals !== null &&
+       tokenBefore.decimals !== tokenAfter.decimals)) return null;
+  const decimals = tokenAfter.decimals ?? tokenBefore.decimals;
+  if (!Number.isInteger(decimals)) return null;
+  const usdcDelta = usdcAfter.amount - usdcBefore.amount;
+  const tokenDelta = tokenAfter.amount - tokenBefore.amount;
+  if (usdcDelta >= 0n || tokenDelta <= 0n ||
+      !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 ||
+      -usdcDelta > BigInt(Number.MAX_SAFE_INTEGER) ||
+      tokenDelta > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  const costUsd = Number(-usdcDelta) / 1_000_000;
+  const tokenAmount = tokenDelta.toString();
+  const tokenUnits = Number(tokenDelta) / (10 ** decimals);
+  const entryPrice = costUsd / tokenUnits;
+  if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > entry.costUsd + 0.000001 ||
+      !Number.isFinite(tokenUnits) || tokenUnits <= 0 ||
+      !Number.isFinite(entryPrice) || entryPrice <= 0) return null;
+  return { status: "FILLED", fill: { orderId: signature, costUsd, tokenAmount, entryPrice } };
+}
+
+function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connection, commitment = "finalized", now = Date.now } = {}) {
   if (!rpcUrl && !connection) return null;
   if (!connection) {
     if (typeof rpcUrl !== "string" || !/^https?:\/\//i.test(rpcUrl)) throw new Error("SOLANA_RECONCILIATION_RPC_URL_INVALID");
     connection = new Connection(rpcUrl, commitment);
   }
-  if (typeof connection.getSignatureStatuses !== "function" || typeof connection.getTransaction !== "function") throw new Error("SOLANA_RECONCILIATION_CONNECTION_INVALID");
+  if (typeof connection.getSignatureStatuses !== "function" ||
+      typeof connection.getTransaction !== "function") {
+    throw new Error("SOLANA_RECONCILIATION_CONNECTION_INVALID");
+  }
+
   return async function lookupPendingOrder(entry) {
-    if (!entry || typeof entry.orderId !== "string" || !entry.orderId.trim()) return { status: "NOT_FOUND" };
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return { status: "UNRESOLVED" };
     try {
-      const signature = entry.orderId;
-      const statusResponse = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
-      if (statusResponse === null) return { status: "NOT_FOUND" };
-      if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) {
-        return { status: "UNRESOLVED" };
-      }
-      const status = statusResponse.value[0];
-      if (status === null) return { status: "NOT_FOUND" };
-      if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
-      if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
-      const transaction = await connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
-      if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
-          !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) {
-        return { status: "UNRESOLVED" };
-      }
-      if (transaction.meta.err !== null) {
-        return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
-      }
-      if (!Array.isArray(transaction.meta.preTokenBalances) ||
-          !Array.isArray(transaction.meta.postTokenBalances)) {
-        return { status: "UNRESOLVED" };
-      }
       const owner = new PublicKey(entry.walletAddress || "").toBase58();
       const mint = new PublicKey(entry.mint || "").toBase58();
-      const pre = transaction.meta.preTokenBalances, post = transaction.meta.postTokenBalances;
-      const usdcBefore = sumOwnedMintBalances(pre, USDC_MINT, owner).amount;
-      const usdcAfter = sumOwnedMintBalances(post, USDC_MINT, owner).amount;
-      const tokenBefore = sumOwnedMintBalances(pre, mint, owner), tokenAfter = sumOwnedMintBalances(post, mint, owner);
-      if (tokenBefore.decimals !== null && tokenAfter.decimals !== null && tokenBefore.decimals !== tokenAfter.decimals) return { status: "UNRESOLVED" };
-      const decimals = tokenAfter.decimals ?? tokenBefore.decimals;
-      if (!Number.isInteger(decimals)) return { status: "UNRESOLVED" };
-      const usdcDelta = usdcAfter - usdcBefore, tokenDelta = tokenAfter.amount - tokenBefore.amount;
-      if (usdcDelta >= 0n || tokenDelta <= 0n ||
-          sumOwnedMintBalances(pre, USDC_MINT, owner).decimals !== 6 ||
-          sumOwnedMintBalances(post, USDC_MINT, owner).decimals !== 6 ||
-          !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 ||
-          -usdcDelta > BigInt(Number.MAX_SAFE_INTEGER) ||
-          tokenDelta > BigInt(Number.MAX_SAFE_INTEGER)) return { status: "UNRESOLVED" };
-      const costUsd = Number(-usdcDelta) / 1_000_000, tokenAmount = tokenDelta.toString();
-      const tokenUnits = Number(tokenDelta) / (10 ** decimals), entryPrice = costUsd / tokenUnits;
-      if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > entry.costUsd + 0.000001 ||
-          !Number.isFinite(tokenUnits) || tokenUnits <= 0 ||
-          !Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "UNRESOLVED" };
-      return { status: "FILLED", fill: { orderId: signature, costUsd, tokenAmount, entryPrice } };
-    } catch { return { status: "UNRESOLVED" }; }
+
+      // Prefer the exact signature whenever it was persisted. This is the
+      // strongest correlation and avoids searching unrelated wallet activity.
+      if (typeof entry.orderId === "string" && entry.orderId.trim()) {
+        const signature = entry.orderId;
+        const statusResponse = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+        if (statusResponse === null) return { status: "NOT_FOUND" };
+        if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) return { status: "UNRESOLVED" };
+        const status = statusResponse.value[0];
+        if (status === null) return { status: "NOT_FOUND" };
+        if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
+        if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
+        const transaction = await connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
+        if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
+            !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
+        if (transaction.meta.err !== null) {
+          return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+        }
+        return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
+      }
+
+      // Jupiter /execute can time out after the transaction lands but before
+      // returning its signature. Search a bounded slice of this wallet's
+      // finalized history for a unique USDC debit + requested-mint credit
+      // after the persisted intent timestamp. A match is recoverable; no match
+      // is deliberately NOT proof of no submission and remains fail-closed.
+      if (typeof connection.getSignaturesForAddress !== "function") {
+        return { status: "UNRESOLVED", reason: "AUTHORITATIVE_WALLET_HISTORY_LOOKUP_UNAVAILABLE" };
+      }
+      const createdAt = Date.parse(entry.createdAt);
+      const nowMs = typeof now === "function" ? now() : now;
+      if (!Number.isFinite(createdAt) || !Number.isFinite(nowMs) || nowMs < createdAt) {
+        return { status: "UNRESOLVED" };
+      }
+      const signatures = await connection.getSignaturesForAddress(
+        new PublicKey(owner),
+        { limit: WALLET_HISTORY_LIMIT, commitment: "finalized" },
+        "finalized"
+      );
+      if (!Array.isArray(signatures)) return { status: "UNRESOLVED" };
+      const recent = signatures.filter(item =>
+        item && typeof item.signature === "string" && item.signature.trim() &&
+        item.err == null && Number.isFinite(item.blockTime) &&
+        item.blockTime * 1000 >= createdAt - HISTORY_CLOCK_SKEW_MS &&
+        item.blockTime * 1000 <= createdAt + HISTORY_CLOCK_SKEW_MS &&
+        item.blockTime * 1000 <= nowMs
+      );
+      const transactions = [];
+      // Keep RPC pressure bounded; a reconciliation pass must not fan out
+      // one hundred simultaneous transaction requests against the provider.
+      for (let offset = 0; offset < recent.length; offset += 8) {
+        const batch = await Promise.all(recent.slice(offset, offset + 8).map(async item => {
+          try {
+            const tx = await connection.getTransaction(item.signature, {
+              commitment: "finalized", maxSupportedTransactionVersion: 0
+            });
+            return { signature: item.signature, transaction: tx };
+          } catch {
+            return { signature: item.signature, transaction: null };
+          }
+        }));
+        transactions.push(...batch);
+      }
+      const matches = transactions.map(item =>
+        reconstructFinalizedFill(item.transaction, item.signature, entry, owner, mint)
+      ).filter(Boolean);
+      if (matches.length === 1) return matches[0];
+      if (matches.length > 1) return { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" };
+      return { status: "NOT_FOUND" };
+    } catch {
+      return { status: "UNRESOLVED" };
+    }
   };
 }
-module.exports = { USDC_MINT, sumOwnedMintBalances, createSolanaPendingOrderLookup };
+
+module.exports = {
+  USDC_MINT, WALLET_HISTORY_LIMIT, sumOwnedMintBalances,
+  resolveSolanaRpcUrl, reconstructFinalizedFill, createSolanaPendingOrderLookup
+};

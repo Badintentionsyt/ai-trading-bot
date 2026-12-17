@@ -927,7 +927,7 @@ async function startBot({
   mintSafetyChecker = new JupiterTokenSafetyChecker(),
   candidatePreflight = runCandidatePreflight,
   liveCandidateExecutor = executeLiveSwapCandidates,
-  pendingOrderLookup = createSolanaPendingOrderLookup({ rpcUrl: process.env.SOLANA_RPC_URL }),
+  pendingOrderLookup = createSolanaPendingOrderLookup(),
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json"),
   positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true"
 } = {}) {
