@@ -3,7 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
-  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy
+  calibrateSignals, rankExecutionRoutes, buildTradeAutopsy,
+  auditAdvancedIntelligenceInputs
 } = require("../advanced-intelligence");
 
 test("wallet graph identifies connected clusters only from explicit graph edges", () => {
@@ -73,4 +74,23 @@ test("trade autopsy reports measurable evidence and explicitly lists missing con
   assert.equal(result.factors.length, 4);
   assert.ok(result.missingEvidence.includes("walletGraph"));
   assert.equal(buildTradeAutopsy().status, "INSUFFICIENT_EVIDENCE");
+});
+
+test("advanced intelligence readiness reports missing feeds and never labels them as active", () => {
+  const empty = auditAdvancedIntelligenceInputs();
+  assert.equal(empty.status, "NO_OPTIONAL_INPUTS_AVAILABLE");
+  assert.equal(empty.availableSystems, 0);
+  assert.equal(empty.systems.walletNetwork.status, "NO_DATA");
+  assert.equal(empty.systems.onChainEvents.status, "NO_DATA");
+
+  const partial = auditAdvancedIntelligenceInputs({
+    walletNetwork: { wallets: [{ address: "a" }], edges: [{ from: "a", to: "b", type: "SHARED_FUNDER" }] },
+    onChainEvents: [{ type: "LIQUIDITY_REMOVAL", timestamp: Date.now() }],
+    routeOptions: [{ routeId: "route-a", outAmountUsd: 10 }]
+  });
+  assert.equal(partial.status, "PARTIAL_INPUTS_AVAILABLE");
+  assert.equal(partial.availableSystems, 3);
+  assert.equal(partial.systems.walletNetwork.status, "DATA_AVAILABLE");
+  assert.match(partial.systems.executionRoutes.influence, /JUPITER_ORDER_RESPONSE/);
+  assert.match(partial.policy, /NO_DATA/);
 });
