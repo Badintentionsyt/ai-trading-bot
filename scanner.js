@@ -65,8 +65,19 @@ const SETTINGS = {
   minVolume24h: 10_000_000,
   // Qualified tier admits $2M-$10M volume only with materially stronger depth/activity.
   minQualifiedVolume24h: 2_000_000,
-  // Exploratory tier expands coverage down to $1M with strict depth and activity requirements.
+  // Exploratory tier retains its higher-volume confirmation profile.
   minExploratoryVolume24h: 1_000_000,
+  // Active-market tier expands the candidate pool for established markets without
+  // waiving minimum depth, turnover, transaction count, or buy-pressure evidence.
+  minActiveVolume24h: 150_000,
+  minActiveLiquidity: 75_000,
+  minActiveTransactions24h: 100,
+  minActiveBuyRatio24h: 0.50,
+  minActiveOneHourVolume: 5_000,
+  minActiveOneHourTransactions: 50,
+  minActiveOneHourBuyRatio: 0.50,
+  minActiveSixHourTransactions: 50,
+  minActiveSixHourBuyRatio: 0.48,
   minExploratoryLiquidity: 75_000,
   minExploratoryTransactions24h: 200,
   minExploratoryBuyRatio24h: 0.52,
@@ -1398,6 +1409,7 @@ function getVolumeTier(volume24h) {
   if (volume >= SETTINGS.minVolume24h) return "PREMIUM";
   if (volume >= SETTINGS.minQualifiedVolume24h) return "QUALIFIED";
   if (volume >= SETTINGS.minExploratoryVolume24h) return "EXPLORATORY";
+  if (volume >= SETTINGS.minActiveVolume24h) return "ACTIVE";
   return "REJECTED";
 }
 
@@ -1432,7 +1444,10 @@ function getRejectionReasons(token) {
   }
   if (number(token.price) <= 0) reasons.push("INVALID_PRICE");
   if (number(token.liquidity) < SETTINGS.minLiquidity) reasons.push("LOW_LIQUIDITY");
-  if (number(token.volume24h) < SETTINGS.minExploratoryVolume24h && !earlyEntry.eligible) {
+  // Only the REJECTED volume tier needs the separate early-launch exception.
+  // ACTIVE markets qualify through their own established-market activity gates;
+  // do not force them through the new-pair early-entry checklist.
+  if (volumeTier === "REJECTED" && !earlyEntry.eligible) {
     reasons.push("LOW_24H_VOLUME", ...earlyEntry.reasons);
   }
   // Early launches use their own strict 5m/1h activity and buy-pressure checks.
@@ -1475,6 +1490,36 @@ function getRejectionReasons(token) {
     }
     if (number(sixHours.buyRatio) < SETTINGS.minQualifiedSixHourBuyRatio) {
       reasons.push("QUALIFIED_TIER_WEAK_6H_BUY_PRESSURE");
+    }
+  }
+
+  // Active tier ($150K-$1M): admit established, liquid markets with current
+  // hourly turnover and sustained activity. Quote, mint, LP, rug, timing and
+  // portfolio-risk checks remain mandatory downstream.
+  if (volumeTier === "ACTIVE") {
+    if (number(token.liquidity) < SETTINGS.minActiveLiquidity) {
+      reasons.push("ACTIVE_TIER_LIQUIDITY_BELOW_75000");
+    }
+    if (number(token.transactions24h) < SETTINGS.minActiveTransactions24h) {
+      reasons.push("ACTIVE_TIER_TRANSACTIONS_BELOW_100");
+    }
+    if (number(token.buyRatio24h) < SETTINGS.minActiveBuyRatio24h) {
+      reasons.push("ACTIVE_TIER_WEAK_24H_BUY_PRESSURE");
+    }
+    if (number(oneHour.volume) < SETTINGS.minActiveOneHourVolume) {
+      reasons.push("ACTIVE_TIER_LOW_1H_VOLUME");
+    }
+    if (number(oneHour.transactions) < SETTINGS.minActiveOneHourTransactions) {
+      reasons.push("ACTIVE_TIER_LOW_1H_ACTIVITY");
+    }
+    if (number(oneHour.buyRatio) < SETTINGS.minActiveOneHourBuyRatio) {
+      reasons.push("ACTIVE_TIER_WEAK_1H_BUY_PRESSURE");
+    }
+    if (number(sixHours.transactions) < SETTINGS.minActiveSixHourTransactions) {
+      reasons.push("ACTIVE_TIER_LOW_6H_ACTIVITY");
+    }
+    if (number(sixHours.buyRatio) < SETTINGS.minActiveSixHourBuyRatio) {
+      reasons.push("ACTIVE_TIER_WEAK_6H_BUY_PRESSURE");
     }
   }
 

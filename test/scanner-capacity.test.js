@@ -1062,12 +1062,36 @@ test("market metric helpers handle complete, missing and malformed fields", () =
   assert.deepEqual(getLiquidityMetrics({}), { usd: 0, volumeLiquidityRatio: 0 });
 });
 
-test("volume tiers use the configured premium, qualified, exploratory and rejected boundaries", () => {
+test("volume tiers use configured premium, qualified, exploratory, active and rejected boundaries", () => {
   assert.equal(getVolumeTier(SETTINGS.minVolume24h), "PREMIUM");
   assert.equal(getVolumeTier(SETTINGS.minQualifiedVolume24h), "QUALIFIED");
   assert.equal(getVolumeTier(SETTINGS.minExploratoryVolume24h), "EXPLORATORY");
-  assert.equal(getVolumeTier(SETTINGS.minExploratoryVolume24h - 1), "REJECTED");
+  assert.equal(getVolumeTier(SETTINGS.minActiveVolume24h), "ACTIVE");
+  assert.equal(getVolumeTier(SETTINGS.minActiveVolume24h - 1), "REJECTED");
   assert.equal(getVolumeTier("not-a-number"), "REJECTED");
+});
+
+test("active-market tier admits established liquid markets only with hourly and six-hour confirmation", () => {
+  const base = {
+    address: validMint, pairAddress, price: 1, liquidity: 100_000,
+    volume24h: 500_000, transactions24h: 300, buyRatio24h: 0.55,
+    marketMetricsValid: true, liquidityMetricsValid: true, ageHours: 72,
+    pairAgeStatus: "ESTABLISHED",
+    priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 5, twentyFourHours: 12 },
+    activity: {
+      oneHour: { volume: 20_000, transactions: 100, buyRatio: 0.55 },
+      sixHours: { transactions: 80, buyRatio: 0.52 }
+    }
+  };
+  assert.deepEqual(getRejectionReasons(base), []);
+  assert.ok(getRejectionReasons({ ...base, liquidity: 74_999 }).includes(
+    "ACTIVE_TIER_LIQUIDITY_BELOW_75000"));
+  assert.ok(getRejectionReasons({ ...base, activity: {
+    ...base.activity, oneHour: { volume: 20_000, transactions: 100, buyRatio: 0.49 }
+  }}).includes("ACTIVE_TIER_WEAK_1H_BUY_PRESSURE"));
+  assert.ok(getRejectionReasons({ ...base, activity: {
+    ...base.activity, sixHours: { transactions: 80, buyRatio: 0.47 }
+  }}).includes("ACTIVE_TIER_WEAK_6H_BUY_PRESSURE"));
 });
 
 test("rejection reasons identify missing market windows and invalid pair age", () => {
