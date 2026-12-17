@@ -4,6 +4,30 @@ const USDC_MINT = "EPjFWdd5AufQSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const WALLET_HISTORY_LIMIT = 100;
 const MAX_WALLET_HISTORY_SIGNATURES = 1000;
 const HISTORY_CLOCK_SKEW_MS = 2 * 60 * 1000;
+const RPC_MAX_RETRIES = 4;
+const RPC_RETRY_BASE_DELAY_MS = 250;
+const RPC_RETRY_MAX_DELAY_MS = 4000;
+const RPC_TRANSACTION_BATCH_SIZE = 2;
+
+function isRateLimitError(error) {
+  const message = String(error?.message || error || "");
+  return error?.status === 429 || error?.statusCode === 429 ||
+    error?.code === 429 || /\b429\b|too many requests|rate.?limit|resource exhausted/i.test(message);
+}
+
+async function withRateLimitRetry(operation, { sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  maxRetries = RPC_MAX_RETRIES, baseDelayMs = RPC_RETRY_BASE_DELAY_MS,
+  maxDelayMs = RPC_RETRY_MAX_DELAY_MS } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isRateLimitError(error) || attempt >= maxRetries) throw error;
+      const delay = Math.min(maxDelayMs, baseDelayMs * (2 ** attempt));
+      await sleep(delay);
+    }
+  }
+}
 
 function sumOwnedMintBalances(balances, mint, owner) {
   if (balances !== null && balances !== undefined && !Array.isArray(balances)) {
@@ -70,7 +94,9 @@ function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
   return { status: "FILLED", fill: { orderId: signature, costUsd, tokenAmount, entryPrice } };
 }
 
-function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connection, commitment = "finalized", now = Date.now } = {}) {
+function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connection, commitment = "finalized",
+  now = Date.now, sleep, maxRpcRetries = RPC_MAX_RETRIES } = {}) {
+  const retryOptions = { ...(sleep ? { sleep } : {}), maxRetries: maxRpcRetries };
   if (!rpcUrl && !connection) return null;
   if (!connection) {
     if (typeof rpcUrl !== "string" || !/^https?:\/\//i.test(rpcUrl)) throw new Error("SOLANA_RECONCILIATION_RPC_URL_INVALID");
@@ -91,14 +117,20 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       // strongest correlation and avoids searching unrelated wallet activity.
       if (typeof entry.orderId === "string" && entry.orderId.trim()) {
         const signature = entry.orderId;
-        const statusResponse = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+        const statusResponse = await withRateLimitRetry(
+          () => connection.getSignatureStatuses([signature], { searchTransactionHistory: true }),
+          retryOptions
+        );
         if (statusResponse === null) return { status: "NOT_FOUND" };
         if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) return { status: "UNRESOLVED" };
         const status = statusResponse.value[0];
         if (status === null) return { status: "NOT_FOUND" };
         if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
         if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
-        const transaction = await connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
+        const transaction = await withRateLimitRetry(
+          () => connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 }),
+          retryOptions
+        );
         if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
             !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
         if (transaction.meta.err !== null) {
@@ -130,10 +162,13 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       let historyComplete = false;
       while (signatures.length < MAX_WALLET_HISTORY_SIGNATURES) {
         const pageLimit = Math.min(WALLET_HISTORY_LIMIT, MAX_WALLET_HISTORY_SIGNATURES - signatures.length);
-        const page = await connection.getSignaturesForAddress(
-          new PublicKey(owner),
-          { limit: pageLimit, commitment: "finalized", ...(before ? { before } : {}) },
-          "finalized"
+        const page = await withRateLimitRetry(
+          () => connection.getSignaturesForAddress(
+            new PublicKey(owner),
+            { limit: pageLimit, commitment: "finalized", ...(before ? { before } : {}) },
+            "finalized"
+          ),
+          retryOptions
         );
         if (!Array.isArray(page)) return { status: "UNRESOLVED", reason: "WALLET_HISTORY_RESPONSE_INVALID" };
         if (page.length === 0) {
@@ -161,14 +196,18 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
         item.blockTime * 1000 <= nowMs
       );
       const transactions = [];
-      // Keep RPC pressure bounded; a reconciliation pass must not fan out
-      // more than eight simultaneous transaction requests.
-      for (let offset = 0; offset < recent.length; offset += 8) {
-        const batch = await Promise.all(recent.slice(offset, offset + 8).map(async item => {
+      // Keep RPC pressure deliberately low. Providers commonly return HTTP 429
+      // when wallet history and transaction bodies are fetched concurrently.
+      // Two in-flight bodies plus bounded exponential backoff avoids a retry storm.
+      for (let offset = 0; offset < recent.length; offset += RPC_TRANSACTION_BATCH_SIZE) {
+        const batch = await Promise.all(recent.slice(offset, offset + RPC_TRANSACTION_BATCH_SIZE).map(async item => {
           try {
-            const tx = await connection.getTransaction(item.signature, {
-              commitment: "finalized", maxSupportedTransactionVersion: 0
-            });
+            const tx = await withRateLimitRetry(
+              () => connection.getTransaction(item.signature, {
+                commitment: "finalized", maxSupportedTransactionVersion: 0
+              }),
+              retryOptions
+            );
             return { signature: item.signature, transaction: tx };
           } catch {
             return { signature: item.signature, transaction: null };
@@ -193,6 +232,6 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
 }
 
 module.exports = {
-  USDC_MINT, WALLET_HISTORY_LIMIT, sumOwnedMintBalances,
-  resolveSolanaRpcUrl, reconstructFinalizedFill, createSolanaPendingOrderLookup
+   USDC_MINT, WALLET_HISTORY_LIMIT, RPC_MAX_RETRIES, RPC_TRANSACTION_BATCH_SIZE, isRateLimitError, withRateLimitRetry,
+  sumOwnedMintBalances, resolveSolanaRpcUrl, reconstructFinalizedFill, createSolanaPendingOrderLookup
 };
