@@ -1082,3 +1082,65 @@ test("unresolved submissions globally block new entries until authoritative reco
   });
   assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), { ok: true });
 });
+
+
+test("blocks a mint for 24 hours after a confirmed close, then allows it again", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "cooldown-mint", symbol: "COOL", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "cooldown-buy"
+  });
+  await manager.markExitPending("cooldown-mint", "cooldown-exit");
+  await manager.recordClose({
+    mint: "cooldown-mint", proceedsUsd: 19, orderId: "cooldown-sell",
+    exitRequestId: "cooldown-exit"
+  });
+
+  assert.deepEqual(manager.checkCanOpen({ mint: "cooldown-mint", costUsd: 20 }), {
+    ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN"
+  });
+
+  manager.state.closedTrades.at(-1).closedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  await manager.save();
+  assert.deepEqual(manager.checkCanOpen({ mint: "cooldown-mint", costUsd: 20 }), { ok: true });
+});
+
+test("migrates manually sold mints into a durable re-entry block and requires explicit clearance", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-manual-reentry-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const legacy = {
+    version: 1,
+    day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0,
+    trackedRealizedPnlUsd: 0,
+    trackedRealizedPnlBaselineAt: new Date().toISOString(),
+    totalClosedTradeCount: 1,
+    closedTrades: [{
+      mint: "manually-sold-mint", symbol: "MCU", costUsd: 20,
+      proceedsUsd: 18, realizedPnlUsd: -2, orderId: "manual-sell",
+      closedAt: new Date().toISOString(), externalClose: true,
+      closeReason: "CONFIRMED_EXTERNAL_SALE"
+    }],
+    openPositions: {},
+    pendingEntries: [],
+    processedOrderIds: ["manual-sell"]
+  };
+  await fs.writeFile(file, JSON.stringify(legacy));
+  const manager = new RiskManager(file);
+  await manager.init();
+
+  assert.deepEqual(manager.checkCanOpen({ mint: "manually-sold-mint", costUsd: 20 }), {
+    ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED"
+  });
+  assert.equal(manager.snapshot().manualReentryBlockCount, 1);
+
+  const restarted = new RiskManager(file);
+  await restarted.init();
+  assert.equal(restarted.checkCanOpen({ mint: "manually-sold-mint", costUsd: 20 }).reason,
+    "MANUAL_SALE_REENTRY_BLOCKED");
+  assert.deepEqual(await restarted.clearManualReentryBlock("manually-sold-mint"), {
+    cleared: true, mint: "manually-sold-mint"
+  });
+  assert.deepEqual(restarted.checkCanOpen({ mint: "manually-sold-mint", costUsd: 20 }), { ok: true });
+});
