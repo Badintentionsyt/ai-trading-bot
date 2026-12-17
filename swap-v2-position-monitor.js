@@ -118,6 +118,21 @@ class SwapV2PositionMonitor {
       position.exitPending = undefined;
     }
 
+    const retryState = position.exitRetry;
+    if (retryState && Number.isInteger(retryState.attemptCount)) {
+      if (retryState.attemptCount >= 3) {
+        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_EXHAUSTED",
+          execution: "SELL_RETRY_EXHAUSTED", retryBlocked: true,
+          retryAttemptCount: retryState.attemptCount, lastFailure: retryState.lastReason || null };
+      }
+      const retryAtMs = Date.parse(retryState.nextAttemptAt);
+      if (Number.isFinite(retryAtMs) && nowMs < retryAtMs) {
+        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_BACKOFF",
+          execution: "SELL_RETRY_BACKOFF", retryBlocked: true,
+          retryAttemptCount: retryState.attemptCount, retryAt: retryState.nextAttemptAt };
+      }
+    }
+
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
     let walletBalanceDiagnostics = null;
     if (this.tokenBalanceProvider) {
@@ -346,13 +361,24 @@ class SwapV2PositionMonitor {
       };
     } catch (error) {
       if (error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-        await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId);
+        const reason = String(error.message || "JUPITER_SELL_FAILED").slice(0, 240);
+        const retryState = typeof this.riskManager.recordExitFailure === "function"
+          ? await this.riskManager.recordExitFailure({
+              mint: position.mint, requestId: sellOrder.response.requestId,
+              reason, nowMs: Date.now()
+            })
+          : (await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId), null);
         return {
           mint: position.mint,
           symbol: position.symbol,
           signal,
-          execution: "SELL_CONFIRMED_FAILED",
-          reason: String(error.message || "JUPITER_SELL_FAILED").slice(0, 240)
+          execution: retryState?.exhausted ? "SELL_RETRY_EXHAUSTED" : "SELL_CONFIRMED_FAILED",
+          ...(retryState ? {
+            retryAttemptCount: retryState.attemptCount,
+            retryAt: retryState.nextAttemptAt,
+            retryExhausted: retryState.exhausted
+          } : {}),
+          reason
         };
       }
       return {
