@@ -386,10 +386,6 @@ class SwapV2PositionMonitor {
       return {
         mint: position.mint,
         symbol: position.symbol,
-        costUsd: Number(position.costUsd.toFixed(4)),
-        estimatedValueUsd: Number(valueUsd.toFixed(4)),
-        estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
-        estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
         signal,
         trailingExit,
         profitVelocity,
