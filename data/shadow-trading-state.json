@@ -258,13 +258,55 @@
       "mint": "FZaLk4cFmdiAC84E4XWTnaHvL6aZFYWoNMRhUpx16Zer",
       "symbol": "MSANTA",
       "entryPriceUsd": 0.00005651,
-      "lastPriceUsd": 0.00005651,
-      "peakPriceUsd": 0.00005651,
+      "lastPriceUsd": 0.00006569,
+      "peakPriceUsd": 0.00006569,
       "troughPriceUsd": 0.00005651,
       "qualityScore": 68.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:08:43.504Z",
-      "lastObservedAt": "2026-12-17T15:08:43.504Z",
+      "lastObservedAt": "2026-12-17T15:48:44.723Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ:2026-12-17",
+      "mint": "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ",
+      "symbol": "MSTRx",
+      "entryPriceUsd": 58.074,
+      "lastPriceUsd": 58.074,
+      "peakPriceUsd": 58.074,
+      "troughPriceUsd": 58.074,
+      "qualityScore": 71.8,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T15:48:44.723Z",
+      "lastObservedAt": "2026-12-17T15:48:44.723Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "BHF5Z9irpsygdPuFrNLoTUYXh68NdWWBoPJ1rcPVKDJD:2026-12-17",
+      "mint": "BHF5Z9irpsygdPuFrNLoTUYXh68NdWWBoPJ1rcPVKDJD",
+      "symbol": "X Money",
+      "entryPriceUsd": 0.0001023,
+      "lastPriceUsd": 0.0001023,
+      "peakPriceUsd": 0.0001023,
+      "troughPriceUsd": 0.0001023,
+      "qualityScore": 67.5,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T15:48:44.723Z",
+      "lastObservedAt": "2026-12-17T15:48:44.723Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump:2026-12-17",
+      "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
+      "symbol": "FODF",
+      "entryPriceUsd": 0.01624,
+      "lastPriceUsd": 0.01624,
+      "peakPriceUsd": 0.01624,
+      "troughPriceUsd": 0.01624,
+      "qualityScore": 65.3,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T15:48:44.723Z",
+      "lastObservedAt": "2026-12-17T15:48:44.723Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -369,6 +411,9 @@
     "DTwD25KS6uQBqQi3dXiFmtPxTWHxggALfxHfXAAE3CRq:2026-12-17",
     "E3VYXidpajn6f7dYkXfsCDWwZPE8WpvwUZWShDaasUAR:2026-12-17",
     "8HYnCTNRyUPogNzhW2ws9vA7c6zJF8Z5Uq7kHN5BziWo:2026-12-17",
-    "FZaLk4cFmdiAC84E4XWTnaHvL6aZFYWoNMRhUpx16Zer:2026-12-17"
+    "FZaLk4cFmdiAC84E4XWTnaHvL6aZFYWoNMRhUpx16Zer:2026-12-17",
+    "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ:2026-12-17",
+    "BHF5Z9irpsygdPuFrNLoTUYXh68NdWWBoPJ1rcPVKDJD:2026-12-17",
+    "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump:2026-12-17"
   ]
 }
