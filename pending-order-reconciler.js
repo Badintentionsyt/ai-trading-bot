@@ -87,7 +87,14 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         evidence.graceMs >= 15 * 60 * 1000 &&
         evidence.intentAgeMs >= evidence.graceMs &&
         completeHistory;
-      if (!(signatureExpired || legacyNoSignature)) {
+      const signedLegacyGrace = Boolean(entry.orderId) &&
+        evidence?.type === "SIGNATURE_ABSENT_AFTER_LEGACY_GRACE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+        evidence.signature === entry.orderId &&
+        evidence.signatureStatus === "NOT_FOUND" &&
+        Number.isFinite(evidence.graceMs) && evidence.graceMs >= 15 * 60 * 1000 &&
+        evidence.intentAgeMs >= evidence.graceMs &&
+        completeHistory;
+      if (!(signatureExpired || legacyNoSignature || signedLegacyGrace)) {
         results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "NO_SUBMISSION_EVIDENCE_INCOMPLETE" });
         continue;
       }
