@@ -622,3 +622,28 @@ test("flags a wallet mismatch after a confirmed partial sale without attempting 
   assert.equal(f.state.partial.soldTokenAmount, "500000");
   assert.equal(f.state.pending.length, 1);
 });
+
+
+test("position monitor reports profit velocity from consecutive executable quote marks", async () => {
+  const f = setup({ quoteValue: "21000000" });
+  f.position.lastExecutableSellValueUsd = 20;
+  f.position.lastExecutableSellQuoteAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.profitVelocity.status, "GAINING");
+  assert.ok(result.profitVelocity.dollarsPerHour > 0);
+  assert.equal(result.profitVelocity.evidence, "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS");
+  assert.equal(result.capitalRotationReview, "KEEP_MONITORING");
+});
+
+test("stagnant-loss exit is explicitly surfaced as a capital-rotation review", async () => {
+  const base = Date.now() - 2 * 60 * 60 * 1000;
+  const f = setup({
+    quoteValue: "19000000",
+    openedAt: new Date(base).toISOString(),
+    timeExitReferenceValueUsd: 19,
+    timeExitReferenceAt: new Date(base).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, Date.now());
+  assert.equal(result.signal, "STAGNANT_LOSS_EXIT");
+  assert.equal(result.capitalRotationReview, "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT");
+});

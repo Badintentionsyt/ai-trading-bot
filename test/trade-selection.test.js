@@ -325,3 +325,21 @@ test("pair-selection scoring handles absent activity, weak pressure, quote prefe
   });
   assert.ok(extremeTurnover < moderateTurnover);
 });
+
+
+test("selection adds a bounded bonus for accelerating early-breakout evidence", () => {
+  const accelerating = candidate({
+    priceChanges: { fiveMinutes: 3, oneHour: 12 },
+    marketAcceleration: { volumeGrowthPercent: 35, transactionGrowthPercent: 28 },
+    activity: {
+      oneHour: { buyRatio: 0.63, transactions: 90 },
+      sixHours: { buyRatio: 0.58, transactions: 500 }
+    }
+  });
+  const baseline = candidate();
+  const acceleratedBreakdown = require("../trade-selection").scoreCandidate(accelerating);
+  const baselineBreakdown = require("../trade-selection").scoreCandidate(baseline);
+  assert.equal(acceleratedBreakdown.momentumAccelerationBonus, 8);
+  assert.equal(acceleratedBreakdown.momentumAccelerationStatus, "EARLY_BREAKOUT_BUILDING");
+  assert.ok(acceleratedBreakdown.total > baselineBreakdown.total);
+});

@@ -284,3 +284,36 @@ test("adaptive trailing protection tightens progressively as executable peak pro
   assert.equal(hundred.configuredDrawdownPercent, 4);
   assert.equal(hundred.triggered, true);
 });
+
+
+test("momentum acceleration rewards aligned early volume, transaction and buyer pressure", () => {
+  const { evaluateMomentumAcceleration } = require("../trade-intelligence");
+  const early = evaluateMomentumAcceleration({
+    priceChanges: { fiveMinutes: 3, oneHour: 12 },
+    marketAcceleration: { volumeGrowthPercent: 35, transactionGrowthPercent: 28 },
+    activity: { oneHour: { buyRatio: 0.63, transactions: 90 } }
+  });
+  assert.equal(early.status, "EARLY_BREAKOUT_BUILDING");
+  assert.equal(early.score, 8);
+  assert.equal(early.signals, 5);
+  const weak = evaluateMomentumAcceleration({
+    priceChanges: { fiveMinutes: 0, oneHour: -2 },
+    marketAcceleration: { volumeGrowthPercent: -15, transactionGrowthPercent: -10 },
+    activity: { oneHour: { buyRatio: 0.42, transactions: 80 } }
+  });
+  assert.equal(weak.score, 0);
+});
+
+test("profit velocity uses consecutive executable marks and reports hourly pace", () => {
+  const { evaluateProfitVelocity } = require("../trade-intelligence");
+  const result = evaluateProfitVelocity({
+    previousValueUsd: 20, currentValueUsd: 21,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T10:30:00.000Z"
+  });
+  assert.equal(result.status, "GAINING");
+  assert.equal(result.dollarsPerHour, 2);
+  assert.equal(result.percentPerHour, 10);
+  assert.equal(result.evidence, "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS");
+  assert.equal(evaluateProfitVelocity({}).status, "INSUFFICIENT_MARK_HISTORY");
+});

@@ -1,6 +1,6 @@
 "use strict";
 
-const { evaluateFalseBreakout, evaluateEntryTiming } = require("./trade-intelligence");
+const { evaluateFalseBreakout, evaluateEntryTiming, evaluateMomentumAcceleration } = require("./trade-intelligence");
 const { evaluateMarketRadar } = require("./predator-gadgets");
 const { evaluateEarlyEntry } = require("./early-entry");
 const { evaluateDipRunnerIntelligence } = require("./dip-runner-intelligence");
@@ -70,6 +70,7 @@ function scoreCandidate(token) {
   const activityQualityPenalty = clamp(n(token.activityQuality?.penalty), 0, 10);
   const falseBreakout = evaluateFalseBreakout(token);
   const entryTiming = evaluateEntryTiming(token);
+  const momentumAcceleration = evaluateMomentumAcceleration(token);
   const earlyEntry = token.earlyEntry || evaluateEarlyEntry(token);
   const earlyEntryScore = earlyEntry.eligible ? earlyEntry.score : 0;
   const dipRunner = token.dipRunnerIntelligence || evaluateDipRunnerIntelligence(token);
@@ -105,6 +106,9 @@ function scoreCandidate(token) {
     liquidityAcceleration: liquidityAccelerationScore,
     momentumSignals,
     momentumConfirmation: momentumConfirmationScore,
+    momentumAccelerationBonus: momentumAcceleration.score,
+    momentumAccelerationStatus: momentumAcceleration.status,
+    momentumAccelerationSignals: momentumAcceleration.signals,
     downsidePenalty,
     chasePenalty,
     sellPressurePenalty,
@@ -130,7 +134,7 @@ function scoreCandidate(token) {
     hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
     hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore +
     volumeAccelerationScore + transactionAccelerationScore + liquidityAccelerationScore +
-    momentumConfirmationScore + earlyEntryScore + dipRecoveryScore + marketRadar.rankAdjustment;
+    momentumConfirmationScore + momentumAcceleration.score + earlyEntryScore + dipRecoveryScore + marketRadar.rankAdjustment;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
     turnoverPenalty + trendConflictPenalty + activityQualityPenalty + liquidityDurabilityPenalty + liquidityTrapPenalty +
     providerPriceRankingPenalty + falseBreakout.penalty + entryTiming.penalty;
