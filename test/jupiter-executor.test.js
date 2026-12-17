@@ -1082,10 +1082,15 @@ test("accepts a Jupiter-sponsored fee payer only when the order explicitly decla
 test("rejects a mismatched fee payer unless Jupiter's exact order response proves a gasless fee payer", async () => {
   const taker = Keypair.generate();
   const sponsor = Keypair.generate();
+  const { SystemProgram } = require("@solana/web3.js");
   const transaction = new VersionedTransaction(new TransactionMessage({
     payerKey: sponsor.publicKey,
     recentBlockhash: sponsor.publicKey.toBase58(),
-    instructions: []
+    instructions: [SystemProgram.transfer({
+      fromPubkey: taker.publicKey,
+      toPubkey: Keypair.generate().publicKey,
+      lamports: 1
+    })]
   }).compileToV0Message());
   const encoded = Buffer.from(transaction.serialize()).toString("base64");
   let called = false;
