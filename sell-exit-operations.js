@@ -63,7 +63,7 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
     signal: typeof result?.signal === "string" ? result.signal : "UNKNOWN",
     execution: typeof result?.execution === "string" ? result.execution : "UNKNOWN",
     ...classifySellOutcome(result),
-    proceedsRaw: /^\\d+$/.test(String(result?.proceedsRaw ?? "")) ? String(result.proceedsRaw) : null,
+    proceedsRaw: /^\d+$/.test(String(result?.proceedsRaw ?? "")) ? String(result.proceedsRaw) : null,
     proceedsUsd: Number.isFinite(result?.proceedsUsd) ? result.proceedsUsd : null,
     retryAttemptCount: Number.isInteger(result?.retryAttemptCount) ? result.retryAttemptCount : null,
     retryAt: typeof result?.retryAt === "string" ? result.retryAt : null,
@@ -72,8 +72,8 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
   }));
   const confirmed = classified.filter(row => row.state === "CONFIRMED");
   const expectedRaw = confirmed.reduce((sum, row) => sum + BigInt(row.proceedsRaw || "0"), 0n);
-  const beforeValid = /^\\d+$/.test(String(usdcBeforeRaw ?? ""));
-  const afterValid = /^\\d+$/.test(String(usdcAfterRaw ?? ""));
+  const beforeValid = /^\d+$/.test(String(usdcBeforeRaw ?? ""));
+  const afterValid = /^\d+$/.test(String(usdcAfterRaw ?? ""));
   let usdcReconciliation = { status: "UNAVAILABLE", beforeRaw: null, afterRaw: null,
     observedDeltaRaw: null, expectedProceedsRaw: expectedRaw.toString(),
     note: "Read-only USDC balance snapshots are unavailable." };
@@ -95,7 +95,7 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
   }
   const attention = classified.filter(row => row.attention);
   return {
-    status: attention.length ? "ATTENTION_REQUIRED" : "HEALTHY",
+    status: attention.length || usdcReconciliation.status === "DELTA_MISMATCH" ? "ATTENTION_REQUIRED" : "HEALTHY",
     positionsChecked: rows.length,
     exitTriggers: classified.filter(row => row.signal !== "HOLD" && row.signal !== "MARK_UNAVAILABLE").length,
     confirmedFullSells: classified.filter(row => row.execution === "SWAP_V2_SELL_CONFIRMED").length,
