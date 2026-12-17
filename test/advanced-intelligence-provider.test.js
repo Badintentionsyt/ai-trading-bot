@@ -49,7 +49,8 @@ test("provider calculates correlation only from timestamp-aligned GeckoTerminal 
     calls.push(url);
     return { ok: true, json: async () => ({ data: { attributes: { ohlcv_list: candles } } }) };
   };
-  const provider = createAdvancedIntelligenceProvider({ enabled: true, rpcUrl: null, fetchImpl });
+  const provider = createAdvancedIntelligenceProvider({ enabled: true, rpcUrl: null, fetchImpl,
+    now: () => 1_800_060_000_000 });
   const result = await provider.collect({ candidates: [
     { address: "mint-a", symbol: "AAA", pairAddress: "pool-a" },
     { address: "mint-b", symbol: "BBB", pairAddress: "pool-b" }
