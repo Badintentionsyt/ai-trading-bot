@@ -535,3 +535,25 @@ test("keeps a signed pending order held until its last valid block height expire
     ...entry, createdAt: "2026-12-17T01:00:00.000Z", lastValidBlockHeight: 500
   }), { status: "NOT_FOUND" });
 });
+
+
+test("reconciles a sponsored signature-less swap immediately after its blockhash expires", async () => {
+  const createdAt = "2026-12-17T01:00:00.000Z";
+  const now = Date.parse("2026-12-17T01:01:20.000Z");
+  const lookup = createSolanaPendingOrderLookup({
+    now: () => now,
+    connection: {
+      async getSignatureStatuses() { throw new Error("no transaction signature for sponsored order"); },
+      async getBlockHeight() { return 701; },
+      async getSignaturesForAddress() { return []; },
+      async getTransaction() { throw new Error("no history entries"); }
+    }
+  });
+  const result = await lookup({
+    ...entry, orderId: undefined, createdAt, lastValidBlockHeight: 700
+  });
+  assert.equal(result.status, "CONFIRMED_NO_SUBMISSION");
+  assert.equal(result.evidence.type, "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL");
+  assert.equal(result.evidence.lastValidBlockHeight, 700);
+  assert.equal(result.evidence.observedBlockHeight, 701);
+});
