@@ -153,6 +153,8 @@ class RiskManager {
           !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 || entry.costUsd > CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
           typeof entry.createdAt !== "string" || !Number.isFinite(Date.parse(entry.createdAt)) ||
+          (entry.lastValidBlockHeight !== undefined &&
+            (!Number.isSafeInteger(entry.lastValidBlockHeight) || entry.lastValidBlockHeight < 0)) ||
           (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId.trim())) ||
           (entry.orderId !== undefined &&
             (typeof entry.orderId !== "string" || !entry.orderId.trim() ||
@@ -412,14 +414,20 @@ class RiskManager {
     });
   }
 
-  async markPendingEntryUnknown(intentId, orderId = null) {
+  async markPendingEntryUnknown(intentId, orderId = null, metadata = {}) {
     return this.withLock(async () => {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+          (metadata.lastValidBlockHeight !== undefined &&
+            (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0))) {
+        throw new Error("PENDING_ENTRY_METADATA_INVALID");
+      }
       return this.persistMutation(() => {
         entry.status = "SUBMISSION_UNKNOWN";
         if (typeof orderId === "string" && orderId.trim()) entry.orderId = orderId;
+        if (metadata.lastValidBlockHeight !== undefined) entry.lastValidBlockHeight = metadata.lastValidBlockHeight;
         return { ...entry };
       });
     });
@@ -474,19 +482,30 @@ class RiskManager {
       if (pending.status === "SUBMISSION_UNKNOWN" &&
           reconciliationStatus === "CONFIRMED_NO_SUBMISSION") {
         const evidence = reconciliationEvidence;
-        const validEvidence = !pending.orderId &&
-          evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
-          evidence.commitment === "confirmed" &&
+        const completeHistory = evidence?.commitment === "confirmed" &&
           evidence.historyComplete === true &&
           evidence.transactionBodiesComplete === true &&
           evidence.matchingFillCount === 0 &&
-          Number.isFinite(evidence.intentAgeMs) &&
-          Number.isFinite(evidence.graceMs) &&
-          evidence.graceMs >= MIN_NO_SUBMISSION_GRACE_MS &&
-          evidence.intentAgeMs >= evidence.graceMs &&
+          Number.isFinite(evidence.intentAgeMs) && evidence.intentAgeMs >= 0 &&
           Number.isSafeInteger(evidence.signaturesInspected) && evidence.signaturesInspected >= 0 &&
           Number.isSafeInteger(evidence.successfulTransactionsInspected) &&
           evidence.successfulTransactionsInspected >= 0;
+        const signatureExpired = Boolean(pending.orderId) &&
+          evidence?.type === "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+          evidence.signature === pending.orderId &&
+          evidence.signatureStatus === "NOT_FOUND" &&
+          Number.isSafeInteger(pending.lastValidBlockHeight) &&
+          evidence.lastValidBlockHeight === pending.lastValidBlockHeight &&
+          Number.isSafeInteger(evidence.observedBlockHeight) &&
+          evidence.observedBlockHeight > pending.lastValidBlockHeight &&
+          completeHistory;
+        const legacyNoSignature = !pending.orderId &&
+          evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+          Number.isFinite(evidence.graceMs) &&
+          evidence.graceMs >= MIN_NO_SUBMISSION_GRACE_MS &&
+          evidence.intentAgeMs >= evidence.graceMs &&
+          completeHistory;
+        const validEvidence = signatureExpired || legacyNoSignature;
         if (!validEvidence) throw new Error("UNKNOWN_SUBMISSION_REQUIRES_COMPLETE_EXPIRED_WALLET_HISTORY_PROOF");
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
