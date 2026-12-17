@@ -1,7 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
-const { evaluateTrailingExit } = require("./trade-intelligence");
+const { evaluateTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -280,7 +280,7 @@ class SwapV2PositionMonitor {
       });
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
-      if (BigInt(soldInputRaw) !== BigInt(tokenAmount)) {
+      if (BigInt(soldInputRaw) !== BigInt(sellAmount)) {
         // Never mark the entire position closed when the confirmed swap did
         // not consume the entire recorded token balance. Keep the exit lock
         // until an operator reconciles the on-chain residual.
