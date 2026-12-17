@@ -27,7 +27,8 @@ function setup({ valueUsd }) {
     async updateMark(mint, value) { state.marks.push({ mint, value }); },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
     async clearExitPending() {},
-    async recordClose(value) { state.closed.push(value); }
+    async recordClose(value) { state.closed.push(value); },
+    async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
   };
   const executor = {
     async getOrder(request) {
@@ -50,8 +51,9 @@ function setup({ valueUsd }) {
       return {
         status: "Success",
         signature: "MOCK_CONFIRMED_SELL",
-        totalInputAmount: "1000000",
-        totalOutputAmount: String(Math.round(valueUsd * 1_000_000)),
+        totalInputAmount: order.request.amount,
+        totalOutputAmount: String(Math.round(valueUsd * 1_000_000 *
+          (order.request.amount === "500000" ? 0.5 : 1))),
         solscanUrl: null
       };
     }
@@ -91,12 +93,14 @@ test("auto-sells at exactly -15% stop loss using mocked execution only", async (
 test("auto-sells at exactly +30% take profit using mocked execution only", async () => {
   const f = setup({ valueUsd: 26 });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.signal, "TAKE_PROFIT");
-  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
   assert.equal(f.calls.filter(call => call.method === "execute-mock").length, 1);
   assert.equal(f.state.pending.length, 1);
-  assert.equal(f.state.closed.length, 1);
-  assert.equal(f.state.closed[0].proceedsUsd, 26);
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.partial.soldTokenAmount, "500000");
+  assert.equal(result.remainingTokenAmount, "500000");
+  assert.equal(result.realizedPnlUsd, 3);
   assert.equal(f.calls.some(call => call.method === "sendTransaction"), false);
 });
 
