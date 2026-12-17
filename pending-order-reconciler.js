@@ -64,19 +64,30 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
 
     if (outcome.status === "CONFIRMED_NO_SUBMISSION") {
       const evidence = outcome.evidence;
-      const validEvidence = evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
-        evidence.commitment === "confirmed" &&
+      const completeHistory = evidence?.commitment === "confirmed" &&
         evidence.historyComplete === true &&
         evidence.transactionBodiesComplete === true &&
         evidence.matchingFillCount === 0 &&
-        Number.isFinite(evidence.intentAgeMs) &&
-        Number.isFinite(evidence.graceMs) &&
-        evidence.graceMs >= 15 * 60 * 1000 &&
-        evidence.intentAgeMs >= evidence.graceMs &&
+        Number.isFinite(evidence.intentAgeMs) && evidence.intentAgeMs >= 0 &&
         Number.isSafeInteger(evidence.signaturesInspected) && evidence.signaturesInspected >= 0 &&
         Number.isSafeInteger(evidence.successfulTransactionsInspected) &&
         evidence.successfulTransactionsInspected >= 0;
-      if (!validEvidence || entry.orderId) {
+      const signatureExpired = Boolean(entry.orderId) &&
+        evidence?.type === "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+        evidence.signature === entry.orderId &&
+        evidence.signatureStatus === "NOT_FOUND" &&
+        Number.isSafeInteger(entry.lastValidBlockHeight) &&
+        evidence.lastValidBlockHeight === entry.lastValidBlockHeight &&
+        Number.isSafeInteger(evidence.observedBlockHeight) &&
+        evidence.observedBlockHeight > entry.lastValidBlockHeight &&
+        completeHistory;
+      const legacyNoSignature = !entry.orderId &&
+        evidence?.type === "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL" &&
+        Number.isFinite(evidence.graceMs) &&
+        evidence.graceMs >= 15 * 60 * 1000 &&
+        evidence.intentAgeMs >= evidence.graceMs &&
+        completeHistory;
+      if (!(signatureExpired || legacyNoSignature)) {
         results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "NO_SUBMISSION_EVIDENCE_INCOMPLETE" });
         continue;
       }
@@ -89,7 +100,7 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         results.push({
           intentId: entry.intentId,
           status: "CONFIRMED_NO_SUBMISSION",
-          reason: "COMPLETE_CONFIRMED_WALLET_HISTORY_AFTER_BLOCKHASH_EXPIRY",
+          reason: signatureExpired ? "EXPIRED_SIGNATURE_AND_COMPLETE_WALLET_HISTORY" : "COMPLETE_CONFIRMED_WALLET_HISTORY_AFTER_LEGACY_GRACE",
           evidence
         });
       } catch (error) {
