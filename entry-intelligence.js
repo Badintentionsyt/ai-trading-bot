@@ -3,7 +3,7 @@
 const MAX_TOP_HOLDERS_PERCENT = 70;
 const MAX_ENTRY_5M_CHANGE_PERCENT = 8;
 const MAX_ENTRY_1H_CHANGE_PERCENT = 25;
-const MAX_ENTRY_6H_CHANGE_PERCENT = 60;
+const MAX_ENTRY_6H_CHANGE_PERCENT = 120;
 const MAX_ENTRY_5M_DRAWDOWN_PERCENT = -8;
 const MAX_ENTRY_1H_DRAWDOWN_PERCENT = -20;
 const MAX_EXECUTION_QUOTE_DETERIORATION_PERCENT = 2;
@@ -28,6 +28,9 @@ function evaluateEntryTiming(token) {
 
   if (m5 !== null && m5 > MAX_ENTRY_5M_CHANGE_PERCENT) reasons.push("ENTRY_SPIKE_5M");
   if (h1 !== null && h1 > MAX_ENTRY_1H_CHANGE_PERCENT) reasons.push("ENTRY_SPIKE_1H");
+  // Six-hour appreciation is context, not an automatic rejection: a token can
+  // trend strongly over six hours while offering a controlled five-minute and
+  // one-hour entry. Keep a hard ceiling for genuinely parabolic moves.
   if (h6 !== null && h6 > MAX_ENTRY_6H_CHANGE_PERCENT) reasons.push("ENTRY_SPIKE_6H");
   if (m5 !== null && m5 < MAX_ENTRY_5M_DRAWDOWN_PERCENT) reasons.push("ENTRY_DRAWDOWN_5M");
   if (h1 !== null && h1 < MAX_ENTRY_1H_DRAWDOWN_PERCENT) reasons.push("ENTRY_DRAWDOWN_1H");
