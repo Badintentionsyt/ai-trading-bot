@@ -440,8 +440,63 @@ function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpact
   };
 }
 
+
+function evaluateMomentumAcceleration(token = {}) {
+  const acceleration = token.marketAcceleration || {};
+  const activity = token.activity?.oneHour || {};
+  const changes = token.priceChanges || {};
+  const volumeGrowth = finite(acceleration.volumeGrowthPercent);
+  const transactionGrowth = finite(acceleration.transactionGrowthPercent);
+  const buyRatio = finite(activity.buyRatio);
+  const transactions = finite(activity.transactions);
+  const m5 = finite(changes.fiveMinutes);
+  const h1 = finite(changes.oneHour);
+  const signals = [
+    volumeGrowth !== null && volumeGrowth >= 15,
+    transactionGrowth !== null && transactionGrowth >= 15,
+    buyRatio !== null && buyRatio >= 0.56 && transactions !== null && transactions >= 20,
+    m5 !== null && h1 !== null && m5 > 0 && h1 > 0,
+    m5 !== null && h1 !== null && m5 > 0 && h1 >= 0 && m5 > h1 / 12 * 1.5
+  ].filter(Boolean).length;
+  const earlyBreakout = volumeGrowth !== null && volumeGrowth >= 25 &&
+    transactionGrowth !== null && transactionGrowth >= 20 &&
+    buyRatio !== null && buyRatio >= 0.58 && transactions !== null && transactions >= 25 &&
+    m5 !== null && m5 >= 0 && m5 < 8 && h1 !== null && h1 >= 0 && h1 < 35;
+  return {
+    status: earlyBreakout ? "EARLY_BREAKOUT_BUILDING" :
+      signals >= 3 ? "MOMENTUM_ACCELERATING" :
+      signals >= 1 ? "MOMENTUM_DEVELOPING" : "NO_CONFIRMED_ACCELERATION",
+    score: Math.min(8, signals * 2),
+    signals,
+    evidence: { volumeGrowthPercent: volumeGrowth, transactionGrowthPercent: transactionGrowth,
+      oneHourBuyRatio: buyRatio, oneHourTransactions: transactions,
+      fiveMinuteChangePercent: m5, oneHourChangePercent: h1 }
+  };
+}
+
+function evaluateProfitVelocity({ previousValueUsd, currentValueUsd, previousAt, currentAt } = {}) {
+  const previousMs = Date.parse(previousAt);
+  const currentMs = Date.parse(currentAt);
+  if (![previousValueUsd, currentValueUsd].every(value => Number.isFinite(value) && value > 0) ||
+      !Number.isFinite(previousMs) || !Number.isFinite(currentMs) || currentMs <= previousMs) {
+    return { status: "INSUFFICIENT_MARK_HISTORY", dollarsPerHour: null, percentPerHour: null, elapsedMinutes: null };
+  }
+  const elapsedHours = (currentMs - previousMs) / 3600000;
+  const deltaUsd = currentValueUsd - previousValueUsd;
+  const percentChange = deltaUsd / previousValueUsd * 100;
+  return {
+    status: deltaUsd > 0.000001 ? "GAINING" : deltaUsd < -0.000001 ? "LOSING" : "FLAT",
+    dollarsPerHour: Number((deltaUsd / elapsedHours).toFixed(6)),
+    percentPerHour: Number((percentChange / elapsedHours).toFixed(4)),
+    elapsedMinutes: Number((elapsedHours * 60).toFixed(2)),
+    evidence: "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
+  };
+}
+
 module.exports = {
   evaluateAdaptiveTrailingExit,
+  evaluateMomentumAcceleration,
+  evaluateProfitVelocity,
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
