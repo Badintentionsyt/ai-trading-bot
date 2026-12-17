@@ -1177,3 +1177,58 @@ test("migrates manually sold mints into a durable re-entry block and requires ex
   });
   assert.deepEqual(restarted.checkCanOpen({ mint: "manually-sold-mint", costUsd: 20 }), { ok: true });
 });
+
+
+test("external-sale re-entry cooldown is mint-specific and expires after 24 hours", async t => {
+  const manager = await fixture(t);
+  const soldMint = "externally-sold-mint";
+  const otherMint = "unrelated-mint";
+  const closedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  manager.state.manualReentryBlocks = [{
+    mint: soldMint, symbol: "SOLD", closedAt, reason: "USER_CONFIRMED_EXTERNAL_SALE"
+  }];
+  manager.state.closedTrades = [{
+    mint: soldMint, symbol: "SOLD", costUsd: 20, proceedsUsd: 18,
+    realizedPnlUsd: -2, orderId: "sold-order", closedAt, externalClose: true
+  }];
+
+  assert.deepEqual(await manager.canOpen({ mint: soldMint, costUsd: 20 }), {
+    ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED"
+  });
+  assert.equal((await manager.canOpen({ mint: otherMint, costUsd: 20 })).ok, true);
+
+  const expiredAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  manager.state.manualReentryBlocks[0].closedAt = expiredAt;
+  manager.state.closedTrades[0].closedAt = expiredAt;
+  assert.equal((await manager.canOpen({ mint: soldMint, costUsd: 20 })).ok, true);
+});
+
+test("expired external-sale blocks are not recreated from historical close records", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-expired-reentry-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const closedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+  const legacy = {
+    version: 1,
+    day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0,
+    trackedRealizedPnlUsd: 0,
+    trackedRealizedPnlBaselineAt: new Date().toISOString(),
+    totalClosedTradeCount: 1,
+    closedTrades: [{
+      mint: "old-sold-mint", symbol: "OLD", costUsd: 20, proceedsUsd: 18,
+      realizedPnlUsd: -2, orderId: "old-sell-order", closedAt, externalClose: true
+    }],
+    manualReentryBlocks: [{
+      mint: "old-sold-mint", symbol: "OLD", closedAt, reason: "USER_CONFIRMED_EXTERNAL_SALE"
+    }],
+    openPositions: {},
+    pendingEntries: [],
+    processedOrderIds: []
+  };
+  await fs.writeFile(file, JSON.stringify(legacy));
+  const manager = new RiskManager(file);
+  await manager.init();
+  assert.deepEqual(manager.state.manualReentryBlocks, []);
+  assert.equal((await manager.canOpen({ mint: "old-sold-mint", costUsd: 20 })).ok, true);
+});
