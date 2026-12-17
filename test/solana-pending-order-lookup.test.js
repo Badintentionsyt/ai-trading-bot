@@ -91,12 +91,13 @@ test("fails closed for missing deltas, wrong direction, invalid wallet and RPC e
 test("rejects absent and blank reconciliation entries before making RPC calls", async () => {
   const rpc = {
     async getSignatureStatuses() { throw new Error("must not query RPC"); },
-    async getTransaction() { throw new Error("must not query RPC"); }
+    async getTransaction() { throw new Error("must not query RPC"); },
+    async getSignaturesForAddress() { throw new Error("must not query RPC"); }
   };
   const lookup = createSolanaPendingOrderLookup({ connection: rpc });
   assert.deepEqual(await lookup(null), { status: "NOT_FOUND" });
   assert.deepEqual(await lookup({ orderId: "" }), { status: "NOT_FOUND" });
-  assert.deepEqual(await lookup({ orderId: "   " }), { status: "NOT_FOUND" });
+  assert.deepEqual(await lookup({ orderId: "   " }), { status: "UNRESOLVED" });
 });
 
 test("covers ambiguous finalized balance shapes and spend limits without releasing exposure", async () => {
