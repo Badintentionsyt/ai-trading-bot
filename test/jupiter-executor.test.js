@@ -1126,3 +1126,51 @@ test("rejects a mismatched fee payer unless Jupiter's exact order response prove
   }
   assert.equal(called, false);
 });
+
+
+test("retries Jupiter /order HTTP 429 using Retry-After and reports actual attempts", async () => {
+  let calls = 0;
+  const waits = [];
+  const executor = new JupiterExecutor({
+    waitImpl: async ms => waits.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return {
+        ok: false, status: 429,
+        headers: { get: name => name === "retry-after" ? "2" : null },
+        text: async () => "rate limited"
+      };
+      return {
+        ok: true,
+        json: async () => ({
+          transaction: null, requestId: "after-429",
+          inputMint: USDC, outputMint: SOL,
+          inAmount: "20000000", outAmount: "123456"
+        })
+      };
+    }
+  });
+  const order = await executor.getOrder({ inputMint: USDC, outputMint: SOL, amount: "20000000" });
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [2000]);
+  assert.equal(order.telemetry.attemptCount, 2);
+});
+
+test("never retries Jupiter /execute POST requests after submission", async () => {
+  let calls = 0;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => {
+      calls++;
+      return { ok: false, status: 429, text: async () => "rate limited" };
+    }
+  });
+  const keypair = Keypair.generate();
+  await assert.rejects(executor.executeOrder({
+    request: { inputMint: SOL, outputMint: USDC, amount: "20000000", taker: keypair.publicKey.toBase58() },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000", outAmount: "123456",
+      transaction: makeOrderTransaction(keypair), requestId: "no-post-retry"
+    }
+  }, { keypair, confirmation: LIVE_CONFIRMATION }), /Jupiter \/execute failed \(429\)/);
+  assert.equal(calls, 1);
+});

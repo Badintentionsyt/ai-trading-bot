@@ -76,7 +76,11 @@ class JupiterExecutor {
     apiKey = process.env.JUPITER_API_KEY,
     fetchImpl = global.fetch,
     baseUrl = BASE_URL,
-    timeoutMs = 15_000
+    timeoutMs = 15_000,
+    rateLimitRetries = 3,
+    retryDelayMs = 1500,
+    waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
+    now = () => Date.now()
   } = {}) {
     this.apiKey = typeof apiKey === "string" ? apiKey.trim() : "";
     this.fetchImpl = fetchImpl;
@@ -101,45 +105,65 @@ class JupiterExecutor {
       throw new Error("JUPITER_HTTP_TIMEOUT_INVALID");
     }
     this.timeoutMs = timeoutMs;
+    if (!Number.isInteger(rateLimitRetries) || rateLimitRetries < 0 || rateLimitRetries > 5 ||
+        !Number.isFinite(retryDelayMs) || retryDelayMs < 100 || retryDelayMs > 30_000 ||
+        typeof waitImpl !== "function" || typeof now !== "function") {
+      throw new Error("JUPITER_RATE_LIMIT_RETRY_SETTINGS_INVALID");
+    }
+    this.rateLimitRetries = rateLimitRetries;
+    this.retryDelayMs = retryDelayMs;
+    this.waitImpl = waitImpl;
+    this.now = now;
+  }
+
+  retryAfterMs(response, attempt) {
+    const raw = response?.headers?.get?.("retry-after");
+    if (raw) {
+      const seconds = Number(raw);
+      if (Number.isFinite(seconds) && seconds >= 0) return Math.min(30_000, Math.max(250, seconds * 1000));
+      const date = Date.parse(raw);
+      if (Number.isFinite(date)) return Math.min(30_000, Math.max(250, date - this.now()));
+    }
+    return Math.min(15_000, this.retryDelayMs * (2 ** attempt));
   }
 
   async fetchJsonWithTimeout(url, options = {}) {
-    const startedAt = Date.now();
-    const controller = new AbortController();
-    let timeout;
-    const timedOut = new Promise((resolve, reject) => {
-      timeout = setTimeout(() => {
-        controller.abort();
-        const error = new Error("The operation was aborted (JUPITER_HTTP_TIMEOUT)");
-        error.name = "AbortError";
-        reject(error);
-      }, this.timeoutMs);
-    });
-    const request = (async () => {
-      const response = await this.fetchImpl(url, { ...options, signal: controller.signal });
-      if (!response || typeof response !== "object" || typeof response.ok !== "boolean") {
-        throw new Error("JUPITER_HTTP_RESPONSE_INVALID");
-      }
-      if (response.ok) {
-        if (typeof response.json !== "function") {
-          throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
+    const startedAt = this.now();
+    const retryableGet = String(options.method || "GET").toUpperCase() === "GET";
+    for (let attempt = 0; ; attempt++) {
+      const controller = new AbortController();
+      let timeout;
+      const timedOut = new Promise((resolve, reject) => {
+        timeout = setTimeout(() => {
+          controller.abort();
+          const error = new Error("The operation was aborted (JUPITER_HTTP_TIMEOUT)");
+          error.name = "AbortError";
+          reject(error);
+        }, this.timeoutMs);
+      });
+      const request = (async () => {
+        const response = await this.fetchImpl(url, { ...options, signal: controller.signal });
+        if (!response || typeof response !== "object" || typeof response.ok !== "boolean") {
+          throw new Error("JUPITER_HTTP_RESPONSE_INVALID");
         }
-        return { response, payload: await response.json(), durationMs: Math.max(0, Date.now() - startedAt) };
-      }
-      let payload = "";
-      if (typeof response.text === "function") {
-        try {
-          payload = await response.text();
-        } catch {
-          payload = "";
+        if (response.ok) {
+          if (typeof response.json !== "function") throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
+          return { response, payload: await response.json(), durationMs: Math.max(0, this.now() - startedAt), attemptCount: attempt + 1 };
         }
+        let payload = "";
+        if (typeof response.text === "function") {
+          try { payload = await response.text(); } catch { payload = ""; }
+        }
+        return { response, payload, durationMs: Math.max(0, this.now() - startedAt), attemptCount: attempt + 1 };
+      })();
+      let result;
+      try {
+        result = await Promise.race([request, timedOut]);
+      } finally {
+        clearTimeout(timeout);
       }
-      return { response, payload, durationMs: Math.max(0, Date.now() - startedAt) };
-    })();
-    try {
-      return await Promise.race([request, timedOut]);
-    } finally {
-      clearTimeout(timeout);
+      if (result.response.status !== 429 || !retryableGet || attempt >= this.rateLimitRetries) return result;
+      await this.waitImpl(this.retryAfterMs(result.response, attempt));
     }
   }
 
@@ -215,7 +239,7 @@ class JupiterExecutor {
       response: Object.freeze(order),
       telemetry: Object.freeze({
         requestType: "QUOTE",
-        attemptCount: 1,
+        attemptCount: quoteRequest.attemptCount,
         durationMs: quoteRequest.durationMs,
         httpStatus: response.status ?? null
       })

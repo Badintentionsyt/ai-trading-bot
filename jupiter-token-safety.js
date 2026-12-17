@@ -30,6 +30,8 @@ class JupiterTokenSafetyChecker {
     rugCheckMinIntervalMs = 450,
     waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
     now = () => Date.now(),
+    rateLimitRetries = 3,
+    retryDelayMs = 1500,
     mintSafetyChecker = null
   } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("TOKEN_API_FETCH_UNAVAILABLE");
@@ -37,7 +39,9 @@ class JupiterTokenSafetyChecker {
       throw new Error("TOKEN_AUDIT_HTTP_TIMEOUT_INVALID");
     }
     if (!Number.isFinite(rugCheckMinIntervalMs) || rugCheckMinIntervalMs < 0 ||
-        typeof waitImpl !== "function" || typeof now !== "function") {
+        typeof waitImpl !== "function" || typeof now !== "function" ||
+        !Number.isInteger(rateLimitRetries) || rateLimitRetries < 0 || rateLimitRetries > 5 ||
+        !Number.isFinite(retryDelayMs) || retryDelayMs < 100 || retryDelayMs > 30_000) {
       throw new Error("TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID");
     }
     this.apiKey = apiKey || "";
@@ -48,6 +52,10 @@ class JupiterTokenSafetyChecker {
     this.rugCheckMinIntervalMs = rugCheckMinIntervalMs;
     this.waitImpl = waitImpl;
     this.now = now;
+    this.rateLimitRetries = rateLimitRetries;
+    this.retryDelayMs = retryDelayMs;
+    this.rateLimitBlockedUntil = 0;
+    this.tokenApiQueue = Promise.resolve();
     this.mintSafetyChecker = mintSafetyChecker || new MintSafetyChecker({ fetchImpl });
     this.lastRugCheckAt = null;
     this.rugCheckQueue = Promise.resolve();
@@ -68,19 +76,8 @@ class JupiterTokenSafetyChecker {
     }
     const addresses = [...new Set(mints.map(mint => this.validateMint(mint)))];
     const params = new URLSearchParams({ query: addresses.join(",") });
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
-    try {
-      const response = await this.fetchImpl(this.baseUrl + "/search?" + params.toString(), {
-        method: "GET",
-        headers: {
-          accept: "application/json",
-          ...(this.apiKey ? { "x-api-key": this.apiKey } : {})
-        },
-        signal: controller.signal
-      });
-      if (!response.ok) throw new Error("JUPITER_TOKEN_API_HTTP_" + response.status);
-      const payload = await response.json();
+    const payload = await this.fetchTokenSearch(params);
+
       if (!Array.isArray(payload)) throw new Error("JUPITER_TOKEN_API_RESPONSE_INVALID");
 
       const tokens = new Map();
@@ -111,10 +108,43 @@ class JupiterTokenSafetyChecker {
         }
         this.cache.set(address, result);
       }
-      return Object.fromEntries(addresses.map(address => [address, this.cache.get(address)]));
-    } finally {
-      clearTimeout(timeout);
-    }
+    return Object.fromEntries(addresses.map(address => [address, this.cache.get(address)]));
+  }
+
+  async fetchTokenSearch(params) {
+    const operation = this.tokenApiQueue.then(async () => {
+      for (let attempt = 0; ; attempt++) {
+        const waitForCooldown = this.rateLimitBlockedUntil - this.now();
+        if (waitForCooldown > 0) await this.waitImpl(waitForCooldown);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+        let response;
+        try {
+          response = await this.fetchImpl(this.baseUrl + "/search?" + params.toString(), {
+            method: "GET",
+            headers: { accept: "application/json", ...(this.apiKey ? { "x-api-key": this.apiKey } : {}) },
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
+        if (response.ok) return await response.json();
+        if (response.status !== 429 || attempt >= this.rateLimitRetries) {
+          throw new Error("JUPITER_TOKEN_API_HTTP_" + response.status);
+        }
+        const raw = response.headers?.get?.("retry-after");
+        const seconds = Number(raw);
+        const date = raw ? Date.parse(raw) : NaN;
+        const delay = raw && Number.isFinite(seconds) && seconds >= 0
+          ? Math.min(30_000, Math.max(250, seconds * 1000))
+          : raw && Number.isFinite(date)
+            ? Math.min(30_000, Math.max(250, date - this.now()))
+            : Math.min(15_000, this.retryDelayMs * (2 ** attempt));
+        this.rateLimitBlockedUntil = this.now() + delay;
+      }
+    });
+    this.tokenApiQueue = operation.then(() => undefined, () => undefined);
+    return operation;
   }
 
   validateJupiterAudit(token, { allowAuthorityFallback = false } = {}) {
