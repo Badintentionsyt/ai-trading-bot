@@ -332,6 +332,40 @@ class SwapV2PositionMonitor {
             mint: position.mint, proceedsUsd, orderId: sold.signature,
             exitRequestId: sellOrder.response.requestId
           });
+      let partialSaleVerification = null;
+      if (partialClose) {
+        const expectedRemainingRaw = (BigInt(tokenAmount) - BigInt(soldInputRaw)).toString();
+        const ledgerMatches = ledgerResult?.remainingTokenAmount === expectedRemainingRaw &&
+          Number.isFinite(ledgerResult?.remainingCostUsd) && ledgerResult.remainingCostUsd > 0;
+        let walletVerification = { status: "NOT_CONFIGURED" };
+        if (this.tokenBalanceProvider) {
+          try {
+            const remainingBalance = await this.tokenBalanceProvider({
+              walletAddress: this.walletAddress, mint: position.mint
+            });
+            const actualRaw = String(remainingBalance?.raw ?? "");
+            walletVerification = /^\\d+$/.test(actualRaw)
+              ? { status: actualRaw === expectedRemainingRaw ? "MATCH" : "MISMATCH",
+                  expectedRaw: expectedRemainingRaw, actualRaw,
+                  tokenDecimals: Number.isInteger(remainingBalance?.decimals) ? remainingBalance.decimals : null }
+              : { status: "UNAVAILABLE", expectedRaw: expectedRemainingRaw };
+          } catch (verificationError) {
+            walletVerification = { status: "UNAVAILABLE", expectedRaw: expectedRemainingRaw,
+              reason: String(verificationError.message || "POST_SELL_BALANCE_READ_FAILED").slice(0, 180) };
+          }
+        }
+        partialSaleVerification = {
+          status: !ledgerMatches ? "LEDGER_MISMATCH" :
+            walletVerification.status === "MATCH" ? "MATCH" :
+            walletVerification.status === "MISMATCH" ? "WALLET_MISMATCH" :
+            walletVerification.status === "UNAVAILABLE" ? "UNAVAILABLE" : "NOT_CONFIGURED",
+          expectedRemainingTokenAmount: expectedRemainingRaw,
+          ledgerRemainingTokenAmount: ledgerResult?.remainingTokenAmount || null,
+          ledgerRemainingCostUsd: Number.isFinite(ledgerResult?.remainingCostUsd)
+            ? Number(ledgerResult.remainingCostUsd.toFixed(6)) : null,
+          wallet: walletVerification
+        };
+      }
       return {
         mint: position.mint,
         symbol: position.symbol,
