@@ -16,7 +16,7 @@ const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
-const { buildConversionFunnel, buildCandidateDecisionTrace, analyzeMarketDataCoverage, analyzeLiveExecutionHealth } = require("./trade-intelligence");
+const { buildConversionFunnel, buildCandidateDecisionTrace, analyzeMarketDataCoverage, analyzeLiveExecutionHealth, analyzeProviderHealth } = require("./trade-intelligence");
 const {
   analyzeWalletNetwork, assessPortfolioExposure, analyzeOnChainEvents,
   calibrateSignals, rankExecutionRoutes, buildTradeAutopsy
@@ -528,6 +528,32 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
     },
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     candidateDecisionTrace: buildCandidateDecisionTrace({ scan, preflight, liveExecution: liveExecution || {} }),
+    providerHealth: analyzeProviderHealth({
+      scannerHealth: scan.scannerHealth,
+      discoveryDiagnostics: scan.discoveryDiagnostics,
+      marketDataCoverage: scan.marketDataCoverage
+    }),
+    walletReconciliation: (() => {
+      const rows = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
+      const diagnostics = rows.filter(item => isRecord(item?.walletBalanceDiagnostics) ||
+        isRecord(item?.balanceDiagnostics)).map(item => ({
+          mint: reportText(item?.mint, null, 64),
+          symbol: reportText(item?.symbol, "UNKNOWN", 48),
+          ...(isRecord(item?.walletBalanceDiagnostics) ? item.walletBalanceDiagnostics : item.balanceDiagnostics)
+        }));
+      const statuses = diagnostics.map(item => item.status);
+      return {
+        checked: diagnostics.length,
+        exactMatches: statuses.filter(value => value === "EXACT_MATCH").length,
+        walletSurplus: statuses.filter(value => value === "WALLET_SURPLUS").length,
+        ledgerShortfalls: statuses.filter(value => value === "LEDGER_SHORTFALL").length,
+        unavailable: rows.filter(item => item?.signal === "MARK_UNAVAILABLE" &&
+          !isRecord(item?.balanceDiagnostics) && !isRecord(item?.walletBalanceDiagnostics)).length,
+        results: diagnostics.slice(0, 100),
+        truncated: diagnostics.length > 100,
+        policy: "READ_ONLY_BALANCE_CHECKS_ONLY; MISMATCHES_BLOCK_POSITION_MARKS_AND_SELLS"
+      };
+    })(),
     liveExecutionHealth: analyzeLiveExecutionHealth(liveExecution || {}),
     learningReadiness: (() => {
       const intelligence = isRecord(scan.intelligence) ? scan.intelligence : {};
@@ -544,8 +570,23 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         minTrainingExamples: nonNegativeInteger(intelligence.minTrainingExamples) ?? null,
         outcomeSamples: nonNegativeInteger(intelligence.outcomeSamples) ?? 0,
         closedTradesWithLearningFeatures: usable.length,
+        trainingExamplesRemaining: Math.max(0, (nonNegativeInteger(intelligence.minTrainingExamples) ?? 0) -
+          (nonNegativeInteger(intelligence.examples) ?? 0)),
+        modelConfidence: Number.isFinite(intelligence.confidence) ? intelligence.confidence : null,
+        learningRateQualityFactor: Number.isFinite(intelligence.learningRateQualityFactor)
+          ? intelligence.learningRateQualityFactor : null,
+        validation: (() => {
+          const validation = isRecord(intelligence.validation) ? intelligence.validation : {};
+          return {
+            evaluatedPredictions: nonNegativeInteger(validation.evaluatedPredictions) ?? 0,
+            directionalAccuracy: Number.isFinite(validation.directionalAccuracy) ? validation.directionalAccuracy : null,
+            balancedDirectionalAccuracy: Number.isFinite(validation.balancedDirectionalAccuracy)
+              ? validation.balancedDirectionalAccuracy : null,
+            validationFactor: Number.isFinite(validation.validationFactor) ? validation.validationFactor : null
+          };
+        })(),
         openPositions: nonNegativeInteger(state?.openPositions) ?? null,
-        policy: "ONLY_CONFIRMED_CLOSED_TRADES_TRAIN_THE_MODEL"
+        policy: "ONLY_CONFIRMED_CLOSED_TRADES_TRAIN_THE_MODEL; RANKING_ONLY_AFTER_MINIMUM_SAMPLE"
       };
     })(),
     advancedIntelligence: (() => {
