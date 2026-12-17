@@ -238,6 +238,36 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
   const state = typeof riskManager.snapshot === "function"
     ? riskManager.snapshot()
     : null;
+  // Feed the advanced portfolio report from the authoritative persistent ledger.
+  // This is diagnostics-only: it does not alter eligibility, sizing, or execution.
+  let portfolioPositionFeedStatus = "UNAVAILABLE";
+  let portfolioPositions = [];
+  if (typeof riskManager.getPositions === "function") {
+    try {
+      const ledgerPositions = await riskManager.getPositions();
+      if (Array.isArray(ledgerPositions)) {
+        portfolioPositions = ledgerPositions
+          .filter(position => position && typeof position.mint === "string" &&
+            Number.isFinite(position.costUsd) && position.costUsd > 0)
+          .map(position => ({
+            mint: position.mint,
+            symbol: typeof position.symbol === "string" ? position.symbol : "UNKNOWN",
+            valueUsd: Math.max(0, position.costUsd +
+              (Number.isFinite(position.unrealizedPnlUsd) ? position.unrealizedPnlUsd : 0))
+          }));
+        portfolioPositionFeedStatus = "AVAILABLE";
+      } else {
+        portfolioPositionFeedStatus = "INVALID_RESPONSE";
+      }
+    } catch {
+      portfolioPositionFeedStatus = "READ_FAILED";
+    }
+  }
+  const portfolioExposureCandidates = approved.map(candidate => ({
+    mint: candidate.address,
+    symbol: candidate.symbol || "UNKNOWN",
+    proposedExposureUsd: CONFIG.tradeSizeUSD
+  }));
 
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);
@@ -341,6 +371,9 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     },
     selectionDiagnostics,
     state,
+    portfolioPositions,
+    portfolioExposureCandidates,
+    portfolioPositionFeedStatus,
     intelligence: brain.snapshot(),
     marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
