@@ -128,7 +128,7 @@ test("clears an exit lock only when Jupiter explicitly confirms the sell failed"
 test("automatically sells and emits a take-profit alert at the executable 30 percent threshold", async () => {
   const f = setup({ quoteValue: "26000000" });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.signal, "TAKE_PROFIT");
+  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
   assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
   assert.equal(result.takeProfitAlert.type, "TAKE_PROFIT_THRESHOLD_REACHED");
   assert.equal(result.takeProfitAlert.thresholdPercent, 30);
