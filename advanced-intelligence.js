@@ -95,6 +95,8 @@ function analyzeOnChainEvents(events = [], now = Date.now(), maxAgeMs = 15 * 60_
   }).map(event => ({ type: event.type, timestamp: event.timestamp,
     signature: typeof event.signature === "string" ? event.signature : null,
     severity: weights[event.type] >= 30 ? "HIGH" : "ELEVATED", weight: weights[event.type] }));
+  if (!accepted.length) return { status: "UNKNOWN", reason: "NO_FRESH_SUPPORTED_EVENTS",
+    eventCount: 0, events: [], riskScore: null };
   const riskScore = clamp(accepted.reduce((sum, event) => sum + event.weight, 0), 0, 100);
   return { status: "ANALYZED", eventCount: accepted.length, events: accepted, riskScore,
     level: riskScore >= 30 ? "HIGH" : riskScore >= 20 ? "ELEVATED" : "LOW" };
