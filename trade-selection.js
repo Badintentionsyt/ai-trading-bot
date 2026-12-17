@@ -3,6 +3,7 @@
 const { evaluateFalseBreakout, evaluateEntryTiming } = require("./trade-intelligence");
 const { evaluateMarketRadar } = require("./predator-gadgets");
 const { evaluateEarlyEntry } = require("./early-entry");
+const { evaluateDipRunnerIntelligence } = require("./dip-runner-intelligence");
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -71,6 +72,12 @@ function scoreCandidate(token) {
   const entryTiming = evaluateEntryTiming(token);
   const earlyEntry = token.earlyEntry || evaluateEarlyEntry(token);
   const earlyEntryScore = earlyEntry.eligible ? earlyEntry.score : 0;
+  const dipRunner = token.dipRunnerIntelligence || evaluateDipRunnerIntelligence(token);
+  // Prefer a verified dip recovery over an already-moving runner; neither signal
+  // bypasses eligibility, security, liquidity, quote, or portfolio checks.
+  const dipRecoveryScore = dipRunner.signal === "DIP_RECOVERY_AND_EARLY_RUNNER" ||
+    dipRunner.signal === "DIP_RECOVERY_WATCH" ? 8 :
+    dipRunner.signal === "EARLY_RUNNER_WATCH" ? 3 : 0;
   const marketRadar = evaluateMarketRadar(token);
   const liquidityTrapPenalty = clamp(n(token.liquidityTrap?.penalty), 0, 12);
   const providerPriceRankingPenalty = clamp(n(token.providerPriceRankingPenalty), 0, 10);
@@ -91,6 +98,8 @@ function scoreCandidate(token) {
     turnoverQuality: turnoverScore,
     pairQuality: pairQualityScore,
     earlyEntryScore,
+    dipRecoveryScore,
+    dipEntrySignal: dipRunner.signal || "NO_SIGNAL",
     volumeAcceleration: volumeAccelerationScore,
     transactionAcceleration: transactionAccelerationScore,
     liquidityAcceleration: liquidityAccelerationScore,
@@ -121,7 +130,7 @@ function scoreCandidate(token) {
     hourlyPressureScore + sixHourPressureScore + shortMomentumScore +
     hourlyMomentumScore + trendAlignmentScore + turnoverScore + pairQualityScore +
     volumeAccelerationScore + transactionAccelerationScore + liquidityAccelerationScore +
-    momentumConfirmationScore + earlyEntryScore + marketRadar.rankAdjustment;
+    momentumConfirmationScore + earlyEntryScore + dipRecoveryScore + marketRadar.rankAdjustment;
   const penalties = downsidePenalty + chasePenalty + sellPressurePenalty +
     turnoverPenalty + trendConflictPenalty + activityQualityPenalty + liquidityDurabilityPenalty + liquidityTrapPenalty +
     providerPriceRankingPenalty + falseBreakout.penalty + entryTiming.penalty;
