@@ -1,5 +1,7 @@
 "use strict";
 
+// The thresholds below are lane-specific; downstream safety gates remain unchanged.
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { evaluateEarlyEntry, EARLY_ENTRY_LIMITS } = require("../early-entry");
