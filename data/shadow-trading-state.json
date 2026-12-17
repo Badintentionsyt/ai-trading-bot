@@ -6,13 +6,13 @@
       "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
       "symbol": "MCU",
       "entryPriceUsd": 5.16,
-      "lastPriceUsd": 5.25,
-      "peakPriceUsd": 5.25,
+      "lastPriceUsd": 5.28,
+      "peakPriceUsd": 5.28,
       "troughPriceUsd": 5.16,
       "qualityScore": 76.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T06:19:20.735Z",
-      "lastObservedAt": "2026-12-17T06:49:40.836Z",
+      "lastObservedAt": "2026-12-17T06:57:00.920Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
