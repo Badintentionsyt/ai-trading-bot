@@ -76,13 +76,13 @@
       "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.08952,
-      "lastPriceUsd": 0.0955,
-      "peakPriceUsd": 0.0955,
+      "lastPriceUsd": 0.09711,
+      "peakPriceUsd": 0.09711,
       "troughPriceUsd": 0.08952,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:30:18.276Z",
-      "lastObservedAt": "2026-12-17T08:47:11.918Z",
+      "lastObservedAt": "2026-12-17T09:10:28.029Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -90,13 +90,13 @@
       "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
       "symbol": "USDG",
       "entryPriceUsd": 1.00083,
-      "lastPriceUsd": 0.9998,
+      "lastPriceUsd": 1.0011,
       "peakPriceUsd": 1.0012,
       "troughPriceUsd": 0.9998,
       "qualityScore": 68.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T07:39:25.933Z",
-      "lastObservedAt": "2026-12-17T08:47:11.918Z",
+      "lastObservedAt": "2026-12-17T09:10:28.029Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -118,13 +118,13 @@
       "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
       "symbol": "JLP",
       "entryPriceUsd": 3.18,
-      "lastPriceUsd": 3.18,
+      "lastPriceUsd": 3.17,
       "peakPriceUsd": 3.18,
-      "troughPriceUsd": 3.18,
+      "troughPriceUsd": 3.17,
       "qualityScore": 69.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:47:11.918Z",
+      "lastObservedAt": "2026-12-17T09:10:28.029Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -136,20 +136,6 @@
       "peakPriceUsd": 0.00007347,
       "troughPriceUsd": 0.00007298,
       "qualityScore": 67,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T08:47:11.918Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
-      "shadowId": "9XoRJNkmc5zQ1BvZdQU8jMTj2UA6uYJmH728AYTopump:2026-12-17",
-      "mint": "9XoRJNkmc5zQ1BvZdQU8jMTj2UA6uYJmH728AYTopump",
-      "symbol": "ASSTRA",
-      "entryPriceUsd": 0.0009064,
-      "lastPriceUsd": 0.0008096,
-      "peakPriceUsd": 0.0009064,
-      "troughPriceUsd": 0.0008096,
-      "qualityScore": 65.2,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T08:42:54.747Z",
       "lastObservedAt": "2026-12-17T08:47:11.918Z",
@@ -168,9 +154,43 @@
       "openedAt": "2026-12-17T08:42:54.747Z",
       "lastObservedAt": "2026-12-17T08:47:11.918Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "8SAdAbBNHKVeqWWVrmUNePi3oXhAwun3PLKjkGxtzBce:2026-12-17",
+      "mint": "8SAdAbBNHKVeqWWVrmUNePi3oXhAwun3PLKjkGxtzBce",
+      "symbol": "FISH",
+      "entryPriceUsd": 0.00008761,
+      "lastPriceUsd": 0.00008761,
+      "peakPriceUsd": 0.00008761,
+      "troughPriceUsd": 0.00008761,
+      "qualityScore": 66.3,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T09:10:28.029Z",
+      "lastObservedAt": "2026-12-17T09:10:28.029Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
-  "closed": [],
+  "closed": [
+    {
+      "shadowId": "9XoRJNkmc5zQ1BvZdQU8jMTj2UA6uYJmH728AYTopump:2026-12-17",
+      "mint": "9XoRJNkmc5zQ1BvZdQU8jMTj2UA6uYJmH728AYTopump",
+      "symbol": "ASSTRA",
+      "entryPriceUsd": 0.0009064,
+      "lastPriceUsd": 0.0007593,
+      "peakPriceUsd": 0.0009064,
+      "troughPriceUsd": 0.0007593,
+      "qualityScore": 65.2,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-17T09:10:28.029Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.0007593,
+      "exitAt": "2026-12-17T09:10:28.029Z",
+      "exitReason": "SHADOW_STOP_LOSS",
+      "realizedReturnPercent": -16.229,
+      "grossPnlUsd": -3.245808
+    }
+  ],
   "seenMintDays": [
     "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
     "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh:2026-12-17",
@@ -183,6 +203,7 @@
     "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4:2026-12-17",
     "2GLjcE2i1KDHcYzse9HCAEGsdZapV1FK6dG5WNfZXJoc:2026-12-17",
     "9XoRJNkmc5zQ1BvZdQU8jMTj2UA6uYJmH728AYTopump:2026-12-17",
-    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN:2026-12-17"
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN:2026-12-17",
+    "8SAdAbBNHKVeqWWVrmUNePi3oXhAwun3PLKjkGxtzBce:2026-12-17"
   ]
 }
