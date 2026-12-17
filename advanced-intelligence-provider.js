@@ -220,6 +220,7 @@ function createAdvancedIntelligenceProvider({
       : [];
     return {
       walletNetwork: { wallets: walletEvidence.wallets, edges: walletEvidence.edges,
+        events: walletEvidence.events,
         source: "SOLANA_RPC_TOKEN_ACCOUNT_HISTORY", evidenceCount: walletEvidence.transactionEvidenceCount },
       events: [...events, ...largeHolderEvents],
       health: { status: "AVAILABLE", source: "SOLANA_RPC", checkedAt: now(),
@@ -326,6 +327,7 @@ function createAdvancedIntelligenceProvider({
     result.walletNetwork = {
       wallets: [...new Map(walletFeeds.flatMap(item => item.wallets).map(item => [item.address, item])).values()],
       edges: walletFeeds.flatMap(item => item.edges),
+      events: walletFeeds.flatMap(item => Array.isArray(item.events) ? item.events : []),
       source: "SOLANA_RPC_TOKEN_ACCOUNT_HISTORY",
       evidenceCount: walletFeeds.reduce((sum, item) => sum + (item.evidenceCount || 0), 0)
     };
