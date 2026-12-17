@@ -29,9 +29,9 @@ class SwapV2PositionMonitor {
     autoSell = false,
     keypair,
     confirmation,
-    steadyCheckHours = 6,
+    steadyCheckHours = 1,
     maxHoldHours = 12,
-    steadyBandPercent = 2,
+    steadyBandUsd = 0.10,
     trailingStopActivationPercent = 12,
     trailingStopDrawdownPercent = 8,
     forceExitAll = false,
@@ -63,7 +63,7 @@ class SwapV2PositionMonitor {
     this.takeProfitPercent = takeProfitPercent;
     if (!Number.isFinite(steadyCheckHours) || steadyCheckHours <= 0 ||
         !Number.isFinite(maxHoldHours) || maxHoldHours < steadyCheckHours ||
-        !Number.isFinite(steadyBandPercent) || steadyBandPercent < 0) {
+        !Number.isFinite(steadyBandUsd) || steadyBandUsd < 0) {
       throw new Error("TIME_EXIT_THRESHOLDS_INVALID");
     }
     this.autoSell = autoSell;
@@ -71,7 +71,7 @@ class SwapV2PositionMonitor {
     this.keypair = keypair;
     this.steadyCheckMs = steadyCheckHours * 60 * 60 * 1000;
     this.maxHoldMs = maxHoldHours * 60 * 60 * 1000;
-    this.steadyBandPercent = steadyBandPercent;
+    this.steadyBandUsd = steadyBandUsd;
     if (!Number.isFinite(trailingStopActivationPercent) || trailingStopActivationPercent <= 0 ||
         !Number.isFinite(trailingStopDrawdownPercent) || trailingStopDrawdownPercent <= 0 ||
         trailingStopDrawdownPercent >= 100) {
@@ -174,7 +174,7 @@ class SwapV2PositionMonitor {
     let referenceValueUsd = Number(position.timeExitReferenceValueUsd);
     let referenceAtMs = Date.parse(position.timeExitReferenceAt);
     let timeExitReference = null;
-    let steadyDriftPercent = null;
+    let steadyDriftUsd = null;
     if (!Number.isFinite(referenceValueUsd) || referenceValueUsd <= 0 ||
         !Number.isFinite(referenceAtMs)) {
       referenceValueUsd = valueUsd;
@@ -200,9 +200,9 @@ class SwapV2PositionMonitor {
     else if (trailingExit.triggered) signal = "TRAILING_PROFIT_EXIT";
     else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
     else if (nowMs - referenceAtMs >= this.steadyCheckMs) {
-      steadyDriftPercent = ((valueUsd - referenceValueUsd) / referenceValueUsd) * 100;
-      if (Math.abs(steadyDriftPercent) <= this.steadyBandPercent) {
-        signal = "STEADY_TIME_EXIT";
+      steadyDriftUsd = valueUsd - referenceValueUsd;
+      if (pnlPercent < 0 && Math.abs(steadyDriftUsd) <= this.steadyBandUsd) {
+        signal = "STAGNANT_LOSS_EXIT";
       } else {
         referenceValueUsd = valueUsd;
         referenceAtMs = nowMs;
@@ -235,7 +235,7 @@ class SwapV2PositionMonitor {
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
-        steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
+        steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
         trailingExit,
         takeProfitAlert,
         highestExecutableSellValueUsd: Number(Math.max(
@@ -304,7 +304,7 @@ class SwapV2PositionMonitor {
           valueUsd
         ).toFixed(4)),
         heldHours: Number((heldMs / 3600000).toFixed(2)),
-        steadyDriftPercent: steadyDriftPercent === null ? null : Number(steadyDriftPercent.toFixed(2)),
+        steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
         execution: "SWAP_V2_SELL_CONFIRMED",
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
