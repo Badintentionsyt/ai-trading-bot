@@ -222,15 +222,15 @@ class SwapV2PositionMonitor {
       "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
     if (retryState && Number.isInteger(retryState.attemptCount) && !this.forceExitAll) {
       if (retryState.attemptCount >= 3) {
-        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_EXHAUSTED",
+        return { mint: position.mint, symbol: position.symbol, signal,
           execution: "SELL_RETRY_EXHAUSTED", retryBlocked: true,
           retryAttemptCount: retryState.attemptCount, lastFailure: retryState.lastReason || null };
       }
       const retryAtMs = Date.parse(retryState.nextAttemptAt);
       if (!emergencyExit && Number.isFinite(retryAtMs) && nowMs < retryAtMs) {
-        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_BACKOFF",
+        return { mint: position.mint, symbol: position.symbol, signal,
           execution: "SELL_RETRY_BACKOFF", retryBlocked: true,
-          retryAttemptCount: retryState.attemptCount, retryAt: retryState.nextAttemptAt };
+          retryAttemptCount: retryState.attemptCount, retryAt: retryState.nextAttemptAt, retryStatus: "BACKOFF" };
       }
     }
     const takeProfitAlert = pnlPercent >= this.takeProfitPercent
