@@ -11,11 +11,11 @@ function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 const EARLY_ENTRY_LIMITS = Object.freeze({
   maxPairAgeHours: 24,
   minLiquidityUsd: 50_000,
-  minVolume5mUsd: 2_500,
+  minVolume5mUsd: 1_500,
   minTransactions5m: 10,
   minBuyRatio5m: 0.52,
   maxBuyRatio5m: 0.90,
-  minVolume1hUsd: 25_000,
+  minVolume1hUsd: 15_000,
   minTransactions1h: 30,
   minBuyRatio1h: 0.50,
   maxBuyRatio1h: 0.90,
