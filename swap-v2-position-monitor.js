@@ -42,7 +42,7 @@ class SwapV2PositionMonitor {
         typeof riskManager.updateMark !== "function" ||
         typeof riskManager.markExitPending !== "function" ||
         typeof riskManager.clearExitPending !== "function" ||
-        typeof riskManager.recordClose !== "function") {
+        typeof riskManager.recordClose !== "function" ||\n        typeof riskManager.recordPartialClose !== "function") {
       throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
     }
     if (!executor || typeof executor.getOrder !== "function" ||
@@ -164,6 +164,11 @@ class SwapV2PositionMonitor {
       ? "MARK_QUOTE_PRICE_IMPACT_OVER_2_PERCENT" : null;
     if (!Number.isFinite(valueUsd) || valueUsd <= 0) throw new Error("POSITION_MARK_VALUE_INVALID");
 
+    const liquidityShock = evaluateLiquidityShock({
+      previousValueUsd: Number(position.lastExecutableSellValueUsd),
+      currentValueUsd: valueUsd,
+      priceImpactPercent: markPriceImpactPercent
+    });
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
     const openedAtMs = Date.parse(position.openedAt);
     if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs) ||
