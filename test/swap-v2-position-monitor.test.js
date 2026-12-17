@@ -168,17 +168,57 @@ const SIX_HOURS = 6 * 60 * 60 * 1000;
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 const BASE_TIME = Date.parse("2026-12-15T00:00:00.000Z");
 
-test("sells after six hours when value stayed within the two-percent steady band", async () => {
+test("sells a red position after one hour when executable value moved no more than ten cents", async () => {
   const f = setup({
-    quoteValue: "20000000",
+    quoteValue: "19750000",
+    openedAt: new Date(BASE_TIME).toISOString(),
+    timeExitReferenceValueUsd: 19.70,
+    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 60 * 1000);
+  assert.equal(result.signal, "STAGNANT_LOSS_EXIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.steadyDriftUsd, 0.05);
+});
+
+test("does not stagnant-exit a green position even when value moved less than ten cents", async () => {
+  const f = setup({
+    quoteValue: "20050000",
     openedAt: new Date(BASE_TIME).toISOString(),
     timeExitReferenceValueUsd: 20,
     timeExitReferenceAt: new Date(BASE_TIME).toISOString()
   });
-  const result = await f.monitor.checkPosition(f.position, BASE_TIME + SIX_HOURS);
-  assert.equal(result.signal, "STEADY_TIME_EXIT");
-  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
-  assert.equal(result.steadyDriftPercent, 0);
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 60 * 1000);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(f.position.timeExitReferenceValueUsd, 20.05);
+});
+
+test("resets the one-hour reference when value moves more than ten cents", async () => {
+  const f = setup({
+    quoteValue: "19850000",
+    openedAt: new Date(BASE_TIME).toISOString(),
+    timeExitReferenceValueUsd: 19.70,
+    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 60 * 60 * 1000);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(result.steadyDriftUsd, 0.15);
+  assert.equal(f.position.timeExitReferenceValueUsd, 19.85);
+  assert.equal(f.position.timeExitReferenceAt, new Date(BASE_TIME + 60 * 60 * 1000).toISOString());
+});
+
+test("does not stagnant-exit a red position before it has been held one hour", async () => {
+  const f = setup({
+    quoteValue: "19750000",
+    openedAt: new Date(BASE_TIME).toISOString(),
+    timeExitReferenceValueUsd: 19.70,
+    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
+  });
+  const result = await f.monitor.checkPosition(f.position, BASE_TIME + 59 * 60 * 1000);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
 });
 
 test("sells at twelve hours even when position is not steady", async () => {
@@ -191,21 +231,6 @@ test("sells at twelve hours even when position is not steady", async () => {
   const result = await f.monitor.checkPosition(f.position, BASE_TIME + TWELVE_HOURS);
   assert.equal(result.signal, "MAX_HOLD_TIME");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
-});
-
-test("resets the six-hour reference when movement exceeds two percent", async () => {
-  const f = setup({
-    quoteValue: "21000000",
-    openedAt: new Date(BASE_TIME).toISOString(),
-    timeExitReferenceValueUsd: 20,
-    timeExitReferenceAt: new Date(BASE_TIME).toISOString()
-  });
-  const result = await f.monitor.checkPosition(f.position, BASE_TIME + SIX_HOURS);
-  assert.equal(result.signal, "HOLD");
-  assert.equal(result.execution, "NOT_EXECUTED");
-  assert.equal(result.steadyDriftPercent, 5);
-  assert.equal(f.position.timeExitReferenceValueUsd, 21);
-  assert.equal(f.position.timeExitReferenceAt, new Date(BASE_TIME + SIX_HOURS).toISOString());
 });
 
 test("force-exit-all sells a position regardless of its current PnL signal", async () => {
@@ -282,8 +307,8 @@ test("position monitor constructor rejects incomplete dependencies and unsafe th
     { steadyCheckHours: Number.NaN },
     { steadyCheckHours: 6, maxHoldHours: 5 },
     { steadyCheckHours: 6, maxHoldHours: Number.POSITIVE_INFINITY },
-    { steadyBandPercent: -1 },
-    { steadyBandPercent: Number.NaN }
+    { steadyBandUsd: -0.01 },
+    { steadyBandUsd: Number.NaN }
   ]) {
     assert.throws(() => new SwapV2PositionMonitor({ ...base, ...settings }), /TIME_EXIT_THRESHOLDS_INVALID/);
   }
