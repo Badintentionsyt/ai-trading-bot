@@ -417,8 +417,8 @@ test("continues monitoring other positions when one position mark is stale or un
   const report = await f.monitor.monitorAll();
   assert.equal(report.checked, 2);
   assert.equal(report.results[0].signal, "MARK_UNAVAILABLE");
-  // First position mark failed; second position only needed its mark quote.
-  assert.equal(count, 2);
+  // First position mark failed; second position needed a mark quote and a sell quote.
+  assert.equal(count, 3);
   assert.equal(f.state.marks.length, 1);
   assert.equal(report.results[1].execution, "NOT_EXECUTED");
   assert.equal(f.state.closed.length, 0);
@@ -618,6 +618,7 @@ test("flags a wallet mismatch after a confirmed partial sale without attempting 
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
   assert.equal(result.partialSaleVerification.status, "WALLET_MISMATCH");
-  assert.equal(f.state.partial.remainingTokenAmount, "500000");
+  assert.equal(result.remainingTokenAmount, "500000");
+  assert.equal(f.state.partial.soldTokenAmount, "500000");
   assert.equal(f.state.pending.length, 1);
 });
