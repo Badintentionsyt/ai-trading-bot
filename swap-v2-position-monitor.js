@@ -118,21 +118,6 @@ class SwapV2PositionMonitor {
       position.exitPending = undefined;
     }
 
-    const retryState = position.exitRetry;
-    if (retryState && Number.isInteger(retryState.attemptCount)) {
-      if (retryState.attemptCount >= 3) {
-        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_EXHAUSTED",
-          execution: "SELL_RETRY_EXHAUSTED", retryBlocked: true,
-          retryAttemptCount: retryState.attemptCount, lastFailure: retryState.lastReason || null };
-      }
-      const retryAtMs = Date.parse(retryState.nextAttemptAt);
-      if (Number.isFinite(retryAtMs) && nowMs < retryAtMs) {
-        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_BACKOFF",
-          execution: "SELL_RETRY_BACKOFF", retryBlocked: true,
-          retryAttemptCount: retryState.attemptCount, retryAt: retryState.nextAttemptAt };
-      }
-    }
-
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
     let walletBalanceDiagnostics = null;
     if (this.tokenBalanceProvider) {
@@ -232,6 +217,22 @@ class SwapV2PositionMonitor {
       timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
     }
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
+    const retryState = position.exitRetry;
+    const emergencyExit = ["MANUAL_EXIT_ALL", "LIQUIDITY_SHOCK", "STOP_LOSS",
+      "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
+    if (retryState && Number.isInteger(retryState.attemptCount) && !this.forceExitAll) {
+      if (retryState.attemptCount >= 3) {
+        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_EXHAUSTED",
+          execution: "SELL_RETRY_EXHAUSTED", retryBlocked: true,
+          retryAttemptCount: retryState.attemptCount, lastFailure: retryState.lastReason || null };
+      }
+      const retryAtMs = Date.parse(retryState.nextAttemptAt);
+      if (!emergencyExit && Number.isFinite(retryAtMs) && nowMs < retryAtMs) {
+        return { mint: position.mint, symbol: position.symbol, signal: "EXIT_RETRY_BACKOFF",
+          execution: "SELL_RETRY_BACKOFF", retryBlocked: true,
+          retryAttemptCount: retryState.attemptCount, retryAt: retryState.nextAttemptAt };
+      }
+    }
     const takeProfitAlert = pnlPercent >= this.takeProfitPercent
       ? {
           type: "TAKE_PROFIT_THRESHOLD_REACHED",
