@@ -170,7 +170,7 @@ class SwapV2PositionMonitor {
       currentValueUsd: valueUsd,
       priceImpactPercent: markPriceImpactPercent
     });
-    const liquidityShock = evaluateLiquidityShock({
+   const liquidityShock = evaluateLiquidityShock({
       previousValueUsd: Number(position.lastExecutableSellValueUsd),
       currentValueUsd: valueUsd,
       priceImpactPercent: markPriceImpactPercent
@@ -244,12 +244,6 @@ class SwapV2PositionMonitor {
         estimatedPnlUsd: Number((valueUsd - position.costUsd).toFixed(4)),
         estimatedPnlPercent: Number(pnlPercent.toFixed(2)),
         markPriceImpactPercent,
-        ...(partialClose ? {
-          remainingTokenAmount: ledgerResult.remainingTokenAmount,
-          remainingCostUsd: Number(ledgerResult.remainingCostUsd.toFixed(6)),
-          realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
-          tradeAutopsy: ledgerResult.autopsy
-        } : {}),
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         liquidityWarning: markLiquidityWarning,
         heldHours: Number((heldMs / 3600000).toFixed(2)),
@@ -336,6 +330,12 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
         execution: partialClose ? "SWAP_V2_PARTIAL_SELL_CONFIRMED" : "SWAP_V2_SELL_CONFIRMED",
+        ...(partialClose ? {
+          remainingTokenAmount: ledgerResult.remainingTokenAmount,
+          remainingCostUsd: Number(ledgerResult.remainingCostUsd.toFixed(6)),
+          realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
+          tradeAutopsy: ledgerResult.autopsy
+        } : {}),
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,
