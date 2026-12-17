@@ -936,11 +936,12 @@ test("serializes Jupiter Token API requests and retries HTTP 429 using Retry-Aft
         ok: false, status: 429,
         headers: { get: name => name === "retry-after" ? "1" : null }
       };
-      return response([token(MINT_A)]);
+      return response([token(MINT_A, { tokenProgram: "unsupported-program" })]);
     }
   });
   const result = await checker.checkMints([MINT_A]);
   assert.equal(calls, 2);
   assert.deepEqual(waits, [1000]);
-  assert.equal(result[MINT_A].safeForPreflight, true);
+  assert.equal(result[MINT_A].safeForPreflight, false);
+  assert.equal(result[MINT_A].rejectionReason, "UNSUPPORTED_TOKEN_PROGRAM");
 });
