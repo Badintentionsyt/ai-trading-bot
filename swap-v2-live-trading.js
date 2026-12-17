@@ -245,11 +245,15 @@ async function executeLiveSwapCandidates({
         solscanUrl: executed.solscanUrl
       });
     } catch (error) {
+      const preSubmissionFailure = executionAttempted &&
+        error?.definitive === true &&
+        error?.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED" &&
+        error?.executionSubmitted === false;
       const definitiveFailure = executionAttempted &&
         error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED";
       let reservationCleanupError = null;
       if (reserved) {
-        if (definitiveFailure) {
+        if (preSubmissionFailure || definitiveFailure) {
           try {
             await riskManager.releasePendingEntry({
               intentId, reconciliationStatus: "CONFIRMED_NO_ORDER"
@@ -282,9 +286,11 @@ async function executeLiveSwapCandidates({
       }
       results.push({
         mint: token.address,
-        status: definitiveFailure
-          ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
-          : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
+        status: preSubmissionFailure
+          ? (reservationCleanupError ? "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED" : "BUY_NOT_SUBMITTED")
+          : definitiveFailure
+            ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
+            : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
         phase: executionPhase,
         quoteTelemetry,
         ...(executionQuote ? { executionQuote } : {}),

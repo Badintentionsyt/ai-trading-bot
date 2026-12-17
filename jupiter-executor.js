@@ -268,10 +268,37 @@ class JupiterExecutor {
       throw new Error("JUPITER_TRANSACTION_SIZE_OR_ENCODING_INVALID");
     }
     const transaction = VersionedTransaction.deserialize(transactionBytes);
-    const feePayerKey = transaction.message?.staticAccountKeys?.[0] || transaction.message?.accountKeys?.[0];
-    const feePayer = feePayerKey?.toBase58?.();
+    const message = transaction.message;
+    const staticKeys = message?.staticAccountKeys || message?.accountKeys;
+    const feePayer = staticKeys?.[0]?.toBase58?.();
+    const requiredSignerCount = message?.header?.numRequiredSignatures;
+    const requiredSignerKeys = Number.isInteger(requiredSignerCount) && requiredSignerCount > 0
+      ? staticKeys.slice(0, requiredSignerCount).map(key => key?.toBase58?.())
+      : [];
+    if (!requiredSignerKeys.includes(taker)) {
+      const error = new Error("JUPITER_TRANSACTION_TAKER_SIGNATURE_MISSING");
+      error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      error.definitive = true;
+      error.executionSubmitted = false;
+      throw error;
+    }
+    // Jupiter Swap V2 may legitimately assemble sponsored or JupiterZ RFQ
+    // transactions with a fee payer other than the taker. Trust only the
+    // explicit fee-payer identity returned in this exact /order response.
     if (feePayer !== taker) {
-      throw new Error("JUPITER_TRANSACTION_FEE_PAYER_MISMATCH");
+      let declaredFeePayer = null;
+      try {
+        declaredFeePayer = validateMint(order.signatureFeePayer, "signatureFeePayer");
+      } catch {
+        declaredFeePayer = null;
+      }
+      if (order.gasless !== true || !declaredFeePayer || declaredFeePayer !== feePayer) {
+        const error = new Error("JUPITER_TRANSACTION_FEE_PAYER_MISMATCH");
+        error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+        error.definitive = true;
+        error.executionSubmitted = false;
+        throw error;
+      }
     }
     transaction.sign([keypair]);
 
