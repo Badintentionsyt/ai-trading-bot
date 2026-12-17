@@ -130,3 +130,10 @@ The latest completed full CI run passed 291/291 automated tests, 0 failures, and
 - The risk ledger will only close a position when the exact persisted Jupiter exit reservation matches the confirmed sell request.
 - New entries are blocked unless the scanner can confirm complete market-data batch coverage; position exits continue independently.
 - Automated tests now cover forged preflight attestations, malformed audit settings, future-dated positions, incomplete market-data shutdown, and exact exit-reservation matching.
+
+
+## Per-candidate diagnostics and entry timing
+
+Run reports include a bounded per-mint decision trace joining scanner candidates, quote-preflight outcomes, and live-execution outcomes. Quote-only approval is explicitly not a fill; confirmed buys require the executor's confirmed status and transaction signature. The entry-timing classifier distinguishes early momentum confirmation from developing, extended, and late conditions using volume, transaction, liquidity, and one-hour buy-pressure acceleration. This is ranking/reporting intelligence only: it does not bypass scanner eligibility, token safety, quote checks, persistent risk limits, or execution controls.
+
+The position monitor already wires a trailing-profit exit into its sell-signal decision: it activates after a 12% peak gain and triggers after an 8% drawdown from the position high-water value. This is additional to, not a replacement for, the existing 15% stop-loss and 30% take-profit triggers. Scheduled monitoring can still miss fast moves; no exit threshold guarantees a maximum loss or a realized profit.
