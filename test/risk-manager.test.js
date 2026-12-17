@@ -1384,3 +1384,32 @@ test("a profitable close also prevents buying the same ticker again within 24 ho
     mint: "new-mint-same-ticker", symbol: "REPEAT", costUsd: 20
   }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
 });
+
+
+test("confirmed partial close atomically realizes proportional PnL and preserves the remaining position", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "partial-close-mint", symbol: "PART", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "partial-close-buy"
+  });
+  await manager.markExitPending("partial-close-mint", "partial-close-request", {
+    expectedInputAmount: "50"
+  });
+  const result = await manager.recordPartialClose({
+    mint: "partial-close-mint", proceedsUsd: 12, soldTokenAmount: "50",
+    orderId: "partial-close-sell", exitRequestId: "partial-close-request"
+  });
+  const positions = await manager.getPositions();
+  assert.equal(positions.length, 1);
+  assert.equal(positions[0].tokenAmount, "50");
+  assert.equal(positions[0].costUsd, 10);
+  assert.equal(positions[0].exitPending, undefined);
+  assert.equal(result.realizedPnlUsd, 2);
+  assert.equal(manager.state.dailyRealizedPnlUsd, 2);
+  assert.equal(manager.state.partialCloseEvents.length, 1);
+  assert.equal(manager.state.partialCloseEvents[0].autopsy.outcome, "WIN");
+  await assert.rejects(manager.recordPartialClose({
+    mint: "partial-close-mint", proceedsUsd: 12, soldTokenAmount: "50",
+    orderId: "duplicate-partial-sell", exitRequestId: "partial-close-request"
+  }), /CONFIRMED_EXIT_RESERVATION_REQUIRED/);
+});

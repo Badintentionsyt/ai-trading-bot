@@ -1,7 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
-const { evaluateTrailingExit } = require("./trade-intelligence");
+const { evaluateTrailingExit, evaluateLiquidityShock } = require("./trade-intelligence");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -164,6 +164,11 @@ class SwapV2PositionMonitor {
       ? "MARK_QUOTE_PRICE_IMPACT_OVER_2_PERCENT" : null;
     if (!Number.isFinite(valueUsd) || valueUsd <= 0) throw new Error("POSITION_MARK_VALUE_INVALID");
 
+    const liquidityShock = evaluateLiquidityShock({
+      previousValueUsd: Number(position.lastExecutableSellValueUsd),
+      currentValueUsd: valueUsd,
+      priceImpactPercent: markPriceImpactPercent
+    });
     const pnlPercent = ((valueUsd - position.costUsd) / position.costUsd) * 100;
     const openedAtMs = Date.parse(position.openedAt);
     if (!Number.isFinite(openedAtMs) || !Number.isFinite(nowMs) ||
@@ -196,6 +201,7 @@ class SwapV2PositionMonitor {
     let signal = "HOLD";
     if (this.forceExitAll) signal = "MANUAL_EXIT_ALL";
     else if (pnlPercent <= -this.stopLossPercent) signal = "STOP_LOSS";
+    else if (liquidityShock.triggered) signal = "LIQUIDITY_SHOCK";
     else if (pnlPercent >= this.takeProfitPercent) signal = "TAKE_PROFIT";
     else if (trailingExit.triggered) signal = "TRAILING_PROFIT_EXIT";
     else if (heldMs >= this.maxHoldMs) signal = "MAX_HOLD_TIME";
@@ -247,17 +253,28 @@ class SwapV2PositionMonitor {
       };
     }
 
+    const partialTakeProfit = signal === "TAKE_PROFIT";
+    const sellAmount = partialTakeProfit ? (BigInt(tokenAmount) / 2n).toString() : tokenAmount;
+    if (partialTakeProfit && BigInt(sellAmount) <= 0n) {
+      return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_SKIPPED",
+        execution: "NOT_EXECUTED", reason: "POSITION_TOO_SMALL_TO_SPLIT" };
+    }
+    if (partialTakeProfit && typeof this.riskManager.recordPartialClose !== "function") {
+      return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_BLOCKED",
+        execution: "NOT_EXECUTED", reason: "PARTIAL_EXIT_LEDGER_UNAVAILABLE" };
+    }
+    if (partialTakeProfit) signal = "TAKE_PROFIT_PARTIAL";
     const sellOrder = await this.executor.getOrder({
       inputMint: position.mint,
       outputMint: USDC_MINT,
-      amount: tokenAmount,
+      amount: sellAmount,
       taker: this.walletAddress
     });
     if (!sellOrder || sellOrder.request?.taker !== this.walletAddress ||
         sellOrder.request?.inputMint !== position.mint ||
         sellOrder.request?.outputMint !== USDC_MINT ||
-        String(sellOrder.request?.amount) !== tokenAmount ||
-        String(sellOrder.response?.inAmount) !== tokenAmount ||
+        String(sellOrder.request?.amount) !== sellAmount ||
+        String(sellOrder.response?.inAmount) !== sellAmount ||
         !sellOrder.response?.transaction ||
         (typeof sellOrder.response?.requestId !== "string" || !sellOrder.response.requestId.trim())) {
       throw new Error("SWAP_V2_SELL_ORDER_MISMATCH");
@@ -271,7 +288,8 @@ class SwapV2PositionMonitor {
       ...(Number.isSafeInteger(sellOrder.response.lastValidBlockHeight)
         ? { lastValidBlockHeight: sellOrder.response.lastValidBlockHeight } : {}),
       ...(Number.isFinite(estimatedSellValueUsd) && estimatedSellValueUsd > 0
-        ? { estimatedOutputUsd: estimatedSellValueUsd } : {})
+        ? { estimatedOutputUsd: estimatedSellValueUsd } : {}),
+      ...(partialTakeProfit ? { expectedInputAmount: sellAmount } : {})
     });
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
@@ -280,19 +298,23 @@ class SwapV2PositionMonitor {
       });
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
-      if (BigInt(soldInputRaw) !== BigInt(tokenAmount)) {
+      if (BigInt(soldInputRaw) !== BigInt(sellAmount)) {
         // Never mark the entire position closed when the confirmed swap did
         // not consume the entire recorded token balance. Keep the exit lock
         // until an operator reconciles the on-chain residual.
         throw new Error("SWAP_V2_SELL_PARTIAL_INPUT_REQUIRES_RECONCILIATION");
       }
       const proceedsUsd = Number(BigInt(proceedsRaw)) / Number(USDC_DECIMALS);
-      await this.riskManager.recordClose({
-        mint: position.mint,
-        proceedsUsd,
-        orderId: sold.signature,
-        exitRequestId: sellOrder.response.requestId
-      });
+      const partialClose = BigInt(sellAmount) < BigInt(tokenAmount);
+      const ledgerResult = partialClose
+        ? await this.riskManager.recordPartialClose({
+            mint: position.mint, proceedsUsd, soldTokenAmount: soldInputRaw,
+            orderId: sold.signature, exitRequestId: sellOrder.response.requestId
+          })
+        : await this.riskManager.recordClose({
+            mint: position.mint, proceedsUsd, orderId: sold.signature,
+            exitRequestId: sellOrder.response.requestId
+          });
       return {
         mint: position.mint,
         symbol: position.symbol,
@@ -305,7 +327,13 @@ class SwapV2PositionMonitor {
         ).toFixed(4)),
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
-        execution: "SWAP_V2_SELL_CONFIRMED",
+        execution: partialClose ? "SWAP_V2_PARTIAL_SELL_CONFIRMED" : "SWAP_V2_SELL_CONFIRMED",
+        ...(partialClose ? {
+          remainingTokenAmount: ledgerResult.remainingTokenAmount,
+          remainingCostUsd: Number(ledgerResult.remainingCostUsd.toFixed(6)),
+          realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
+          tradeAutopsy: ledgerResult.autopsy
+        } : {}),
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,

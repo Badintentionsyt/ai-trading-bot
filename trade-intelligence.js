@@ -369,6 +369,60 @@ function analyzeLiveExecutionHealth(liveExecution = {}) {
   };
 }
 
+
+function buildTradeAutopsy({ costUsd, proceedsUsd, openedAt, closedAt = new Date().toISOString(), partial = false, learningPrediction, learningConfidence } = {}) {
+  if (![costUsd, proceedsUsd].every(value => Number.isFinite(value) && value >= 0) ||
+      costUsd <= 0 || !Number.isFinite(Date.parse(openedAt)) || !Number.isFinite(Date.parse(closedAt))) {
+    throw new Error("TRADE_AUTOPSY_INPUT_INVALID");
+  }
+  const realizedPnlUsd = proceedsUsd - costUsd;
+  const returnPercent = realizedPnlUsd / costUsd * 100;
+  const predictionAvailable = Number.isFinite(learningPrediction);
+  return {
+    outcome: realizedPnlUsd > 0.005 ? "WIN" : realizedPnlUsd < -0.005 ? "LOSS" : "FLAT",
+    realizedPnlUsd: Number(realizedPnlUsd.toFixed(6)),
+    realizedReturnPercent: Number(returnPercent.toFixed(4)),
+    heldMinutes: Math.max(0, Math.round((Date.parse(closedAt) - Date.parse(openedAt)) / 60000)),
+    partial: partial === true,
+    predictionAvailable,
+    predictionDirectionCorrect: predictionAvailable && Math.abs(learningPrediction) >= 0.02
+      ? (learningPrediction > 0) === (realizedPnlUsd > 0) : null,
+    confidenceAtEntry: Number.isFinite(learningConfidence) ? learningConfidence : null,
+    evidence: "CONFIRMED_FILL_ONLY"
+  };
+}
+
+function evaluatePortfolioCorrelation(candidate = {}, positions = [], threshold = 0.85) {
+  const evidence = Array.isArray(candidate.correlationSignals) ? candidate.correlationSignals : [];
+  const openMints = new Set(positions.map(position => position?.mint).filter(Boolean));
+  const overlaps = evidence.filter(item => item && openMints.has(item.mint) &&
+    Number.isFinite(item.coefficient) && Math.abs(item.coefficient) >= threshold);
+  return {
+    blocked: overlaps.length > 0,
+    threshold,
+    correlatedOpenPositions: overlaps.map(item => ({
+      mint: item.mint,
+      coefficient: Number(item.coefficient.toFixed(4))
+    })),
+    status: overlaps.length ? "HIGH_CORRELATION_WITH_OPEN_POSITION" :
+      evidence.length ? "NO_HIGH_CORRELATION_FOUND" : "CORRELATION_DATA_UNAVAILABLE"
+  };
+}
+
+function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpactPercent, dropThresholdPercent = 25, impactThresholdPercent = 2 } = {}) {
+  const valid = [previousValueUsd, currentValueUsd, priceImpactPercent].every(Number.isFinite) &&
+    previousValueUsd > 0 && currentValueUsd > 0 && priceImpactPercent >= 0;
+  if (!valid) return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
+  const dropPercent = (previousValueUsd - currentValueUsd) / previousValueUsd * 100;
+  return {
+    triggered: dropPercent >= dropThresholdPercent && priceImpactPercent >= impactThresholdPercent,
+    status: dropPercent >= dropThresholdPercent && priceImpactPercent >= impactThresholdPercent
+      ? "LIQUIDITY_SHOCK" : "NO_LIQUIDITY_SHOCK",
+    dropPercent: Number(dropPercent.toFixed(3)),
+    priceImpactPercent
+  };
+}
+
 module.exports = {
   evaluateFalseBreakout,
   evaluateEntryTiming,
@@ -377,5 +431,8 @@ module.exports = {
   analyzeMarketDataCoverage,
   analyzeProviderHealth,
   analyzeLiveExecutionHealth,
-  evaluateTrailingExit
+  evaluateTrailingExit,
+  buildTradeAutopsy,
+  evaluatePortfolioCorrelation,
+  evaluateLiquidityShock
 };

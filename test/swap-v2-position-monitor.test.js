@@ -26,7 +26,8 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
     },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
     async clearExitPending(mint, requestId) { state.cleared.push({ mint, requestId }); },
-    async recordClose(value) { state.closed.push(value); }
+    async recordClose(value) { state.closed.push(value); },
+    async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
   };
   const executor = {
     async getOrder(request) {
@@ -45,7 +46,9 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
     },
     async executeOrder(order) {
       if (executeError) throw executeError;
-      return { status: "Success", signature: "sell-signature", totalInputAmount: "1000000", totalOutputAmount: "16800000" };
+      const partial = order.request.amount === "500000";
+      return { status: "Success", signature: "sell-signature", totalInputAmount: order.request.amount,
+        totalOutputAmount: partial ? "8400000" : "16800000" };
     }
   };
   const monitor = new SwapV2PositionMonitor({
@@ -125,8 +128,8 @@ test("clears an exit lock only when Jupiter explicitly confirms the sell failed"
 test("automatically sells and emits a take-profit alert at the executable 30 percent threshold", async () => {
   const f = setup({ quoteValue: "26000000" });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.signal, "TAKE_PROFIT");
-  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
   assert.equal(result.takeProfitAlert.type, "TAKE_PROFIT_THRESHOLD_REACHED");
   assert.equal(result.takeProfitAlert.thresholdPercent, 30);
   assert.equal(result.takeProfitAlert.executableValueUsd, 26);
@@ -287,7 +290,7 @@ test("future-dated openedAt metadata fails closed without submitting a sell", as
 test("position monitor constructor rejects incomplete dependencies and unsafe threshold combinations", () => {
   const validRisk = {
     getPositions() {}, updateMark() {}, markExitPending() {},
-    clearExitPending() {}, recordClose() {}
+    clearExitPending() {}, recordClose() {}, recordPartialClose() {}
   };
   const validExecutor = { getOrder() {}, executeOrder() {} };
   const base = { riskManager: validRisk, executor: validExecutor, walletAddress: WALLET };
@@ -527,4 +530,17 @@ test("reports exact and surplus wallet balances without silently changing the le
     assert.equal(f.calls.length, 1);
     assert.equal(f.state.closed.length, 0);
   }
+});
+
+
+test("takes half the position at the take-profit threshold and retains the confirmed remainder", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
+  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(f.calls[1].amount, "500000");
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.partial.soldTokenAmount, "500000");
+  assert.equal(result.remainingTokenAmount, "500000");
+  assert.equal(result.realizedPnlUsd, 3);
 });
