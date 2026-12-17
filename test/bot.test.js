@@ -75,6 +75,27 @@ test("mixed regime ranking applies a penalty but does not veto an otherwise elig
   assert.equal(weak.regimeRankingPenalty,6);
 });
 
+test("scanner wires read-only advanced intelligence feeds and reports provider failures", async () => {
+  const riskManager = fakeRiskManager();
+  const provider = { collect: async () => ({
+    walletNetwork: { wallets: [{ address: "holder-a" }], edges: [] },
+    onChainEvents: [{ type: "LARGE_HOLDER_TRANSFER", timestamp: Date.now(), mint: "mint-a" }],
+    correlationPairs: [{ assetA: "mint-a", assetB: "mint-b", correlation: 0.82 }],
+    providerHealth: { status: "PARTIAL", providers: { solanaRpc: { status: "AVAILABLE" } } }
+  }) };
+  const result = await runScanner({ riskManager, scanner: async () => [],
+    advancedIntelligenceProvider: provider });
+  assert.equal(result.walletNetwork.wallets.length, 1);
+  assert.equal(result.onChainEvents.length, 1);
+  assert.equal(result.correlationPairs[0].correlation, 0.82);
+  assert.equal(result.advancedProviderHealth.status, "PARTIAL");
+
+  const failed = await runScanner({ riskManager: fakeRiskManager(), scanner: async () => [],
+    advancedIntelligenceProvider: { collect: async () => { throw new Error("provider unavailable"); } } });
+  assert.equal(failed.advancedProviderHealth.status, "FAILED");
+  assert.match(failed.advancedProviderHealth.reason, /provider unavailable/);
+});
+
 test("scanner only approves eligible tokens that pass persistent risk checks", async () => {
   const riskManager = fakeRiskManager({ rejectMint: "mint-blocked" });
   const result = await runScanner({
