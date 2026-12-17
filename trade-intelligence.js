@@ -49,26 +49,113 @@ function evaluateEntryTiming(token = {}) {
   const m5 = finite(changes.fiveMinutes);
   const h1 = finite(changes.oneHour);
   const h6 = finite(changes.sixHours);
+  const acceleration = token.marketAcceleration || {};
+  const volumeGrowth = finite(acceleration.volumeGrowthPercent);
+  const transactionGrowth = finite(acceleration.transactionGrowthPercent);
+  const liquidityGrowth = finite(acceleration.liquidityGrowthPercent);
+  const oneHour = token.activity?.oneHour || {};
+  const buyRatio = finite(oneHour.buyRatio);
+  const transactions = finite(oneHour.transactions);
   const observedMoves = [m5, h1, h6].filter(value => value !== null && value > 0);
   const largestObservedMovePercent = observedMoves.length ? Math.max(...observedMoves) : null;
+  const accelerationSignals = [
+    volumeGrowth !== null && volumeGrowth >= 15,
+    transactionGrowth !== null && transactionGrowth >= 15,
+    liquidityGrowth !== null && liquidityGrowth >= 5,
+    buyRatio !== null && buyRatio >= 0.58 && transactions !== null && transactions >= 20
+  ].filter(Boolean).length;
   let status = "INSUFFICIENT_OR_NEUTRAL_DATA";
+  let phase = "UNKNOWN";
   let penalty = 0;
-  if (largestObservedMovePercent !== null) {
-    if ((m5 !== null && m5 >= 20) || (h1 !== null && h1 >= 80) || (h6 !== null && h6 >= 180)) {
-      status = "LATE_OR_EXTENDED";
-      penalty = 10;
-    } else if ((m5 !== null && m5 >= 12) || (h1 !== null && h1 >= 45) || (h6 !== null && h6 >= 100)) {
-      status = "EXTENDED";
-      penalty = 5;
-    } else {
-      status = "NOT_OBVIOUSLY_EXTENDED";
-    }
+  if ((m5 !== null && m5 >= 20) || (h1 !== null && h1 >= 80) || (h6 !== null && h6 >= 180)) {
+    status = "LATE_OR_EXTENDED";
+    phase = "LATE";
+    penalty = 10;
+  } else if ((m5 !== null && m5 >= 12) || (h1 !== null && h1 >= 45) || (h6 !== null && h6 >= 100)) {
+    status = "EXTENDED";
+    phase = "EXTENDED";
+    penalty = 5;
+  } else if (accelerationSignals >= 3 && (m5 === null || m5 < 12) &&
+      (h1 === null || h1 < 45) && (h6 === null || h6 < 100)) {
+    status = "EARLY_MOMENTUM_CONFIRMED";
+    phase = "EARLY";
+  } else if (largestObservedMovePercent !== null) {
+    status = "NOT_OBVIOUSLY_EXTENDED";
+    phase = "DEVELOPING";
   }
   return {
     status,
+    phase,
     penalty,
+    accelerationSignals,
+    evidence: {
+      volumeGrowthPercent: volumeGrowth,
+      transactionGrowthPercent: transactionGrowth,
+      liquidityGrowthPercent: liquidityGrowth,
+      oneHourBuyRatio: buyRatio,
+      oneHourTransactions: transactions
+    },
     largestObservedMovePercent: largestObservedMovePercent === null
       ? null : Number(largestObservedMovePercent.toFixed(3))
+  };
+}
+
+function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution = {} } = {}) {
+  const byMint = new Map();
+  const ensure = (mint, seed = {}) => {
+    if (typeof mint !== "string" || !mint.trim()) return null;
+    const key = mint.trim();
+    if (!byMint.has(key)) byMint.set(key, {
+      mint: key, symbol: seed.symbol || "UNKNOWN",
+      scannerEligible: seed.eligible === true,
+      scannerScore: finite(seed.score),
+      scannerRejectionReasons: Array.isArray(seed.rejectionReasons) ? seed.rejectionReasons.slice(0, 12) : [],
+      preflightStatus: "NOT_REACHED",
+      preflightReason: null,
+      executionStatus: "NOT_REACHED",
+      executionReason: null,
+      transactionSignature: null
+    });
+    const item = byMint.get(key);
+    if (item.symbol === "UNKNOWN" && typeof seed.symbol === "string") item.symbol = seed.symbol;
+    return item;
+  };
+  const approved = Array.isArray(scan.approved) ? scan.approved : [];
+  const topCandidates = Array.isArray(scan.selectionDiagnostics?.topCandidates)
+    ? scan.selectionDiagnostics.topCandidates : [];
+  for (const token of [...topCandidates, ...approved]) {
+    const item = ensure(token?.mint || token?.address, {
+      ...token, eligible: token?.eligible === true || approved.some(candidate =>
+        candidate?.address === (token?.mint || token?.address))
+    });
+    if (item && token?.selectionBreakdown && typeof token.selectionBreakdown === "object") {
+      item.selectionBreakdown = token.selectionBreakdown;
+    }
+  }
+  for (const result of Array.isArray(preflight.results) ? preflight.results : []) {
+    const item = ensure(result?.mint, { symbol: result?.symbol });
+    if (!item) continue;
+    item.preflightStatus = typeof result.mode === "string" ? result.mode : "UNKNOWN";
+    item.preflightReason = typeof result.reason === "string" ? result.reason.slice(0, 240) : null;
+    item.quoteOnly = result.mode === "QUOTE_ONLY";
+  }
+  for (const result of Array.isArray(liveExecution.results) ? liveExecution.results : []) {
+    const item = ensure(result?.mint, { symbol: result?.symbol });
+    if (!item) continue;
+    item.executionStatus = typeof result.status === "string" ? result.status : "UNKNOWN";
+    item.executionReason = typeof result.reason === "string" ? result.reason.slice(0, 240) : null;
+    item.transactionSignature = typeof result.signature === "string" ? result.signature : null;
+  }
+  const rows = [...byMint.values()];
+  const reachedExecution = rows.filter(row => row.executionStatus !== "NOT_REACHED");
+  return {
+    candidateCount: rows.length,
+    quotePreflightPassed: rows.filter(row => row.preflightStatus === "QUOTE_ONLY").length,
+    executionAttemptedOrReported: reachedExecution.length,
+    confirmedBuys: rows.filter(row => row.executionStatus === "SWAP_V2_BUY_CONFIRMED").length,
+    candidates: rows.slice(0, 100),
+    truncated: rows.length > 100,
+    note: "Per-mint diagnostics are observational only. A quote pass is not a fill; only SWAP_V2_BUY_CONFIRMED with a transaction signature is reported as a confirmed buy."
   };
 }
 
@@ -255,6 +342,7 @@ module.exports = {
   evaluateFalseBreakout,
   evaluateEntryTiming,
   buildConversionFunnel,
+  buildCandidateDecisionTrace,
   analyzeMarketDataCoverage,
   analyzeLiveExecutionHealth,
   evaluateTrailingExit
