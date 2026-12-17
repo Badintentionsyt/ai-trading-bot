@@ -107,6 +107,41 @@ class RiskManager {
     if (manualBlocks.size > 1000) fail();
     state.manualReentryBlocks = [...manualBlocks.values()];
 
+    // Ticker-level cooldown prevents a reissued mint with the same symbol
+    // from bypassing a recent realized loss or operator-confirmed sale.
+    if (state.symbolReentryBlocks === undefined) state.symbolReentryBlocks = [];
+    if (!Array.isArray(state.symbolReentryBlocks)) fail();
+    const symbolBlocks = new Map();
+    const addSymbolBlock = block => {
+      const symbol = typeof block?.symbol === "string" ? block.symbol.trim().toUpperCase() : "";
+      if (!symbol || !block.closedAt || !Number.isFinite(Date.parse(block.closedAt))) return;
+      const ageMs = reentryNow - Date.parse(block.closedAt);
+      if (ageMs < 0 || ageMs >= CONFIG.reentryCooldownMs) return;
+      const previous = symbolBlocks.get(symbol);
+      if (!previous || Date.parse(block.closedAt) > Date.parse(previous.closedAt)) {
+        symbolBlocks.set(symbol, { symbol, closedAt: block.closedAt,
+          reason: typeof block.reason === "string" ? block.reason : "RECENT_LOSS_OR_MANUAL_EXIT",
+          ...(typeof block.mint === "string" ? { mint: block.mint } : {}) });
+      }
+    };
+    for (const block of state.symbolReentryBlocks) {
+      if (!block || typeof block !== "object" || Array.isArray(block) ||
+          typeof block.symbol !== "string" || !block.symbol.trim() ||
+          typeof block.closedAt !== "string" || !Number.isFinite(Date.parse(block.closedAt)) ||
+          (block.reason !== undefined && typeof block.reason !== "string") ||
+          (block.mint !== undefined && typeof block.mint !== "string")) fail();
+      addSymbolBlock(block);
+    }
+    for (const block of state.manualReentryBlocks) addSymbolBlock(block);
+    for (const trade of state.closedTrades) {
+      if (trade.reentryAllowed !== true && trade.realizedPnlUsd < -0.000001) {
+        addSymbolBlock({ symbol: trade.symbol, mint: trade.mint, closedAt: trade.closedAt,
+          reason: "RECENT_REALIZED_LOSS" });
+      }
+    }
+    if (symbolBlocks.size > 1000) fail();
+    state.symbolReentryBlocks = [...symbolBlocks.values()];
+
     const pendingIds = new Set();
     const pendingMints = new Set();
     const reservedOrderIds = new Set();
@@ -187,6 +222,7 @@ class RiskManager {
         parsed.totalClosedTradeCount === undefined ||
         parsed.closedTrades === undefined ||
         parsed.manualReentryBlocks === undefined ||
+        parsed.symbolReentryBlocks === undefined ||
         (Array.isArray(parsed.manualReentryBlocks) && parsed.manualReentryBlocks.some(block =>
           block && typeof block.closedAt === "string" &&
           Number.isFinite(Date.parse(block.closedAt)) &&
@@ -205,6 +241,7 @@ class RiskManager {
         totalClosedTradeCount: 0,
         closedTrades: [],
         manualReentryBlocks: [],
+        symbolReentryBlocks: [],
         openPositions: {},
         pendingEntries: [],
         processedOrderIds: []
@@ -345,10 +382,10 @@ class RiskManager {
     return this.withLock(async () => (this.state.closedTrades || []).map(trade => ({ ...trade })));
   }
 
-  async canOpen({ mint, costUsd }) {
+  async canOpen({ mint, symbol, costUsd }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
-      return this.checkCanOpen({ mint, costUsd });
+      return this.checkCanOpen({ mint, symbol, costUsd });
     });
   }
 
@@ -365,7 +402,7 @@ class RiskManager {
         if (existing.mint !== mint || existing.costUsd !== costUsd) throw new Error("PENDING_INTENT_ID_CONFLICT");
         return { ...existing, idempotent: true };
       }
-      const check = this.checkCanOpen({ mint, costUsd });
+      const check = this.checkCanOpen({ mint, symbol, costUsd });
       if (!check.ok) throw new Error(check.reason);
       const entry = { intentId, mint, symbol: symbol || "UNKNOWN", costUsd, status: "RESERVED", createdAt: new Date().toISOString() };
       return this.persistMutation(() => {
@@ -465,7 +502,7 @@ class RiskManager {
     });
   }
 
-  checkCanOpen({ mint, costUsd, ignorePendingIntentId }) {
+  checkCanOpen({ mint, symbol, costUsd, ignorePendingIntentId }) {
     if (!mint || typeof mint !== "string" || !mint.trim()) {
       return { ok: false, reason: "INVALID_MINT" };
     }
@@ -477,6 +514,11 @@ class RiskManager {
     )) {
       return { ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED" };
     }
+    const normalizedSymbol = typeof symbol === "string" ? symbol.trim().toUpperCase() : "";
+    if (normalizedSymbol && (this.state.symbolReentryBlocks || []).some(block =>
+      block.symbol === normalizedSymbol && now - Date.parse(block.closedAt) >= 0 &&
+      now - Date.parse(block.closedAt) < CONFIG.reentryCooldownMs
+    )) return { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" };
     const recentClose = (this.state.closedTrades || []).find(trade => {
       const ageMs = now - Date.parse(trade.closedAt);
       return trade.mint === mint && trade.reentryAllowed !== true &&
@@ -521,7 +563,7 @@ class RiskManager {
       if (intentId && (!pending || pending.mint !== mint || costUsd > pending.costUsd + 0.000001)) {
         throw new Error("PENDING_ENTRY_POSITION_MISMATCH");
       }
-      const check = this.checkCanOpen({ mint, costUsd, ignorePendingIntentId: intentId });
+      const check = this.checkCanOpen({ mint, symbol, costUsd, ignorePendingIntentId: intentId });
       if (!check.ok) throw new Error(check.reason);
       if (!orderId || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
@@ -640,13 +682,15 @@ class RiskManager {
   async clearManualReentryBlock(mint) {
     return this.withLock(async () => {
       if (typeof mint !== "string" || !mint.trim()) throw new Error("INVALID_MINT");
-      const existing = (this.state.manualReentryBlocks || []).some(block => block.mint === mint);
+      const existing = (this.state.manualReentryBlocks || []).find(block => block.mint === mint);
       if (!existing) return { cleared: false, reason: "MANUAL_REENTRY_BLOCK_NOT_FOUND" };
       return this.persistMutation(() => {
         this.state.manualReentryBlocks = this.state.manualReentryBlocks.filter(block => block.mint !== mint);
+        this.state.symbolReentryBlocks = (this.state.symbolReentryBlocks || [])
+          .filter(block => block.symbol !== String(existing.symbol || "").trim().toUpperCase());
         // An explicit operator clearance overrides the ordinary cooldown too.
         for (const trade of this.state.closedTrades) {
-          if (trade.mint === mint) trade.reentryAllowed = true;
+          if (trade.mint === mint || trade.symbol === existing.symbol) trade.reentryAllowed = true;
         }
         return { cleared: true, mint };
       });
@@ -672,6 +716,12 @@ class RiskManager {
         this.state.processedOrderIds.push(orderId);
         const realizedPnlUsd = proceedsUsd - p.costUsd;
         const closedAt = new Date().toISOString();
+        if (realizedPnlUsd < -0.000001 && typeof p.symbol === "string" && p.symbol.trim()) {
+          const symbol = p.symbol.trim().toUpperCase();
+          this.state.symbolReentryBlocks = (this.state.symbolReentryBlocks || [])
+            .filter(block => block.symbol !== symbol);
+          this.state.symbolReentryBlocks.push({ symbol, mint, closedAt, reason: "RECENT_REALIZED_LOSS" });
+        }
         this.state.dailyRealizedPnlUsd += realizedPnlUsd;
         this.state.trackedRealizedPnlUsd += realizedPnlUsd;
         this.state.totalClosedTradeCount += 1;
