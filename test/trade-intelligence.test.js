@@ -205,3 +205,27 @@ test("per-mint decision trace joins scanner, quote, and execution outcomes witho
   assert.equal(trace.candidates.find(row => row.mint === "mint-a").executionStatus, "BUY_NOT_SUBMITTED");
   assert.equal(trace.candidates.find(row => row.mint === "mint-b").preflightReason, "NO_REVERSE_QUOTE");
 });
+
+
+test("provider health reports incomplete coverage and feed failures as degraded", () => {
+  const { analyzeProviderHealth } = require("../trade-intelligence");
+  const degraded = analyzeProviderHealth({
+    scannerHealth: { discoveryFeedFailures: 2, failedMarketBatches: 1, malformedPairs: 0 },
+    discoveryDiagnostics: [{ source: "feed-a", status: "FAILED" }],
+    marketDataCoverage: { complete: false }
+  });
+  assert.equal(degraded.status, "DEGRADED");
+  assert.equal(degraded.failedDiscoveryFeeds, 2);
+  assert.equal(degraded.coverageComplete, false);
+});
+
+test("provider health marks complete clean feeds healthy while exposing skipped sources", () => {
+  const { analyzeProviderHealth } = require("../trade-intelligence");
+  const healthy = analyzeProviderHealth({
+    scannerHealth: { discoveryFeedFailures: 0, failedMarketBatches: 0, malformedPairs: 0 },
+    discoveryDiagnostics: [{ source: "feed-a", status: "OK" }, { source: "feed-b", status: "SKIPPED_NO_CREDENTIALS" }],
+    marketDataCoverage: { complete: true }
+  });
+  assert.equal(healthy.status, "HEALTHY_WITH_SKIPPED_SOURCES");
+  assert.equal(healthy.skippedDiscoveryFeeds, 1);
+});
