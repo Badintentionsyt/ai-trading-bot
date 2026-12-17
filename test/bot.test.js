@@ -2892,3 +2892,24 @@ test("advanced portfolio diagnostics use authoritative persistent positions with
   assert.equal(report.advancedIntelligence.portfolioExposure.openExposureUsd, 22.5);
   assert.equal(report.advancedIntelligence.portfolioExposure.proposedExposureUsd, 0);
 });
+
+
+test("run report measures qualified opportunities per hour instead of raw discoveries", () => {
+  const report = buildRunReport({
+    scan: {
+      approved: [{ address: "mint-a", symbol: "AAA" }],
+      rejected: [{ mint: "mint-b", symbol: "BBB", stage: "PORTFOLIO_RISK", reason: "COOLDOWN" }],
+      selectionDiagnostics: { candidatesRanked: 100, eligibleBeforePortfolioRisk: 4, rejectedByScanner: 96 },
+      marketDataCoverage: { requestedTokens: 100 }
+    },
+    preflight: { results: [{ mint: "mint-a", mode: "QUOTE_ONLY" }] },
+    liveExecution: { results: [{ mint: "mint-a", status: "SWAP_V2_BUY_CONFIRMED", signature: "confirmed-signature" }] },
+    state: { tradingHalted: false },
+    runDurationMs: 3_600_000
+  });
+  assert.equal(report.opportunityMetrics.scannerEligiblePerHour, 4);
+  assert.equal(report.opportunityMetrics.portfolioApprovedPerHour, 1);
+  assert.equal(report.opportunityMetrics.quotePreflightPassedPerHour, 1);
+  assert.equal(report.opportunityMetrics.confirmedBuysPerHour, 1);
+  assert.equal(report.rejectionStageCounts[0][0], "PORTFOLIO_RISK");
+});

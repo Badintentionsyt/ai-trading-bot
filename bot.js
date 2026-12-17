@@ -181,6 +181,8 @@ async function runScanner({ scanner = scanTokens, riskManager,
   for (const token of rankedTokens) {
     if (!token || token.eligible !== true || typeof token.address !== "string" || !token.address.trim()) {
       rejected.push({
+        mint: typeof token?.address === "string" ? token.address.trim() : null,
+        stage: "SCANNER_FILTER",
         symbol: token?.symbol || "UNKNOWN",
         reason: Array.isArray(token?.rejectionReasons) && token.rejectionReasons.length > 0
           ? token.rejectionReasons.join(", ")
@@ -196,6 +198,8 @@ async function runScanner({ scanner = scanTokens, riskManager,
     const mint = token.address.trim();
     if (seenEligibleMints.has(mint)) {
       rejected.push({
+        mint,
+        stage: "PORTFOLIO_DEDUP",
         symbol: token.symbol || "UNKNOWN",
         reason: "DUPLICATE_MINT_IN_SCANNER_OUTPUT",
         volumeTier: token.volumeTier || "UNKNOWN",
@@ -209,6 +213,8 @@ async function runScanner({ scanner = scanTokens, riskManager,
 
     if (!marketRegime.entryAllowed) {
       rejected.push({
+        mint,
+        stage: "MARKET_REGIME",
         symbol: token.symbol || "UNKNOWN",
         reason: "MARKET_REGIME_RISK_OFF",
         marketRegime: marketRegime.status,
@@ -230,6 +236,8 @@ async function runScanner({ scanner = scanTokens, riskManager,
 
     if (!risk || risk.ok !== true) {
       rejected.push({
+        mint,
+        stage: "PORTFOLIO_RISK",
         symbol: token.symbol || "UNKNOWN",
         reason: risk?.reason || "PERSISTENT_RISK_REJECTED",
         volumeTier: token.volumeTier || "UNKNOWN",
@@ -540,7 +548,7 @@ function reportScalar(value, maxLength = 180) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, timestamp = new Date().toISOString() }) {
+function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, runDurationMs = null, timestamp = new Date().toISOString() }) {
   scan = isRecord(scan) ? scan : {};
   preflight = isRecord(preflight) ? preflight : {};
   positionMonitoring = isRecord(positionMonitoring) ? positionMonitoring : null;
@@ -588,6 +596,9 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const preflightPassed = results.filter(result => result?.mode === "QUOTE_ONLY").length;
   const preflightRejected = results.filter(result => result?.mode === "REJECTED").length;
   const liveConfirmed = liveStatuses.filter(value => value === "SWAP_V2_BUY_CONFIRMED").length;
+  const measuredDurationMs = Number.isFinite(runDurationMs) && runDurationMs > 0 ? runDurationMs : null;
+  const measuredDurationHours = measuredDurationMs === null ? null : measuredDurationMs / 3_600_000;
+  const perHour = count => measuredDurationHours === null ? null : Number((count / measuredDurationHours).toFixed(3));
   const liveFailed = liveStatuses.filter(value =>
     ["BUY_CONFIRMED_FAILED", "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED"].includes(value)
   ).length;
@@ -670,6 +681,24 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         }, {})
       ).sort((a, b) => b[1] - a[1]).slice(0, 20)
     },
+    opportunityMetrics: {
+      measurement: "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
+      durationSeconds: measuredDurationMs === null ? null : Number((measuredDurationMs / 1000).toFixed(1)),
+      scannerEligibleCount: scannerEligible,
+      portfolioApprovedCount: riskApproved,
+      quotePreflightPassedCount: preflightPassed,
+      confirmedBuyCount: liveConfirmed,
+      scannerEligiblePerHour: scannerEligible === null ? null : perHour(scannerEligible),
+      portfolioApprovedPerHour: perHour(riskApproved),
+      quotePreflightPassedPerHour: perHour(preflightPassed),
+      confirmedBuysPerHour: perHour(liveConfirmed),
+      note: "Raw discoveries are not counted as opportunities. Rates use only scanner-eligible, portfolio-approved, quote-passed, and confirmed-buy stages; short workflow runs are normalized to one hour."
+    },
+    rejectionStageCounts: Object.entries(rejectedCandidates.reduce((counts, item) => {
+      const stage = typeof item?.stage === "string" ? item.stage : "UNSPECIFIED";
+      counts[stage] = (counts[stage] || 0) + 1;
+      return counts;
+    }, {})).sort((a, b) => b[1] - a[1]),
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     candidateDecisionTrace: buildCandidateDecisionTrace({ scan, preflight, liveExecution: liveExecution || {} }),
     executionQuality: analyzeExecutionQuality(liveExecution || {}),
@@ -1001,6 +1030,7 @@ async function startBot({
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json"),
   positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true"
 } = {}) {
+  const runStartedAtMs = Date.now();
   validateConfig();
   if (!isRecord(riskManager) || typeof riskManager.init !== "function") {
     throw new Error("PERSISTENT_RISK_MANAGER_INVALID");
@@ -1112,7 +1142,8 @@ async function startBot({
       reason: "POSITION_MONITOR_ONLY_MODE"
     };
     const report = buildRunReport({
-      scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation
+      scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation,
+      runDurationMs: Date.now() - runStartedAtMs
     });
     await writeRunReport(report, reportPath);
     console.log("POSITION-MONITOR-ONLY REPORT SAVED:", reportPath);
@@ -1130,7 +1161,8 @@ async function startBot({
       noTransactionsSubmitted: true,
       reason: "FORCE_EXIT_ALL_MODE"
     };
-    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation });
+    const report = buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation,
+    runDurationMs: Date.now() - runStartedAtMs });
     await writeRunReport(report, reportPath);
     console.log("EXIT-ALL-ONLY REPORT SAVED:", reportPath);
     return { ...scan, positionMonitoring, preflight, liveExecution, report };

@@ -110,6 +110,9 @@ function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution 
       scannerEligible: seed.eligible === true,
       scannerScore: finite(seed.score),
       scannerRejectionReasons: Array.isArray(seed.rejectionReasons) ? seed.rejectionReasons.slice(0, 12) : [],
+      portfolioStatus: "NOT_REACHED",
+      portfolioReason: null,
+      rejectionStage: null,
       preflightStatus: "NOT_REACHED",
       preflightReason: null,
       executionStatus: "NOT_REACHED",
@@ -130,6 +133,19 @@ function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution 
     });
     if (item && token?.selectionBreakdown && typeof token.selectionBreakdown === "object") {
       item.selectionBreakdown = token.selectionBreakdown;
+    }
+  }
+  for (const token of approved) {
+    const item = ensure(token?.address, { symbol: token?.symbol });
+    if (item) item.portfolioStatus = "APPROVED";
+  }
+  for (const result of Array.isArray(scan.rejected) ? scan.rejected : []) {
+    const item = ensure(result?.mint || result?.address, { symbol: result?.symbol });
+    if (!item) continue;
+    item.rejectionStage = typeof result.stage === "string" ? result.stage : "UNSPECIFIED";
+    if (item.rejectionStage !== "SCANNER_FILTER") {
+      item.portfolioStatus = item.rejectionStage === "MARKET_REGIME" ? "BLOCKED_MARKET_REGIME" : "REJECTED";
+      item.portfolioReason = typeof result.reason === "string" ? result.reason.slice(0, 240) : "PORTFOLIO_REJECTED";
     }
   }
   for (const result of Array.isArray(preflight.results) ? preflight.results : []) {
