@@ -5,8 +5,15 @@ const assert = require("node:assert/strict");
 const bs58 = require("bs58");
 const scanner = require("../scanner");
 
-test("scanner discovery pool is configured for 2000 unique tokens", () => {
+test("scanner discovery pool remains capped at 2000 while expanding fresh-launch coverage", () => {
   assert.equal(SETTINGS.maxTokensToCheck, 2_000);
+  assert.equal(SETTINGS.maxTrendingMetasToFetch, 50);
+  assert.equal(SETTINGS.dexPaprikaMaxPages, 8);
+  assert.equal(SETTINGS.geckoTerminalMaxPages, 8);
+  for (const query of ["solana new pool", "moonshot solana", "letsbonk solana",
+    "bags fm solana", "launchlab solana", "newly launched solana"]) {
+    assert.ok(SETTINGS.searchDiscoveryQueries.includes(query), query);
+  }
 });
 
 const {
