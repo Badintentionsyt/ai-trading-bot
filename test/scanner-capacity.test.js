@@ -231,7 +231,7 @@ test("fetchJSON caps an excessive numeric Retry-After delay at two minutes", asy
           return {
             ok: false,
             status: 429,
-            headers: { get: name => name === "retry-after" ? "90" : null }
+            headers: { get: name => name === "retry-after" ? "900" : null }
           };
         }
         return { ok: true, status: 200, json: async () => ({ recovered: true }) };
