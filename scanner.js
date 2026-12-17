@@ -73,29 +73,29 @@ const SETTINGS = {
   minActiveVolume24h: 150_000,
   minActiveLiquidity: 75_000,
   minActiveTransactions24h: 100,
-  minActiveBuyRatio24h: 0.50,
+  minActiveBuyRatio24h: 0.60,
   minActiveOneHourVolume: 5_000,
   minActiveOneHourTransactions: 50,
-  minActiveOneHourBuyRatio: 0.50,
+  minActiveOneHourBuyRatio: 0.60,
   minActiveSixHourTransactions: 50,
-  minActiveSixHourBuyRatio: 0.48,
+  minActiveSixHourBuyRatio: 0.60,
   minExploratoryLiquidity: 75_000,
   minExploratoryTransactions24h: 200,
   // Modestly widen the exploratory lane's buy-pressure tolerance while
   // retaining its liquidity, volume, activity, momentum and six-hour checks.
-  minExploratoryBuyRatio24h: 0.50,
+  minExploratoryBuyRatio24h: 0.60,
   minExploratoryOneHourTransactions: 25,
-  minExploratoryOneHourBuyRatio: 0.50,
+  minExploratoryOneHourBuyRatio: 0.60,
   minQualifiedLiquidity: 50_000,
   minQualifiedTransactions24h: 250,
   // Qualified markets already require $50K depth and strong transaction
   // counts; a 52% buy floor broadens borderline candidates without waiving
   // the independent six-hour confirmation gate.
-  minQualifiedBuyRatio24h: 0.52,
+  minQualifiedBuyRatio24h: 0.60,
   minQualifiedOneHourTransactions: 30,
-  minQualifiedOneHourBuyRatio: 0.52,
+  minQualifiedOneHourBuyRatio: 0.60,
   minQualifiedSixHourTransactions: 100,
-  minQualifiedSixHourBuyRatio: 0.50,
+  minQualifiedSixHourBuyRatio: 0.60,
   minTransactions24h: 50,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
