@@ -77,6 +77,7 @@ class RiskManager {
     if (state.manualReentryBlocks === undefined) state.manualReentryBlocks = [];
     if (!Array.isArray(state.manualReentryBlocks)) fail();
     const manualBlocks = new Map();
+    const reentryNow = Date.now();
     for (const block of state.manualReentryBlocks) {
       if (!block || typeof block !== "object" || Array.isArray(block) ||
           typeof block.mint !== "string" || !block.mint ||
@@ -85,10 +86,13 @@ class RiskManager {
           (block.reason !== undefined && typeof block.reason !== "string") ||
           (block.orderId !== undefined && typeof block.orderId !== "string") ||
           manualBlocks.has(block.mint)) fail();
-      manualBlocks.set(block.mint, block);
+      const ageMs = reentryNow - Date.parse(block.closedAt);
+      if (ageMs >= 0 && ageMs < CONFIG.reentryCooldownMs) manualBlocks.set(block.mint, block);
     }
     for (const trade of state.closedTrades) {
-      if (trade.externalClose === true && !manualBlocks.has(trade.mint)) {
+      const ageMs = reentryNow - Date.parse(trade.closedAt);
+      if (trade.externalClose === true && ageMs >= 0 &&
+          ageMs < CONFIG.reentryCooldownMs && !manualBlocks.has(trade.mint)) {
         manualBlocks.set(trade.mint, {
           mint: trade.mint,
           symbol: trade.symbol || "UNKNOWN",
@@ -180,7 +184,12 @@ class RiskManager {
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
         parsed.closedTrades === undefined ||
-        parsed.manualReentryBlocks === undefined;
+        parsed.manualReentryBlocks === undefined ||
+        (Array.isArray(parsed.manualReentryBlocks) && parsed.manualReentryBlocks.some(block =>
+          block && typeof block.closedAt === "string" &&
+          Number.isFinite(Date.parse(block.closedAt)) &&
+          Date.now() - Date.parse(block.closedAt) >= CONFIG.reentryCooldownMs
+        ));
       this.state = this.validateState(parsed);
       if (needsLedgerMigration) await this.save();
     } catch (error) {
@@ -440,14 +449,18 @@ class RiskManager {
       return { ok: false, reason: "INVALID_MINT" };
     }
     if (this.state.openPositions[mint]) return { ok: false, reason: "POSITION_ALREADY_OPEN" };
-    if ((this.state.manualReentryBlocks || []).some(block => block.mint === mint)) {
+    const now = Date.now();
+    if ((this.state.manualReentryBlocks || []).some(block =>
+      block.mint === mint && now - Date.parse(block.closedAt) >= 0 &&
+      now - Date.parse(block.closedAt) < CONFIG.reentryCooldownMs
+    )) {
       return { ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED" };
     }
-    const now = Date.now();
-    const recentClose = (this.state.closedTrades || []).find(trade =>
-      trade.mint === mint && trade.reentryAllowed !== true &&
-      now - Date.parse(trade.closedAt) < CONFIG.reentryCooldownMs
-    );
+    const recentClose = (this.state.closedTrades || []).find(trade => {
+      const ageMs = now - Date.parse(trade.closedAt);
+      return trade.mint === mint && trade.reentryAllowed !== true &&
+        ageMs >= 0 && ageMs < CONFIG.reentryCooldownMs;
+    });
     if (recentClose) return { ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN" };
     const stalePosition = Object.values(this.state.openPositions).some(position => {
       const markTimestamp = Date.parse(position.lastMarkedAt || position.openedAt);
