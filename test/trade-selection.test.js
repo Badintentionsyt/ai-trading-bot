@@ -213,6 +213,23 @@ test("candidate scores stay finite and bounded across extreme market values", ()
   }
 });
 
+test("fresh, verified pools win exact-score ties without changing eligibility", () => {
+  const established = candidate({
+    address: "established", ageHours: 72, pairAgeStatus: "ESTABLISHED", jupiterVerified: false
+  });
+  const freshVerified = candidate({
+    address: "fresh-verified", ageHours: 2, pairAgeStatus: "NEW_LAUNCH", jupiterVerified: true
+  });
+  const freshUnverified = candidate({
+    address: "fresh-unverified", ageHours: 4, pairAgeStatus: "NEW_LAUNCH", jupiterVerified: false
+  });
+  const ranked = rankEligibleCandidates([established, freshUnverified, freshVerified], 3);
+  assert.deepEqual(ranked.map(token => token.address), [
+    "fresh-verified", "fresh-unverified", "established"
+  ]);
+  assert.equal(ranked.every(token => token.eligible === true), true);
+});
+
 test("candidate ranking is deterministic on exact score and liquidity ties", () => {
   const a = candidate({ address: "mint-b" });
   const b = candidate({ address: "mint-a" });
