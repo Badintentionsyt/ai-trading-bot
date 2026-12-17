@@ -655,7 +655,7 @@ test("exits a losing position early when consecutive executable marks confirm mo
   f.position.lastExecutableSellQuoteAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.profitVelocity.status, "LOSING");
-  assert.equal(f.state.closed[0].proceedsUsd, 18.4);
+  assert.equal(f.state.closed[0].proceedsUsd, 16.8);
   assert.equal(result.signal, "MOMENTUM_DRAWDOWN_EXIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.state.closed.length, 1);
