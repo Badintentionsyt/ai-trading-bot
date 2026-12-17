@@ -70,8 +70,12 @@ function extractWalletEvidence(transactions, tokenAccountOwners, nowMs = Date.no
       const prior = before.get(String(item.accountIndex));
       const after = finiteTokenAmount(item.uiTokenAmount?.uiAmountString ?? item.uiTokenAmount?.uiAmount);
       if (Number.isFinite(prior) && Number.isFinite(after) && Math.abs(after - prior) > 0) {
+        const accountKey = keyStrings[Number(item.accountIndex)];
+        const owner = tokenAccountOwners.get(accountKey) || null;
+        const deltaUi = Number((after - prior).toFixed(9));
         events.push({ type: "TOKEN_BALANCE_CHANGE", timestamp, signature,
-          accountIndex: item.accountIndex, deltaUi: Number((after - prior).toFixed(9)) });
+          accountIndex: item.accountIndex, owner, mint: item.mint || null, deltaUi,
+          side: deltaUi > 0 ? "BUY" : "SELL" });
       }
     }
   }
