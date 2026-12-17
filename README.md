@@ -50,7 +50,8 @@ The run report exposes these results under `advancedIntelligence.providerHealth`
 ## Sell execution reliability and operations dashboard
 
 - The independent position monitor checks open positions on its scheduled five-minute workflow and evaluates executable sell quotes; it is not a continuous on-chain stop order.
-- Exit triggers use explicit priority: manual exit, liquidity shock, stop-loss, trailing-profit, maximum hold, stagnant-loss, then partial take-profit. A higher-priority full exit wins when multiple conditions coincide.
+- Exit triggers use explicit priority: manual exit, liquidity shock, hard stop-loss, confirmed momentum-drawdown exit, trailing-profit, maximum hold, stagnant-loss, then partial take-profit. A higher-priority full exit wins when multiple conditions coincide.
+- The early momentum-drawdown exit sells the full position once executable P&L is at or below -8% and a consecutive executable Jupiter sell quote confirms the mark is still falling at least four minutes after the prior mark. The existing 15% hard stop-loss remains unchanged and takes priority. Missing mark history never triggers this early exit.
 - Definitive Jupiter sell failures are recorded in the persistent risk ledger and retried only on a later monitor cycle with bounded backoff (5 minutes, then 15 minutes). After three definitive failures, automated retries stop and the position is flagged for operator review.
 - Ambiguous submissions remain locked. They are never blindly retried; retry is allowed only after finalized block-height expiry and unchanged wallet token balance prove no fill.
 - The sell watchdog reports triggered exits, confirmed full/partial sells, definitive failures, retry backoff/exhaustion, ambiguous locked exits, unavailable marks, and triggered exits that were not executed.
