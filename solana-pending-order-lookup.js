@@ -117,30 +117,48 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       const owner = new PublicKey(entry.walletAddress || "").toBase58();
       const mint = new PublicKey(entry.mint || "").toBase58();
 
-      // Prefer the exact signature whenever it was persisted. This is the
-      // strongest correlation and avoids searching unrelated wallet activity.
+      // Prefer the exact signature whenever it was persisted. If it is absent
+      // after its signed transaction blockhash expires, fall back to a complete
+      // confirmed wallet-history proof instead of a fixed 15-minute timer.
+      let expiredSignatureEvidence = null;
       if (typeof entry.orderId === "string" && entry.orderId.trim()) {
         const signature = entry.orderId;
         const statusResponse = await withRateLimitRetry(
           () => connection.getSignatureStatuses([signature], { searchTransactionHistory: true }),
           retryOptions
         );
-        if (statusResponse === null) return { status: "NOT_FOUND" };
-        if (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) return { status: "UNRESOLVED" };
-        const status = statusResponse.value[0];
-        if (status === null) return { status: "NOT_FOUND" };
-        if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
-        if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
-        const transaction = await withRateLimitRetry(
-          () => connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 }),
+        if (statusResponse !== null &&
+            (!statusResponse || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1)) {
+          return { status: "UNRESOLVED" };
+        }
+        const status = statusResponse?.value?.[0] ?? null;
+        if (status !== null) {
+          if (!status || typeof status !== "object" || Array.isArray(status)) return { status: "UNRESOLVED" };
+          if (status.confirmationStatus !== "finalized") return { status: "OPEN" };
+          const transaction = await withRateLimitRetry(
+            () => connection.getTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 }),
+            retryOptions
+          );
+          if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
+              !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
+          if (transaction.meta.err !== null) {
+            return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+          }
+          return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
+        }
+        if (!Number.isSafeInteger(entry.lastValidBlockHeight) ||
+            typeof connection.getBlockHeight !== "function") return { status: "NOT_FOUND" };
+        const observedBlockHeight = await withRateLimitRetry(
+          () => connection.getBlockHeight("confirmed"),
           retryOptions
         );
-        if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
-            !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
-        if (transaction.meta.err !== null) {
-          return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
-        }
-        return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
+        if (!Number.isSafeInteger(observedBlockHeight) ||
+            observedBlockHeight <= entry.lastValidBlockHeight) return { status: "NOT_FOUND" };
+        expiredSignatureEvidence = {
+          signature,
+          lastValidBlockHeight: entry.lastValidBlockHeight,
+          observedBlockHeight
+        };
       }
 
       // Jupiter /execute can time out after the transaction lands but before
@@ -228,6 +246,23 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       ).filter(Boolean);
       if (matches.length === 1) return matches[0];
       if (matches.length > 1) return { status: "UNRESOLVED", reason: "MULTIPLE_WALLET_HISTORY_FILL_MATCHES" };
+      if (expiredSignatureEvidence) {
+        return {
+          status: "CONFIRMED_NO_SUBMISSION",
+          evidence: {
+            type: "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+            commitment: "confirmed",
+            historyComplete: true,
+            transactionBodiesComplete: true,
+            matchingFillCount: 0,
+            intentAgeMs: nowMs - createdAt,
+            signaturesInspected: signatures.length,
+            successfulTransactionsInspected: recent.length,
+            signatureStatus: "NOT_FOUND",
+            ...expiredSignatureEvidence
+          }
+        };
+      }
       if (nowMs - createdAt >= NO_SUBMISSION_GRACE_MS) {
         return {
           status: "CONFIRMED_NO_SUBMISSION",
