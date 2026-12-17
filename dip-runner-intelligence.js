@@ -35,8 +35,11 @@ function evaluateDipRunnerIntelligence(token = {}) {
   if (tx1 !== null && tx1 < 30) reasons.push("DIP_RUNNER_1H_ACTIVITY_TOO_LOW");
   if (acceleration !== null && acceleration < 0.8) reasons.push("DIP_RUNNER_ACTIVITY_NOT_RECOVERING");
 
-  const dipShape = valid && h1 <= -8 && h1 >= -35 && h6 >= -60 &&
-    m5 >= -2 && m5 <= 6 && buy5 >= 0.55 && buy1 >= 0.50 &&
+  // A 5%-35% hourly pullback can qualify when the latest 5m window has
+  // stabilized and buyers/activity are returning. This is a signal only;
+  // downstream security, quote, slippage, wallet and portfolio gates remain mandatory.
+  const dipShape = valid && h1 <= -5 && h1 >= -35 && h6 >= -60 &&
+    m5 >= -1 && m5 <= 5 && buy5 >= 0.55 && buy1 >= 0.50 &&
     tx5 >= 10 && tx1 >= 30 && acceleration >= 0.8 &&
     liquidity >= 50_000;
   const runnerShape = valid && m5 >= 1 && m5 <= 8 && h1 >= 3 && h1 <= 25 &&

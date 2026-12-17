@@ -67,3 +67,20 @@ test("weak buyers and fading activity do not qualify", () => {
   assert.equal(result.signal, "NO_SIGNAL");
   assert.equal(result.buyPermission, false);
 });
+
+
+test("recognizes a moderate 5%-8% pullback only after short-window recovery", () => {
+  const recovered = evaluateDipRunnerIntelligence(sample({
+    priceChanges: { fiveMinutes: 0.5, oneHour: -5.5, sixHours: -12 }
+  }));
+  assert.equal(recovered.signal, "DIP_RECOVERY_WATCH");
+  assert.equal(recovered.buyPermission, true);
+  const tooShallow = evaluateDipRunnerIntelligence(sample({
+    priceChanges: { fiveMinutes: 0.5, oneHour: -4.9, sixHours: -12 }
+  }));
+  assert.equal(tooShallow.signal, "NO_SIGNAL");
+  const stillFalling = evaluateDipRunnerIntelligence(sample({
+    priceChanges: { fiveMinutes: -1.5, oneHour: -5.5, sixHours: -12 }
+  }));
+  assert.equal(stillFalling.signal, "NO_SIGNAL");
+});

@@ -106,7 +106,8 @@ const SETTINGS = {
   jupiterPriceCrossCheckLimit: 50,
   jupiterPriceDivergenceWarningPercent: 15,
   jupiterPriceDivergenceSeverePercent: 30,
-  maxTrendingMetasToFetch: 30,
+  // Broader but bounded fresh-launch coverage; the overall 2,000-token cap remains unchanged.
+  maxTrendingMetasToFetch: 100,
   searchDiscoveryQueries: [
     "pump", "meme", "bonk", "pepe", "dog", "cat", "ai", "wif", "frog", "trump",
     "pumpfun", "solana", "raydium", "jupiter", "launch", "solana meme", "new pair solana",
@@ -119,7 +120,12 @@ const SETTINGS = {
     "orca solana", "meteora solana", "bonk solana", "slerf", "bome", "mew", "popcat",
     "myro", "goat", "ai16z", "jito", "jupiter solana", "launchpad solana",
     "community takeover solana", "new pair", "solana pairs", "trending meme coin",
-    "solana agent", "agent token", "meme coin", "memecoin", "solana dex"
+    "solana agent", "agent token", "meme coin", "memecoin", "solana dex",
+    "solana new pool", "newly launched solana", "recent solana launch", "fresh solana token",
+    "raydium new pool", "meteora new pool", "pumpfun fresh", "pump.fun launch",
+    "moonshot solana", "letsbonk solana", "boop solana", "bags fm solana",
+    "believe app solana", "launchlab solana", "solana token launch", "new meme launch solana",
+    "solana cto token", "recently created solana pair", "new raydium token", "new meteora token"
   ],
 
   requestTimeoutMs: 15_000,
@@ -147,9 +153,9 @@ const SETTINGS = {
   useLatestAds: true,
   useJupiterTokenDiscovery: true,
   useDexPaprikaDiscovery: true,
-  dexPaprikaMaxPages: 5,
+  dexPaprikaMaxPages: 8,
   useGeckoTerminalDiscovery: true,
-  geckoTerminalMaxPages: 5
+  geckoTerminalMaxPages: 8
 };
 
 // =======================================================
@@ -503,7 +509,7 @@ async function fetchDexPaprikaNewPoolFeed() {
   // bounded slice of the 24-hour window so a busy launch day is not capped
   // at the first 100 pools. Every discovered token still faces normal gates.
   const maxPages = Number.isSafeInteger(SETTINGS.dexPaprikaMaxPages)
-    ? Math.max(1, Math.min(5, SETTINGS.dexPaprikaMaxPages)) : 1;
+    ? Math.max(1, Math.min(8, SETTINGS.dexPaprikaMaxPages)) : 1;
   const baseUrl = DEXPAPRIKA_API_BASE_URL +
     "/networks/solana/pools/search?order_by=created_at&sort=desc&limit=100&created_after=-24h&liquidity_usd_min=50000";
   const headers = {};
@@ -571,7 +577,7 @@ async function fetchGeckoTerminalNewPoolFeed() {
     return tagDiscoveryFeed([], "GECKOTERMINAL_NEW_POOLS", "DISABLED");
   }
   const maxPages = Number.isSafeInteger(SETTINGS.geckoTerminalMaxPages)
-    ? Math.max(1, Math.min(5, SETTINGS.geckoTerminalMaxPages)) : 1;
+    ? Math.max(1, Math.min(8, SETTINGS.geckoTerminalMaxPages)) : 1;
   const pools = [];
   for (let page = 1; page <= maxPages; page++) {
     // GeckoTerminal has a shared public API rate limit. Pace page requests and
