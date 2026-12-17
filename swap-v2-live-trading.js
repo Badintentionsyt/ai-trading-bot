@@ -192,10 +192,10 @@ async function executeLiveSwapCandidates({
         keypair,
         confirmation: env.PREDATOR_X_LIVE_CONFIRMATION,
         onSigned: async ({ signature, lastValidBlockHeight }) => {
-          executionSignature = signature;
           await riskManager.markPendingEntryUnknown(intentId, signature, {
             ...(lastValidBlockHeight !== null ? { lastValidBlockHeight } : {})
           });
+          executionSignature = signature;
         }
       });
       executionSignature = executed.signature || null;
