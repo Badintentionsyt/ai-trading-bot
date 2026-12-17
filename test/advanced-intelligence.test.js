@@ -39,6 +39,9 @@ test("on-chain event intelligence ignores unknown and stale events", () => {
   assert.equal(result.eventCount, 1);
   assert.equal(result.level, "HIGH");
   assert.equal(analyzeOnChainEvents([], now).status, "UNKNOWN");
+  assert.equal(analyzeOnChainEvents([
+    { type: "LIQUIDITY_REMOVAL", timestamp: now - 60 * 60_000 }
+  ], now).status, "UNKNOWN");
 });
 
 test("signal calibration requires minimum evidence and keeps weights bounded", () => {

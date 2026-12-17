@@ -24,6 +24,7 @@ const {
 } = require("./advanced-intelligence");
 const { evaluateEmergencyShield } = require("./predator-gadgets");
 const { createSolanaPendingOrderLookup } = require("./solana-pending-order-lookup");
+const { createAdvancedIntelligenceProvider } = require("./advanced-intelligence-provider");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -105,7 +106,8 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   return true;
 }
 
-async function runScanner({ scanner = scanTokens, riskManager } = {}) {
+async function runScanner({ scanner = scanTokens, riskManager,
+  advancedIntelligenceProvider = createAdvancedIntelligenceProvider() } = {}) {
   if (!riskManager || typeof riskManager.canOpen !== "function") {
     throw new Error("Persistent risk manager is required.");
   }
@@ -283,6 +285,35 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     proposedExposureUsd: CONFIG.tradeSizeUSD
   }));
 
+  // Optional external intelligence is read-only. Provider failures are recorded
+  // as unavailable data and never change scanner eligibility or execution gates.
+  let advancedFeeds = {
+    walletNetwork: { wallets: [], edges: [] },
+    onChainEvents: [],
+    correlationPairs: [],
+    providerHealth: { status: "UNAVAILABLE", reason: "PROVIDER_NOT_CONFIGURED", providers: {} }
+  };
+  if (advancedIntelligenceProvider && typeof advancedIntelligenceProvider.collect === "function") {
+    try {
+      const collected = await advancedIntelligenceProvider.collect({ candidates: approved });
+      if (collected && typeof collected === "object") {
+        advancedFeeds = {
+          walletNetwork: isRecord(collected.walletNetwork) ? collected.walletNetwork : { wallets: [], edges: [] },
+          onChainEvents: Array.isArray(collected.onChainEvents) ? collected.onChainEvents : [],
+          correlationPairs: Array.isArray(collected.correlationPairs) ? collected.correlationPairs : [],
+          providerHealth: isRecord(collected.providerHealth) ? collected.providerHealth :
+            { status: "INVALID_PROVIDER_HEALTH", providers: {} }
+        };
+      }
+    } catch (error) {
+      advancedFeeds.providerHealth = {
+        status: "FAILED",
+        reason: String(error?.message || error).slice(0, 180),
+        providers: {}
+      };
+    }
+  }
+
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);
   console.log("Early-entry-qualified candidates:", earlyEntryQualifiedCandidates.length);
@@ -389,6 +420,10 @@ async function runScanner({ scanner = scanTokens, riskManager } = {}) {
     portfolioExposureCandidates,
     portfolioPositionFeedStatus,
     signalOutcomes,
+    walletNetwork: advancedFeeds.walletNetwork,
+    onChainEvents: advancedFeeds.onChainEvents,
+    correlationPairs: advancedFeeds.correlationPairs,
+    advancedProviderHealth: advancedFeeds.providerHealth,
     intelligence: brain.snapshot(),
     marketRegime,
     discoveryCoverage: tokens?.discoveryCoverage || null,
@@ -664,6 +699,8 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
           walletNetwork: walletNetworkInput, portfolioPositions, portfolioExposureCandidates,
           correlationPairs, onChainEvents, signalOutcomes, routeOptions
         }),
+        providerHealth: isRecord(scan.advancedProviderHealth) ? scan.advancedProviderHealth :
+          { status: "NOT_REPORTED", providers: {} },
         walletNetwork: analyzeWalletNetwork(walletNetworkInput),
         portfolioExposure: assessPortfolioExposure({
           positions: portfolioPositions,

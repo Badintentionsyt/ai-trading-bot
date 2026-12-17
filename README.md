@@ -19,6 +19,23 @@ Solana token discovery and trading-system development project.
 - Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
 - Tracks mark freshness, unrealized P&L, portfolio drawdown from position high-water marks, and a bounded realized-close ledger. Reports distinguish lifetime tracked P&L baseline, recent trade sample win rate, unrealized P&L, and stale marks.
 - Calibrates bullish, bearish, and neutral model-entry buckets from confirmed closed trades only when the entry prediction and realized P&L are present; legacy trades without prediction evidence are excluded.
+- Collects optional read-only Solana RPC evidence for mint-authority/freeze-authority changes, large holder balance movements (at least 5% of reported mint supply), and explicitly parsed DEX liquidity-removal instructions.
+- Builds wallet-link evidence only when distinct token-account owners share a transaction fee payer in observed token-account history; links are risk indicators, not proof of common ownership.
+- Calculates pairwise Pearson return correlations from timestamp-aligned GeckoTerminal hourly OHLCV candles (minimum 8 aligned hourly returns); missing or misaligned history remains unavailable rather than being guessed.
+- Reports per-provider status, observation counts, and on-chain/market-data freshness. Optional intelligence feeds are diagnostics-only and do not alter scanner eligibility, position sizing, quote preflight, or execution.
+
+## Advanced intelligence providers
+
+The optional advanced-intelligence provider is enabled when `SOLANA_RPC_URL` or `HELIUS_API_KEY` is configured, or when `PREDATOR_X_ADVANCED_INTELLIGENCE_ENABLED=true` is explicitly set. It prefers `SOLANA_RPC_URL` and falls back to the Helius mainnet RPC endpoint when only `HELIUS_API_KEY` is present. No wallet private key is sent to these read-only data requests.
+
+- Solana RPC checks up to 4 approved candidate mints per run, reads recent mint/pool signatures, up to 5 largest token accounts per mint, and a bounded sample of recent transactions. The scanner caps candidate history requests and does not enumerate the full chain.
+- Liquidity removals are reported only when the RPC provider returns a recognized parsed DEX instruction from the allowlist and the transaction includes the selected pool address. Unsupported or unparsed DEX instructions are not guessed; the feed can therefore miss removals.
+- Authority-change events are based on parsed `setAuthority` instructions. Large-holder movements require a transaction balance delta of at least 5% of the reported mint supply. This is a bounded monitoring sample, not a complete index of all holders or transactions.
+- Wallet links require observed shared fee-payer evidence across distinct top-holder token accounts. The report explicitly warns that shared funding is not proof of common ownership or coordination.
+- GeckoTerminal hourly candles are matched by timestamp before Pearson correlations are calculated. At least 8 aligned hourly returns are required; these are historical co-movement diagnostics, not causal relationships or forecasts.
+- Provider failures, missing credentials, stale evidence, unsupported instruction formats, and insufficient history are surfaced as unavailable/unknown. No optional feed can create an entry approval or override an existing risk gate.
+
+The run report exposes these results under `advancedIntelligence.providerHealth`, `walletNetwork`, `onChainEvents`, and `portfolioExposure.highCorrelationPairs`.
 
 ## Current risk settings
 
@@ -60,7 +77,7 @@ Set these only in GitHub Actions repository secrets. Never commit or paste them 
 - `BS58_PRIVATE_KEY`
 - `EXPECTED_WALLET`
 - `JUPITER_API_KEY`
-- Optional: `SOLANA_RPC_URL`
+- Optional: `SOLANA_RPC_URL` (or `HELIUS_API_KEY` for the configured Helius RPC fallback)
 
 Never print or expose a wallet recovery phrase or private key. If a recovery phrase has ever been exposed, treat that wallet as compromised and do not fund it.
 
