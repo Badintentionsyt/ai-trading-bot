@@ -77,6 +77,7 @@ async function quoteSwapCandidate({
   if (!rugRisk.safe) throw new Error(rugRisk.reason);
   const risk = await riskManager.canOpen({
     mint: token.address,
+    symbol: token.symbol || "UNKNOWN",
     costUsd: MAX_TRADE_USD
   });
   if (!risk || risk.ok !== true) {
