@@ -125,14 +125,32 @@ class PositionMonitor {
       throw new Error("POSITION_TOKEN_AMOUNT_INVALID");
     }
 
-    const quote = await this.executor.getOrder({
+    if (typeof position.mint !== "string" || !position.mint.trim() ||
+        !Number.isFinite(position.costUsd) || position.costUsd <= 0) {
+      throw new Error("POSITION_MARK_POSITION_INVALID");
+    }
+    if (typeof this.walletAddress !== "string" || !this.walletAddress.trim()) {
+      throw new Error("POSITION_MARK_WALLET_REQUIRED");
+    }
+    const request = {
       inputMint: position.mint,
       outputMint: SOL_MINT,
       amount: tokenAmount,
       taker: this.walletAddress
-    });
-
-    if (String(quote.response.inAmount) !== tokenAmount) {
+    };
+    const quote = await this.executor.getOrder(request);
+    if (!quote || !quote.request || !quote.response) {
+      throw new Error("POSITION_MARK_QUOTE_ENVELOPE_INVALID");
+    }
+    if (quote.request.inputMint !== request.inputMint ||
+        quote.request.outputMint !== request.outputMint ||
+        String(quote.request.amount) !== tokenAmount ||
+        quote.request.taker !== this.walletAddress) {
+      throw new Error("POSITION_MARK_REQUEST_MISMATCH");
+    }
+    if (quote.response.inputMint !== request.inputMint ||
+        quote.response.outputMint !== request.outputMint ||
+        String(quote.response.inAmount) !== tokenAmount) {
       throw new Error("POSITION_MARK_INPUT_MISMATCH");
     }
     const outLamports = String(quote.response.outAmount || "");
