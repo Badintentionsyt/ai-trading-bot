@@ -148,6 +148,18 @@ class SwapV2PositionMonitor {
         };
       }
       const expectedRetryRaw = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
+      if (position.exitPending.expectedInputAmount !== expectedRetryRaw) {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: "EXIT_RESERVED_INPUT_AMOUNT_MISMATCH",
+          retryBlocked: true,
+          reconciliationRequired: true
+        };
+      }
       let retryBalance;
       try {
         retryBalance = await this.tokenBalanceProvider({
