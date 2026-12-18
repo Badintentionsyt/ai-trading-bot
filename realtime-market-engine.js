@@ -227,7 +227,8 @@ function evaluateMomentumRollover(candles, {
   }
   const recent = candles.slice(-minRedCandles);
   const valid = recent.every(c => finite(c.open) > 0 && finite(c.close) > 0 &&
-    Number.isFinite(c.buys) && Number.isFinite(c.sells) && c.buys >= 0 && c.sells >= 0 &&
+    Number.isSafeInteger(c.buys) && Number.isSafeInteger(c.sells) &&
+    c.buys >= 0 && c.sells >= 0 && Number.isSafeInteger(c.buys + c.sells) &&
     c.buys + c.sells > 0 &&
     ((c.buyVolumeUsd === undefined && c.sellVolumeUsd === undefined) ||
       (finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null &&
