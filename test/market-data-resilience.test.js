@@ -50,6 +50,7 @@ function pair(address) {
 }
 
 test("GeckoTerminal market fallback fills only missing short-window metrics for the exact pool", async () => {
+  const poolCreatedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const candidate = {
     ...pair(mintA),
     pairCreatedAt: null,
@@ -62,7 +63,6 @@ test("GeckoTerminal market fallback fills only missing short-window metrics for 
       assert.equal(String(url),
         "https://api.geckoterminal.com/api/v2/networks/solana/pools/multi/" + pairAddress);
       assert.equal(options.headers.accept, "application/json;version=20230203");
-      const poolCreatedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       return response({ data: [{
         id: "solana_" + pairAddress,
         attributes: {
