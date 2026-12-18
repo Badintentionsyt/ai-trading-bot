@@ -154,8 +154,10 @@ test("clears an exit lock only when Jupiter explicitly confirms the sell failed"
 test("automatically sells and emits a take-profit alert at the executable 30 percent threshold", async () => {
   const f = setup({ quoteValue: "26000000" });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
-  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.signal, "TAKE_PROFIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.calls[1].amount, "1000000");
+  assert.equal(f.state.closed.length, 1);
   assert.equal(result.takeProfitAlert.type, "TAKE_PROFIT_THRESHOLD_REACHED");
   assert.equal(result.takeProfitAlert.thresholdPercent, 30);
   assert.equal(result.takeProfitAlert.executableValueUsd, 26);
@@ -574,11 +576,12 @@ test("reports exact and surplus wallet balances without silently changing the le
 test("takes half the position at the take-profit threshold and retains the confirmed remainder", async () => {
   const f = setup({ quoteValue: "26000000" });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
-  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.signal, "TAKE_PROFIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.calls[1].amount, "500000");
   assert.equal(f.state.closed.length, 0);
-  assert.equal(f.state.partial.soldTokenAmount, "500000");
+  assert.equal(f.calls[1].amount, "1000000");
+  assert.equal(f.state.closed.length, 1);
   assert.equal(result.remainingTokenAmount, "500000");
   assert.equal(result.realizedPnlUsd, 3);
 });
@@ -633,34 +636,24 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
 });
 
 
-test("verifies partial-sale remaining token balance and cost basis", async () => {
+test("full-position exits request the entire recorded token balance", async () => {
   const f = setup({ quoteValue: "26000000" });
-  let balanceReads = 0;
-  f.monitor.tokenBalanceProvider = async () => ({
-    raw: ++balanceReads === 1 ? "1000000" : "500000", decimals: 6, readOnly: true
-  });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
-  assert.equal(result.partialSaleVerification.status, "MATCH");
-  assert.equal(result.partialSaleVerification.expectedRemainingTokenAmount, "500000");
-  assert.equal(result.partialSaleVerification.ledgerRemainingTokenAmount, "500000");
-  assert.equal(result.partialSaleVerification.ledgerRemainingCostUsd, 10);
+  assert.equal(result.signal, "TAKE_PROFIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.calls[1].amount, f.position.tokenAmount);
+  assert.equal(f.state.closed.length, 1);
 });
 
-test("flags a wallet mismatch after a confirmed partial sale without attempting another sell", async () => {
+test("full-position exits verify no residual token dust remains", async () => {
   const f = setup({ quoteValue: "26000000" });
-  let balanceReads = 0;
-  f.monitor.tokenBalanceProvider = async () => ({
-    raw: ++balanceReads === 1 ? "1000000" : "400000", decimals: 6, readOnly: true
-  });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "1", decimals: 6, readOnly: true });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
-  assert.equal(result.partialSaleVerification.status, "WALLET_MISMATCH");
-  assert.equal(result.remainingTokenAmount, "500000");
-  assert.equal(f.state.partial.soldTokenAmount, "500000");
-  assert.equal(f.state.pending.length, 1);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION");
+  assert.equal(result.remainingTokenAmount, "1");
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.closed.length, 0);
 });
-
 
 test("position monitor reports profit velocity from consecutive executable quote marks", async () => {
   const f = setup({ quoteValue: "21000000" });
