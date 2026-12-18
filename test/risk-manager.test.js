@@ -425,6 +425,42 @@ test("submitted pending entries are idempotent and cannot be released as no-orde
   assert.equal((await manager.getPendingEntries())[0].orderId, "jupiter-order-1");
 });
 
+test("pending entry order IDs cannot collide across intents or with processed orders", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({ mint: "first-mint", costUsd: 20, intentId: "first-intent" });
+  await manager.markPendingEntrySubmitted("first-intent", "shared-signature");
+  await manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" });
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("second-intent", "shared-signature"),
+    /DUPLICATE_PENDING_ORDER_ID/
+  );
+  await assert.rejects(
+    manager.attachPendingEntryOrderId("second-intent", "shared-signature"),
+    /DUPLICATE_PENDING_ORDER_ID/
+  );
+  await manager.markPendingEntryUnknown("second-intent");
+  await assert.rejects(
+    manager.markPendingEntryUnknown("second-intent", "shared-signature"),
+    /DUPLICATE_PENDING_ORDER_ID/
+  );
+  assert.equal((await manager.getPendingEntries()).length, 2);
+  assert.equal((await manager.getPendingEntries())[1].orderId, undefined);
+});
+
+test("rejects an order signature already consumed by an open position", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "existing-position", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "already-processed-signature"
+  });
+  await manager.reservePendingEntry({ mint: "new-position", costUsd: 20, intentId: "new-intent" });
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("new-intent", "already-processed-signature"),
+    /DUPLICATE_PENDING_ORDER_ID/
+  );
+  assert.equal((await manager.getPendingEntries())[0].status, "RESERVED");
+});
+
 test("persists an ambiguous exit lock and reloads it without permitting another automatic exit", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-exit-lock-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
