@@ -127,7 +127,7 @@ class RiskManager {
     if (!state.openPositions || typeof state.openPositions !== "object" || Array.isArray(state.openPositions)) fail();
     if (!Array.isArray(state.processedOrderIds) ||
         state.processedOrderIds.some(id => typeof id !== "string" || !id.trim() ||
-          id.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(id)) ||
+          id.length > 256 || /[\u0000-\u001f\u007f]/.test(id)) ||
         new Set(state.processedOrderIds).size !== state.processedOrderIds.length) fail();
     if (state.pendingEntries === undefined) state.pendingEntries = [];
     if (!Array.isArray(state.pendingEntries)) fail();
