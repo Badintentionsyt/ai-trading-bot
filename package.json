@@ -8,7 +8,8 @@
     "start": "node bot.js",
     "scan": "node bot.js",
     "test": "node --test",
-    "realtime": "node realtime-worker.js"
+    "realtime": "node realtime-worker.js",
+    "render:live": "node render-live-runtime.js"
   },
   "engines": {
     "node": ">=20"
