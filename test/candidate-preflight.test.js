@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { runCandidatePreflight, createRateLimitedExecutor } = require("../candidate-preflight");
+const { runCandidatePreflight, createRateLimitedExecutor, buildTradeEconomics } = require("../candidate-preflight");
 const { USDC_MINT } = require("../trading-constants");
 const bs58 = require("bs58");
 
@@ -42,6 +42,30 @@ function dependencies({ rejectRisk = false } = {}) {
   };
 }
 
+
+test("trade economics estimates break-even and net stop/target outcomes from executable quote proceeds", () => {
+  const balanced = buildTradeEconomics({
+    tradeSizeUsd: 20,
+    estimatedExitValueUsd: 20,
+    stopLossPercent: 15,
+    takeProfitPercent: 30
+  });
+  assert.equal(balanced.breakEvenPriceMovePercent, 0);
+  assert.equal(balanced.estimatedLossAtHardStopUsd, 3);
+  assert.equal(balanced.estimatedProfitAtTakeProfitUsd, 6);
+  assert.equal(balanced.netRewardRiskRatio, 2);
+  assert.equal(balanced.safe, true);
+
+  const poor = buildTradeEconomics({
+    tradeSizeUsd: 20,
+    estimatedExitValueUsd: 14,
+    stopLossPercent: 15,
+    takeProfitPercent: 30
+  });
+  assert.equal(poor.safe, false);
+  assert.ok(poor.netRewardRiskRatio < 1);
+});
+
 test("preflights eligible candidates with buy and reverse quotes only", async () => {
   const deps = dependencies();
   const result = await runCandidatePreflight({
@@ -54,6 +78,23 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
   assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
   assert.equal(result.results[0].execution, "NOT_EXECUTED");
   assert.equal(result.results[0].roundTripLossPercent, 5);
+  assert.deepEqual(result.results[0].tradeEconomics, {
+    status: "QUOTE_BASED_SCENARIO_ESTIMATE",
+    tradeSizeUsd: 20,
+    estimatedImmediateExitValueUsd: 19,
+    estimatedImmediateRoundTripPnlUsd: -1,
+    estimatedImmediateRoundTripPnlPercent: -5,
+    breakEvenPriceMovePercent: 5.2632,
+    configuredStopLossPercent: 15,
+    configuredTakeProfitPercent: 30,
+    estimatedNetAtHardStopUsd: -3.85,
+    estimatedLossAtHardStopUsd: 3.85,
+    estimatedNetAtTakeProfitUsd: 4.7,
+    estimatedProfitAtTakeProfitUsd: 4.7,
+    netRewardRiskRatio: 1.2208,
+    safe: true,
+    assumptions: "Scenario values scale the current executable reverse-quote proceeds by the configured stop/target price move. Current route fees and price impact are reflected in the reverse quote; future fees, liquidity, slippage and price movement can differ."
+  });
   assert.equal(deps.calls.length, 2);
   assert.equal(deps.calls[0].inputMint, USDC_MINT);
   assert.equal(deps.calls[1].outputMint, USDC_MINT);
