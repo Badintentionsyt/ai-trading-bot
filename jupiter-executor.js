@@ -42,6 +42,19 @@ function validateAmount(amount) {
   return value;
 }
 
+function normalizeLastValidBlockHeight(value) {
+  if (value == null) return null;
+  // Jupiter may serialize this integer as a decimal string in JSON.
+  // Normalize only canonical non-negative integers that fit safely in JS.
+  const normalized = typeof value === "string" && /^\d+$/.test(value)
+    ? Number(value)
+    : value;
+  if (!Number.isSafeInteger(normalized) || normalized < 0) {
+    throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
+  }
+  return normalized;
+}
+
 function validateSignature(signature) {
   if (typeof signature !== "string" || !signature.trim()) {
     throw new Error("JUPITER_EXECUTION_SIGNATURE_INVALID");
@@ -245,10 +258,10 @@ class JupiterExecutor {
     if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
     }
-    if (order.lastValidBlockHeight != null &&
-        (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) {
-      throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
-    }
+    const lastValidBlockHeight = normalizeLastValidBlockHeight(order.lastValidBlockHeight);
+    const normalizedOrder = lastValidBlockHeight == null
+      ? order
+      : { ...order, lastValidBlockHeight };
 
     // Keep the exact request details alongside the response for later checks.
     return Object.freeze({
@@ -258,7 +271,7 @@ class JupiterExecutor {
         amount: rawAmount,
         taker: wallet
       }),
-      response: Object.freeze(order),
+      response: Object.freeze(normalizedOrder),
       telemetry: Object.freeze({
         requestType: "QUOTE",
         attemptCount: quoteRequest.attemptCount,
