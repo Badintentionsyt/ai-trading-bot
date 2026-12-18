@@ -961,7 +961,9 @@ class RiskManager {
       // A wallet read happens outside the ledger lock. Recheck the ledger's
       // token amount under the lock so a stale monitor snapshot cannot release
       // an exit reservation after another process changed the position.
-      if (expectedTokenAmount !== undefined && position.tokenAmount !== expectedTokenAmount) {
+      if (expectedTokenAmount !== undefined &&
+          (position.tokenAmount !== expectedTokenAmount ||
+           position.exitPending.expectedInputAmount !== expectedTokenAmount)) {
         throw new Error("EXIT_POSITION_BALANCE_CHANGED");
       }
       return this.persistMutation(() => {
