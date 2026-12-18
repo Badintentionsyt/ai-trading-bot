@@ -206,7 +206,7 @@ test("preferred micro-cap range adds ranking evidence but never acts as an eligi
 
 test("smaller but active new launches qualify at the revised early-lane floor", () => {
   const result = evaluateEarlyEntry(launch({
-    ageHours: 60,
+    ageHours: 36,
     liquidity: 10_000,
     marketCap: 75_000,
     buyRatio24h: 0.51,
