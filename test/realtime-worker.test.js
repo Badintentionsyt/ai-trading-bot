@@ -91,3 +91,39 @@ test("realtime worker exposes feed, engine and provider health", async () => {
   assert.equal(typeof status.metrics.counters, "object");
   await worker.stop();
 });
+
+
+test("worker shutdown waits for enrichment and prevents post-stop signals", async () => {
+  let release, started;
+  const gate = new Promise(resolve => { release = resolve; });
+  const ready = new Promise(resolve => { started = resolve; });
+  const { worker, state } = fixture({
+    engine: { ingestTrade: event => {
+      state.ingested.push(event);
+      return { accepted: true, signal: { eligible: true } };
+    }, snapshot: () => null, health: () => ({ accepted: state.ingested.length }) },
+    marketDataProvider: async mint => {
+      started();
+      await gate;
+      return { mint, liquidityUsd: 20_000 };
+    }
+  });
+  await worker.start();
+  const inFlight = state.callbacks.onTrade({ mint: "MINT", signature: "shutdown-sig",
+    side: "BUY", priceUsd: 1, volumeUsd: 10, liquidityUsd: 1, timestamp: Date.now() });
+  await ready;
+  const stopping = worker.stop();
+  release();
+  await Promise.all([inFlight, stopping]);
+  assert.equal(state.ingested.length, 0);
+  assert.equal(state.signals.length, 0);
+  assert.equal(worker.status().activeTradeCallbacks, 0);
+  assert.equal(worker.status().stopped, true);
+});
+
+test("concurrent worker stop callers share one shutdown operation", async () => {
+  const { worker, state } = fixture();
+  await worker.start();
+  await Promise.all([worker.stop(), worker.stop(), worker.stop()]);
+  assert.equal(state.stops, 1);
+});
