@@ -203,13 +203,20 @@ async function executeLiveSwapCandidates({
       }
 
       executionPhase = "TOKEN_SAFETY_RECHECK";
-      const safety = await mintSafetyChecker.checkMint(token.address, { refresh: true });
+      const safety = await mintSafetyChecker.checkMint(token.address, {
+        refresh: true,
+        allowUnsafe: true
+      });
       if (!safety ||
           !Number.isInteger(safety.decimals) || safety.decimals < 0 || safety.decimals > 18) {
         throw new Error("TOKEN_DECIMALS_UNVERIFIED");
       }
+      const auditReason = String(safety.rejectionReason || "");
+      if (/JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD|UNSUPPORTED_TOKEN_PROGRAM|TOKEN_2022_UNSUPPORTED_EXTENSION|RUGCHECK_MINT_MISMATCH|RUGCHECK_SUMMARY_MINT_MISMATCH/.test(auditReason)) {
+        throw new Error(auditReason);
+      }
       const tokenSafetyWarning = safety.safeForPreflight === true
-        ? null : safeErrorCode(safety.rejectionReason, "TOKEN_AUDIT_WARNING", 160);
+        ? null : safeErrorCode(auditReason, "TOKEN_AUDIT_WARNING", 160);
 
       executionPhase = "QUOTE_REQUEST";
       const order = await getBudgetSafeBuyOrder(executor, {
