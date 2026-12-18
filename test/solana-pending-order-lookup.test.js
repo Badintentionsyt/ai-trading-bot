@@ -358,7 +358,7 @@ test("recovers a signature-less pending swap from one unique finalized wallet-hi
     },
     async getTransaction(sig, options) {
       assert.equal(sig, foundSignature);
-      assert.equal(options.commitment, "confirmed");
+      assert.equal(options.commitment, "finalized");
       return tx;
     }
   };
@@ -466,7 +466,7 @@ test("recovers a delayed fill well after the reservation timestamp", async () =>
       },
       async getTransaction(signature, options) {
         assert.equal(signature, foundSignature);
-        assert.equal(options.commitment, "confirmed");
+        assert.equal(options.commitment, "finalized");
         return tx;
       }
     }
