@@ -85,6 +85,19 @@ test("momentum rollover preserves count-based compatibility for legacy candles",
   assert.equal(result.volumeWeightedValidation, "LEGACY_COUNT_FALLBACK");
 });
 
+test("momentum rollover rejects fractional and unsafe trade counters", () => {
+  const fractional = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: 1.5, sells: 3 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3 }
+  ]);
+  assert.equal(fractional.status, "INVALID_CANDLE_DATA");
+  const unsafe = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: Number.MAX_SAFE_INTEGER, sells: 1 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3 }
+  ]);
+  assert.equal(unsafe.status, "INVALID_CANDLE_DATA");
+});
+
 test("momentum rollover fails closed when trade-count aggregates overflow", () => {
   const result = evaluateMomentumRollover([
     { open: 2, close: 1.9, buys: Number.MAX_VALUE, sells: Number.MAX_VALUE },
