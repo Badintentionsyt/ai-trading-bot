@@ -62,11 +62,12 @@ test("GeckoTerminal market fallback fills only missing short-window metrics for 
       assert.equal(String(url),
         "https://api.geckoterminal.com/api/v2/networks/solana/pools/multi/" + pairAddress);
       assert.equal(options.headers.accept, "application/json;version=20230203");
+      const poolCreatedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       return response({ data: [{
         id: "solana_" + pairAddress,
         attributes: {
           address: pairAddress,
-          pool_created_at: "2026-12-16T20:00:00Z",
+          pool_created_at: poolCreatedAt,
           reserve_in_usd: "120000",
           volume_usd: { m5: "5000", h1: "30000", h6: "90000", h24: "1000000" },
           transactions: {
@@ -90,7 +91,7 @@ test("GeckoTerminal market fallback fills only missing short-window metrics for 
       assert.equal(candidate.txns.m5.buys, 12);
       assert.equal(candidate.priceChange.m5, 1.2);
       assert.equal(candidate.priceChange.h24, 12);
-      assert.equal(Date.parse("2026-12-16T20:00:00Z"), candidate.pairCreatedAt);
+      assert.equal(Date.parse(poolCreatedAt), candidate.pairCreatedAt);
       const built = scanner.buildToken(candidate, ["GECKOTERMINAL_NEW_POOLS"]);
       assert.equal(scanner.evaluateEarlyEntry(built).eligible, true);
     });
