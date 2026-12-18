@@ -226,3 +226,9 @@ test("transaction decoder requires SOL balance movement to oppose token movement
   transaction.meta.postBalances[0] = 2_100_000_000;
   assert.deepEqual(decodeSwapTransaction(transaction, { signature: "native-false-buy", observedAt: 1_000, solUsd: 100 }), []);
 });
+
+
+test("feed program ID parser rejects invalid base58 characters and short addresses", () => {
+  assert.throws(() => parseProgramIds(["I".repeat(32)]), /PROGRAM_IDS_INVALID/);
+  assert.throws(() => parseProgramIds(["1234"]), /PROGRAM_IDS_INVALID/);
+});
