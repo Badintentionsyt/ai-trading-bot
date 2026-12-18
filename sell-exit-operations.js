@@ -1,5 +1,25 @@
 "use strict";
 
+const SOLANA_TRANSACTION_ERROR_VARIANTS = new Set([
+  "AccountInUse", "AccountLoadedTwice", "AccountNotFound", "ProgramAccountNotFound",
+  "InsufficientFundsForFee", "InvalidAccountForFee", "AlreadyProcessed", "BlockhashNotFound",
+  "InstructionError", "CallChainTooDeep", "MissingSignatureForFee", "InvalidAccountIndex",
+  "SignatureFailure", "InvalidProgramForExecution", "SanitizeFailure", "ClusterMaintenance",
+  "AccountBorrowOutstanding", "WouldExceedMaxBlockCostLimit", "WouldExceedMaxAccountCostLimit",
+  "WouldExceedMaxVoteCostLimit", "WouldExceedAccountDataBlockLimit", "TooManyAccountLocks",
+  "AddressLookupTableNotFound", "InvalidAddressLookupTableOwner", "InvalidAddressLookupTableData",
+  "InvalidAddressLookupTableIndex", "InvalidRentPayingAccount", "DuplicateInstruction",
+  "InsufficientFundsForRent", "MaxLoadedAccountsDataSizeExceeded",
+  "InvalidLoadedAccountsDataSizeLimit", "ResanitizationNeeded", "UnbalancedTransaction",
+  "ProgramExecutionTemporarilyRestricted"
+]);
+
+function isDefinitiveSolanaTransactionError(error) {
+  if (!error || typeof error !== "object" || Array.isArray(error)) return false;
+  const variants = Object.keys(error);
+  return variants.length === 1 && SOLANA_TRANSACTION_ERROR_VARIANTS.has(variants[0]);
+}
+
 const EXIT_PRIORITY = Object.freeze([
   "MANUAL_EXIT_ALL",
   "LIQUIDITY_SHOCK",
@@ -73,7 +93,8 @@ async function reconcilePendingSell({ connection, readTokenBalance, walletAddres
     };
   }
   if (!Object.prototype.hasOwnProperty.call(signatureStatus, "err") ||
-      signatureStatus.err === undefined) {
+      signatureStatus.err === undefined ||
+      (signatureStatus.err !== null && !isDefinitiveSolanaTransactionError(signatureStatus.err))) {
     return {
       status: "SIGNATURE_STATUS_MALFORMED",
       finalizedBlockHeight,
