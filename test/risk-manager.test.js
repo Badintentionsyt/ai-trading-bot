@@ -320,7 +320,7 @@ test("rejects oversized and control-character trade intent and order identifiers
     /PENDING_INTENT_ID_REQUIRED/
   );
   await assert.rejects(
-    manager.reservePendingEntry({ mint: "bad-control-intent", costUsd: 20, intentId: "bad\\u0000intent" }),
+    manager.reservePendingEntry({ mint: "bad-control-intent", costUsd: 20, intentId: "bad\u0000intent" }),
     /PENDING_INTENT_ID_REQUIRED/
   );
   await manager.reservePendingEntry({ mint: "identifier-mint", costUsd: 20, intentId: "identifier-intent" });
@@ -329,7 +329,7 @@ test("rejects oversized and control-character trade intent and order identifiers
     /ORDER_ID_REQUIRED/
   );
   await assert.rejects(
-    manager.markPendingEntrySubmitted("identifier-intent", "bad\\u0000order"),
+    manager.markPendingEntrySubmitted("identifier-intent", "bad\u0000order"),
     /ORDER_ID_REQUIRED/
   );
   assert.equal((await manager.getPendingEntries())[0].status, "RESERVED");
