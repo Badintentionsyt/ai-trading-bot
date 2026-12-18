@@ -42,6 +42,21 @@ test("portfolio ranking penalizes highly correlated candidates without changing 
   assert.equal(ranked.find(item => item.address === "ineligible").eligible, false);
 });
 
+test("portfolio diversification penalizes positively correlated scan candidates, not inverse correlation", () => {
+  const candidates = [
+    { address: "a", eligible: true, brainScore: 90, qualityScore: { score: 90 } },
+    { address: "b", eligible: true, brainScore: 88, qualityScore: { score: 88 } },
+    { address: "c", eligible: true, brainScore: 86, qualityScore: { score: 86 } }
+  ];
+  const ranked = rankPortfolioCandidates(candidates, [], [
+    { assetA: "a", assetB: "b", correlation: 0.95 },
+    { assetA: "a", assetB: "c", correlation: -0.95 }
+  ]);
+  assert.equal(ranked[0].address, "a");
+  assert.equal(ranked[1].address, "c");
+  assert.equal(ranked[2].address, "b");
+});
+
 test("exceptional winners receive wider trailing room only with positive candle evidence", () => {
   const candles = [1, 1.1, 1.2, 1.3, 1.4].map(close => ({ close }));
   const result = classifyProfitRegime({ pnlPercent: 18, candles });
