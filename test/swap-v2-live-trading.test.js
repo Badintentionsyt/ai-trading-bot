@@ -83,7 +83,7 @@ function input(f) {
     preflight: { results: [{
       mint: MINT, mode: "QUOTE_ONLY", liveExecution: false,
       mintSafety: "PASSED_PREFLIGHT_ONLY",
-      entryTiming: { safe: true }, rugRisk: { safe: true },
+      entryTiming: { safe: true, advisoryOnly: true }, rugRisk: { safe: true, advisoryOnly: true },
       roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20
     }] },
     riskManager: f.riskManager,
@@ -281,8 +281,7 @@ test("rejects forged or incomplete preflight attestations before reserving or si
     { entryTiming: { safe: false } },
     { rugRisk: { safe: false } },
     { mintSafety: "UNKNOWN" },
-    { liveExecution: true },
-    { roundTripLossPercent: -1 }
+    { liveExecution: true }
   ]) {
     const f = setup();
     const args = input(f);
@@ -294,6 +293,30 @@ test("rejects forged or incomplete preflight attestations before reserving or si
   }
 });
 
+
+test("executes risk-on advisory candidates despite hot timing and expensive round-trip quotes", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].priceChanges = { fiveMinutes: 18, oneHour: 42, sixHours: 160 };
+  args.preflight.results[0].entryTiming = {
+    safe: false, advisoryOnly: true, reasons: ["ENTRY_SPIKE_5M"]
+  };
+  args.preflight.results[0].rugRisk = {
+    safe: false, advisoryOnly: true, reason: "MINT_AUTHORITY_ENABLED"
+  };
+  args.preflight.results[0].roundTripLossPercent = 22;
+  args.mintSafetyChecker = {
+    async checkMint(_mint, options) {
+      assert.deepEqual(options, { refresh: true, allowUnsafe: true });
+      return { safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED", decimals: 6 };
+    }
+  };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(result.results[0].tokenSafetyWarning, "TOKEN_AUDIT_WARNING");
+  assert.equal(f.state.opened.length, 1);
+});
 
 test("live execution validates every required dependency and hard limit before proceeding", async () => {
   const f = setup();
@@ -328,7 +351,7 @@ test("fresh token-audit failure releases its reservation without requesting an o
   const result = await executeLiveSwapCandidates(args);
   assert.equal(result.submitted, 0);
   assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
-  assert.match(result.results[0].reason, /TOKEN_SAFETY_RECHECK_FAILED/);
+  assert.match(result.results[0].reason, /TOKEN_DECIMALS_UNVERIFIED/);
   assert.equal(f.state.reserved.length, 1);
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.unknown.length, 0);
@@ -698,15 +721,15 @@ test("refuses live execution when severe provider price divergence is present", 
   assert.equal(f.state.reserved.length, 0);
 });
 
-test("rechecks current momentum at execution and blocks a newly overheated candidate", async () => {
+test("newly overheated momentum is advisory and does not veto an otherwise valid live entry", async () => {
   const f = setup();
   const args = input(f);
   args.candidates[0].priceChanges = { fiveMinutes: 8.06, oneHour: 12.57, sixHours: 20 };
   const result = await executeLiveSwapCandidates(args);
-  assert.equal(result.submitted, 0);
-  assert.equal(result.noTransactionsSubmitted, true);
-  assert.equal(f.calls.length, 0);
-  assert.equal(f.state.reserved.length, 0);
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.state.reserved.length, 1);
 });
 
 

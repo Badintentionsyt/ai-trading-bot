@@ -578,13 +578,17 @@ test("fresh independent pool feeds receive priority without breaking round-robin
   assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [0, 1, 1]);
 });
 
-test("broad discovery feeds rotate across scan windows while fresh-pool feeds retain priority", () => {
+test("fresh and broad discovery feeds rotate within their priority across scan windows", () => {
   const broad = tagDiscoveryFeed([validMint, secondMint, pairAddress], "PAIR_SEARCH:rotation");
-  const fresh = tagDiscoveryFeed([pairAddress], "GECKOTERMINAL_NEW_POOLS");
+  const fresh = tagDiscoveryFeed([validMint, secondMint, pairAddress], "GECKOTERMINAL_NEW_POOLS");
   assert.deepEqual(selectBalancedAddresses([broad], 1, 0), [validMint]);
   assert.deepEqual(selectBalancedAddresses([broad], 1, 1), [secondMint]);
   assert.deepEqual(selectBalancedAddresses([broad], 1, 2), [pairAddress]);
-  assert.deepEqual(selectBalancedAddresses([broad, fresh], 1, 2), [pairAddress]);
+  assert.deepEqual(selectBalancedAddresses([fresh], 1, 0), [validMint]);
+  assert.deepEqual(selectBalancedAddresses([fresh], 1, 1), [secondMint]);
+  assert.deepEqual(selectBalancedAddresses([fresh], 1, 2), [pairAddress]);
+  const manual = tagDiscoveryFeed([pairAddress, secondMint], "MANUAL_WATCHLIST");
+  assert.deepEqual(selectBalancedAddresses([manual], 1, 2), [pairAddress]);
 });
 
 test("discovery rotation rejects invalid time windows", () => {
@@ -797,8 +801,8 @@ test("balanced address selection round-robins sources, deduplicates and respects
     tagDiscoveryFeed([secondMint, pairAddress], "B")
   ];
   const selected = selectBalancedAddresses(queues, 3, 0);
-  assert.deepEqual(selected, [validMint, secondMint, pairAddress]);
-  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [1, 2]);
+  assert.deepEqual(selected, [validMint, pairAddress, secondMint]);
+  assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [2, 1]);
   assert.throws(() => selectBalancedAddresses(null, 5), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
   assert.throws(() => selectBalancedAddresses([], 0), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
 });

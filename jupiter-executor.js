@@ -189,10 +189,24 @@ class JupiterExecutor {
       let result;
       try {
         result = await Promise.race([request, timedOut]);
+      } catch (error) {
+        clearTimeout(timeout);
+        const transientNetworkFailure = error?.name === "AbortError" ||
+          error instanceof TypeError ||
+          /ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ETIMEDOUT|UND_ERR|socket hang up|fetch failed/i
+            .test(String(error?.message || ""));
+        if (!retryableGet || !transientNetworkFailure || attempt >= this.rateLimitRetries) {
+          throw error;
+        }
+        await this.waitImpl(this.retryAfterMs(null, attempt));
+        continue;
       } finally {
         clearTimeout(timeout);
       }
-      if (result.response.status !== 429 || !retryableGet || attempt >= this.rateLimitRetries) return result;
+      const status = result.response.status;
+      const transientHttpFailure = status === 408 || status === 425 || status === 429 ||
+        (Number.isInteger(status) && status >= 500 && status <= 599);
+      if (!retryableGet || !transientHttpFailure || attempt >= this.rateLimitRetries) return result;
       await this.waitImpl(this.retryAfterMs(result.response, attempt));
     }
   }

@@ -416,6 +416,7 @@ test("does not report execution success without a canonical signature and actual
 test("Jupiter order requests abort after the configured network timeout", async () => {
   const executor = new JupiterExecutor({
     timeoutMs: 5,
+    rateLimitRetries: 0,
     fetchImpl: async (url, options) => new Promise((resolve, reject) => {
       options.signal.addEventListener("abort", () => {
         const error = new Error("request aborted");
@@ -439,6 +440,7 @@ test("Jupiter order requests abort after the configured network timeout", async 
 test("Jupiter HTTP timeout remains active while the response body is being parsed", async () => {
   const executor = new JupiterExecutor({
     timeoutMs: 5,
+    rateLimitRetries: 0,
     fetchImpl: async (url, options) => ({
       ok: true,
       json: async () => new Promise((resolve, reject) => {
@@ -484,6 +486,7 @@ test("rejects executor construction without a fetch implementation", () => {
 
 test("covers non-success HTTP responses with throwing and absent text readers", async () => {
   const throwingText = new JupiterExecutor({
+    rateLimitRetries: 0,
     fetchImpl: async () => ({
       ok: false, status: 503,
       text: async () => { throw new Error("body stream failed"); }
@@ -495,6 +498,7 @@ test("covers non-success HTTP responses with throwing and absent text readers", 
   );
 
   const absentText = new JupiterExecutor({
+    rateLimitRetries: 0,
     fetchImpl: async () => ({ ok: false, status: 502 })
   });
   await assert.rejects(
@@ -896,6 +900,7 @@ test("Jupiter order validation rejects malformed provider payload variants", asy
 
 test("Jupiter HTTP errors preserve bounded text and tolerate a response without text()", async () => {
   const withText = new JupiterExecutor({
+    rateLimitRetries: 0,
     fetchImpl: async () => ({
       ok: false, status: 503, text: async () => "provider unavailable"
     })
@@ -905,6 +910,7 @@ test("Jupiter HTTP errors preserve bounded text and tolerate a response without 
   }), /503.*provider unavailable/);
 
   const withoutText = new JupiterExecutor({
+    rateLimitRetries: 0,
     fetchImpl: async () => ({ ok: false, status: 429 })
   });
   await assert.rejects(withoutText.getOrder({
@@ -915,6 +921,7 @@ test("Jupiter HTTP errors preserve bounded text and tolerate a response without 
 test("Jupiter order timeout propagates abort and response JSON parsing errors", async () => {
   const timeout = new JupiterExecutor({
     timeoutMs: 1,
+    rateLimitRetries: 0,
     fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
       options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
     })
@@ -1130,6 +1137,7 @@ test("executor rejects insecure or malformed Jupiter base URLs", () => {
 test("executor HTTP timeout bounds a fetch implementation that ignores abort", async () => {
   const executor = new JupiterExecutor({
     timeoutMs: 5,
+    rateLimitRetries: 0,
     fetchImpl: async () => new Promise(() => {})
   });
   await assert.rejects(executor.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_TIMEOUT/);
@@ -1302,6 +1310,62 @@ test("retries Jupiter /order HTTP 429 using Retry-After and reports actual attem
   assert.equal(calls, 2);
   assert.deepEqual(waits, [2000]);
   assert.equal(order.telemetry.attemptCount, 2);
+});
+
+test("retries transient Jupiter /order 503 responses and reports actual attempts", async () => {
+  let calls = 0;
+  const waits = [];
+  const executor = new JupiterExecutor({
+    rateLimitRetries: 2,
+    waitImpl: async ms => waits.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return { ok: false, status: 503, text: async () => "temporarily unavailable" };
+      return {
+        ok: true,
+        json: async () => ({
+          transaction: null, requestId: "after-503",
+          inputMint: USDC, outputMint: SOL,
+          inAmount: "20000000", outAmount: "123456"
+        })
+      };
+    }
+  });
+  const order = await executor.getOrder({ inputMint: USDC, outputMint: SOL, amount: "20000000" });
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1500]);
+  assert.equal(order.telemetry.attemptCount, 2);
+});
+
+test("retries transient Jupiter quote network failures but not client errors", async () => {
+  let calls = 0;
+  const executor = new JupiterExecutor({
+    rateLimitRetries: 1,
+    waitImpl: async () => {},
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) throw new TypeError("fetch failed");
+      return {
+        ok: true,
+        json: async () => ({
+          transaction: null, requestId: "after-network-error",
+          inputMint: USDC, outputMint: SOL,
+          inAmount: "1", outAmount: "2"
+        })
+      };
+    }
+  });
+  const order = await executor.getOrder({ inputMint: USDC, outputMint: SOL, amount: "1" });
+  assert.equal(order.telemetry.attemptCount, 2);
+  assert.equal(calls, 2);
+
+  let clientCalls = 0;
+  const clientError = new JupiterExecutor({
+    rateLimitRetries: 3,
+    fetchImpl: async () => { clientCalls++; return { ok: false, status: 400, text: async () => "bad request" }; }
+  });
+  await assert.rejects(clientError.getOrder({ inputMint: USDC, outputMint: SOL, amount: "1" }), /400/);
+  assert.equal(clientCalls, 1);
 });
 
 test("never retries Jupiter /execute POST requests after submission", async () => {

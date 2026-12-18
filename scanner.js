@@ -818,23 +818,26 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck, rota
   const sourcePriority = source => {
     const name = String(source || "").toUpperCase();
     if (name.includes("MANUAL_WATCHLIST")) return 0;
-    if (name.includes("JUPITER_RECENT") || name.includes("GECKOTERMINAL_NEW_POOLS")) return 0;
-    if (name.includes("LATEST_PROFILES")) return 1;
-    if (name.includes("DEXPAPRIKA_NEW_POOLS")) return 2;
-    if (name.includes("RECENT_PROFILE_UPDATES")) return 3;
-    if (name.includes("COMMUNITY_TAKEOVERS")) return 4;
-    if (name.includes("LATEST_BOOSTS")) return 5;
-    return 5;
+    if (name.includes("JUPITER_RECENT") || name.includes("GECKOTERMINAL_NEW_POOLS")) return 1;
+    if (name.includes("LATEST_PROFILES")) return 2;
+    if (name.includes("DEXPAPRIKA_NEW_POOLS")) return 3;
+    if (name.includes("RECENT_PROFILE_UPDATES")) return 4;
+    if (name.includes("COMMUNITY_TAKEOVERS")) return 5;
+    if (name.includes("LATEST_BOOSTS")) return 6;
+    return 6;
   };
-  // Keep newest-launch feeds in provider order. Rotate broad/trending feeds
-  // through their full result sets on each time window so a capped scan does
-  // not repeatedly select only their first entries.
+  // Fresh feeds keep priority but rotate within their result sets. The manual
+  // watchlist stays stable; broad feeds rotate to avoid repeatedly scanning
+  // only the first rows of each provider response.
   const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : [])
     .map((items, index) => {
       const source = queues[index]?.source || queues[index]?.diagnostic?.source;
       const priority = sourcePriority(source);
-      const rotationOffset = priority <= 2 || items.length < 2
-        ? 0 : (rotationWindow * (index + 1)) % items.length;
+      const isManualWatchlist = String(source || "").toUpperCase().includes("MANUAL_WATCHLIST");
+      // Advance by one slot per scan window so every provider row is
+      // eventually visited, regardless of the queue length's factors.
+      const rotationOffset = isManualWatchlist || items.length < 2
+        ? 0 : (rotationWindow + index) % items.length;
       return { items, index, priority, rotationOffset, visited: 0 };
     })
     .sort((a, b) => a.priority - b.priority || a.index - b.index);
