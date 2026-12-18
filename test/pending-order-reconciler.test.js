@@ -282,7 +282,7 @@ test("rejects array provider responses and unrecognized provider statuses", asyn
   }
 });
 
-test("reconstructs fill using the reserved order id when provider omits one", async () => {
+test("does not attach a fill to a persisted signature when provider omits the fill order ID", async () => {
   const rm = manager([submitted]);
   const result = await reconcilePendingOrders({
     riskManager: rm,
@@ -291,8 +291,10 @@ test("reconstructs fill using the reserved order id when provider omits one", as
       fill: { mint: submitted.mint, costUsd: 19, tokenAmount: "2", entryPrice: 9.5 }
     })
   });
-  assert.equal(result.results[0].status, "FILLED_RECONCILED");
-  assert.equal(rm.opened[0].orderId, "sig-1");
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(result.results[0].reason, "CONFIRMED_FILL_ORDER_ID_MISSING");
+  assert.equal(rm.opened.length, 0);
+  assert.equal(rm.state.length, 1);
 });
 
 test("terminal refund release persistence failures remain unresolved", async () => {
