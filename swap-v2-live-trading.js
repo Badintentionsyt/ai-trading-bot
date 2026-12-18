@@ -3,7 +3,7 @@
 const { randomUUID } = require("node:crypto");
 const { safeErrorCode } = require("./runtime-hardening");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
-const { evaluateExecutionQuote, evaluateEntryTiming } = require("./entry-intelligence");
+const { evaluateExecutionQuote } = require("./entry-intelligence");
 const { evaluatePortfolioCorrelation } = require("./trade-intelligence");
 
 const USDC_RAW = String(MAX_TRADE_USD * 1_000_000);
@@ -150,20 +150,17 @@ async function executeLiveSwapCandidates({
   const eligible = preflight.results.filter(result => {
     if (!result || result.mode !== "QUOTE_ONLY" || result.liveExecution !== false ||
         result.mintSafety !== "PASSED_PREFLIGHT_ONLY" ||
-        result.entryTiming?.safe !== true || result.rugRisk?.safe !== true ||
+        result.entryTiming?.advisoryOnly !== true || result.rugRisk?.advisoryOnly !== true ||
         typeof result.mint !== "string" || !candidateByMint.has(result.mint) ||
         seenPreflightMints.has(result.mint) ||
-        !Number.isFinite(result.roundTripLossPercent) ||
-        result.roundTripLossPercent < 0 || result.roundTripLossPercent > 5) return false;
+        !Number.isFinite(result.roundTripLossPercent)) return false;
     const candidate = candidateByMint.get(result.mint);
-    const currentTiming = evaluateEntryTiming(candidate);
     const correlation = evaluatePortfolioCorrelation(candidate, portfolioPositions);
     if (correlation.blocked) {
       correlationRejections.push({ mint: result.mint, ...correlation });
       return false;
     }
-    if (!currentTiming.safe ||
-        candidate.providerPriceCrossCheck?.status === "SEVERE_DIVERGENCE") return false;
+    if (candidate.providerPriceCrossCheck?.status === "SEVERE_DIVERGENCE") return false;
     seenPreflightMints.add(result.mint);
     return true;
   }).slice(0, maxOrdersPerRun);
@@ -207,10 +204,12 @@ async function executeLiveSwapCandidates({
 
       executionPhase = "TOKEN_SAFETY_RECHECK";
       const safety = await mintSafetyChecker.checkMint(token.address, { refresh: true });
-      if (!safety || safety.safeForPreflight !== true ||
+      if (!safety ||
           !Number.isInteger(safety.decimals) || safety.decimals < 0 || safety.decimals > 18) {
-        throw new Error("TOKEN_SAFETY_RECHECK_FAILED");
+        throw new Error("TOKEN_DECIMALS_UNVERIFIED");
       }
+      const tokenSafetyWarning = safety.safeForPreflight === true
+        ? null : safeErrorCode(safety.rejectionReason, "TOKEN_AUDIT_WARNING", 160);
 
       executionPhase = "QUOTE_REQUEST";
       const order = await getBudgetSafeBuyOrder(executor, {
@@ -289,6 +288,7 @@ async function executeLiveSwapCandidates({
         requestId: executed.requestId || order.response.requestId,
         costUsd: actualCostUsd,
         executionQuote,
+        ...(tokenSafetyWarning ? { tokenSafetyWarning } : {}),
         solscanUrl: executed.solscanUrl
       });
     } catch (error) {
