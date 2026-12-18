@@ -1858,7 +1858,7 @@ function buildToken(pair, discoverySources, jupiterMetadata = null) {
 
     fdv: number(pair.fdv),
 
-    marketCap: number(pair.marketCap),
+    marketCap: number(pair.marketCap) > 0 ? number(pair.marketCap) : number(pair.fdv),
 
     pairQuality: getPairQuality(pair),
 
