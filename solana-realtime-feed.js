@@ -1,6 +1,6 @@
 "use strict";
 
-const { createRollingMetrics, safeErrorCode } = require("./runtime-hardening");
+const { createRollingMetrics, safeErrorCode, createTokenBucketRateLimiter } = require("./runtime-hardening");
 
 const DEFAULT_PROGRAM_IDS = Object.freeze([
   "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
@@ -133,7 +133,7 @@ function createSolanaRealtimeFeed({
       !Number.isInteger(maxConcurrentEvents) || maxConcurrentEvents < 1 || maxConcurrentEvents > 32 ||
       !Number.isInteger(maxQueuedEvents) || maxQueuedEvents < 1 || maxQueuedEvents > 10_000 ||
       !Number.isInteger(maxSeenSignatures) || maxSeenSignatures < 1 || maxSeenSignatures > 1_000_000 ||
-      !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0) {
+      !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0 ||\n      !Number.isFinite(rpcRateLimitPerSecond) || rpcRateLimitPerSecond <= 0 ||\n      !Number.isFinite(rpcBurstCapacity) || rpcBurstCapacity < 1) {
     throw new Error("REALTIME_STREAM_OPTIONS_INVALID");
   }
 
@@ -145,7 +145,7 @@ function createSolanaRealtimeFeed({
   const pendingSignatures = new Set(), activeControllers = new Set();
   const eventQueue = [];
   let activeEvents = 0;
-  const metrics = createRollingMetrics({ now });
+  const metrics = createRollingMetrics({ now });\n  const rpcRateLimiter = createTokenBucketRateLimiter({\n    capacity: rpcBurstCapacity, refillPerSecond: rpcRateLimitPerSecond, now\n  });
 
   async function notifyStatus(status) {
     try { await onStatus(status); }
@@ -366,7 +366,7 @@ function createSolanaRealtimeFeed({
       return Object.freeze({ connected: socket?.readyState === 1, lastEventAt: heartbeatAt,
         subscriptions: subscriptions.size, pendingSubscriptions: pending.size,
         queuedEvents: eventQueue.length, activeEvents, reconnectCount, stopped,
-        metrics: metrics.snapshot() });
+        rpcRateLimit: rpcRateLimiter.snapshot(), metrics: metrics.snapshot() });
     }
   };
 }
