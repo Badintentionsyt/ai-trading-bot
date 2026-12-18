@@ -25,7 +25,9 @@ function startRealtimeWorker({
   const metrics = createRollingMetrics({ now });
   let started = false;
   let stopped = false;
+  let stopPromise = null;
   let feed = null;
+  const activeTradeTasks = new Set();
 
   async function notifyStatus(status) {
     try { await onStatus(status); }
@@ -53,6 +55,7 @@ function startRealtimeWorker({
         mint: event.mint, reason: safeErrorCode(error, "MARKET_ENRICHMENT_FAILED") });
       return;
     }
+    if (stopped) { metrics.increment("events_after_stop"); return; }
     const result = engine.ingestTrade({ ...event, ...market });
     if (!result?.accepted) {
       metrics.increment("trades_rejected");
@@ -79,7 +82,11 @@ function startRealtimeWorker({
   feed = feedFactory({
     ...(solUsdProvider ? { solUsdProvider } : {}),
     onStatus: status => notifyStatus(status),
-    onTrade: handleTrade,
+    onTrade: event => {
+      const task = handleTrade(event);
+      activeTradeTasks.add(task);
+      return task.finally(() => activeTradeTasks.delete(task));
+    },
     onPoolActivity: async event => {
       metrics.increment("pool_activity_hints");
       await notifyStatus({ ...event, note: "Pool activity is a discovery hint, not proof of a tradable pool." });
@@ -99,15 +106,20 @@ function startRealtimeWorker({
       return this.status();
     },
     async stop() {
-      if (stopped) return;
+      if (stopPromise) return stopPromise;
       stopped = true;
-      await Promise.resolve(feed.stop());
+      stopPromise = (async () => {
+        await Promise.resolve(feed.stop());
+        await Promise.allSettled([...activeTradeTasks]);
+      })();
+      return stopPromise;
     },
     status() {
       const feedStatus = feed.status();
       return Object.freeze({ started, stopped, connected: feedStatus?.connected === true,
         feed: feedStatus,
         engine: typeof engine.health === "function" ? engine.health() : null,
+        activeTradeCallbacks: activeTradeTasks.size,
         metrics: metrics.snapshot(),
         provider: typeof marketDataProvider.status === "function" ? marketDataProvider.status() : null });
     },
