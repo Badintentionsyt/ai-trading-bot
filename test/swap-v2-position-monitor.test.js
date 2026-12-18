@@ -502,6 +502,18 @@ test("returns an explicit empty monitoring report when no positions are open", a
 });
 
 
+test("uses faster default trailing protection while retaining the hard stop-loss threshold", async () => {
+  const f = setup({ quoteValue: "21100000" });
+  f.position.highWaterValueUsd = 22;
+  assert.equal(f.monitor.trailingStopActivationPercent, 6);
+  assert.equal(f.monitor.trailingStopDrawdownPercent, 4);
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "TRAILING_PROFIT_EXIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.estimatedPnlPercent, 5.5);
+  assert.equal(f.monitor.stopLossPercent, 15);
+});
+
 test("trailing profit protection exits after an activated peak retraces while retaining the hard stop-loss", async () => {
   const f = setup({ quoteValue: "22400000" });
   f.position.highWaterValueUsd = 25;
