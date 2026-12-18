@@ -64,6 +64,15 @@ test("sell reconciliation never retries missing, unfinalized, successful, or mal
     "SIGNATURE_FINALIZED_SUCCESS_REQUIRES_BALANCE_RECONCILIATION");
   assert.equal((await reconcilePendingSell(make({ confirmationStatus: "finalized" }))).status,
     "SIGNATURE_STATUS_MALFORMED");
+  assert.equal((await reconcilePendingSell(make({
+    confirmationStatus: "finalized", err: "provider-supplied-error-string"
+  }))).status, "SIGNATURE_STATUS_MALFORMED");
+  assert.equal((await reconcilePendingSell(make({
+    confirmationStatus: "finalized", err: { UnknownTransactionError: true }
+  }))).status, "SIGNATURE_STATUS_MALFORMED");
+  assert.equal((await reconcilePendingSell(make({
+    confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"], BlockhashNotFound: null }
+  }))).status, "SIGNATURE_STATUS_MALFORMED");
 });
 
 test("finalized failed sell signature still requires the exact unchanged wallet token balance", async () => {
