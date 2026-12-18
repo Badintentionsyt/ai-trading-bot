@@ -191,3 +191,52 @@ test("fails closed with a clear status when the live workflow does not pass the 
   assert.equal(result.noTransactionsSubmitted, true);
   assert.equal(f.reservations.length, 0);
 });
+
+
+test("refuses OTOCO preflight when the current candidate is no longer eligible", async () => {
+  const f = setup();
+  const result = await executeLiveOtocoCandidates({
+    candidates: [{ ...f.token, eligible: false }],
+    preflight: f.preflight,
+    riskManager: f.riskManager,
+    mintSafetyChecker: { async checkMint() { throw new Error("must not audit"); } },
+    walletAddress: wallet, triggerClient: f.triggerClient, triggerExecutor: f.triggerExecutor,
+    env, now: f.now
+  });
+  assert.equal(result.submitted, 0);
+  assert.equal(f.reservations.length, 0);
+  assert.equal(result.reason, "NO_APPROVED_OTOCO_CANDIDATES");
+});
+
+test("OTOCO candidate matching is first-wins and ignores later ineligible duplicate mints", async () => {
+  const f = setup();
+  const duplicate = { ...f.token, symbol: "LATE_INELIGIBLE", eligible: false };
+  const result = await executeLiveOtocoCandidates({
+    candidates: [f.token, duplicate],
+    preflight: f.preflight,
+    riskManager: f.riskManager,
+    mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, tokenProgram: SPL_TOKEN_PROGRAM_ID }; } },
+    walletAddress: wallet, triggerClient: f.triggerClient, triggerExecutor: f.triggerExecutor,
+    env, now: f.now, intentIdFactory: () => "first-wins"
+  });
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].symbol, "SOL");
+  assert.equal(f.reservations.length, 1);
+});
+
+test("OTOCO duplicate preflight mint is submitted at most once per run", async () => {
+  const f = setup();
+  const duplicatedPreflight = {
+    results: [f.preflight.results[0], f.preflight.results[0]]
+  };
+  const result = await executeLiveOtocoCandidates({
+    candidates: [f.token],
+    preflight: duplicatedPreflight,
+    riskManager: f.riskManager,
+    mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, tokenProgram: SPL_TOKEN_PROGRAM_ID }; } },
+    walletAddress: wallet, triggerClient: f.triggerClient, triggerExecutor: f.triggerExecutor,
+    env, now: f.now, intentIdFactory: () => "dedupe-preflight"
+  });
+  assert.equal(result.submitted, 1);
+  assert.equal(f.reservations.length, 1);
+});
