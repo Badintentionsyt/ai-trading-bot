@@ -85,6 +85,16 @@ class RiskManager {
           !Number.isFinite(event.realizedPnlUsd) ||
           typeof event.closedAt !== "string" || !Number.isFinite(Date.parse(event.closedAt)))) fail();
 
+    if (state.externalClosureEvents === undefined) state.externalClosureEvents = [];
+    if (!Array.isArray(state.externalClosureEvents) || state.externalClosureEvents.length > 1000 ||
+        state.externalClosureEvents.some(event => !event || typeof event !== "object" ||
+          typeof event.mint !== "string" || !event.mint ||
+          typeof event.symbol !== "string" ||
+          typeof event.detectedAt !== "string" || !Number.isFinite(Date.parse(event.detectedAt)) ||
+          typeof event.entryOrderId !== "string" || !event.entryOrderId ||
+          typeof event.tokenAmount !== "string" || !/^\d+$/.test(event.tokenAmount) ||
+          !Number.isFinite(event.costUsd) || event.costUsd <= 0)) fail();
+
     // External/manual sales are deliberate operator decisions. Preserve a
     // durable mint-level block even after the bounded close-history rolls over.
     if (state.manualReentryBlocks === undefined) state.manualReentryBlocks = [];
@@ -247,6 +257,7 @@ class RiskManager {
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
         parsed.closedTrades === undefined ||
+        parsed.externalClosureEvents === undefined ||
         parsed.manualReentryBlocks === undefined ||
         parsed.symbolReentryBlocks === undefined ||
         (Array.isArray(parsed.manualReentryBlocks) && parsed.manualReentryBlocks.some(block =>
@@ -267,6 +278,7 @@ class RiskManager {
         totalClosedTradeCount: 0,
         closedTrades: [],
         partialCloseEvents: [],
+        externalClosureEvents: [],
         manualReentryBlocks: [],
         symbolReentryBlocks: [],
         openPositions: {},
@@ -373,6 +385,7 @@ class RiskManager {
       trackedRealizedPnlUsd: Number(this.state.trackedRealizedPnlUsd.toFixed(6)),
       trackedRealizedPnlBaselineAt: this.state.trackedRealizedPnlBaselineAt,
       totalClosedTradeCount: this.state.totalClosedTradeCount,
+      externallyClosedPositionCount: (this.state.externalClosureEvents || []).length,
       recentClosedTrades: this.state.closedTrades.slice(-20),
       manualReentryBlockCount: (this.state.manualReentryBlocks || []).length,
       reentryCooldownHours: CONFIG.reentryCooldownMs / (60 * 60 * 1000),
@@ -395,6 +408,43 @@ class RiskManager {
       tradingHalted: loss >= CONFIG.maxDailyLossUsd,
       config: CONFIG
     };
+  }
+
+  async recordExternalZeroBalanceClose({ mint, walletAddress, observedAt = new Date().toISOString() }) {
+    if (typeof mint !== "string" || !mint.trim() ||
+        typeof walletAddress !== "string" || !walletAddress.trim() ||
+        typeof observedAt !== "string" || !Number.isFinite(Date.parse(observedAt))) {
+      throw new Error("EXTERNAL_CLOSE_EVIDENCE_INVALID");
+    }
+    return this.withLock(async () => {
+      const position = this.state.openPositions[mint];
+      if (!position) return { closed: false, reason: "POSITION_NOT_OPEN" };
+      // Never clear an exit whose transaction outcome is still being reconciled.
+      if (position.exitPending) return { closed: false, reason: "EXIT_OUTCOME_UNRESOLVED" };
+      const event = {
+        mint,
+        symbol: position.symbol || "UNKNOWN",
+        walletAddress,
+        tokenAmount: position.tokenAmount,
+        costUsd: position.costUsd,
+        entryOrderId: position.entryOrderId,
+        detectedAt: observedAt,
+        reason: "WALLET_CONFIRMED_ZERO_AFTER_EXTERNAL_OR_MANUAL_SALE",
+        realizedPnlUsd: null,
+        proceedsUsd: null
+      };
+      return this.persistMutation(() => {
+        delete this.state.openPositions[mint];
+        this.state.externalClosureEvents = [...(this.state.externalClosureEvents || []), event].slice(-1000);
+        this.state.manualReentryBlocks = (this.state.manualReentryBlocks || [])
+          .filter(block => block.mint !== mint);
+        this.state.manualReentryBlocks.push({
+          mint, symbol: event.symbol, closedAt: observedAt,
+          reason: "EXTERNAL_SALE_RECONCILED"
+        });
+        return { closed: true, event, snapshot: this.snapshot() };
+      });
+    });
   }
 
   async getPositions() {

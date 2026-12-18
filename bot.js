@@ -1224,6 +1224,44 @@ async function startBot({
     marketMomentumProvider = createRealtimeMomentumProvider(realtimeEngine);
   }
   const readOnlyBalanceChecker = new ReadOnlyBalanceChecker();
+  let externalWalletReconciliation = {
+    checked: 0, externallyClosed: 0, unresolved: 0, results: []
+  };
+  if (typeof riskManager.getPositions === "function" &&
+      typeof riskManager.recordExternalZeroBalanceClose === "function") {
+    const trackedPositions = await riskManager.getPositions();
+    for (const position of trackedPositions) {
+      if (position.exitPending) {
+        externalWalletReconciliation.unresolved += 1;
+        continue;
+      }
+      externalWalletReconciliation.checked += 1;
+      try {
+        const balance = await readOnlyBalanceChecker.getTokenBalance(walletAddress, position.mint);
+        if (String(balance.raw) === "0") {
+          const result = await riskManager.recordExternalZeroBalanceClose({
+            mint: position.mint, walletAddress, observedAt: new Date().toISOString()
+          });
+          if (result.closed) externalWalletReconciliation.externallyClosed += 1;
+          externalWalletReconciliation.results.push({
+            mint: position.mint, status: result.closed ? "EXTERNAL_CLOSE_RECONCILED" : result.reason,
+            walletRaw: "0"
+          });
+        } else {
+          externalWalletReconciliation.results.push({
+            mint: position.mint, status: "STILL_HELD", walletRaw: String(balance.raw)
+          });
+        }
+      } catch (error) {
+        externalWalletReconciliation.unresolved += 1;
+        externalWalletReconciliation.results.push({
+          mint: position.mint, status: "BALANCE_UNAVAILABLE",
+          reason: String(error.message || "BALANCE_READ_FAILED").slice(0, 180)
+        });
+      }
+    }
+    state = typeof riskManager.snapshot === "function" ? riskManager.snapshot() : state;
+  }
   let positionMonitoring = null;
   if (typeof riskManager.getPositions === "function") {
     const monitor = new SwapV2PositionMonitor({
@@ -1268,6 +1306,7 @@ async function startBot({
       console.warn("SELL USDC PRE-SNAPSHOT UNAVAILABLE:", String(error.message || "BALANCE_READ_FAILED"));
     }
     positionMonitoring = await monitor.monitorAll();
+    positionMonitoring.externalWalletReconciliation = externalWalletReconciliation;
     let usdcBalanceAfterRaw = null;
     try {
       const afterBalances = await readOnlyBalanceChecker.getOwnerBalances(walletAddress);

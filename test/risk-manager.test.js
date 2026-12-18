@@ -16,6 +16,39 @@ async function fixture(t) {
   return manager;
 }
 
+test("reconciles manually sold positions only after a confirmed zero wallet balance", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "manual-sale-mint", symbol: "MANUAL", costUsd: 20,
+    tokenAmount: "12345", entryPrice: 0.001, orderId: "manual-sale-entry"
+  });
+  const result = await manager.recordExternalZeroBalanceClose({
+    mint: "manual-sale-mint", walletAddress: "confirmed-wallet"
+  });
+  assert.equal(result.closed, true);
+  assert.equal(manager.snapshot().openPositions, 0);
+  assert.equal(manager.snapshot().exposureUsd, 0);
+  assert.equal(manager.state.externalClosureEvents.length, 1);
+  assert.equal(manager.state.externalClosureEvents[0].realizedPnlUsd, null);
+  assert.equal(manager.state.externalClosureEvents[0].proceedsUsd, null);
+  assert.equal(manager.state.manualReentryBlocks[0].mint, "manual-sale-mint");
+});
+
+test("does not clear positions with unresolved exit transactions during wallet reconciliation", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "unresolved-exit-mint", costUsd: 20,
+    tokenAmount: "12345", entryPrice: 0.001, orderId: "unresolved-entry"
+  });
+  await manager.markExitPending("unresolved-exit-mint", "unresolved-exit-request");
+  const result = await manager.recordExternalZeroBalanceClose({
+    mint: "unresolved-exit-mint", walletAddress: "confirmed-wallet"
+  });
+  assert.equal(result.closed, false);
+  assert.equal(result.reason, "EXIT_OUTCOME_UNRESOLVED");
+  assert.equal(manager.snapshot().openPositions, 1);
+});
+
 test("uses the configured persistent risk-state path when no constructor path is supplied", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-configured-ledger-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
