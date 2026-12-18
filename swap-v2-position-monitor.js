@@ -459,10 +459,12 @@ class SwapV2PositionMonitor {
       const sold = await this.executor.executeOrder(sellOrder, {
         ...(this.keypair ? { keypair: this.keypair } : {}),
         confirmation: this.confirmation,
-        // Persist the exact signed transaction identity before /execute can
-        // submit it. A timeout or lost response can then be reconciled by
-        // signature instead of relying only on wallet-history inference.
+        requireOnSigned: true,
+        // Persist the exact transaction identity before /execute can submit
+        // it. Sponsored orders have no final transaction ID until Jupiter
+        // returns, so persist their reservation and reconcile by request ID.
         onSigned: async ({ signature }) => {
+          if (signature == null) return;
           if (typeof signature !== "string" || !signature.trim()) {
             throw new Error("SWAP_V2_SELL_SIGNED_SIGNATURE_INVALID");
           }
