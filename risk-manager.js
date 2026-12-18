@@ -936,11 +936,19 @@ class RiskManager {
     });
   }
 
-  async recordExitFailure({ mint, requestId, reason, nowMs = Date.now() }) {
+  async recordExitFailure({ mint, requestId, reason, nowMs = Date.now(), expectedTokenAmount }) {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
       if (!position || !position.exitPending || position.exitPending.requestId !== requestId) {
         throw new Error("EXIT_FAILURE_RESERVATION_MISMATCH");
+      }
+      if (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
+          BigInt(expectedTokenAmount) <= 0n) {
+        throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
+      }
+      if (position.tokenAmount !== expectedTokenAmount ||
+          position.exitPending.expectedInputAmount !== expectedTokenAmount) {
+        throw new Error("EXIT_POSITION_BALANCE_CHANGED");
       }
       if (!Number.isFinite(nowMs) || nowMs < 0 ||
           (reason !== undefined && typeof reason !== "string")) {
