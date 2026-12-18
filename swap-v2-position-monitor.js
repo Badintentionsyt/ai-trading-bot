@@ -539,7 +539,12 @@ class SwapV2PositionMonitor {
         solscanUrl: sold.solscanUrl
       };
     } catch (error) {
-      const signature = typeof error?.signature === "string" ? error.signature : submittedSignature;
+      const definitivePreSubmission = error?.definitive === true &&
+        error?.executionSubmitted === false &&
+        error?.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      const signature = definitivePreSubmission
+        ? null
+        : (typeof error?.signature === "string" ? error.signature : submittedSignature);
       if (typeof signature === "string") {
         try {
           await this.riskManager.recordExitSubmissionSignature(
@@ -559,8 +564,7 @@ class SwapV2PositionMonitor {
           };
         }
       }
-      if (error && error.definitive === true && error.executionSubmitted === false &&
-          error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED") {
+      if (definitivePreSubmission) {
         const reason = safeErrorCode(error, "JUPITER_SELL_PRE_SUBMISSION_FAILED", 240);
         const retryState = await this.riskManager.recordExitFailure({
           mint: position.mint, requestId: sellOrder.response.requestId,
