@@ -1028,7 +1028,7 @@ async function startBot({
   candidatePreflight = runCandidatePreflight,
   liveCandidateExecutor = executeLiveSwapCandidates,
   pendingOrderLookup = createSolanaPendingOrderLookup(),
-  reportPath = path.join(process.cwd(), "data", "latest-run-report.json"),
+  reportPath = process.env.PREDATOR_X_RUN_REPORT_PATH || path.join(process.cwd(), "data", "latest-run-report.json"),
   positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true",
   marketMomentumProvider = null,
   realtimeEngine = null
