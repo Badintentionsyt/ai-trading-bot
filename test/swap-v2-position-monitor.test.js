@@ -579,16 +579,16 @@ test("continues monitoring other positions when one position mark is stale or un
   assert.equal(f.state.closed.length, 0);
 });
 
-test("does not clear an exit lock when clearing a definitive failure itself fails", async () => {
+test("does not release an exit lock when balance-bound failure persistence fails", async () => {
   const error = new Error("pre-submission validation failure");
   error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   error.definitive = true;
   error.executionSubmitted = false;
   const f = setup({ executeError: error });
-  f.monitor.riskManager.clearExitPending = async () => {
-    throw new Error("exit lock clear persistence failed");
+  f.monitor.riskManager.recordExitFailure = async () => {
+    throw new Error("exit retry persistence failed");
   };
-  await assert.rejects(f.monitor.checkPosition(f.position), /exit lock clear persistence failed/);
+  await assert.rejects(f.monitor.checkPosition(f.position), /exit retry persistence failed/);
   assert.equal(f.state.closed.length, 0);
 });
 
@@ -764,6 +764,7 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
   assert.equal(result.execution, "SELL_PRE_SUBMISSION_FAILED");
   assert.equal(recorded.mint, MINT);
   assert.equal(recorded.requestId, "sell-request-1");
+  assert.equal(recorded.expectedTokenAmount, f.position.tokenAmount);
   assert.equal(result.retryAttemptCount, 1);
 });
 
