@@ -883,6 +883,7 @@ class RiskManager {
       if (!position) throw new Error("POSITION_NOT_FOUND");
       if (typeof requestId !== "string" || !requestId.trim()) throw new Error("EXIT_REQUEST_ID_REQUIRED");
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+          metadata.expectedInputAmount === undefined ||
           (metadata.lastValidBlockHeight !== undefined &&
             (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0)) ||
           (metadata.estimatedOutputUsd !== undefined &&
