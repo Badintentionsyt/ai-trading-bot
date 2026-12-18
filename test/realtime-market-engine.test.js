@@ -95,14 +95,35 @@ test("one-minute breakout refuses a sharp already-extended candle", () => {
   assert.ok(result.signal.reasons.includes("REALTIME_ONE_MINUTE_MOVE_ALREADY_EXTENDED"));
 });
 
-test("momentum rollover requires consecutive red candles and sell pressure", () => {
+test("momentum rollover requires consecutive red candles, lower closes and sell pressure", () => {
   const candles = [
     { open: 1, close: 0.99, buys: 2, sells: 4 },
     { open: 0.99, close: 0.97, buys: 1, sells: 5 }
   ];
   assert.equal(evaluateMomentumRollover(candles).triggered, true);
   assert.equal(evaluateMomentumRollover([{ ...candles[0], close: 1.01 }, candles[1]]).triggered, false);
+  assert.equal(evaluateMomentumRollover([candles[0], { ...candles[1], close: 0.995 }]).triggered, false);
   assert.equal(evaluateMomentumRollover([candles[0]]).status, "INSUFFICIENT_CANDLE_HISTORY");
+});
+
+test("momentum rollover fails closed when completed candle timestamps contain a gap", () => {
+  const candles = [
+    { minute: 1_800_000_000_000, open: 1, close: 0.99, buys: 2, sells: 4,
+      buyVolumeUsd: 10, sellVolumeUsd: 40 },
+    { minute: 1_800_000_120_000, open: 0.99, close: 0.97, buys: 1, sells: 5,
+      buyVolumeUsd: 5, sellVolumeUsd: 60 }
+  ];
+  const result = evaluateMomentumRollover(candles);
+  assert.equal(result.triggered, false);
+  assert.equal(result.status, "NON_CONSECUTIVE_CANDLE_TIMESTAMPS");
+});
+
+test("momentum rollover rejects partially missing candle timestamps", () => {
+  const candles = [
+    { minute: 1_800_000_000_000, open: 1, close: 0.99, buys: 2, sells: 4 },
+    { open: 0.99, close: 0.97, buys: 1, sells: 5 }
+  ];
+  assert.equal(evaluateMomentumRollover(candles).status, "INVALID_CANDLE_TIMESTAMPS");
 });
 
 test("transaction decoder prices a token swap from matching owner USDC balance deltas", () => {
