@@ -1033,6 +1033,26 @@ test("executor HTTP timeout bounds a fetch implementation that ignores abort", a
   await assert.rejects(executor.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_TIMEOUT/);
 });
 
+test("rejects malformed last-valid block heights in Jupiter orders", async () => {
+  for (const lastValidBlockHeight of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "123", Infinity]) {
+    const executor = new JupiterExecutor({
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          transaction: null, requestId: "invalid-block-height",
+          inputMint: USDC, outputMint: SOL,
+          inAmount: "20000000", outAmount: "123456",
+          lastValidBlockHeight
+        })
+      })
+    });
+    await assert.rejects(
+      executor.getOrder({ inputMint: USDC, outputMint: SOL, amount: "20000000" }),
+      /JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID/
+    );
+  }
+});
+
 test("executor rejects malformed fetch response envelopes and missing JSON readers", async () => {
   const malformed = new JupiterExecutor({ fetchImpl: async () => null });
   await assert.rejects(malformed.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_RESPONSE_INVALID/);
