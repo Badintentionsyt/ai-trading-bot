@@ -1,5 +1,7 @@
 "use strict";
 
+const fs = require("node:fs/promises");
+const { randomUUID } = require("node:crypto");
 const path = require("node:path");
 const { startBot } = require("./bot");
 const { RiskManager } = require("./risk-manager");
@@ -11,6 +13,7 @@ const { startRealtimeWorker } = require("./realtime-worker");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 
 const DEFAULT_RISK_PATH = "/var/data/risk-state.json";
+const DEFAULT_IMPORT_ID = "initial-main-ledger";
 
 function createSerialQueue() {
   let tail = Promise.resolve();
@@ -59,6 +62,71 @@ function validateRenderRuntimeEnvironment(env = process.env) {
     }
   }
   return Object.freeze({ liveEnabled, riskPath, walletAddress: env.EXPECTED_WALLET.trim() });
+}
+
+async function seedPersistentRiskLedger({
+  riskPath = DEFAULT_RISK_PATH,
+  sourcePath = path.join(process.cwd(), "data", "risk-state.json"),
+  markerPath = path.join(path.dirname(riskPath), ".risk-state-import.json"),
+  importId = DEFAULT_IMPORT_ID
+} = {}) {
+  if (typeof importId !== "string" || !importId.trim()) {
+    throw new Error("RENDER_RISK_LEDGER_IMPORT_ID_REQUIRED");
+  }
+  await fs.mkdir(path.dirname(riskPath), { recursive: true });
+  let marker = null;
+  try {
+    marker = JSON.parse(await fs.readFile(markerPath, "utf8"));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw new Error("RENDER_RISK_LEDGER_IMPORT_MARKER_INVALID");
+  }
+  let targetExists = true;
+  try { await fs.access(riskPath); }
+  catch (error) {
+    if (error.code === "ENOENT") targetExists = false;
+    else throw error;
+  }
+  if (targetExists && marker?.importId === importId) {
+    return Object.freeze({ status: "ALREADY_IMPORTED", importId });
+  }
+  if (targetExists && !marker) {
+    throw new Error("RENDER_RISK_LEDGER_IMPORT_MARKER_MISSING");
+  }
+
+  const source = await fs.readFile(sourcePath, "utf8");
+  let parsed;
+  try { parsed = JSON.parse(source); }
+  catch { throw new Error("RENDER_RISK_LEDGER_SOURCE_CORRUPT"); }
+  if (!parsed || parsed.version !== 1 || !parsed.openPositions ||
+      typeof parsed.openPositions !== "object" || Array.isArray(parsed.openPositions) ||
+      !Array.isArray(parsed.pendingEntries)) {
+    throw new Error("RENDER_RISK_LEDGER_SOURCE_INVALID");
+  }
+
+  const tempPath = riskPath + "." + randomUUID() + ".tmp";
+  const markerTempPath = markerPath + "." + randomUUID() + ".tmp";
+  const sourceHash = require("node:crypto").createHash("sha256").update(source).digest("hex");
+  const nextMarker = {
+    importId,
+    sourceHash,
+    importedAt: new Date().toISOString(),
+    openPositions: Object.keys(parsed.openPositions).length,
+    pendingEntries: parsed.pendingEntries.length
+  };
+  try {
+    await fs.writeFile(tempPath, source, { flag: "wx", mode: 0o600 });
+    await fs.rename(tempPath, riskPath);
+    await fs.writeFile(markerTempPath, JSON.stringify(nextMarker, null, 2), {
+      flag: "wx",
+      mode: 0o600
+    });
+    await fs.rename(markerTempPath, markerPath);
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    await fs.rm(markerTempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+  return Object.freeze({ status: "IMPORTED", ...nextMarker });
 }
 
 function createRealtimeHintScanner({
@@ -189,6 +257,14 @@ function startRenderLiveRuntime({
   async function start() {
     if (started) return status();
     if (stopped) throw new Error("RENDER_RUNTIME_ALREADY_STOPPED");
+    // Import the existing GitHub ledger before any monitoring or execution.
+    // A changed import ID is an explicit one-time cutover refresh from the
+    // repository snapshot; unchanged IDs never overwrite Render's live ledger.
+    const ledgerImport = await seedPersistentRiskLedger({
+      riskPath: config.riskPath,
+      importId: env.PREDATOR_X_RENDER_RISK_STATE_IMPORT_ID || DEFAULT_IMPORT_ID
+    });
+    console.log("PREDATOR X RENDER RISK LEDGER IMPORT:", JSON.stringify(ledgerImport));
     // Reconcile pending entries and run the standard scanner/preflight/execution
     // path before accepting real-time signals.
     await enqueue(() => runCycle(), "STARTUP_RECONCILIATION_AND_SCAN");
@@ -265,7 +341,9 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_RISK_PATH,
+  DEFAULT_IMPORT_ID,
   createSerialQueue,
+  seedPersistentRiskLedger,
   validateRenderRuntimeEnvironment,
   createRealtimeHintScanner,
   startRenderLiveRuntime
