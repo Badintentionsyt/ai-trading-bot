@@ -843,6 +843,29 @@ test("risk ledger refuses to close a position without its matching persisted exi
 });
 
 
+test("allows an exact full-position exit reservation but rejects amounts above the ledger", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "full-exit-amount-mint",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "full-exit-amount-entry"
+  });
+  const pending = await manager.markExitPending("full-exit-amount-mint", "full-exit-request", {
+    expectedInputAmount: "100"
+  });
+  assert.equal(pending.expectedInputAmount, "100");
+  await manager.clearExitPending("full-exit-amount-mint", "full-exit-request");
+  await assert.rejects(
+    manager.markExitPending("full-exit-amount-mint", "oversized-exit-request", {
+      expectedInputAmount: "101"
+    }),
+    /EXIT_PENDING_METADATA_INVALID/
+  );
+  assert.equal((await manager.getPositions())[0].exitPending, undefined);
+});
+
 test("risk ledger rejects duplicate orders, invalid fills and mismatched exit state", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
