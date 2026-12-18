@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T05:53:09.592Z",
+  "timestamp": "2026-12-18T06:07:30.780Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -72,7 +72,7 @@
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 0.3,
+    "durationSeconds": 0.1,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -198,49 +198,12 @@
     "note": "Reported health does not prove provider data is accurate or complete."
   },
   "walletReconciliation": {
-    "checked": 4,
+    "checked": 0,
     "exactMatches": 0,
     "walletSurplus": 0,
-    "ledgerShortfalls": 4,
+    "ledgerShortfalls": 0,
     "unavailable": 0,
-    "results": [
-      {
-        "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
-        "symbol": "GTFS",
-        "status": "LEDGER_SHORTFALL",
-        "recordedTokenAmount": "29347719",
-        "walletTokenAmount": "0",
-        "differenceRaw": "29347719",
-        "tokenDecimals": 6
-      },
-      {
-        "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
-        "symbol": "GTFS",
-        "status": "LEDGER_SHORTFALL",
-        "recordedTokenAmount": "52243665",
-        "walletTokenAmount": "0",
-        "differenceRaw": "52243665",
-        "tokenDecimals": null
-      },
-      {
-        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-        "symbol": "Punch",
-        "status": "LEDGER_SHORTFALL",
-        "recordedTokenAmount": "26116952455",
-        "walletTokenAmount": "0",
-        "differenceRaw": "26116952455",
-        "tokenDecimals": 6
-      },
-      {
-        "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
-        "symbol": "NBC",
-        "status": "LEDGER_SHORTFALL",
-        "recordedTokenAmount": "25848344",
-        "walletTokenAmount": "0",
-        "differenceRaw": "25848344",
-        "tokenDecimals": 6
-      }
-    ],
+    "results": [],
     "truncated": false,
     "policy": "READ_ONLY_BALANCE_CHECKS_ONLY; MISMATCHES_BLOCK_POSITION_MARKS_AND_SELLS"
   },
@@ -290,7 +253,7 @@
       "balancedDirectionalAccuracy": null,
       "validationFactor": null
     },
-    "openPositions": 4,
+    "openPositions": 0,
     "policy": "ONLY_CONFIRMED_CLOSED_TRADES_TRAIN_THE_MODEL; RANKING_ONLY_AFTER_MINIMUM_SAMPLE"
   },
   "nextLevelIntelligence": {
@@ -396,98 +359,25 @@
     "results": []
   },
   "positions": {
-    "checked": 4,
-    "results": [
-      {
-        "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
-        "symbol": "GTFS",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "reconciliationRequired": true,
-        "reconciliationStatus": "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
-        "walletBalanceDiagnostics": {
-          "status": "LEDGER_SHORTFALL",
-          "recordedTokenAmount": "29347719",
-          "walletTokenAmount": "0",
-          "differenceRaw": "29347719",
-          "tokenDecimals": 6
-        },
-        "estimatedRemainingTokenAmount": "0",
-        "estimatedRemainingCostUsd": 0,
-        "ledgerUnchanged": true,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      },
-      {
-        "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
-        "symbol": "GTFS",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "reconciliationRequired": true,
-        "reconciliationStatus": "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
-        "walletBalanceDiagnostics": {
-          "status": "LEDGER_SHORTFALL",
-          "recordedTokenAmount": "52243665",
-          "walletTokenAmount": "0",
-          "differenceRaw": "52243665",
-          "tokenDecimals": null
-        },
-        "estimatedRemainingTokenAmount": "0",
-        "estimatedRemainingCostUsd": 0,
-        "ledgerUnchanged": true,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      },
-      {
-        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-        "symbol": "Punch",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "reconciliationRequired": true,
-        "reconciliationStatus": "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
-        "walletBalanceDiagnostics": {
-          "status": "LEDGER_SHORTFALL",
-          "recordedTokenAmount": "26116952455",
-          "walletTokenAmount": "0",
-          "differenceRaw": "26116952455",
-          "tokenDecimals": 6
-        },
-        "estimatedRemainingTokenAmount": "0",
-        "estimatedRemainingCostUsd": 0,
-        "ledgerUnchanged": true,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      },
-      {
-        "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
-        "symbol": "NBC",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "reconciliationRequired": true,
-        "reconciliationStatus": "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
-        "walletBalanceDiagnostics": {
-          "status": "LEDGER_SHORTFALL",
-          "recordedTokenAmount": "25848344",
-          "walletTokenAmount": "0",
-          "differenceRaw": "25848344",
-          "tokenDecimals": 6
-        },
-        "estimatedRemainingTokenAmount": "0",
-        "estimatedRemainingCostUsd": 0,
-        "ledgerUnchanged": true,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      }
-    ],
-    "takeProfitAlerts": [],
-    "unresolvedExits": 4,
-    "warning": "Swap V2 exits are checked on each scheduled run. GitHub Actions scheduled workflows have a five-minute minimum cadence and are not continuous. Ambiguous sells are retried only after finalized block-height expiry and an unchanged wallet token balance prove the prior attempt did not fill.",
+    "checked": 0,
+    "results": [],
+    "warning": "NO_OPEN_POSITIONS",
+    "externalWalletReconciliation": {
+      "checked": 0,
+      "externallyClosed": 0,
+      "unresolved": 0,
+      "results": []
+    },
     "sellOperations": {
-      "status": "ATTENTION_REQUIRED",
-      "positionsChecked": 4,
-      "exitTriggers": 4,
+      "status": "HEALTHY",
+      "positionsChecked": 0,
+      "exitTriggers": 0,
       "confirmedFullSells": 0,
       "confirmedPartialSells": 0,
       "definitiveFailures": 0,
       "retryBackoff": 0,
       "retryExhausted": 0,
-      "ambiguousLocked": 4,
+      "ambiguousLocked": 0,
       "missedOrBlockedExits": 0,
       "markUnavailable": 0,
       "confirmedProceedsRaw": "0",
@@ -513,85 +403,20 @@
         "expectedProceedsRaw": "0",
         "note": "No confirmed bot sell occurred in this monitor run."
       },
-      "results": [
-        {
-          "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
-          "symbol": "GTFS",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "state": "AMBIGUOUS_LOCKED",
-          "retry": "BLOCKED_PENDING_RECONCILIATION",
-          "attention": true,
-          "partialSaleVerification": null,
-          "proceedsRaw": null,
-          "proceedsUsd": null,
-          "retryAttemptCount": null,
-          "retryAt": null,
-          "signature": null,
-          "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-        },
-        {
-          "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
-          "symbol": "GTFS",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "state": "AMBIGUOUS_LOCKED",
-          "retry": "BLOCKED_PENDING_RECONCILIATION",
-          "attention": true,
-          "partialSaleVerification": null,
-          "proceedsRaw": null,
-          "proceedsUsd": null,
-          "retryAttemptCount": null,
-          "retryAt": null,
-          "signature": null,
-          "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-        },
-        {
-          "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-          "symbol": "Punch",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "state": "AMBIGUOUS_LOCKED",
-          "retry": "BLOCKED_PENDING_RECONCILIATION",
-          "attention": true,
-          "partialSaleVerification": null,
-          "proceedsRaw": null,
-          "proceedsUsd": null,
-          "retryAttemptCount": null,
-          "retryAt": null,
-          "signature": null,
-          "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-        },
-        {
-          "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
-          "symbol": "NBC",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "state": "AMBIGUOUS_LOCKED",
-          "retry": "BLOCKED_PENDING_RECONCILIATION",
-          "attention": true,
-          "partialSaleVerification": null,
-          "proceedsRaw": null,
-          "proceedsUsd": null,
-          "retryAttemptCount": null,
-          "retryAt": null,
-          "signature": null,
-          "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-        }
-      ],
+      "results": [],
       "truncated": false
     }
   },
   "sellOperations": {
-    "status": "ATTENTION_REQUIRED",
-    "positionsChecked": 4,
-    "exitTriggers": 4,
+    "status": "HEALTHY",
+    "positionsChecked": 0,
+    "exitTriggers": 0,
     "confirmedFullSells": 0,
     "confirmedPartialSells": 0,
     "definitiveFailures": 0,
     "retryBackoff": 0,
     "retryExhausted": 0,
-    "ambiguousLocked": 4,
+    "ambiguousLocked": 0,
     "missedOrBlockedExits": 0,
     "markUnavailable": 0,
     "confirmedProceedsRaw": "0",
@@ -617,72 +442,7 @@
       "expectedProceedsRaw": "0",
       "note": "No confirmed bot sell occurred in this monitor run."
     },
-    "results": [
-      {
-        "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
-        "symbol": "GTFS",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "state": "AMBIGUOUS_LOCKED",
-        "retry": "BLOCKED_PENDING_RECONCILIATION",
-        "attention": true,
-        "partialSaleVerification": null,
-        "proceedsRaw": null,
-        "proceedsUsd": null,
-        "retryAttemptCount": null,
-        "retryAt": null,
-        "signature": null,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      },
-      {
-        "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
-        "symbol": "GTFS",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "state": "AMBIGUOUS_LOCKED",
-        "retry": "BLOCKED_PENDING_RECONCILIATION",
-        "attention": true,
-        "partialSaleVerification": null,
-        "proceedsRaw": null,
-        "proceedsUsd": null,
-        "retryAttemptCount": null,
-        "retryAt": null,
-        "signature": null,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      },
-      {
-        "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-        "symbol": "Punch",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "state": "AMBIGUOUS_LOCKED",
-        "retry": "BLOCKED_PENDING_RECONCILIATION",
-        "attention": true,
-        "partialSaleVerification": null,
-        "proceedsRaw": null,
-        "proceedsUsd": null,
-        "retryAttemptCount": null,
-        "retryAt": null,
-        "signature": null,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      },
-      {
-        "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
-        "symbol": "NBC",
-        "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-        "execution": "HELD_NO_RETRY",
-        "state": "AMBIGUOUS_LOCKED",
-        "retry": "BLOCKED_PENDING_RECONCILIATION",
-        "attention": true,
-        "partialSaleVerification": null,
-        "proceedsRaw": null,
-        "proceedsUsd": null,
-        "retryAttemptCount": null,
-        "retryAt": null,
-        "signature": null,
-        "reason": "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
-      }
-    ],
+    "results": [],
     "truncated": false
   },
   "performanceIntelligence": {
@@ -698,74 +458,13 @@
     },
     "positionHealth": {
       "status": "POSITION_MONITOR_REPORTED",
-      "checked": 4,
+      "checked": 0,
       "healthy": 0,
       "watch": 0,
-      "warning": 4,
+      "warning": 0,
       "critical": 0,
       "unknown": 0,
-      "positions": [
-        {
-          "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
-          "symbol": "GTFS",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "health": {
-            "status": "WARNING",
-            "score": 50,
-            "pnlPercent": null,
-            "sellQuoteImpactPercent": null,
-            "warnings": [
-              "EXIT_RECONCILIATION_REQUIRED"
-            ]
-          }
-        },
-        {
-          "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
-          "symbol": "GTFS",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "health": {
-            "status": "WARNING",
-            "score": 50,
-            "pnlPercent": null,
-            "sellQuoteImpactPercent": null,
-            "warnings": [
-              "EXIT_RECONCILIATION_REQUIRED"
-            ]
-          }
-        },
-        {
-          "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
-          "symbol": "Punch",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "health": {
-            "status": "WARNING",
-            "score": 50,
-            "pnlPercent": null,
-            "sellQuoteImpactPercent": null,
-            "warnings": [
-              "EXIT_RECONCILIATION_REQUIRED"
-            ]
-          }
-        },
-        {
-          "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
-          "symbol": "NBC",
-          "signal": "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
-          "execution": "HELD_NO_RETRY",
-          "health": {
-            "status": "WARNING",
-            "score": 50,
-            "pnlPercent": null,
-            "sellQuoteImpactPercent": null,
-            "warnings": [
-              "EXIT_RECONCILIATION_REQUIRED"
-            ]
-          }
-        }
-      ],
+      "positions": [],
       "policy": "ADVISORY_HEALTH_SCORE_ONLY; EXISTING_EXECUTABLE-QUOTE_EXIT_AND_CONFIRMATION_RULES_REMAIN_AUTHORITATIVE"
     },
     "profitProtection": {
@@ -773,7 +472,7 @@
       "trailingExitSignals": 0,
       "partialProfitSellsConfirmed": 0,
       "fullSellsConfirmed": 0,
-      "status": "POSITION_EXIT_SIGNALS_REVIEWED",
+      "status": "NO_POSITION_EXIT_DATA",
       "policy": "REPORTS_EXISTING_TRAILING_AND_CONFIRMED_SELL_EVENTS; DOES_NOT_CHANGE_EXIT_THRESHOLDS"
     },
     "tradePerformance": {
@@ -847,18 +546,16 @@
       "policy": "ENTRY_TIME_PREDICTIONS_MATCHED_TO_CONFIRMED_CLOSED_TRADE_OUTCOMES; CONFIDENCE_IS_MODEL_READINESS_NOT_WIN_PROBABILITY; DRIFT_IS_REVIEW_ONLY"
     },
     "executionReliability": {
-      "status": "BLOCKED",
-      "allowNewEntries": false,
-      "blockers": [
-        "POSITION_EXIT_REQUIRES_RECONCILIATION"
-      ],
+      "status": "HEALTHY",
+      "allowNewEntries": true,
+      "blockers": [],
       "pendingOrdersUnresolved": 0,
-      "positionsChecked": 4,
+      "positionsChecked": 0,
       "policy": "FAIL_CLOSED_FOR_NEW_ENTRIES; NEVER_RETRIES_AMBIGUOUS_SUBMISSIONS; CONFIRMED_CHAIN_EVIDENCE_REQUIRED"
     },
     "executionRecoveryDiagnostics": {
       "status": "NO_REPORTED_RECOVERY_ANOMALY",
-      "observedExecutionRecords": 4,
+      "observedExecutionRecords": 0,
       "duplicateIdentifiers": [],
       "ambiguousRecordCount": 0,
       "unresolvedPendingOrderCount": 0,
@@ -866,7 +563,7 @@
       "policy": "IDENTIFIER_COLLISIONS_WITHIN_A_SOURCE_AND_AMBIGUOUS_OUTCOMES_ARE_REVIEWED; NEVER_AUTO_RESUBMIT_AN_UNCERTAIN_TRANSACTION"
     },
     "executionAssurance": {
-      "status": "RECONCILIATION_REQUIRED",
+      "status": "NO_EXECUTION_ACTIVITY",
       "resultCount": 0,
       "attempted": 0,
       "confirmed": 0,
@@ -880,9 +577,7 @@
       "measuredLatencySamples": 0,
       "medianLatencyMs": null,
       "p95LatencyMs": null,
-      "blockers": [
-        "POSITION_EXIT_REQUIRES_RECONCILIATION"
-      ],
+      "blockers": [],
       "automaticResubmission": false,
       "policy": "OBSERVED_EXECUTION_RESULTS_ONLY; MISSING_TELEMETRY_IS_NOT_ZERO; UNCERTAIN_TRANSACTIONS_ARE_NEVER_AUTO_RESUBMITTED"
     },
@@ -1002,12 +697,12 @@
     "recentClosedTradeInvalidSampleCount": 0,
     "recentClosedTradeWinRate": 0.176,
     "recentClosedTradeRealizedPnlUsd": -33.939329,
-    "openCostUsd": 64.698128,
-    "unrealizedPnlUsd": 1.552842,
-    "dailyRealizedPlusUnrealizedPnlUsd": -31.638788,
-    "staleMarkCount": 1,
-    "oldestMarkAgeSeconds": 12671,
-    "worstOpenPositionDrawdownPercent": 6.618
+    "openCostUsd": 0,
+    "unrealizedPnlUsd": 0,
+    "dailyRealizedPlusUnrealizedPnlUsd": -33.19163,
+    "staleMarkCount": 0,
+    "oldestMarkAgeSeconds": null,
+    "worstOpenPositionDrawdownPercent": 0
   },
   "pipelineFunnel": {
     "rankedCandidates": 0,
@@ -1027,18 +722,16 @@
     "liveBuyConfirmed": 0,
     "liveBuyFailed": 0,
     "liveBuyAmbiguous": 0,
-    "positionChecks": 4
+    "positionChecks": 0
   },
   "readiness": {
-    "status": "BLOCKED",
+    "status": "READY_FOR_PREFLIGHT",
     "scope": "NEW_ENTRIES_ONLY",
-    "blockers": [
-      "STALE_POSITION_MARKS"
-    ],
+    "blockers": [],
     "marketDataComplete": true,
     "marketRegime": "NOT_RUN_POSITION_MONITOR_ONLY",
     "riskManagerHalted": false,
-    "staleMarkCount": 1,
+    "staleMarkCount": 0,
     "liveAutomationConfigured": true
   },
   "risk": {
@@ -1047,6 +740,7 @@
     "trackedRealizedPnlUsd": -36.049191,
     "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
     "totalClosedTradeCount": 17,
+    "externallyClosedPositionCount": 4,
     "recentClosedTrades": [
       {
         "mint": "63hc4n3M1wjJCie9Ri1t78971Ky51uH3MBkr1dYBpump",
@@ -1545,9 +1239,9 @@
         "learningConfidence": 0
       }
     ],
-    "manualReentryBlockCount": 5,
+    "manualReentryBlockCount": 9,
     "reentryCooldownHours": 24,
-    "openPositions": 4,
+    "openPositions": 0,
     "pendingEntries": 0,
     "pendingEntriesByStatus": {
       "reserved": 0,
@@ -1557,15 +1251,15 @@
     "pendingEntriesRequiringReconciliation": 0,
     "stalePendingEntryCount": 0,
     "oldestPendingEntryAgeSeconds": null,
-    "openCostUsd": 64.698128,
-    "unrealizedPnlUsd": 1.552842,
-    "dailyRealizedPlusUnrealizedPnlUsd": -31.638788,
-    "staleMarkCount": 1,
-    "oldestMarkAgeSeconds": 12671,
-    "worstOpenPositionDrawdownPercent": 6.618,
+    "openCostUsd": 0,
+    "unrealizedPnlUsd": 0,
+    "dailyRealizedPlusUnrealizedPnlUsd": -33.19163,
+    "staleMarkCount": 0,
+    "oldestMarkAgeSeconds": null,
+    "worstOpenPositionDrawdownPercent": 0,
     "reservedExposureUsd": 0,
-    "exposureUsd": 64.7,
-    "dailyLossUsd": 31.64,
+    "exposureUsd": 0,
+    "dailyLossUsd": 33.19,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
