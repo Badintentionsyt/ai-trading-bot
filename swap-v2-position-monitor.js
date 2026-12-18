@@ -252,7 +252,7 @@ class SwapV2PositionMonitor {
       momentumDrawdown: pnlPercent <= -this.momentumDrawdownExitPercent &&
         profitVelocity.status === "LOSING" && profitVelocity.elapsedMinutes >= 4,
       momentumRollover: momentumRollover.triggered && valueUsd > position.costUsd,
-      trailingProfit: trailingExit.triggered || profitLock.triggered,
+      trailingProfit: profitLock.active ? profitLock.triggered : trailingExit.triggered,
       maxHold: heldMs >= this.maxHoldMs,
       stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
         Math.abs(steadyDriftUsd) <= this.steadyBandUsd,
