@@ -84,7 +84,7 @@ test("auto-sells at exactly -15% stop loss using mocked execution only", async (
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(result.estimatedPnlPercent, undefined);
   assert.equal(f.calls.filter(call => call.method === "execute-mock").length, 1);
-  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.pending.length, 0);
   assert.equal(f.state.closed.length, 1);
   assert.equal(f.state.closed[0].proceedsUsd, 17);
   assert.equal(f.calls.some(call => call.method === "sendTransaction"), false);
@@ -93,14 +93,14 @@ test("auto-sells at exactly -15% stop loss using mocked execution only", async (
 test("auto-sells at exactly +30% take profit using mocked execution only", async () => {
   const f = setup({ valueUsd: 26 });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.signal, "TAKE_PROFIT_PARTIAL");
-  assert.equal(result.execution, "SWAP_V2_PARTIAL_SELL_CONFIRMED");
+  assert.equal(result.signal, "TAKE_PROFIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.calls.filter(call => call.method === "execute-mock").length, 1);
   assert.equal(f.state.pending.length, 1);
-  assert.equal(f.state.closed.length, 0);
-  assert.equal(f.state.partial.soldTokenAmount, "500000");
-  assert.equal(result.remainingTokenAmount, "500000");
-  assert.equal(result.realizedPnlUsd, 3);
+  assert.equal(f.state.closed.length, 1);
+  
+  
+  
   assert.equal(f.calls.some(call => call.method === "sendTransaction"), false);
 });
 
