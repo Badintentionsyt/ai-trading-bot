@@ -22,9 +22,19 @@ function createDexScreenerMarketDataProvider({
   if (parsedBase.protocol !== "https:" || parsedBase.username || parsedBase.password ||
       parsedBase.search || parsedBase.hash) throw new Error("REALTIME_MARKET_BASE_URL_INVALID");
 
-  const cache = createBoundedTtlCache({ maxEntries: maxCacheEntries, ttlMs: cacheTtlMs, now });
-  const breaker = createCircuitBreaker({ failureThreshold: circuitFailureThreshold, cooldownMs: circuitCooldownMs, now });
-  const metrics = createRollingMetrics({ now });
+  let lastClockValue = null;
+  function readClock() {
+    const value = now();
+    if (!Number.isFinite(value) || (lastClockValue !== null && value < lastClockValue)) {
+      throw new Error("REALTIME_MARKET_CLOCK_INVALID");
+    }
+    lastClockValue = value;
+    return value;
+  }
+
+  const cache = createBoundedTtlCache({ maxEntries: maxCacheEntries, ttlMs: cacheTtlMs, now: readClock });
+  const breaker = createCircuitBreaker({ failureThreshold: circuitFailureThreshold, cooldownMs: circuitCooldownMs, now: readClock });
+  const metrics = createRollingMetrics({ now: readClock });
   const inFlight = new Map();
 
   async function load(mint) {
@@ -32,8 +42,7 @@ function createDexScreenerMarketDataProvider({
       metrics.increment("circuit_open_rejections");
       throw new Error("REALTIME_MARKET_PROVIDER_CIRCUIT_OPEN");
     }
-    const startedAt = now();
-    if (!Number.isFinite(startedAt)) throw new Error("REALTIME_MARKET_CLOCK_INVALID");
+    const startedAt = readClock();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
@@ -66,10 +75,7 @@ function createDexScreenerMarketDataProvider({
       matching.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
       if (!matching.length) throw new Error("REALTIME_MARKET_LIQUIDITY_UNAVAILABLE");
       const pair = matching[0];
-      const observedAt = now();
-      if (!Number.isFinite(observedAt) || observedAt < startedAt) {
-        throw new Error("REALTIME_MARKET_CLOCK_INVALID");
-      }
+      const observedAt = readClock();
       const requestDurationMs = observedAt - startedAt;
       if (!Number.isFinite(requestDurationMs) || requestDurationMs > requestTimeoutMs + 1_000) {
         throw new Error("REALTIME_MARKET_REQUEST_DURATION_INVALID");
