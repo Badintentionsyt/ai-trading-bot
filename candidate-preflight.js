@@ -61,6 +61,46 @@ function validateQuote(quote, { inputMint, outputMint, amount }) {
   return output;
 }
 
+function buildTradeEconomics({
+  tradeSizeUsd,
+  estimatedExitValueUsd,
+  stopLossPercent,
+  takeProfitPercent
+}) {
+  if (![tradeSizeUsd, estimatedExitValueUsd, stopLossPercent, takeProfitPercent]
+    .every(Number.isFinite) || tradeSizeUsd <= 0 || estimatedExitValueUsd <= 0 ||
+    stopLossPercent <= 0 || stopLossPercent >= 100 || takeProfitPercent <= 0) {
+    throw new Error("TRADE_ECONOMICS_INPUT_INVALID");
+  }
+  const exitRecoveryRatio = estimatedExitValueUsd / tradeSizeUsd;
+  const breakEvenPriceMovePercent = ((tradeSizeUsd / estimatedExitValueUsd) - 1) * 100;
+  const estimatedStopExitUsd = estimatedExitValueUsd * (1 - stopLossPercent / 100);
+  const estimatedTargetExitUsd = estimatedExitValueUsd * (1 + takeProfitPercent / 100);
+  const estimatedLossAtHardStopUsd = Math.max(0, tradeSizeUsd - estimatedStopExitUsd);
+  const estimatedProfitAtTakeProfitUsd = estimatedTargetExitUsd - tradeSizeUsd;
+  const netRewardRiskRatio = estimatedLossAtHardStopUsd > 0
+    ? estimatedProfitAtTakeProfitUsd / estimatedLossAtHardStopUsd : null;
+  const safe = Number.isFinite(netRewardRiskRatio) && netRewardRiskRatio >= 1;
+  const rounded = value => Number(value.toFixed(4));
+  return {
+    status: "QUOTE_BASED_SCENARIO_ESTIMATE",
+    tradeSizeUsd: rounded(tradeSizeUsd),
+    estimatedImmediateExitValueUsd: rounded(estimatedExitValueUsd),
+    estimatedImmediateRoundTripPnlUsd: rounded(estimatedExitValueUsd - tradeSizeUsd),
+    estimatedImmediateRoundTripPnlPercent: rounded((exitRecoveryRatio - 1) * 100),
+    breakEvenPriceMovePercent: rounded(breakEvenPriceMovePercent),
+    configuredStopLossPercent: stopLossPercent,
+    configuredTakeProfitPercent: takeProfitPercent,
+    estimatedNetAtHardStopUsd: rounded(estimatedStopExitUsd - tradeSizeUsd),
+    estimatedLossAtHardStopUsd: rounded(estimatedLossAtHardStopUsd),
+    estimatedNetAtTakeProfitUsd: rounded(estimatedTargetExitUsd - tradeSizeUsd),
+    estimatedProfitAtTakeProfitUsd: rounded(estimatedProfitAtTakeProfitUsd),
+    netRewardRiskRatio: Number.isFinite(netRewardRiskRatio) ? rounded(netRewardRiskRatio) : null,
+    safe,
+    assumptions: "Scenario values scale the current executable reverse-quote proceeds by the configured stop/target price move. Current route fees and price impact are reflected in the reverse quote; future fees, liquidity, slippage and price movement can differ."
+  };
+}
+
 async function quoteSwapCandidate({
   token,
   riskManager,
@@ -68,7 +108,9 @@ async function quoteSwapCandidate({
   mintSafetyChecker,
   walletAddress,
   env = process.env,
-  now = Date.now()
+  now = Date.now(),
+  stopLossPercent = 15,
+  takeProfitPercent = 30
 }) {
   const timing = evaluateEntryTiming(token);
   if (!timing.safe) throw new Error(timing.reasons.join(","));
@@ -127,8 +169,9 @@ async function quoteSwapCandidate({
     estimatedTokenOut: tokenOut,
     entryTiming: timing,
     rugRisk,
-    estimatedUsdcBack: Number(BigInt(usdcOut)) / 1_000_000,
+    estimatedUsdcBack,
     roundTripLossPercent: Number(roundTripLossPercent.toFixed(2)),
+    tradeEconomics,
     mintSafety: "PASSED_PREFLIGHT_ONLY",
     execution: "NOT_EXECUTED"
   };
@@ -145,7 +188,9 @@ async function runCandidatePreflight({
   maxCandidates = DEFAULT_MAX_CANDIDATES,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   minIntervalMs = JUPITER_MIN_INTERVAL_MS,
-  waitImpl
+  waitImpl,
+  stopLossPercent = 15,
+  takeProfitPercent = 30
 }) {
   if (!Array.isArray(candidates)) throw new Error("CANDIDATES_ARRAY_REQUIRED");
   const eligible = candidates.filter(token => token && token.eligible === true && token.address);
@@ -224,6 +269,7 @@ async function runCandidatePreflight({
 module.exports = {
   runCandidatePreflight,
   quoteSwapCandidate,
+  buildTradeEconomics,
   validateQuote,
   createRateLimitedExecutor,
   DEFAULT_MAX_CANDIDATES,
