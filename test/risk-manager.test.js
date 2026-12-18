@@ -511,7 +511,7 @@ test("pending entry order IDs cannot collide across intents or with processed or
   const manager = await fixture(t);
   await manager.reservePendingEntry({ mint: "first-mint", costUsd: 20, intentId: "first-intent" });
   await manager.markPendingEntryUnknown("first-intent");
-  await manager.markPendingEntrySubmitted("first-intent", "shared-signature");
+  await manager.attachPendingEntryOrderId("first-intent", "shared-signature");
   await manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" });
   await manager.markPendingEntryUnknown("second-intent");
   await assert.rejects(
