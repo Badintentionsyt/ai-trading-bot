@@ -106,6 +106,20 @@ test("momentum rollover requires consecutive red candles, lower closes and sell 
   assert.equal(evaluateMomentumRollover([candles[0]]).status, "INSUFFICIENT_CANDLE_HISTORY");
 });
 
+test("momentum rollover confirms verified consecutive one-minute bearish candles", () => {
+  const start = 1_800_000_000_000;
+  const candles = [
+    { minute: start, open: 1, close: 0.99, buys: 2, sells: 4,
+      buyVolumeUsd: 10, sellVolumeUsd: 40 },
+    { minute: start + 60_000, open: 0.99, close: 0.97, buys: 1, sells: 5,
+      buyVolumeUsd: 5, sellVolumeUsd: 60 }
+  ];
+  const result = evaluateMomentumRollover(candles);
+  assert.equal(result.triggered, true);
+  assert.equal(result.timestampContinuity, "VERIFIED");
+  assert.equal(result.lowerCloseSequence, true);
+});
+
 test("momentum rollover fails closed when completed candle timestamps contain a gap", () => {
   const candles = [
     { minute: 1_800_000_000_000, open: 1, close: 0.99, buys: 2, sells: 4,
