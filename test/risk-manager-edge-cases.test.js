@@ -459,10 +459,21 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
   assert.equal(released.released, true);
   assert.equal((await manager.getPendingEntries()).length, 0);
 
+  // A plain RESERVED intent can be safely released before any submission attempt.
+  await manager.reservePendingEntry({
+    mint: "reserved-no-order", costUsd: 20, intentId: "reserved-no-order"
+  });
+  assert.equal((await manager.releasePendingEntry({
+    intentId: "reserved-no-order", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  })).released, true);
+
   await manager.reservePendingEntry({
     mint: "unknown-no-signature", costUsd: 20, intentId: "unknown-no-signature"
   });
   await manager.markPendingEntryUnknown("unknown-no-signature");
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "must-wait-for-reconciliation", costUsd: 20, intentId: "blocked-by-unknown"
+  }), /PENDING_ORDER_RECONCILIATION_REQUIRED/);
   await assert.rejects(manager.releasePendingEntry({
     intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
     orderId: "unattached-signature"
@@ -472,12 +483,6 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
   }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/);
   assert.equal((await manager.getPendingEntries()).length, 1);
 
-  await manager.reservePendingEntry({
-    mint: "reserved-no-order", costUsd: 20, intentId: "reserved-no-order"
-  });
-  assert.equal((await manager.releasePendingEntry({
-    intentId: "reserved-no-order", reconciliationStatus: "CONFIRMED_NO_ORDER"
-  })).released, true);
 });
 
 
