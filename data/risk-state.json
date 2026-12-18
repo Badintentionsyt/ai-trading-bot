@@ -2,7 +2,43 @@
   "version": 1,
   "day": "2026-12-18",
   "dailyRealizedPnlUsd": -33.191629999999996,
-  "openPositions": {},
+  "openPositions": {
+    "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump": {
+      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
+      "symbol": "JIMMY",
+      "costUsd": 19.936204,
+      "tokenAmount": "142062628029",
+      "entryPrice": 0.00014033390960450424,
+      "unrealizedPnlUsd": 0,
+      "highWaterValueUsd": 19.936204,
+      "maxDrawdownPercent": 0,
+      "openedAt": "2026-12-18T07:34:50.843Z",
+      "entryOrderId": "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE",
+      "learningFeatures": {
+        "liquidity": -0.24390303368387267,
+        "volumeLiquidityRatio": 0.259031999925498,
+        "buyRatio24h": 0.21113285496847145,
+        "fiveMinuteMomentum": 0.051000000000000004,
+        "oneHourMomentum": -0.14075,
+        "oneHourBuyRatio": 0.47916666666666674,
+        "transactions24h": 0.9156658523935094,
+        "pairQuality": 0.4960809085076109,
+        "sixHourMomentum": 0.030166666666666668,
+        "sixHourBuyRatio": 0.049180327868852514,
+        "oneHourTransactions": 0.6005008241801351,
+        "sixHourTransactions": 0.7641917930817071,
+        "trendAlignment": -1,
+        "downsideRisk": 0.04691666666666666,
+        "buyPressureConsistency": 0.3019798495039905,
+        "volumeAcceleration": 0.08109999999999999,
+        "transactionAcceleration": 0.11628,
+        "liquidityAcceleration": 0.00383
+      },
+      "learningPrediction": -0.048,
+      "learningConfidence": 0,
+      "entryStrategy": "DIP_RECOVERY"
+    }
+  },
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -50,7 +86,8 @@
     "V6ASTP22a4iwtr8kog2Sus75a5VFVFd47oELMjS4XPvDszzfS3rtuR1nmRbhVjE2zKUpGmsTahfv5MzrBvrEdjv",
     "3VCpHXvUN3FbCTHtqrpQ1ZVV5KkygXNLJ7zxyPCLMJjDRihbtF2gg4y8bfoETDUinicj7n7Qf8rMgKrmEe1eiX2X",
     "49RL7XGAJugsgQAsdbDNMDdm6WppsReeUVNSsARGWBrqJn5bZEGXmnRnvnxtGJRQptKK8enQXaYjXriwbEhATFUH",
-    "2MZBJcXSfaRUY7hGtgEiLRoBZ8mrgBepJmU2G3ggexJRTPHJkgLcBNUGwwJ5A9VcS4TBa1UZqYmxSPokfGiA9NJ6"
+    "2MZBJcXSfaRUY7hGtgEiLRoBZ8mrgBepJmU2G3ggexJRTPHJkgLcBNUGwwJ5A9VcS4TBa1UZqYmxSPokfGiA9NJ6",
+    "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE"
   ],
   "pendingEntries": [],
   "trackedRealizedPnlUsd": -36.049191,
@@ -666,15 +703,27 @@
     },
     {
       "symbol": "NBC",
-      "closedAt": "2026-12-18T04:25:02.304Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
-      "mint": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump"
+      "closedAt": "2026-12-18T06:05:58.670Z",
+      "reason": "EXTERNAL_SALE_RECONCILED",
+      "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump"
     },
     {
       "symbol": "USQR",
       "closedAt": "2026-12-18T05:26:32.854Z",
       "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
       "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump"
+    },
+    {
+      "symbol": "GTFS",
+      "closedAt": "2026-12-18T06:05:58.552Z",
+      "reason": "EXTERNAL_SALE_RECONCILED",
+      "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump"
+    },
+    {
+      "symbol": "PUNCH",
+      "closedAt": "2026-12-18T06:05:58.618Z",
+      "reason": "EXTERNAL_SALE_RECONCILED",
+      "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump"
     }
   ],
   "partialCloseEvents": [
