@@ -1268,43 +1268,55 @@ test("expired external-sale blocks are not recreated from historical close recor
 });
 
 
-test("a realized loss blocks the same ticker on a different mint for 24 hours", async t => {
+test("a realized loss blocks only the exact mint, not a different mint reusing its ticker", async t => {
   const manager = await fixture(t);
+  const soldMint = "first-mcu-mint";
   await manager.recordOpen({
-    mint: "first-mcu-mint", symbol: "MCU", costUsd: 20,
+    mint: soldMint, symbol: "MCU", costUsd: 20,
     tokenAmount: "100", entryPrice: 0.2, orderId: "mcu-buy"
   });
-  await manager.markExitPending("first-mcu-mint", "mcu-exit");
+  await manager.markExitPending(soldMint, "mcu-exit");
   await manager.recordClose({
-    mint: "first-mcu-mint", proceedsUsd: 17, orderId: "mcu-sell",
+    mint: soldMint, proceedsUsd: 17, orderId: "mcu-sell",
     exitRequestId: "mcu-exit"
   });
 
   assert.deepEqual(await manager.canOpen({
-    mint: "reissued-mcu-mint", symbol: "mcu", costUsd: 20
-  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+    mint: soldMint, symbol: "MCU", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN" });
+  assert.deepEqual(await manager.canOpen({
+    mint: "reissued-mcu-mint", symbol: "MCU", costUsd: 20
+  }), { ok: true });
   assert.deepEqual(await manager.canOpen({
     mint: "different-token", symbol: "OTHER", costUsd: 20
   }), { ok: true });
+
   const restarted = new RiskManager(manager.filePath);
   await restarted.init();
   assert.deepEqual(await restarted.canOpen({
+    mint: soldMint, symbol: "MCU", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN" });
+  assert.deepEqual(await restarted.canOpen({
     mint: "another-mcu-mint", symbol: "MCU", costUsd: 20
-  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+  }), { ok: true });
 });
 
-test("manual sale cooldown blocks a reissued mint with the same ticker", async t => {
+test("manual sale cooldown is exact-mint scoped and permits unrelated tokens with the same ticker", async t => {
   const manager = await fixture(t);
+  const soldMint = "old-mcu-mint";
   manager.state.manualReentryBlocks.push({
-    mint: "old-mcu-mint", symbol: "MCU", closedAt: new Date().toISOString(),
+    mint: soldMint, symbol: "MCU", closedAt: new Date().toISOString(),
     reason: "USER_CONFIRMED_EXTERNAL_SALE"
   });
   await manager.save();
   const restarted = new RiskManager(manager.filePath);
   await restarted.init();
   assert.deepEqual(await restarted.canOpen({
+    mint: soldMint, symbol: "MCU", costUsd: 20
+  }), { ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED" });
+  assert.deepEqual(await restarted.canOpen({
     mint: "new-mcu-mint", symbol: "MCU", costUsd: 20
-  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+  }), { ok: true });
 });
 
 
@@ -1369,20 +1381,24 @@ test("accepts blockhash-expiry evidence for a sponsored pending entry without a 
 });
 
 
-test("a profitable close also prevents buying the same ticker again within 24 hours", async t => {
+test("a profitable close prevents exact-mint re-entry but not another mint with the same ticker", async t => {
   const manager = await fixture(t);
+  const closedMint = "first-profit-mint";
   await manager.recordOpen({
-    mint: "first-profit-mint", symbol: "REPEAT", costUsd: 20,
+    mint: closedMint, symbol: "REPEAT", costUsd: 20,
     tokenAmount: "100", entryPrice: 0.2, orderId: "repeat-buy"
   });
-  await manager.markExitPending("first-profit-mint", "repeat-exit");
+  await manager.markExitPending(closedMint, "repeat-exit");
   await manager.recordClose({
-    mint: "first-profit-mint", proceedsUsd: 22, orderId: "repeat-sell",
+    mint: closedMint, proceedsUsd: 22, orderId: "repeat-sell",
     exitRequestId: "repeat-exit"
   });
   assert.deepEqual(await manager.canOpen({
+    mint: closedMint, symbol: "REPEAT", costUsd: 20
+  }), { ok: false, reason: "RECENTLY_CLOSED_MINT_COOLDOWN" });
+  assert.deepEqual(await manager.canOpen({
     mint: "new-mint-same-ticker", symbol: "REPEAT", costUsd: 20
-  }), { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" });
+  }), { ok: true });
 });
 
 
