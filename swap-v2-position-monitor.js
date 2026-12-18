@@ -132,8 +132,42 @@ class SwapV2PositionMonitor {
           retryBlocked: true
         };
       }
-      // Retry is permitted only after finalized-chain expiry is proven and
-      // the wallet still holds the exact original token amount.
+      // Chain expiry alone is not enough to safely retry a sell. Require an
+      // independent wallet balance read and prove the exact original amount is
+      // still present before releasing the persisted exit reservation.
+      if (!this.tokenBalanceProvider) {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: "WALLET_BALANCE_PROVIDER_REQUIRED",
+          retryBlocked: true
+        };
+      }
+      let retryBalance;
+      try {
+        retryBalance = await this.tokenBalanceProvider({
+          walletAddress: this.walletAddress, mint: position.mint
+        });
+      } catch {
+        retryBalance = null;
+      }
+      const retryRaw = String(retryBalance?.raw ?? "");
+      if (!/^\\d+$/.test(retryRaw) || retryRaw !== tokenAmount) {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: retryRaw && /^\\d+$/.test(retryRaw)
+            ? "WALLET_BALANCE_MISMATCH" : "WALLET_BALANCE_UNAVAILABLE",
+          retryBlocked: true,
+          reconciliationRequired: true
+        };
+      }
       await this.riskManager.clearExitPending(position.mint, position.exitPending.requestId);
       position.exitPending = undefined;
     }
