@@ -1131,6 +1131,25 @@ test("active-market tier admits established liquid markets only with hourly and 
   }}).includes("ACTIVE_TIER_WEAK_6H_BUY_PRESSURE"));
 });
 
+test("qualified early-entry candidates do not inherit active-market liquidity and pressure floors", () => {
+  const candidate = {
+    address: validMint, pairAddress, price: 0.0004, marketCap: 122_368,
+    liquidity: 27_190, volume24h: 319_895, transactions24h: 500,
+    buyRatio24h: 0.5519, ageHours: 57, pairAgeStatus: "ESTABLISHED",
+    marketMetricsValid: true, liquidityMetricsValid: true,
+    priceChanges: {
+      fiveMinutes: 2.67, oneHour: 6.76, sixHours: 21.62,
+      twelveHours: null, twentyFourHours: -9.36
+    },
+    activity: {
+      fiveMinutes: { volume: 375.52, transactions: 13, buyRatio: 0.6923 },
+      oneHour: { volume: 8_839.85, transactions: 231, buyRatio: 0.5281 },
+      sixHours: { volume: 50_000, transactions: 600, buyRatio: 0.54 }
+    }
+  };
+  assert.deepEqual(getRejectionReasons(candidate), []);
+});
+
 test("rejection reasons identify missing market windows and invalid pair age", () => {
   const reasons = getRejectionReasons({
     address: validMint, pairAddress, price: 1, liquidity: 100_000,
