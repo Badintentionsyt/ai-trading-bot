@@ -1709,7 +1709,7 @@ test("persists bounded backoff and exhausts after three definitive sell failures
   const base = Date.parse("2026-12-17T00:00:00.000Z");
   await manager.markExitPending("retry-mint", "exit-1");
   const first = await manager.recordExitFailure({
-    mint: "retry-mint", requestId: "exit-1", reason: "confirmed failure", nowMs: base
+    mint: "retry-mint", requestId: "exit-1", reason: "confirmed failure", nowMs: base, expectedTokenAmount: "100"
   });
   assert.equal(first.attemptCount, 1);
   assert.equal(Date.parse(first.nextAttemptAt), base + 5 * 60 * 1000);
@@ -1722,13 +1722,13 @@ test("persists bounded backoff and exhausts after three definitive sell failures
 
   await restarted.markExitPending("retry-mint", "exit-2");
   const second = await restarted.recordExitFailure({
-    mint: "retry-mint", requestId: "exit-2", reason: "confirmed failure", nowMs: base + 5 * 60 * 1000
+    mint: "retry-mint", requestId: "exit-2", reason: "confirmed failure", nowMs: base + 5 * 60 * 1000, expectedTokenAmount: "100"
   });
   assert.equal(Date.parse(second.nextAttemptAt), base + 20 * 60 * 1000);
 
   await restarted.markExitPending("retry-mint", "exit-3");
   const third = await restarted.recordExitFailure({
-    mint: "retry-mint", requestId: "exit-3", reason: "confirmed failure", nowMs: base + 20 * 60 * 1000
+    mint: "retry-mint", requestId: "exit-3", reason: "confirmed failure", nowMs: base + 20 * 60 * 1000, expectedTokenAmount: "100"
   });
   assert.equal(third.attemptCount, 3);
   assert.equal(third.nextAttemptAt, null);
