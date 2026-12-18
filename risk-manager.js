@@ -984,13 +984,21 @@ class RiskManager {
   }
 
 
-  async recordPartialClose({ mint, proceedsUsd, soldTokenAmount, orderId, exitRequestId }) {
+  async recordPartialClose({ mint, proceedsUsd, soldTokenAmount, orderId, exitRequestId, expectedTokenAmount }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
       const p = this.state.openPositions[mint];
       if (!p) throw new Error("POSITION_NOT_FOUND");
       if (!p.exitPending || p.exitPending.requestId !== exitRequestId ||
           typeof exitRequestId !== "string") throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
+      if (expectedTokenAmount !== undefined &&
+          (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
+           BigInt(expectedTokenAmount) <= 0n)) {
+        throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
+      }
+      if (expectedTokenAmount !== undefined && p.tokenAmount !== expectedTokenAmount) {
+        throw new Error("EXIT_POSITION_BALANCE_CHANGED");
+      }
       if (!orderId || this.state.processedOrderIds.includes(orderId)) throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       if (!Number.isFinite(proceedsUsd) || proceedsUsd < 0) throw new Error("INVALID_PROCEEDS");
       if (typeof soldTokenAmount !== "string" || !/^\d+$/.test(soldTokenAmount) ||
