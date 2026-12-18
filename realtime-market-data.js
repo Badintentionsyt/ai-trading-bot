@@ -85,8 +85,10 @@ function createDexScreenerMarketDataProvider({
       metrics.observe("request_duration_ms", requestDurationMs);
       return value;
     } catch (error) {
-      breaker.recordFailure();
-      metrics.increment("requests_failed");
+      // Preserve the original provider error if the injected clock itself is
+      // broken; observability must never mask the failure being reported.
+      try { breaker.recordFailure(); } catch { /* clock failure */ }
+      try { metrics.increment("requests_failed"); } catch { /* clock failure */ }
       throw new Error(safeErrorCode(error, "REALTIME_MARKET_PROVIDER_FAILED"));
     } finally {
       clearTimeout(timeout);
