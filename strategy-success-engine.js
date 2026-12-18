@@ -14,6 +14,10 @@ function finite(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
 function normalizeEntryStrategy(value) {
   return typeof value === "string" && STRATEGY_LABELS.includes(value) ? value : null;
 }
@@ -62,7 +66,8 @@ function buildStrategySuccessProfile(closedTrades = [], {
 
   const strategies = STRATEGY_LABELS.map(strategy => {
     const samples = groups.get(strategy);
-    const returns = samples.map(trade => trade.realizedPnlUsd / trade.costUsd * 100);
+    // Bound diagnostic returns so an extreme but finite ledger value cannot dominate feedback.
+    const returns = samples.map(trade => clamp((trade.realizedPnlUsd / trade.costUsd) * 100, -1000, 1000));
     const wins = samples.filter(trade => trade.realizedPnlUsd > 0.000001).length;
     const losses = samples.filter(trade => trade.realizedPnlUsd < -0.000001).length;
     const flats = samples.length - wins - losses;
@@ -88,7 +93,7 @@ function buildStrategySuccessProfile(closedTrades = [], {
       winRate: winRate === null ? null : Number(winRate.toFixed(4)),
       averageReturnPercent: averageReturnPercent === null ? null : Number(averageReturnPercent.toFixed(4)),
       expectancyUsdPerTrade: samples.length
-        ? Number((samples.reduce((sum, trade) => sum + trade.realizedPnlUsd, 0) / samples.length).toFixed(6))
+        ? Number((samples.reduce((sum, trade) => sum + trade.realizedPnlUsd / samples.length, 0)).toFixed(6))
         : null,
       confidence: Number(confidence.toFixed(4)),
       scoreAdjustment,
