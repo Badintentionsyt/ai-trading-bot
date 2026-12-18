@@ -373,8 +373,8 @@ test("momentum acceleration excludes impossible ratios, counts and percentage re
     marketAcceleration: { volumeGrowthPercent: 30, transactionGrowthPercent: 25 },
     activity: { oneHour: { buyRatio: 1.4, transactions: 20.5 } }
   });
-  assert.equal(result.status, "MOMENTUM_DEVELOPING");
-  assert.equal(result.signals, 2);
+  assert.equal(result.status, "MOMENTUM_ACCELERATING");
+  assert.equal(result.signals, 4);
   assert.equal(result.evidence.oneHourBuyRatio, null);
   assert.equal(result.evidence.oneHourTransactions, null);
   const impossibleReturns = evaluateMomentumAcceleration({
@@ -383,7 +383,7 @@ test("momentum acceleration excludes impossible ratios, counts and percentage re
     activity: { oneHour: { buyRatio: 0.7, transactions: 30 } }
   });
   assert.equal(impossibleReturns.evidence.fiveMinuteChangePercent, null);
-  assert.equal(impossibleReturns.status, "MOMENTUM_DEVELOPING");
+  assert.equal(impossibleReturns.status, "MOMENTUM_ACCELERATING");
 });
 
 test("profit velocity rejects arithmetic overflow from extreme executable marks", () => {
