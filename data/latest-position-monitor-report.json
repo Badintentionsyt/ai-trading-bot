@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T03:49:31.626Z",
+  "timestamp": "2026-12-18T03:55:24.947Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -72,7 +72,7 @@
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 4.8,
+    "durationSeconds": 4.7,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -403,10 +403,10 @@
         "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump",
         "symbol": "USQR",
         "costUsd": 19.936204,
-        "estimatedValueUsd": 19.7702,
-        "estimatedPnlUsd": -0.166,
-        "estimatedPnlPercent": -0.83,
-        "markPriceImpactPercent": -0.595,
+        "estimatedValueUsd": 19.7615,
+        "estimatedPnlUsd": -0.1747,
+        "estimatedPnlPercent": -0.88,
+        "markPriceImpactPercent": -0.735,
         "walletBalanceDiagnostics": {
           "status": "EXACT_MATCH",
           "recordedTokenAmount": "45963030",
@@ -415,21 +415,21 @@
           "tokenDecimals": 6
         },
         "liquidityWarning": null,
-        "heldHours": 2.4,
+        "heldHours": 2.5,
         "steadyDriftUsd": null,
         "trailingExit": {
           "activated": false,
           "peakGainPercent": 0,
-          "drawdownFromPeakPercent": 0.833,
+          "drawdownFromPeakPercent": 0.876,
           "triggered": false,
           "configuredDrawdownPercent": 4,
           "protectionTier": "PEAK_GAIN_100_PERCENT"
         },
         "profitVelocity": {
-          "status": "GAINING",
-          "dollarsPerHour": 0.381923,
-          "percentPerHour": 1.9328,
-          "elapsedMinutes": 1.54,
+          "status": "LOSING",
+          "dollarsPerHour": -0.400037,
+          "percentPerHour": -2.0233,
+          "elapsedMinutes": 1.43,
           "evidence": "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
         },
         "capitalRotationReview": "KEEP_MONITORING",
@@ -442,10 +442,10 @@
         "mint": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump",
         "symbol": "NBC",
         "costUsd": 19.936204,
-        "estimatedValueUsd": 21.2444,
-        "estimatedPnlUsd": 1.3082,
-        "estimatedPnlPercent": 6.56,
-        "markPriceImpactPercent": -0.686,
+        "estimatedValueUsd": 21.266,
+        "estimatedPnlUsd": 1.3298,
+        "estimatedPnlPercent": 6.67,
+        "markPriceImpactPercent": -0.239,
         "walletBalanceDiagnostics": {
           "status": "EXACT_MATCH",
           "recordedTokenAmount": "49903085",
@@ -454,26 +454,26 @@
           "tokenDecimals": 6
         },
         "liquidityWarning": null,
-        "heldHours": 1.75,
+        "heldHours": 1.85,
         "steadyDriftUsd": null,
         "trailingExit": {
           "activated": true,
-          "peakGainPercent": 6.562,
-          "drawdownFromPeakPercent": 0,
+          "peakGainPercent": 6.693,
+          "drawdownFromPeakPercent": 0.021,
           "triggered": false,
           "configuredDrawdownPercent": 4,
           "protectionTier": "PEAK_GAIN_100_PERCENT"
         },
         "profitVelocity": {
-          "status": "GAINING",
-          "dollarsPerHour": 0.536164,
-          "percentPerHour": 2.5254,
-          "elapsedMinutes": 1.53,
+          "status": "LOSING",
+          "dollarsPerHour": -0.189312,
+          "percentPerHour": -0.89,
+          "elapsedMinutes": 1.43,
           "evidence": "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
         },
         "capitalRotationReview": "KEEP_MONITORING",
         "takeProfitAlert": null,
-        "highestExecutableSellValueUsd": 21.2444,
+        "highestExecutableSellValueUsd": 21.2705,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -481,10 +481,10 @@
         "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
         "symbol": "GTFS",
         "costUsd": 19.936204,
-        "estimatedValueUsd": 20.6995,
-        "estimatedPnlUsd": 0.7633,
-        "estimatedPnlPercent": 3.83,
-        "markPriceImpactPercent": -0.666,
+        "estimatedValueUsd": 20.7421,
+        "estimatedPnlUsd": 0.8059,
+        "estimatedPnlPercent": 4.04,
+        "markPriceImpactPercent": -0.811,
         "walletBalanceDiagnostics": {
           "status": "EXACT_MATCH",
           "recordedTokenAmount": "117390876",
@@ -493,26 +493,26 @@
           "tokenDecimals": 6
         },
         "liquidityWarning": null,
-        "heldHours": 1.46,
+        "heldHours": 1.56,
         "steadyDriftUsd": null,
         "trailingExit": {
           "activated": false,
-          "peakGainPercent": 3.829,
+          "peakGainPercent": 4.043,
           "drawdownFromPeakPercent": 0,
           "triggered": false,
           "configuredDrawdownPercent": 4,
           "protectionTier": "PEAK_GAIN_100_PERCENT"
         },
         "profitVelocity": {
-          "status": "GAINING",
-          "dollarsPerHour": 0.891436,
-          "percentPerHour": 4.3113,
-          "elapsedMinutes": 1.53,
+          "status": "LOSING",
+          "dollarsPerHour": -0.004097,
+          "percentPerHour": -0.0198,
+          "elapsedMinutes": 1.42,
           "evidence": "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
         },
         "capitalRotationReview": "KEEP_MONITORING",
         "takeProfitAlert": null,
-        "highestExecutableSellValueUsd": 20.6995,
+        "highestExecutableSellValueUsd": 20.7422,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -520,10 +520,10 @@
         "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
         "symbol": "GTFS",
         "costUsd": 19.922303,
-        "estimatedValueUsd": 20.2897,
-        "estimatedPnlUsd": 0.3674,
-        "estimatedPnlPercent": 1.84,
-        "markPriceImpactPercent": -0.092,
+        "estimatedValueUsd": 20.3081,
+        "estimatedPnlUsd": 0.3858,
+        "estimatedPnlPercent": 1.94,
+        "markPriceImpactPercent": -0.738,
         "walletBalanceDiagnostics": {
           "status": "EXACT_MATCH",
           "recordedTokenAmount": "52243665",
@@ -532,26 +532,26 @@
           "tokenDecimals": 6
         },
         "liquidityWarning": null,
-        "heldHours": 1.46,
+        "heldHours": 1.56,
         "steadyDriftUsd": null,
         "trailingExit": {
           "activated": false,
-          "peakGainPercent": 1.844,
-          "drawdownFromPeakPercent": 0,
+          "peakGainPercent": 1.952,
+          "drawdownFromPeakPercent": 0.015,
           "triggered": false,
           "configuredDrawdownPercent": 4,
           "protectionTier": "PEAK_GAIN_100_PERCENT"
         },
         "profitVelocity": {
-          "status": "GAINING",
-          "dollarsPerHour": 0.823093,
-          "percentPerHour": 4.0609,
-          "elapsedMinutes": 1.53,
+          "status": "LOSING",
+          "dollarsPerHour": -0.129225,
+          "percentPerHour": -0.6362,
+          "elapsedMinutes": 1.42,
           "evidence": "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
         },
         "capitalRotationReview": "KEEP_MONITORING",
         "takeProfitAlert": null,
-        "highestExecutableSellValueUsd": 20.2897,
+        "highestExecutableSellValueUsd": 20.3111,
         "signal": "HOLD",
         "execution": "NOT_EXECUTED"
       },
@@ -559,10 +559,10 @@
         "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
         "symbol": "Punch",
         "costUsd": 19.978024,
-        "estimatedValueUsd": 19.6522,
-        "estimatedPnlUsd": -0.3259,
-        "estimatedPnlPercent": -1.63,
-        "markPriceImpactPercent": -0.105,
+        "estimatedValueUsd": 20.0265,
+        "estimatedPnlUsd": 0.0485,
+        "estimatedPnlPercent": 0.24,
+        "markPriceImpactPercent": -0.285,
         "walletBalanceDiagnostics": {
           "status": "EXACT_MATCH",
           "recordedTokenAmount": "26116952455",
@@ -571,21 +571,21 @@
           "tokenDecimals": 6
         },
         "liquidityWarning": null,
-        "heldHours": 1.28,
+        "heldHours": 1.38,
         "steadyDriftUsd": null,
         "trailingExit": {
           "activated": false,
           "peakGainPercent": 1.335,
-          "drawdownFromPeakPercent": 2.927,
+          "drawdownFromPeakPercent": 1.078,
           "triggered": false,
           "configuredDrawdownPercent": 4,
           "protectionTier": "PEAK_GAIN_100_PERCENT"
         },
         "profitVelocity": {
-          "status": "GAINING",
-          "dollarsPerHour": 8.470572,
-          "percentPerHour": 43.5812,
-          "elapsedMinutes": 1.53,
+          "status": "LOSING",
+          "dollarsPerHour": -0.656699,
+          "percentPerHour": -3.2766,
+          "elapsedMinutes": 1.42,
           "evidence": "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
         },
         "capitalRotationReview": "KEEP_MONITORING",
@@ -849,8 +849,8 @@
     "positionHealth": {
       "status": "POSITION_MONITOR_REPORTED",
       "checked": 5,
-      "healthy": 2,
-      "watch": 3,
+      "healthy": 3,
+      "watch": 2,
       "warning": 0,
       "critical": 0,
       "unknown": 0,
@@ -863,8 +863,8 @@
           "health": {
             "status": "WATCH",
             "score": 92,
-            "pnlPercent": -0.83,
-            "sellQuoteImpactPercent": -0.595,
+            "pnlPercent": -0.88,
+            "sellQuoteImpactPercent": -0.735,
             "warnings": [
               "POSITION_CURRENTLY_RED"
             ]
@@ -878,8 +878,8 @@
           "health": {
             "status": "WATCH",
             "score": 100,
-            "pnlPercent": 6.56,
-            "sellQuoteImpactPercent": -0.686,
+            "pnlPercent": 6.67,
+            "sellQuoteImpactPercent": -0.239,
             "warnings": [
               "TRAILING_PROFIT_PROTECTION_ACTIVE"
             ]
@@ -893,8 +893,8 @@
           "health": {
             "status": "HEALTHY",
             "score": 100,
-            "pnlPercent": 3.83,
-            "sellQuoteImpactPercent": -0.666,
+            "pnlPercent": 4.04,
+            "sellQuoteImpactPercent": -0.811,
             "warnings": []
           }
         },
@@ -906,8 +906,8 @@
           "health": {
             "status": "HEALTHY",
             "score": 100,
-            "pnlPercent": 1.84,
-            "sellQuoteImpactPercent": -0.092,
+            "pnlPercent": 1.94,
+            "sellQuoteImpactPercent": -0.738,
             "warnings": []
           }
         },
@@ -917,13 +917,11 @@
           "signal": "HOLD",
           "execution": "NOT_EXECUTED",
           "health": {
-            "status": "WATCH",
-            "score": 92,
-            "pnlPercent": -1.63,
-            "sellQuoteImpactPercent": -0.105,
-            "warnings": [
-              "POSITION_CURRENTLY_RED"
-            ]
+            "status": "HEALTHY",
+            "score": 100,
+            "pnlPercent": 0.24,
+            "sellQuoteImpactPercent": -0.285,
+            "warnings": []
           }
         }
       ],
@@ -1057,8 +1055,8 @@
     "recentClosedTradeWinRate": 0.2,
     "recentClosedTradeRealizedPnlUsd": 3.517249,
     "openCostUsd": 99.708939,
-    "unrealizedPnlUsd": 1.946958,
-    "dailyRealizedPlusUnrealizedPnlUsd": 1.761991,
+    "unrealizedPnlUsd": 2.395287,
+    "dailyRealizedPlusUnrealizedPnlUsd": 2.21032,
     "staleMarkCount": 0,
     "oldestMarkAgeSeconds": 4,
     "worstOpenPositionDrawdownPercent": 6.618
@@ -1544,8 +1542,8 @@
     "stalePendingEntryCount": 0,
     "oldestPendingEntryAgeSeconds": null,
     "openCostUsd": 99.708939,
-    "unrealizedPnlUsd": 1.946958,
-    "dailyRealizedPlusUnrealizedPnlUsd": 1.761991,
+    "unrealizedPnlUsd": 2.395287,
+    "dailyRealizedPlusUnrealizedPnlUsd": 2.21032,
     "staleMarkCount": 0,
     "oldestMarkAgeSeconds": 4,
     "worstOpenPositionDrawdownPercent": 6.618,
