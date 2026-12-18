@@ -168,8 +168,17 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
     }
 
     if (outcome.status === "CANCELLED_REFUNDED" || outcome.status === "FAILED_NO_FILL") {
+      const evidence = outcome.reconciliationEvidence;
+      const finalizedFailureProof = outcome.status === "FAILED_NO_FILL" &&
+        evidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
+        evidence.commitment === "finalized" &&
+        evidence.signature === entry.orderId &&
+        evidence.walletSignerVerified === true &&
+        evidence.transactionFailed === true &&
+        evidence.matchingFillCount === 0;
       if (!entry.orderId || outcome.orderId !== entry.orderId ||
-          outcome.refundConfirmed !== true || outcome.final !== true) {
+          outcome.refundConfirmed !== true || outcome.final !== true ||
+          !finalizedFailureProof) {
         results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "TERMINAL_REFUND_NOT_PROVEN" });
         continue;
       }
@@ -177,7 +186,8 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         await riskManager.releasePendingEntry({
           intentId: entry.intentId,
           reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-          orderId: entry.orderId
+          orderId: entry.orderId,
+          reconciliationEvidence: evidence
         });
         results.push({ intentId: entry.intentId, status: "CONFIRMED_TERMINAL_REFUND", orderId: entry.orderId });
       } catch (error) {
