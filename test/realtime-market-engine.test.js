@@ -8,11 +8,16 @@ const { decodeSwapTransaction, parseProgramIds } = require("../solana-realtime-f
 test("one-minute engine flags an early breakout from four confirmed buys", () => {
   let now = 1_800_000_000_000;
   const engine = createRealtimeMarketEngine({ now: () => now });
+  for (let i = 0; i < 2; i++) {
+    engine.ingestTrade({ mint: "TOKEN_MINT", signature: "warm-" + i, side: "BUY",
+      priceUsd: 1, volumeUsd: 50, liquidityUsd: 20_000, timestamp: now + i * 1000 });
+  }
+  now += 60_000;
   let result;
   for (let i = 0; i < 4; i++) {
     result = engine.ingestTrade({
       mint: "TOKEN_MINT", signature: "sig-" + i, side: "BUY",
-      priceUsd: 1 + i * 0.01, volumeUsd: 100, liquidityUsd: 20_000,
+      priceUsd: 1.01 + i * 0.01, volumeUsd: 100, liquidityUsd: 20_000,
       timestamp: now + i * 1000
     });
   }
