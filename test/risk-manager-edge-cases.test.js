@@ -12,6 +12,21 @@ async function fixture(t) {
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const manager = new RiskManager(path.join(dir, "risk.json"));
   await manager.init();
+  const markExitPending = manager.markExitPending.bind(manager);
+  manager.markExitPending = async (mint, requestId, metadata = {}) => {
+    const current = manager.state?.openPositions?.[mint]?.tokenAmount;
+    return markExitPending(mint, requestId, {
+      ...metadata,
+      ...(metadata.expectedInputAmount === undefined && current !== undefined
+        ? { expectedInputAmount: current } : {})
+    });
+  };
+  const recordClose = manager.recordClose.bind(manager);
+  manager.recordClose = async value => recordClose({
+    ...value,
+    ...(value.expectedTokenAmount === undefined
+      ? { expectedTokenAmount: manager.state?.openPositions?.[value.mint]?.tokenAmount } : {})
+  });
   return manager;
 }
 
@@ -142,6 +157,25 @@ test("markExitPending is idempotent for the same request and rejects conflicting
   assert.equal(first.idempotent, false);
   assert.equal(repeated.idempotent, true);
   await assert.rejects(manager.markExitPending("exit-reservation-edge", "different-request"), /EXIT_ALREADY_PENDING/);
+});
+
+test("markExitPending requires a persisted exact sell input amount", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-exit-amount-required-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const manager = new RiskManager(path.join(dir, "risk.json"));
+  await manager.init();
+  await manager.recordOpen({
+    mint: "required-exit-amount", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "required-exit-buy"
+  });
+  await assert.rejects(
+    manager.markExitPending("required-exit-amount", "missing-amount-request"),
+    /EXIT_PENDING_METADATA_INVALID/
+  );
+  const reservation = await manager.markExitPending(
+    "required-exit-amount", "exact-amount-request", { expectedInputAmount: "100" }
+  );
+  assert.equal(reservation.expectedInputAmount, "100");
 });
 
 test("clearExitPending rejects absent reservations and mismatched request ids", async t => {
@@ -412,29 +446,43 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
 
   const released = await manager.releasePendingEntry({
     intentId: "lifecycle-intent", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "signature-a"
+    orderId: "signature-a",
+    reconciliationEvidence: {
+      type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+      commitment: "finalized",
+      signature: "signature-a",
+      walletSignerVerified: true,
+      transactionFailed: true,
+      matchingFillCount: 0
+    }
   });
   assert.equal(released.released, true);
   assert.equal((await manager.getPendingEntries()).length, 0);
 
-  await manager.reservePendingEntry({
-    mint: "unknown-no-signature", costUsd: 20, intentId: "unknown-no-signature"
-  });
-  await manager.markPendingEntryUnknown("unknown-no-signature");
-  await assert.rejects(manager.releasePendingEntry({
-    intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "unattached-signature"
-  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN/);
-  assert.equal((await manager.releasePendingEntry({
-    intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_NO_ORDER"
-  })).released, true);
-
+  // A plain RESERVED intent can be safely released before any submission attempt.
   await manager.reservePendingEntry({
     mint: "reserved-no-order", costUsd: 20, intentId: "reserved-no-order"
   });
   assert.equal((await manager.releasePendingEntry({
     intentId: "reserved-no-order", reconciliationStatus: "CONFIRMED_NO_ORDER"
   })).released, true);
+
+  await manager.reservePendingEntry({
+    mint: "unknown-no-signature", costUsd: 20, intentId: "unknown-no-signature"
+  });
+  await manager.markPendingEntryUnknown("unknown-no-signature");
+  await assert.rejects(manager.reservePendingEntry({
+    mint: "must-wait-for-reconciliation", costUsd: 20, intentId: "blocked-by-unknown"
+  }), /PENDING_ORDER_RECONCILIATION_REQUIRED/);
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
+    orderId: "unattached-signature"
+  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/);
+  await assert.rejects(manager.releasePendingEntry({
+    intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_NO_ORDER"
+  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/);
+  assert.equal((await manager.getPendingEntries()).length, 1);
+
 });
 
 

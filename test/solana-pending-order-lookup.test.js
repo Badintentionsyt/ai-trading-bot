@@ -43,12 +43,67 @@ test("keeps finalized transaction missing from RPC unresolved", async () => {
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, null) });
   assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
 });
+test("does not reconstruct a fill when transaction signer metadata is missing", async () => {
+  const tx = {
+    transaction: { message: { accountKeys: [wallet] } },
+    meta: {
+      err: null,
+      preTokenBalances: [
+        { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }
+      ],
+      postTokenBalances: [
+        { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+        { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "2000000000", decimals: 9 } }
+      ]
+    }
+  };
+  const lookup = createSolanaPendingOrderLookup({
+    connection: connection({ confirmationStatus: "finalized" }, tx)
+  });
+  assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+});
+
+test("does not release a finalized failed transaction without wallet signer proof", async () => {
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: { InstructionError: [1, "Custom"] } } };
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, tx) });
+  assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+});
+
+test("rejects malformed transaction error metadata as failed proof", async () => {
+  for (const err of [undefined, "InstructionError", false, [], {}, { NotARealError: true }, { InstructionError: [1, "Custom"], BlockhashNotFound: null }, { InstructionError: "bad" }, { InstructionError: [-1, "Custom"] }, { InstructionError: [1] }, { InstructionError: [1, []] }, { InstructionError: [1, {}] }]) {
+    const tx = {
+      transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
+      meta: { err }
+    };
+    const lookup = createSolanaPendingOrderLookup({
+      connection: connection({ confirmationStatus: "finalized" }, tx)
+    });
+    assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+  }
+});
+
 test("classifies finalized failed transaction as definitive no-fill", async () => {
-  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, { meta: { err: { InstructionError: [1, "Custom"] } } }) });
-  assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, {
+    transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
+    meta: { err: { InstructionError: [1, "Custom"] } }
+  }) });
+  assert.deepEqual(await lookup(entry), {
+    status: "FAILED_NO_FILL",
+    orderId: signature,
+    refundConfirmed: true,
+    final: true,
+    reconciliationEvidence: {
+      type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+      commitment: "finalized",
+      signature,
+      walletSignerVerified: true,
+      transactionFailed: true,
+      matchingFillCount: 0
+    }
+  });
 });
 test("reconstructs finalized fill from wallet-owned USDC and token deltas", async () => {
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
@@ -61,6 +116,7 @@ test("reconstructs finalized fill from wallet-owned USDC and token deltas", asyn
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, tx) });
   const result = await lookup(entry);
   assert.equal(result.status, "FILLED");
+  assert.equal(result.fill.mint, tokenMint);
   assert.equal(result.fill.costUsd, 20);
   assert.equal(result.fill.tokenAmount, "2000000000");
   assert.equal(result.fill.entryPrice, 10);
@@ -280,7 +336,7 @@ test("resolves the reconciliation RPC from SOLANA_RPC_URL or Helius key", () => 
 test("recovers a signature-less pending swap from one unique finalized wallet-history fill", async () => {
   const createdAt = "2026-12-17T00:44:50.232Z";
   const now = Date.parse("2026-12-17T01:03:21.121Z");
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
@@ -302,7 +358,7 @@ test("recovers a signature-less pending swap from one unique finalized wallet-hi
     },
     async getTransaction(sig, options) {
       assert.equal(sig, foundSignature);
-      assert.equal(options.commitment, "confirmed");
+      assert.equal(options.commitment, "finalized");
       return tx;
     }
   };
@@ -332,7 +388,7 @@ test("keeps a signature-less absence unresolved until the conservative expiry gr
 test("does not guess when signature-less wallet history has zero or multiple matching fills", async () => {
   const now = Date.parse("2026-12-17T01:03:21.121Z");
   const createdAt = "2026-12-17T00:44:50.232Z";
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
     postTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
@@ -390,7 +446,7 @@ test("recovers a delayed fill well after the reservation timestamp", async () =>
   const now = Date.parse("2026-12-17T01:31:35.000Z");
   const fillTime = Math.floor(Date.parse("2026-12-17T01:12:00.000Z") / 1000);
   const foundSignature = "delayed-finalized-fill";
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }
     ],
@@ -410,7 +466,7 @@ test("recovers a delayed fill well after the reservation timestamp", async () =>
       },
       async getTransaction(signature, options) {
         assert.equal(signature, foundSignature);
-        assert.equal(options.commitment, "confirmed");
+        assert.equal(options.commitment, "finalized");
         return tx;
       }
     }
@@ -445,7 +501,7 @@ test("retries HTTP 429 wallet-history and transaction RPC calls with bounded bac
   const now = Date.parse("2026-12-17T01:31:35.000Z");
   const fillTime = Math.floor(Date.parse("2026-12-17T01:12:00.000Z") / 1000);
   const foundSignature = "rate-limited-fill";
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
     postTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
@@ -508,7 +564,7 @@ test("releases a missing exact signature after blockhash expiry and complete wal
     now: () => now,
     connection: {
       async getSignatureStatuses() { return { value: [null] }; },
-      async getBlockHeight(commitment) { assert.equal(commitment, "confirmed"); return 501; },
+      async getBlockHeight(commitment) { assert.equal(commitment, "finalized"); return 501; },
       async getSignaturesForAddress() { return []; },
       async getTransaction() { throw new Error("no transactions should be fetched"); }
     }
@@ -544,7 +600,7 @@ test("reconciles a sponsored signature-less swap immediately after its blockhash
     now: () => now,
     connection: {
       async getSignatureStatuses() { throw new Error("no transaction signature for sponsored order"); },
-      async getBlockHeight() { return 701; },
+      async getBlockHeight(commitment) { assert.equal(commitment, "finalized"); return 701; },
       async getSignaturesForAddress() { return []; },
       async getTransaction() { throw new Error("no history entries"); }
     }
@@ -556,4 +612,35 @@ test("reconciles a sponsored signature-less swap immediately after its blockhash
   assert.equal(result.evidence.type, "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL");
   assert.equal(result.evidence.lastValidBlockHeight, 700);
   assert.equal(result.evidence.observedBlockHeight, 701);
+});
+
+
+test("refuses to treat malformed or unordered wallet history as complete reconciliation proof", async () => {
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const now = Date.parse("2026-12-17T01:31:35.000Z");
+  const malformedPages = [
+    [{ signature: "bad-time", blockTime: 1.5, err: null }],
+    [{ signature: "negative-time", blockTime: -1, err: null }],
+    [
+      { signature: "newer", blockTime: 100, err: null },
+      { signature: "older-then-newer", blockTime: 101, err: null }
+    ],
+    [
+      { signature: "duplicate", blockTime: 100, err: null },
+      { signature: "duplicate", blockTime: 99, err: null }
+    ]
+  ];
+  for (const page of malformedPages) {
+    const lookup = createSolanaPendingOrderLookup({
+      now: () => now,
+      connection: {
+        async getSignatureStatuses() { return { value: [null] }; },
+        async getSignaturesForAddress() { return page; },
+        async getTransaction() { throw new Error("malformed history must not fetch transactions"); }
+      }
+    });
+    assert.deepEqual(await lookup({
+      walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt
+    }), { status: "UNRESOLVED", reason: "WALLET_HISTORY_ORDER_OR_TIMESTAMP_INVALID" });
+  }
 });

@@ -12,6 +12,8 @@ const { evaluateEarlyEntry } = require("../early-entry");
 const { scoreCandidate } = require("../trade-selection");
 const { getRejectionReasons } = require("../scanner");
 
+if (!process.env.EXPECTED_WALLET) process.env.EXPECTED_WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
+
 function fakeRiskManager({ rejectMint } = {}) {
   let initialized = false;
   const manager = {
@@ -25,6 +27,14 @@ function fakeRiskManager({ rejectMint } = {}) {
         ? { ok: false, reason: "DAILY_LOSS_LIMIT" }
         : { ok: true };
     },
+    async getPositions() { return []; },
+    async updateMark() {},
+    async markExitPending() {},
+    async recordExitSubmissionSignature() { return { recorded: true }; },
+    async recordExitFailure() { return { attemptCount: 0 }; },
+    async clearExitPending() {},
+    async recordClose() {},
+    async recordPartialClose() {},
     snapshot() {
       return {
         openPositions: 1,
@@ -679,12 +689,19 @@ test("run report separates successful, failed and ambiguous submitted transactio
 
 
 test("startup refuses persistent position monitoring without an explicitly expected wallet", async () => {
-  const riskManager = fakeRiskManager();
-  riskManager.getPositions = async () => [];
-  await assert.rejects(
-    startBot({ riskManager, scanner: async () => [] }),
-    /EXPECTED_WALLET_REQUIRED/
-  );
+  const previousWallet = process.env.EXPECTED_WALLET;
+  delete process.env.EXPECTED_WALLET;
+  try {
+    const riskManager = fakeRiskManager();
+    riskManager.getPositions = async () => [];
+    await assert.rejects(
+      startBot({ riskManager, scanner: async () => [] }),
+      /EXPECTED_WALLET_REQUIRED/
+    );
+  } finally {
+    if (previousWallet === undefined) delete process.env.EXPECTED_WALLET;
+    else process.env.EXPECTED_WALLET = previousWallet;
+  }
 });
 
 
@@ -998,10 +1015,10 @@ test("configuration validation exercises each fail-closed limit and confirmation
     config: { ...base, minTransactions24h: base.minTransactions24h + 1 }
   }), /Bot and scanner eligibility thresholds do not match/);
   assert.throws(() => validateConfig({
-    config: { ...base, tradeSizeUSD: base.tradeSizeUSD + 1 }
+    config: { ...base, tradeSizeUSD: base.tradeSizeUSD - 1, maxOpenPositions: 1 }
   }), /Bot and persistent risk-manager limits do not match/);
   assert.throws(() => validateConfig({
-    config: { ...base, maxOpenPositions: base.maxOpenPositions + 1 }
+    config: { ...base, tradeSizeUSD: base.tradeSizeUSD - 4, maxOpenPositions: base.maxOpenPositions + 1 }
   }), /Bot and persistent risk-manager limits do not match/);
   assert.throws(() => validateConfig({
     config: { ...base, maxDailyLossUSD: base.maxDailyLossUSD + 1 }
@@ -2104,6 +2121,23 @@ test("run report permits preflight readiness when all independent safety blocker
   assert.equal(report.safety.transactionsSubmitted, false);
 });
 
+
+test("configuration enforces a consistent maximum portfolio exposure envelope", () => {
+  assert.equal(CONFIG.maxPositionExposureUSD, 100);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxPositionExposureUSD: 0 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxPositionExposureUSD: 101 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxPositionExposureUSD: 19 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxOpenPositions: 6 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxDailyLossUSD: 101 } }),
+    /Daily loss limit exceeds bankroll/);
+  assert.throws(() => validateConfig({
+    riskConfig: { ...require("../risk-manager").CONFIG, maxPositionExposureUsd: 99 }
+  }), /persistent risk-manager limits do not match/);
+});
 
 test("configuration rejects non-finite, zero and fractional portfolio limits", () => {
   assert.throws(() => validateConfig({ config: { ...CONFIG, bankrollUSD: Number.NaN } }), /Invalid bankroll or trade size/);

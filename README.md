@@ -15,7 +15,7 @@ Solana token discovery and trading-system development project.
 - Rejects candidates without a valid reverse quote or with estimated round-trip quote loss above 5%; live execution also checks quote deterioration and a 1.5% maximum reported price impact.
 - Uses Jupiter Swap API V2 Meta-Aggregator `/order` + `/execute` for wallet-signed buys and sells. Jupiter documents partial wallet signing for JupiterZ orders, where the market maker supplies its own additional signature during execution.
 - Records confirmed buys in the persistent position ledger. Bot-managed exits quote each open position against USDC and submit a Swap V2 sale at the configured 15% stop-loss or 30% take-profit threshold.
-- Persists ambiguous buy and sell attempts and blocks automatic retries when an execution outcome is unknown.
+- Persists ambiguous buy and sell attempts, including submitted sell signatures, and blocks automatic retries when an execution outcome is unknown. A sell retry requires the exact persisted signature to report a finalized transaction failure plus an independent wallet balance equal to the original reserved token amount; missing signatures, missing history, successful signatures, or malformed status remain locked for reconciliation.
 - Persists risk and order-intent ledgers and fails closed when persisted state is malformed.
 - Tracks mark freshness, unrealized P&L, portfolio drawdown from position high-water marks, and a bounded realized-close ledger. Reports distinguish lifetime tracked P&L baseline, recent trade sample win rate, unrealized P&L, and stale marks.
 - Calibrates bullish, bearish, and neutral model-entry buckets from confirmed closed trades only when the entry prediction and realized P&L are present; legacy trades without prediction evidence are excluded.
@@ -50,13 +50,13 @@ The run report exposes these results under `advancedIntelligence.providerHealth`
 ## Sell execution reliability and operations dashboard
 
 - The independent position monitor checks open positions on its scheduled five-minute workflow and evaluates executable sell quotes; it is not a continuous on-chain stop order.
-- Exit triggers use explicit priority: manual exit, liquidity shock, hard stop-loss, confirmed momentum-drawdown exit, trailing-profit, maximum hold, stagnant-loss, then partial take-profit. A higher-priority full exit wins when multiple conditions coincide.
+- Exit triggers use explicit priority: manual exit, liquidity shock, hard stop-loss, confirmed momentum-drawdown exit, trailing-profit, maximum hold, stagnant-loss, then full-position take-profit. A higher-priority full exit wins when multiple conditions coincide.
 - The early momentum-drawdown exit sells the full position once executable P&L is at or below -8% and a consecutive executable Jupiter sell quote confirms the mark is still falling at least four minutes after the prior mark. The existing 15% hard stop-loss remains unchanged and takes priority. Missing mark history never triggers this early exit.
-- Definitive Jupiter sell failures are recorded in the persistent risk ledger and retried only on a later monitor cycle with bounded backoff (5 minutes, then 15 minutes). After three definitive failures, automated retries stop and the position is flagged for operator review.
+- Proven pre-submission Jupiter sell failures are recorded in the persistent risk ledger and retried only on a later monitor cycle with bounded backoff (5 minutes, then 15 minutes). Ambiguous submitted sells are not treated as ordinary failures: the exact persisted signature must have a finalized failure status and the independent wallet balance must still equal the reserved amount before retry is allowed. After three definitive pre-submission failures, automated retries stop and the position is flagged for operator review.
 - Ambiguous submissions remain locked. They are never blindly retried; retry is allowed only after finalized block-height expiry and unchanged wallet token balance prove no fill.
 - The sell watchdog reports triggered exits, confirmed full/partial sells, definitive failures, retry backoff/exhaustion, ambiguous locked exits, unavailable marks, and triggered exits that were not executed.
 - Confirmed sell output is recorded in exact raw USDC units. Read-only USDC balance snapshots before and after the monitor run provide a wallet-level delta check; unrelated wallet transfers can cause a mismatch, so this is a reconciliation signal rather than per-transaction proof.
-- Partial sales update remaining token quantity and allocated cost only after the swap is confirmed. The monitor then verifies the persisted remaining token amount/cost basis against a fresh read-only wallet token balance; mismatches or unavailable reads are surfaced and block new entries for operator review. A confirmed sell is not treated as realized until the ledger accepts the exact exit reservation and transaction ID.
+- Partial sales are disabled. Every bot-managed sell requests the full remaining raw token balance, then verifies the wallet balance is exactly zero before closing the position ledger. The monitor then verifies the persisted remaining token amount/cost basis against a fresh read-only wallet token balance; mismatches or unavailable reads are surfaced and block new entries for operator review. A confirmed sell is not treated as realized until the ledger accepts the exact exit reservation and transaction ID.
 - A sell-operation attention state blocks new entries while position exits continue to be monitored. This does not change the $20 position size, five-position limit, $100 exposure cap, or $50 daily loss shutdown.
 
 ## Current risk settings
@@ -85,7 +85,7 @@ CI validates code behavior, not real fills, wallet balances, security, or profit
 3. Jupiter Swap V2 `/order` returns the transaction. The configured wallet signs its own required signature; Jupiter completes any JupiterZ market-maker signature during `/execute`.
 4. The bot records a position only after Jupiter reports a confirmed successful swap.
 5. Each scheduled run quotes open positions against USDC. At the stop-loss or take-profit threshold, it requests a fresh taker order and executes the sale through `/execute`.
-6. Ambiguous execution outcomes are held for reconciliation and never blindly retried.
+6. Ambiguous execution outcomes are held for reconciliation and never blindly retried. Expiry alone is insufficient: the bot requires a persisted signature, finalized failure status, and exact unchanged wallet token balance before retrying an ambiguous sell.
 
 The implementation does not register a Trigger vault, transfer funds to a vault, or use the old OTOCO deposit-craft flow.
 

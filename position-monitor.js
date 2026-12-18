@@ -1,30 +1,58 @@
 "use strict";
 
 const { SOL_MINT } = require("./trade-coordinator");
+const { safeErrorCode } = require("./runtime-hardening");
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
 
-async function fetchSolUsdPrice({ fetchImpl = global.fetch } = {}) {
-  if (typeof fetchImpl !== "function") {
-    throw new Error("SOL_PRICE_FETCH_UNAVAILABLE");
+async function fetchSolUsdPrice({
+  fetchImpl = global.fetch,
+  requestTimeoutMs = 10_000,
+  minimumLiquidityUsd = 1_000,
+  maxPairs = 5_000,
+  setTimeoutImpl = setTimeout,
+  clearTimeoutImpl = clearTimeout
+} = {}) {
+  if (typeof fetchImpl !== "function") throw new Error("SOL_PRICE_FETCH_UNAVAILABLE");
+  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > 60_000 ||
+      !Number.isFinite(minimumLiquidityUsd) || minimumLiquidityUsd < 0 ||
+      !Number.isInteger(maxPairs) || maxPairs < 1 || maxPairs > 10_000 ||
+      typeof setTimeoutImpl !== "function" || typeof clearTimeoutImpl !== "function") {
+    throw new Error("SOL_PRICE_OPTIONS_INVALID");
   }
-  const response = await fetchImpl(
-    "https://api.dexscreener.com/latest/dex/tokens/" + SOL_MINT,
-    { signal: AbortSignal.timeout(10000) }
-  );
-  if (!response.ok) throw new Error("SOL_PRICE_HTTP_" + response.status);
-  const data = await response.json();
-  const pairs = Array.isArray(data?.pairs) ? data.pairs : [];
-  const candidates = pairs.filter(pair =>
-    pair.chainId === "solana" &&
-    pair.baseToken?.address === SOL_MINT &&
-    Number.isFinite(Number(pair.priceUsd)) &&
-    Number(pair.priceUsd) > 0 &&
-    Number(pair.liquidity?.usd) > 0
-  );
-  candidates.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
-  if (!candidates.length) throw new Error("SOL_USD_PRICE_NOT_FOUND");
-  return Number(candidates[0].priceUsd);
+  const controller = new AbortController();
+  const timeout = setTimeoutImpl(() => controller.abort(), requestTimeoutMs);
+  try {
+    const response = await fetchImpl(
+      "https://api.dexscreener.com/latest/dex/tokens/" + SOL_MINT,
+      { signal: controller.signal, headers: { accept: "application/json" } }
+    );
+    if (!response || typeof response.ok !== "boolean" ||
+        (response.status !== undefined && !Number.isInteger(response.status))) {
+      throw new Error("SOL_PRICE_RESPONSE_INVALID");
+    }
+    if (!response.ok) throw new Error("SOL_PRICE_HTTP_" + response.status);
+    if (typeof response.json !== "function") throw new Error("SOL_PRICE_BODY_INVALID");
+    const data = await response.json();
+    if (!Array.isArray(data?.pairs) || data.pairs.length > maxPairs) {
+      throw new Error("SOL_PRICE_PAYLOAD_INVALID");
+    }
+    const candidates = data.pairs.filter(pair => {
+      const price = Number(pair?.priceUsd);
+      const liquidity = Number(pair?.liquidity?.usd);
+      return pair?.chainId === "solana" &&
+        pair?.baseToken?.address === SOL_MINT &&
+        Number.isFinite(price) && price > 0 &&
+        Number.isFinite(liquidity) && liquidity >= minimumLiquidityUsd;
+    });
+    candidates.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
+    if (!candidates.length) throw new Error("SOL_USD_PRICE_NOT_FOUND");
+    return Number(candidates[0].priceUsd);
+  } catch (error) {
+    throw new Error(safeErrorCode(error, "SOL_PRICE_PROVIDER_FAILED"));
+  } finally {
+    clearTimeoutImpl(timeout);
+  }
 }
 
 function positiveFinite(value, name) {
@@ -69,14 +97,32 @@ class PositionMonitor {
       throw new Error("POSITION_TOKEN_AMOUNT_INVALID");
     }
 
-    const quote = await this.executor.getOrder({
+    if (typeof position.mint !== "string" || !position.mint.trim() ||
+        !Number.isFinite(position.costUsd) || position.costUsd <= 0) {
+      throw new Error("POSITION_MARK_POSITION_INVALID");
+    }
+    if (typeof this.walletAddress !== "string" || !this.walletAddress.trim()) {
+      throw new Error("POSITION_MARK_WALLET_REQUIRED");
+    }
+    const request = {
       inputMint: position.mint,
       outputMint: SOL_MINT,
       amount: tokenAmount,
       taker: this.walletAddress
-    });
-
-    if (String(quote.response.inAmount) !== tokenAmount) {
+    };
+    const quote = await this.executor.getOrder(request);
+    if (!quote || !quote.request || !quote.response) {
+      throw new Error("POSITION_MARK_QUOTE_ENVELOPE_INVALID");
+    }
+    if (quote.request.inputMint !== request.inputMint ||
+        quote.request.outputMint !== request.outputMint ||
+        String(quote.request.amount) !== tokenAmount ||
+        quote.request.taker !== this.walletAddress) {
+      throw new Error("POSITION_MARK_REQUEST_MISMATCH");
+    }
+    if (quote.response.inputMint !== request.inputMint ||
+        quote.response.outputMint !== request.outputMint ||
+        String(quote.response.inAmount) !== tokenAmount) {
       throw new Error("POSITION_MARK_INPUT_MISMATCH");
     }
     const outLamports = String(quote.response.outAmount || "");
@@ -129,7 +175,7 @@ class PositionMonitor {
           symbol: position.symbol,
           signal: "MARK_UNAVAILABLE",
           execution: "NOT_EXECUTED",
-          error: error.message
+          error: safeErrorCode(error, "POSITION_MARK_UNAVAILABLE", 240)
         });
       }
     }

@@ -5,6 +5,7 @@ const MIN_NO_SUBMISSION_GRACE_MS = 15 * 60 * 1000;
 // Predator X risk ledger. Durable risk state only; no transaction signing.
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const bs58 = require("bs58");
 const { randomUUID } = require("node:crypto");
 const { buildTradeAutopsy } = require("./trade-intelligence");
 const { normalizeEntryStrategy } = require("./strategy-success-engine");
@@ -17,15 +18,107 @@ const CONFIG = Object.freeze({
   reentryCooldownMs: 24 * 60 * 60 * 1000
 });
 
+function isValidSolanaSignature(value) {
+  if (typeof value !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{87,88}$/.test(value)) return false;
+  try {
+    const decoded = bs58.decode(value);
+    return decoded.length === 64 && bs58.encode(decoded) === value;
+  } catch {
+    return false;
+  }
+}
+
 class RiskManager {
-  constructor(filePath = process.env.PREDATOR_X_RISK_STATE_PATH || path.join(process.cwd(), "data", "risk-state.json")) {
+  constructor(filePath = process.env.PREDATOR_X_RISK_STATE_PATH || path.join(process.cwd(), "data", "risk-state.json"),
+    { lockTimeoutMs = 10_000, lockRetryMs = 25, staleLockMs = 5 * 60_000 } = {}) {
+    if (typeof filePath !== "string" || !filePath.trim() ||
+        !Number.isFinite(lockTimeoutMs) || lockTimeoutMs < 1 || lockTimeoutMs > 120_000 ||
+        !Number.isFinite(lockRetryMs) || lockRetryMs < 1 || lockRetryMs > 1_000 ||
+        !Number.isFinite(staleLockMs) || staleLockMs < 1_000 || staleLockMs > 24 * 60 * 60_000) {
+      throw new Error("RISK_STATE_LOCK_OPTIONS_INVALID");
+    }
     this.filePath = filePath;
+    this.lockPath = filePath + ".lock";
+    this.lockTimeoutMs = lockTimeoutMs;
+    this.lockRetryMs = lockRetryMs;
+    this.staleLockMs = staleLockMs;
     this.state = null;
     this.lock = Promise.resolve();
   }
 
+  async removeStaleFileLock() {
+    try {
+      const stat = await fs.stat(this.lockPath);
+      if (Date.now() - stat.mtimeMs < this.staleLockMs) return false;
+      let metadata = null;
+      try { metadata = JSON.parse(await fs.readFile(this.lockPath, "utf8")); } catch {}
+      const pid = Number(metadata?.pid);
+      if (Number.isSafeInteger(pid) && pid > 0) {
+        try {
+          process.kill(pid, 0);
+          return false;
+        } catch (error) {
+          if (error?.code !== "ESRCH" && error?.code !== "EPERM") return false;
+          if (error?.code === "EPERM") return false;
+        }
+      }
+      await fs.rm(this.lockPath, { force: true });
+      return true;
+    } catch (error) {
+      return error?.code === "ENOENT";
+    }
+  }
+
+  async acquireFileLock() {
+    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    const deadline = Date.now() + this.lockTimeoutMs;
+    while (true) {
+      let handle;
+      try {
+        handle = await fs.open(this.lockPath, "wx", 0o600);
+        await handle.writeFile(JSON.stringify({ pid: process.pid, acquiredAt: new Date().toISOString() }));
+        await handle.sync();
+        return handle;
+      } catch (error) {
+        if (handle) {
+          await handle.close().catch(() => {});
+          await fs.rm(this.lockPath, { force: true }).catch(() => {});
+        }
+        if (error?.code !== "EEXIST") throw error;
+        await this.removeStaleFileLock();
+        if (Date.now() >= deadline) throw new Error("RISK_STATE_LOCK_BUSY");
+        await new Promise(resolve => setTimeout(resolve, this.lockRetryMs));
+      }
+    }
+  }
+
+  async refreshStateFromDisk() {
+    if (this.state === null) return;
+    let raw;
+    try { raw = await fs.readFile(this.filePath, "utf8"); }
+    catch (error) {
+      if (error?.code === "ENOENT") throw new Error("RISK_STATE_MISSING_AFTER_INITIALIZATION");
+      throw error;
+    }
+    let parsed;
+    try { parsed = JSON.parse(raw); }
+    catch { throw new Error("RISK_STATE_CORRUPT: persisted JSON is unreadable; refusing to trade"); }
+    this.state = this.validateState(parsed);
+  }
+
   withLock(operation) {
-    const result = this.lock.then(operation, operation);
+    if (typeof operation !== "function") return Promise.reject(new Error("RISK_STATE_OPERATION_INVALID"));
+    const run = async () => {
+      const handle = await this.acquireFileLock();
+      try {
+        await this.refreshStateFromDisk();
+        return await operation();
+      } finally {
+        await handle.close().catch(() => {});
+        await fs.rm(this.lockPath, { force: true }).catch(() => {});
+      }
+    };
+    const result = this.lock.then(run, run);
     this.lock = result.then(() => undefined, () => undefined);
     return result;
   }
@@ -44,7 +137,8 @@ class RiskManager {
     if (!Number.isFinite(state.dailyRealizedPnlUsd)) fail();
     if (!state.openPositions || typeof state.openPositions !== "object" || Array.isArray(state.openPositions)) fail();
     if (!Array.isArray(state.processedOrderIds) ||
-        state.processedOrderIds.some(id => typeof id !== "string" || !id) ||
+        state.processedOrderIds.some(id => typeof id !== "string" || !id.trim() ||
+          id.length > 256 || /[\u0000-\u001f\u007f]/.test(id)) ||
         new Set(state.processedOrderIds).size !== state.processedOrderIds.length) fail();
     if (state.pendingEntries === undefined) state.pendingEntries = [];
     if (!Array.isArray(state.pendingEntries)) fail();
@@ -171,7 +265,7 @@ class RiskManager {
     const openEntryOrderIds = new Set();
     for (const entry of state.pendingEntries) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
-          typeof entry.intentId !== "string" || !entry.intentId ||
+          typeof entry.intentId !== "string" || !entry.intentId.trim() || entry.intentId.length > 256 || /[\u0000-\u001f\u007f]/.test(entry.intentId) ||
           typeof entry.mint !== "string" || !entry.mint ||
           !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 || entry.costUsd > CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
@@ -180,7 +274,7 @@ class RiskManager {
             (!Number.isSafeInteger(entry.lastValidBlockHeight) || entry.lastValidBlockHeight < 0)) ||
           (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId.trim())) ||
           (entry.orderId !== undefined &&
-            (typeof entry.orderId !== "string" || !entry.orderId.trim() ||
+            (typeof entry.orderId !== "string" || !entry.orderId.trim() || entry.orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(entry.orderId) ||
              reservedOrderIds.has(entry.orderId) || state.processedOrderIds.includes(entry.orderId))) ||
           pendingIds.has(entry.intentId) || pendingMints.has(entry.mint) ||
           state.openPositions[entry.mint]) fail();
@@ -202,9 +296,16 @@ class RiskManager {
       openEntryOrderIds.add(p.entryOrderId);
       if (p.exitPending !== undefined &&
           (!p.exitPending || typeof p.exitPending !== "object" ||
-           typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
+           typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId.trim() || p.exitPending.requestId.length > 256 || /[\u0000-\u001f\u007f]/.test(p.exitPending.requestId) ||
            typeof p.exitPending.createdAt !== "string" ||
            !Number.isFinite(Date.parse(p.exitPending.createdAt)) ||
+           (p.exitPending.signature !== undefined &&
+             (!isValidSolanaSignature(p.exitPending.signature) ||
+              typeof p.exitPending.submittedAt !== "string" ||
+              !Number.isFinite(Date.parse(p.exitPending.submittedAt)))) ||
+           (p.exitPending.submittedAt !== undefined &&
+             (typeof p.exitPending.submittedAt !== "string" ||
+              !Number.isFinite(Date.parse(p.exitPending.submittedAt)))) ||
            (p.exitPending.lastValidBlockHeight !== undefined &&
              (!Number.isSafeInteger(p.exitPending.lastValidBlockHeight) || p.exitPending.lastValidBlockHeight < 0)) ||
            (p.exitPending.estimatedOutputUsd !== undefined &&
@@ -213,7 +314,7 @@ class RiskManager {
              (typeof p.exitPending.expectedInputAmount !== "string" ||
               !/^\d+$/.test(p.exitPending.expectedInputAmount) ||
               BigInt(p.exitPending.expectedInputAmount) <= 0n ||
-              BigInt(p.exitPending.expectedInputAmount) >= BigInt(p.tokenAmount))))) fail();
+              BigInt(p.exitPending.expectedInputAmount) > BigInt(p.tokenAmount))))) fail();
       if (p.exitRetry !== undefined &&
           (!p.exitRetry || typeof p.exitRetry !== "object" || Array.isArray(p.exitRetry) ||
            !Number.isInteger(p.exitRetry.attemptCount) || p.exitRetry.attemptCount < 1 ||
@@ -243,6 +344,7 @@ class RiskManager {
   }
 
   async init() {
+    return this.withLock(async () => {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     try {
       const raw = await fs.readFile(this.filePath, "utf8");
@@ -292,6 +394,7 @@ class RiskManager {
     }
     if (this.rollDay()) await this.save();
     return this.snapshot();
+    });
   }
 
   rollDay() {
@@ -476,7 +579,7 @@ class RiskManager {
   async reservePendingEntry({ mint, symbol, costUsd, intentId }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
-      if (typeof intentId !== "string" || !intentId.trim()) throw new Error("PENDING_INTENT_ID_REQUIRED");
+      if (typeof intentId !== "string" || !intentId.trim() || intentId.length > 256 || /[\u0000-\u001f\u007f]/.test(intentId)) throw new Error("PENDING_INTENT_ID_REQUIRED");
       const existing = (this.state.pendingEntries || []).find(entry => entry.intentId === intentId);
       if (existing) {
         if (existing.mint !== mint || existing.costUsd !== costUsd) throw new Error("PENDING_INTENT_ID_CONFLICT");
@@ -492,15 +595,36 @@ class RiskManager {
     });
   }
 
+  assertPendingOrderIdAvailable(intentId, orderId) {
+    if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId)) throw new Error("ORDER_ID_REQUIRED");
+    if ((this.state.processedOrderIds || []).includes(orderId) ||
+        (this.state.pendingEntries || []).some(entry =>
+          entry.intentId !== intentId && entry.orderId === orderId
+        )) {
+      throw new Error("DUPLICATE_PENDING_ORDER_ID");
+    }
+  }
+
   async markPendingEntryUnknown(intentId, orderId = null, metadata = {}) {
     return this.withLock(async () => {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
+      if (orderId !== null && orderId !== undefined && String(orderId).trim()) {
+        this.assertPendingOrderIdAvailable(intentId, orderId);
+        if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+      } else if (orderId !== null && orderId !== undefined && typeof orderId !== "string") {
+        throw new Error("ORDER_ID_REQUIRED");
+      }
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
           (metadata.lastValidBlockHeight !== undefined &&
             (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0))) {
         throw new Error("PENDING_ENTRY_METADATA_INVALID");
+      }
+      if (entry.lastValidBlockHeight !== undefined &&
+          metadata.lastValidBlockHeight !== undefined &&
+          entry.lastValidBlockHeight !== metadata.lastValidBlockHeight) {
+        throw new Error("PENDING_BLOCK_HEIGHT_CONFLICT");
       }
       return this.persistMutation(() => {
         entry.status = "SUBMISSION_UNKNOWN";
@@ -513,29 +637,38 @@ class RiskManager {
 
   async attachPendingEntryOrderId(intentId, orderId) {
     return this.withLock(async () => {
-      if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+      if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId)) throw new Error("ORDER_ID_REQUIRED");
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
       if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+      this.assertPendingOrderIdAvailable(intentId, orderId);
+      if (entry.orderId === orderId && entry.status === "SUBMITTED") {
+        return { ...entry, idempotent: true };
+      }
+      const idempotent = entry.orderId === orderId;
       return this.persistMutation(() => {
         entry.orderId = orderId;
         entry.status = "SUBMITTED";
-        return { ...entry };
+        return { ...entry, idempotent };
       });
     });
   }
 
   async markPendingEntrySubmitted(intentId, orderId) {
     return this.withLock(async () => {
-      if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+      if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId)) throw new Error("ORDER_ID_REQUIRED");
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
-      if (entry.status === "SUBMISSION_UNKNOWN") throw new Error("UNKNOWN_SUBMISSION_REQUIRES_RECONCILIATION");
       if (entry.status === "SUBMITTED") {
         if (entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
         return { ...entry, idempotent: true };
       }
+      if (entry.status === "SUBMISSION_UNKNOWN") {
+        this.assertPendingOrderIdAvailable(intentId, orderId);
+        throw new Error("UNKNOWN_SUBMISSION_REQUIRES_RECONCILIATION");
+      }
+      this.assertPendingOrderIdAvailable(intentId, orderId);
       return this.persistMutation(() => {
         entry.status = "SUBMITTED";
         entry.orderId = orderId;
@@ -552,10 +685,19 @@ class RiskManager {
       const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
       if (index < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
       const pending = this.state.pendingEntries[index];
-      if (pending.status === "SUBMITTED" &&
-          (reconciliationStatus !== "CONFIRMED_TERMINAL_REFUND" ||
-           !orderId || pending.orderId !== orderId)) {
-        throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
+      if (pending.status === "SUBMITTED") {
+        const evidence = reconciliationEvidence;
+        const finalizedFailedTransaction = reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" &&
+          Boolean(orderId) && pending.orderId === orderId &&
+          evidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
+          evidence.commitment === "finalized" &&
+          evidence.signature === pending.orderId &&
+          evidence.walletSignerVerified === true &&
+          evidence.transactionFailed === true &&
+          evidence.matchingFillCount === 0;
+        if (!finalizedFailedTransaction) {
+          throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
+        }
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
           reconciliationStatus === "CONFIRMED_NO_SUBMISSION") {
@@ -601,9 +743,15 @@ class RiskManager {
         if (!validEvidence) throw new Error("UNKNOWN_SUBMISSION_REQUIRES_COMPLETE_EXPIRED_WALLET_HISTORY_PROOF");
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
-          !((reconciliationStatus === "CONFIRMED_NO_ORDER" && !pending.orderId) ||
-            (reconciliationStatus === "CONFIRMED_NO_SUBMISSION" && reconciliationEvidence) ||
-            (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" && orderId && pending.orderId === orderId))) {
+          !(reconciliationStatus === "CONFIRMED_NO_SUBMISSION" && reconciliationEvidence ||
+            (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" &&
+              orderId && pending.orderId === orderId &&
+              reconciliationEvidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
+              reconciliationEvidence.commitment === "finalized" &&
+              reconciliationEvidence.signature === pending.orderId &&
+              reconciliationEvidence.walletSignerVerified === true &&
+              reconciliationEvidence.transactionFailed === true &&
+              reconciliationEvidence.matchingFillCount === 0))) {
         throw new Error("UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND");
       }
       return this.persistMutation(() => {
@@ -673,7 +821,7 @@ class RiskManager {
       }
       const check = this.checkCanOpen({ mint, symbol, costUsd, ignorePendingIntentId: intentId });
       if (!check.ok) throw new Error(check.reason);
-      if (!orderId || this.state.processedOrderIds.includes(orderId)) {
+      if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId) || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       }
       let amount;
@@ -752,12 +900,9 @@ class RiskManager {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
       if (!position) throw new Error("POSITION_NOT_FOUND");
-      if (position.exitPending) {
-        if (position.exitPending.requestId !== requestId) throw new Error("EXIT_ALREADY_PENDING");
-        return { ...position.exitPending, idempotent: true };
-      }
       if (typeof requestId !== "string" || !requestId.trim()) throw new Error("EXIT_REQUEST_ID_REQUIRED");
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
+          metadata.expectedInputAmount === undefined ||
           (metadata.lastValidBlockHeight !== undefined &&
             (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0)) ||
           (metadata.estimatedOutputUsd !== undefined &&
@@ -766,8 +911,17 @@ class RiskManager {
             (typeof metadata.expectedInputAmount !== "string" ||
              !/^\d+$/.test(metadata.expectedInputAmount) ||
              BigInt(metadata.expectedInputAmount) <= 0n ||
-             BigInt(metadata.expectedInputAmount) >= BigInt(position.tokenAmount)))) {
+             BigInt(metadata.expectedInputAmount) > BigInt(position.tokenAmount)))) {
         throw new Error("EXIT_PENDING_METADATA_INVALID");
+      }
+      if (position.exitPending) {
+        if (position.exitPending.requestId !== requestId) throw new Error("EXIT_ALREADY_PENDING");
+        for (const key of ["lastValidBlockHeight", "estimatedOutputUsd", "expectedInputAmount"]) {
+          if (metadata[key] !== undefined && position.exitPending[key] !== metadata[key]) {
+            throw new Error("EXIT_PENDING_METADATA_CONFLICT");
+          }
+        }
+        return { ...position.exitPending, idempotent: true };
       }
       return this.persistMutation(() => {
         position.exitPending = {
@@ -782,11 +936,47 @@ class RiskManager {
     });
   }
 
-  async clearExitPending(mint, requestId) {
+  async recordExitSubmissionSignature(mint, requestId, signature) {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
       if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
       if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
+      if (!isValidSolanaSignature(signature)) {
+        throw new Error("EXIT_SIGNATURE_INVALID");
+      }
+      if (position.exitPending.signature !== undefined &&
+          position.exitPending.signature !== signature) {
+        throw new Error("EXIT_SIGNATURE_CONFLICT");
+      }
+      if (position.exitPending.signature === signature) {
+        return { recorded: true, idempotent: true };
+      }
+      return this.persistMutation(() => {
+        position.exitPending.signature = signature;
+        position.exitPending.submittedAt = new Date().toISOString();
+        return { recorded: true, idempotent: false };
+      });
+    });
+  }
+
+  async clearExitPending(mint, requestId, expectedTokenAmount) {
+    return this.withLock(async () => {
+      const position = this.state.openPositions[mint];
+      if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
+      if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
+      if (expectedTokenAmount !== undefined &&
+          (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
+           BigInt(expectedTokenAmount) <= 0n)) {
+        throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
+      }
+      // A wallet read happens outside the ledger lock. Recheck the ledger's
+      // token amount under the lock so a stale monitor snapshot cannot release
+      // an exit reservation after another process changed the position.
+      if (expectedTokenAmount !== undefined &&
+          (position.tokenAmount !== expectedTokenAmount ||
+           position.exitPending.expectedInputAmount !== expectedTokenAmount)) {
+        throw new Error("EXIT_POSITION_BALANCE_CHANGED");
+      }
       return this.persistMutation(() => {
         delete position.exitPending;
         return { cleared: true };
@@ -794,11 +984,19 @@ class RiskManager {
     });
   }
 
-  async recordExitFailure({ mint, requestId, reason, nowMs = Date.now() }) {
+  async recordExitFailure({ mint, requestId, reason, nowMs = Date.now(), expectedTokenAmount }) {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
       if (!position || !position.exitPending || position.exitPending.requestId !== requestId) {
         throw new Error("EXIT_FAILURE_RESERVATION_MISMATCH");
+      }
+      if (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
+          BigInt(expectedTokenAmount) <= 0n) {
+        throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
+      }
+      if (position.tokenAmount !== expectedTokenAmount ||
+          position.exitPending.expectedInputAmount !== expectedTokenAmount) {
+        throw new Error("EXIT_POSITION_BALANCE_CHANGED");
       }
       if (!Number.isFinite(nowMs) || nowMs < 0 ||
           (reason !== undefined && typeof reason !== "string")) {
@@ -842,18 +1040,26 @@ class RiskManager {
   }
 
 
-  async recordPartialClose({ mint, proceedsUsd, soldTokenAmount, orderId, exitRequestId }) {
+  async recordPartialClose({ mint, proceedsUsd, soldTokenAmount, orderId, exitRequestId, expectedTokenAmount }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
       const p = this.state.openPositions[mint];
       if (!p) throw new Error("POSITION_NOT_FOUND");
       if (!p.exitPending || p.exitPending.requestId !== exitRequestId ||
           typeof exitRequestId !== "string") throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
+      if (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
+          BigInt(expectedTokenAmount) <= 0n) {
+        throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
+      }
+      if (p.tokenAmount !== expectedTokenAmount) {
+        throw new Error("EXIT_POSITION_BALANCE_CHANGED");
+      }
       if (!orderId || this.state.processedOrderIds.includes(orderId)) throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       if (!Number.isFinite(proceedsUsd) || proceedsUsd < 0) throw new Error("INVALID_PROCEEDS");
       if (typeof soldTokenAmount !== "string" || !/^\d+$/.test(soldTokenAmount) ||
           BigInt(soldTokenAmount) <= 0n || BigInt(soldTokenAmount) >= BigInt(p.tokenAmount) ||
-          p.exitPending.expectedInputAmount !== soldTokenAmount) {
+          p.exitPending.expectedInputAmount !== soldTokenAmount ||
+          expectedTokenAmount !== p.tokenAmount) {
         throw new Error("PARTIAL_FILL_AMOUNT_MISMATCH");
       }
       return this.persistMutation(() => {
@@ -901,7 +1107,7 @@ class RiskManager {
     });
   }
 
-  async recordClose({ mint, proceedsUsd, orderId, exitRequestId }) {
+  async recordClose({ mint, proceedsUsd, orderId, exitRequestId, expectedTokenAmount }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
       const p = this.state.openPositions[mint];
@@ -909,6 +1115,14 @@ class RiskManager {
       if (!p.exitPending || typeof exitRequestId !== "string" ||
           p.exitPending.requestId !== exitRequestId) {
         throw new Error("CONFIRMED_EXIT_RESERVATION_REQUIRED");
+      }
+      if (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
+          BigInt(expectedTokenAmount) <= 0n) {
+        throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
+      }
+      if (p.tokenAmount !== expectedTokenAmount ||
+          p.exitPending.expectedInputAmount !== expectedTokenAmount) {
+        throw new Error("EXIT_POSITION_BALANCE_CHANGED");
       }
       if (!orderId || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");

@@ -127,8 +127,28 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
 
     if (outcome.status === "FILLED") {
       const fill = outcome.fill;
-      const orderId = typeof fill?.orderId === "string" && fill.orderId.trim()
-        ? fill.orderId : entry.orderId;
+      // A fill must identify the exact asset reserved by this intent.
+      // Never relabel another mint's token amount as the intended position.
+      if (fill?.mint !== entry.mint) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "CONFIRMED_FILL_MINT_MISMATCH" });
+        continue;
+      }
+      const reportedOrderId = typeof fill?.orderId === "string" && fill.orderId.trim()
+        ? fill.orderId : null;
+      // If this intent already has a persisted provider order ID, a fill for
+      // any other order must never be allowed to consume its reservation.
+      if ((entry.orderId && reportedOrderId !== entry.orderId) || !reportedOrderId) {
+        results.push({
+          intentId: entry.intentId,
+          status: "UNRESOLVED",
+          reason: reportedOrderId ? "CONFIRMED_FILL_ORDER_ID_MISMATCH" : "CONFIRMED_FILL_ORDER_ID_MISSING"
+        });
+        continue;
+      }
+      // A known signature is the identity of this submitted order. Never
+      // attach fill details to it merely because a provider omitted the
+      // signature; require the actual fill evidence to carry the exact ID.
+      const orderId = reportedOrderId;
       if (!orderId || !Number.isFinite(fill?.costUsd) || fill.costUsd <= 0 ||
           fill.costUsd > entry.costUsd + 0.000001 ||
           typeof fill.tokenAmount !== "string" || !/^\d+$/.test(fill.tokenAmount) ||
@@ -155,8 +175,17 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
     }
 
     if (outcome.status === "CANCELLED_REFUNDED" || outcome.status === "FAILED_NO_FILL") {
+      const evidence = outcome.reconciliationEvidence;
+      const finalizedFailureProof = outcome.status === "FAILED_NO_FILL" &&
+        evidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
+        evidence.commitment === "finalized" &&
+        evidence.signature === entry.orderId &&
+        evidence.walletSignerVerified === true &&
+        evidence.transactionFailed === true &&
+        evidence.matchingFillCount === 0;
       if (!entry.orderId || outcome.orderId !== entry.orderId ||
-          outcome.refundConfirmed !== true || outcome.final !== true) {
+          outcome.refundConfirmed !== true || outcome.final !== true ||
+          !finalizedFailureProof) {
         results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "TERMINAL_REFUND_NOT_PROVEN" });
         continue;
       }
@@ -164,7 +193,8 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         await riskManager.releasePendingEntry({
           intentId: entry.intentId,
           reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-          orderId: entry.orderId
+          orderId: entry.orderId,
+          reconciliationEvidence: evidence
         });
         results.push({ intentId: entry.intentId, status: "CONFIRMED_TERMINAL_REFUND", orderId: entry.orderId });
       } catch (error) {

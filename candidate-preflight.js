@@ -1,6 +1,7 @@
 "use strict";
 
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
+const { safeErrorCode } = require("./runtime-hardening");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 const { evaluateEntryTiming, evaluateRugRisk } = require("./entry-intelligence");
 
@@ -18,17 +19,37 @@ function createRateLimitedExecutor(executor, {
   if (!executor || typeof executor.getOrder !== "function") {
     throw new Error("JUPITER_QUOTE_EXECUTOR_REQUIRED");
   }
+  if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0 || minIntervalMs > 60_000 ||
+      typeof waitImpl !== "function" || typeof now !== "function") {
+    throw new Error("JUPITER_RATE_LIMIT_OPTIONS_INVALID");
+  }
   let lastRequestAt = null;
   let queue = Promise.resolve();
+
+  function readClock() {
+    const current = now();
+    if (!Number.isFinite(current)) throw new Error("JUPITER_RATE_LIMIT_CLOCK_INVALID");
+    if (lastRequestAt !== null && current < lastRequestAt) {
+      throw new Error("JUPITER_RATE_LIMIT_CLOCK_MOVED_BACKWARDS");
+    }
+    return current;
+  }
 
   return {
     async getOrder(request) {
       const operation = queue.then(async () => {
+        let requestedAt = readClock();
         if (lastRequestAt !== null) {
-          const remaining = minIntervalMs - (now() - lastRequestAt);
-          if (remaining > 0) await waitImpl(remaining);
+          const remaining = minIntervalMs - (requestedAt - lastRequestAt);
+          if (remaining > 0) {
+            await waitImpl(remaining);
+            requestedAt = readClock();
+            if (requestedAt - lastRequestAt < minIntervalMs) {
+              throw new Error("JUPITER_RATE_LIMIT_WAIT_INCOMPLETE");
+            }
+          }
         }
-        lastRequestAt = now();
+        lastRequestAt = requestedAt;
         return executor.getOrder(request);
       });
       queue = operation.then(() => undefined, () => undefined);
@@ -201,7 +222,20 @@ async function runCandidatePreflight({
   takeProfitPercent = 30
 }) {
   if (!Array.isArray(candidates)) throw new Error("CANDIDATES_ARRAY_REQUIRED");
-  const eligible = candidates.filter(token => token && token.eligible === true && token.address);
+  const eligible = [];
+  const seenMints = new Set();
+  let duplicateEligibleCount = 0;
+  for (const token of candidates) {
+    if (!token || token.eligible !== true || !token.address) continue;
+    const mintKey = typeof token.address === "string" ? token.address.trim() : String(token.address);
+    if (!mintKey) continue;
+    if (seenMints.has(mintKey)) {
+      duplicateEligibleCount += 1;
+      continue;
+    }
+    seenMints.add(mintKey);
+    eligible.push(token);
+  }
   if (!eligible.length) {
     return { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, results: [], skipped: 0 };
   }
@@ -223,13 +257,13 @@ async function runCandidatePreflight({
       return {
         mode: "SWAP_V2_QUOTE_PREFLIGHT",
         checked: selected.length,
-        skipped: Math.max(0, eligible.length - selected.length),
+        skipped: duplicateEligibleCount + Math.max(0, eligible.length - selected.length),
         results: selected.map(token => ({
           mint: token.address,
           symbol: token.symbol || "UNKNOWN",
           mode: "REJECTED",
           execution: "NOT_EXECUTED",
-          reason: String(error.message || "TOKEN_AUDIT_UNAVAILABLE").slice(0, 160)
+          reason: safeErrorCode(error, "TOKEN_AUDIT_UNAVAILABLE", 160)
         })),
         warning: "Token audit batch failed; no candidate was quoted or executed."
       };
@@ -261,7 +295,7 @@ async function runCandidatePreflight({
         score: Number.isFinite(token.score) ? token.score : null,
         mode: "REJECTED",
         execution: "NOT_EXECUTED",
-        reason: String(error.message || "PREFLIGHT_FAILED").slice(0, 160)
+        reason: safeErrorCode(error, "PREFLIGHT_FAILED", 160)
       });
     }
     if (results.filter(result => result.mode === "QUOTE_ONLY").length >= maxCandidates) break;
@@ -270,7 +304,7 @@ async function runCandidatePreflight({
   return {
     mode: "SWAP_V2_QUOTE_PREFLIGHT",
     checked: results.length,
-    skipped: Math.max(0, eligible.length - results.length),
+    skipped: duplicateEligibleCount + Math.max(0, eligible.length - results.length),
     results,
     warning: "Quotes use no wallet taker and do not require funds. They are read-only and expire. No signing, order execution, buy, or sell occurs."
   };

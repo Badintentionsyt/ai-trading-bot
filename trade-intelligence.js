@@ -8,12 +8,17 @@ function evaluateFalseBreakout(token = {}) {
   const changes = token.priceChanges || {};
   const activity = token.activity || {};
   const oneHour = activity.oneHour || {};
-  const m5 = finite(changes.fiveMinutes);
-  const h1 = finite(changes.oneHour);
-  const volumeGrowth = finite(token.marketAcceleration?.volumeGrowthPercent);
-  const transactionGrowth = finite(token.marketAcceleration?.transactionGrowthPercent);
-  const buyRatio = finite(oneHour.buyRatio);
-  const transactions = finite(oneHour.transactions);
+  const boundedPercent = value => Number.isFinite(value) && value >= -100 ? value : null;
+  const m5 = boundedPercent(changes.fiveMinutes);
+  const h1 = boundedPercent(changes.oneHour);
+  const volumeGrowth = boundedPercent(token.marketAcceleration?.volumeGrowthPercent);
+  const transactionGrowth = boundedPercent(token.marketAcceleration?.transactionGrowthPercent);
+  const rawBuyRatio = finite(oneHour.buyRatio);
+  const buyRatio = rawBuyRatio !== null && rawBuyRatio >= 0 && rawBuyRatio <= 1
+    ? rawBuyRatio : null;
+  const rawTransactions = oneHour.transactions;
+  const transactions = Number.isSafeInteger(rawTransactions) && rawTransactions >= 0
+    ? rawTransactions : null;
   const flags = [];
   let penalty = 0;
 
@@ -46,16 +51,21 @@ function evaluateFalseBreakout(token = {}) {
 
 function evaluateEntryTiming(token = {}) {
   const changes = token.priceChanges || {};
-  const m5 = finite(changes.fiveMinutes);
-  const h1 = finite(changes.oneHour);
-  const h6 = finite(changes.sixHours);
+  const boundedPercent = value => Number.isFinite(value) && value >= -100 ? value : null;
+  const m5 = boundedPercent(changes.fiveMinutes);
+  const h1 = boundedPercent(changes.oneHour);
+  const h6 = boundedPercent(changes.sixHours);
   const acceleration = token.marketAcceleration || {};
-  const volumeGrowth = finite(acceleration.volumeGrowthPercent);
-  const transactionGrowth = finite(acceleration.transactionGrowthPercent);
-  const liquidityGrowth = finite(acceleration.liquidityGrowthPercent);
+  const volumeGrowth = boundedPercent(acceleration.volumeGrowthPercent);
+  const transactionGrowth = boundedPercent(acceleration.transactionGrowthPercent);
+  const liquidityGrowth = boundedPercent(acceleration.liquidityGrowthPercent);
   const oneHour = token.activity?.oneHour || {};
-  const buyRatio = finite(oneHour.buyRatio);
-  const transactions = finite(oneHour.transactions);
+  const rawBuyRatio = finite(oneHour.buyRatio);
+  const buyRatio = rawBuyRatio !== null && rawBuyRatio >= 0 && rawBuyRatio <= 1
+    ? rawBuyRatio : null;
+  const rawTransactions = oneHour.transactions;
+  const transactions = Number.isSafeInteger(rawTransactions) && rawTransactions >= 0
+    ? rawTransactions : null;
   const observedMoves = [m5, h1, h6].filter(value => value !== null && value > 0);
   const largestObservedMovePercent = observedMoves.length ? Math.max(...observedMoves) : null;
   const accelerationSignals = [
@@ -484,10 +494,31 @@ function buildTradeAutopsy({ costUsd, proceedsUsd, openedAt, closedAt = new Date
 }
 
 function evaluatePortfolioCorrelation(candidate = {}, positions = [], threshold = 0.85) {
+  // Correlation is a risk gate: invalid configuration or malformed evidence
+  // must never be interpreted as proof that a candidate is diversified.
+  if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1) {
+    return {
+      blocked: true,
+      threshold: null,
+      correlatedOpenPositions: [],
+      status: "INVALID_CORRELATION_THRESHOLD"
+    };
+  }
   const evidence = Array.isArray(candidate.correlationSignals) ? candidate.correlationSignals : [];
-  const openMints = new Set(positions.map(position => position?.mint).filter(Boolean));
-  const overlaps = evidence.filter(item => item && openMints.has(item.mint) &&
-    Number.isFinite(item.coefficient) && Math.abs(item.coefficient) >= threshold);
+  const openMints = new Set(positions.map(position => position?.mint)
+    .filter(mint => typeof mint === "string" && mint.trim()));
+  const relevant = evidence.filter(item => item && openMints.has(item.mint));
+  const invalidEvidence = relevant.some(item =>
+    !Number.isFinite(item.coefficient) || Math.abs(item.coefficient) > 1);
+  if (invalidEvidence) {
+    return {
+      blocked: true,
+      threshold,
+      correlatedOpenPositions: [],
+      status: "INVALID_CORRELATION_EVIDENCE"
+    };
+  }
+  const overlaps = relevant.filter(item => Math.abs(item.coefficient) >= threshold);
   return {
     blocked: overlaps.length > 0,
     threshold,
@@ -500,15 +531,33 @@ function evaluatePortfolioCorrelation(candidate = {}, positions = [], threshold 
   };
 }
 
-function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpactPercent, dropThresholdPercent = 25, impactThresholdPercent = 2 } = {}) {
-  const valid = [previousValueUsd, currentValueUsd, priceImpactPercent].every(Number.isFinite) &&
-    previousValueUsd > 0 && currentValueUsd > 0 && priceImpactPercent >= 0;
-  if (!valid) return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
-  const dropPercent = (previousValueUsd - currentValueUsd) / previousValueUsd * 100;
+function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpactPercent,
+  dropThresholdPercent = 25, impactThresholdPercent = 2 } = {}) {
+  const thresholdsValid = Number.isFinite(dropThresholdPercent) &&
+    dropThresholdPercent > 0 && dropThresholdPercent <= 100 &&
+    Number.isFinite(impactThresholdPercent) && impactThresholdPercent > 0 &&
+    impactThresholdPercent <= 100;
+  if (!thresholdsValid) {
+    return { triggered: false, status: "INVALID_LIQUIDITY_THRESHOLDS", dropPercent: null };
+  }
+  const evidenceValid = [previousValueUsd, currentValueUsd, priceImpactPercent].every(Number.isFinite) &&
+    previousValueUsd > 0 && currentValueUsd > 0 &&
+    priceImpactPercent >= 0 && priceImpactPercent <= 100;
+  if (!evidenceValid) {
+    return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
+  }
+  // Divide before multiplying to keep the percentage bounded and avoid overflow
+  // when executable quote values are unusually large.
+  const dropFraction = 1 - currentValueUsd / previousValueUsd;
+  if (!Number.isFinite(dropFraction)) {
+    return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
+  }
+  const dropPercent = Math.max(0, Math.min(100, dropFraction * 100));
+  const triggered = dropPercent >= dropThresholdPercent &&
+    priceImpactPercent >= impactThresholdPercent;
   return {
-    triggered: dropPercent >= dropThresholdPercent && priceImpactPercent >= impactThresholdPercent,
-    status: dropPercent >= dropThresholdPercent && priceImpactPercent >= impactThresholdPercent
-      ? "LIQUIDITY_SHOCK" : "NO_LIQUIDITY_SHOCK",
+    triggered,
+    status: triggered ? "LIQUIDITY_SHOCK" : "NO_LIQUIDITY_SHOCK",
     dropPercent: Number(dropPercent.toFixed(3)),
     priceImpactPercent
   };
@@ -519,12 +568,20 @@ function evaluateMomentumAcceleration(token = {}) {
   const acceleration = token.marketAcceleration || {};
   const activity = token.activity?.oneHour || {};
   const changes = token.priceChanges || {};
-  const volumeGrowth = finite(acceleration.volumeGrowthPercent);
-  const transactionGrowth = finite(acceleration.transactionGrowthPercent);
-  const buyRatio = finite(activity.buyRatio);
-  const transactions = finite(activity.transactions);
-  const m5 = finite(changes.fiveMinutes);
-  const h1 = finite(changes.oneHour);
+  // Growth rates and price returns cannot be below -100%; buyer ratios are
+  // fractions, and transaction counts must be non-negative safe integers.
+  // Invalid fields are excluded rather than allowed to create bullish signals.
+  const boundedPercent = value => Number.isFinite(value) && value >= -100 ? value : null;
+  const volumeGrowth = boundedPercent(acceleration.volumeGrowthPercent);
+  const transactionGrowth = boundedPercent(acceleration.transactionGrowthPercent);
+  const rawBuyRatio = finite(activity.buyRatio);
+  const buyRatio = rawBuyRatio !== null && rawBuyRatio >= 0 && rawBuyRatio <= 1
+    ? rawBuyRatio : null;
+  const rawTransactions = activity.transactions;
+  const transactions = Number.isSafeInteger(rawTransactions) && rawTransactions >= 0
+    ? rawTransactions : null;
+  const m5 = boundedPercent(changes.fiveMinutes);
+  const h1 = boundedPercent(changes.oneHour);
   const signals = [
     volumeGrowth !== null && volumeGrowth >= 15,
     transactionGrowth !== null && transactionGrowth >= 15,
@@ -555,14 +612,23 @@ function evaluateProfitVelocity({ previousValueUsd, currentValueUsd, previousAt,
       !Number.isFinite(previousMs) || !Number.isFinite(currentMs) || currentMs <= previousMs) {
     return { status: "INSUFFICIENT_MARK_HISTORY", dollarsPerHour: null, percentPerHour: null, elapsedMinutes: null };
   }
-  const elapsedHours = (currentMs - previousMs) / 3600000;
+  const elapsedMs = currentMs - previousMs;
+  const elapsedHours = elapsedMs / 3600000;
   const deltaUsd = currentValueUsd - previousValueUsd;
   const percentChange = deltaUsd / previousValueUsd * 100;
+  const dollarsPerHour = deltaUsd / elapsedHours;
+  const percentPerHour = percentChange / elapsedHours;
+  const elapsedMinutes = elapsedMs / 60000;
+  if (![elapsedMs, elapsedHours, deltaUsd, percentChange, dollarsPerHour, percentPerHour, elapsedMinutes]
+    .every(Number.isFinite) || elapsedHours <= 0) {
+    return { status: "INVALID_MARK_VELOCITY", dollarsPerHour: null,
+      percentPerHour: null, elapsedMinutes: null };
+  }
   return {
     status: deltaUsd > 0.000001 ? "GAINING" : deltaUsd < -0.000001 ? "LOSING" : "FLAT",
-    dollarsPerHour: Number((deltaUsd / elapsedHours).toFixed(6)),
-    percentPerHour: Number((percentChange / elapsedHours).toFixed(4)),
-    elapsedMinutes: Number((elapsedHours * 60).toFixed(2)),
+    dollarsPerHour: Number(dollarsPerHour.toFixed(6)),
+    percentPerHour: Number(percentPerHour.toFixed(4)),
+    elapsedMinutes: Number(elapsedMinutes.toFixed(2)),
     evidence: "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
   };
 }

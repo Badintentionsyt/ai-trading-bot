@@ -3,6 +3,7 @@
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { safeErrorCode } = require("./runtime-hardening");
 
 const { scanTokens, SETTINGS: SCANNER_SETTINGS } = require("./scanner");
 const { RiskManager, CONFIG: RISK_CONFIG } = require("./risk-manager");
@@ -30,7 +31,7 @@ const { scoreTradeQuality, attributeClosedTrades, analyzeCoordinatedWalletActivi
 const { optimizeEntryTiming, runStrategyTournament, analyzeExecutionQuality } = require("./predator-optimization-lab");
 const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerformance } = require("./predator-evidence-lab");
 const { buildPerformanceIntelligence } = require("./performance-intelligence");
-const { buildSellOperationsReport } = require("./sell-exit-operations");
+const { buildSellOperationsReport, reconcilePendingSell } = require("./sell-exit-operations");
 const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
 const { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection } = require("./predator-monster-intelligence");
 const { evaluateFreshEntryThreats, rankPortfolioCandidates, buildSixEngineOperationalReport } = require("./predator-six-engine");
@@ -44,6 +45,7 @@ const CONFIG = Object.freeze({
   bankrollUSD: 100,
   tradeSizeUSD: 20,
   maxOpenPositions: 5,
+  maxPositionExposureUSD: 100,
   stopLossPercent: 15,
   takeProfitPercent: 30,
   maxDailyLossUSD: 50,
@@ -89,6 +91,15 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   if (config.tradeSizeUSD > config.bankrollUSD) {
     throw new Error("Trade size exceeds bankroll.");
   }
+  if (!Number.isFinite(config.maxPositionExposureUSD) ||
+      config.maxPositionExposureUSD < config.tradeSizeUSD ||
+      config.maxPositionExposureUSD > config.bankrollUSD ||
+      config.tradeSizeUSD * config.maxOpenPositions > config.maxPositionExposureUSD) {
+    throw new Error("Invalid maximum portfolio exposure.");
+  }
+  if (config.maxDailyLossUSD > config.bankrollUSD) {
+    throw new Error("Daily loss limit exceeds bankroll.");
+  }
   if (
     config.minLiquidity !== scannerSettings.minLiquidity ||
     config.minVolume24h !== scannerSettings.minVolume24h ||
@@ -105,6 +116,7 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   if (
     config.tradeSizeUSD !== riskConfig.tradeSizeUsd ||
     config.maxOpenPositions !== riskConfig.maxOpenPositions ||
+    config.maxPositionExposureUSD !== riskConfig.maxPositionExposureUsd ||
     config.maxDailyLossUSD !== riskConfig.maxDailyLossUsd
   ) {
     throw new Error("Bot and persistent risk-manager limits do not match.");
@@ -178,7 +190,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
       .slice(0, 100));
   } catch (error) {
     shadowTrading = { status: "UNAVAILABLE",
-      reason: String(error?.message || error).slice(0, 120),
+      reason: safeErrorCode(error, "PROVIDER_FAILED", 120),
       policy: "SHADOW_LAB_FAILURE_DOES_NOT_CHANGE_LIVE_TRADING_GATES" };
   }
   console.log("PREDATOR INTELLIGENCE:", JSON.stringify({ ...brain.snapshot(), learnedThisRun: learning.learned }));
@@ -346,7 +358,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
     } catch (error) {
       advancedFeeds.providerHealth = {
         status: "FAILED",
-        reason: String(error?.message || error).slice(0, 180),
+        reason: safeErrorCode(error, "PROVIDER_FAILED", 180),
         providers: {}
       };
     }
@@ -1259,7 +1271,7 @@ async function startBot({
         externalWalletReconciliation.unresolved += 1;
         externalWalletReconciliation.results.push({
           mint: position.mint, status: "BALANCE_UNAVAILABLE",
-          reason: String(error.message || "BALANCE_READ_FAILED").slice(0, 180)
+          reason: safeErrorCode(error, "BALANCE_READ_FAILED", 180)
         });
       }
     }
@@ -1279,34 +1291,22 @@ async function startBot({
       ...(marketMomentumProvider ? { marketMomentumProvider } : {}),
       tokenBalanceProvider: ({ walletAddress: ownerAddress, mint }) =>
         readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint),
-      pendingExitReconciler: async ({ position, exitPending }) => {
-        const connection = readOnlyBalanceChecker.connection;
-        if (!connection || !Number.isSafeInteger(exitPending?.lastValidBlockHeight)) {
-          return { status: "UNRESOLVED" };
-        }
-        const finalizedBlockHeight = await connection.getBlockHeight("finalized");
-        if (!Number.isSafeInteger(finalizedBlockHeight) ||
-            finalizedBlockHeight <= exitPending.lastValidBlockHeight) {
-          return { status: "STILL_VALID_OR_UNFINALIZED", finalizedBlockHeight };
-        }
-        const balance = await readOnlyBalanceChecker.getTokenBalance(walletAddress, position.mint);
-        if (String(balance.raw) !== String(position.tokenAmount)) {
-          return { status: "WALLET_BALANCE_CHANGED", finalizedBlockHeight };
-        }
-        return {
-          status: "CONFIRMED_EXPIRED_NO_FILL",
-          finalizedBlockHeight,
-          walletTokenAmount: balance.raw,
-          readOnly: true
-        };
-      }
+      pendingExitReconciler: async ({ position, exitPending }) =>
+        reconcilePendingSell({
+          connection: readOnlyBalanceChecker.connection,
+          readTokenBalance: (ownerAddress, mint) =>
+            readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint),
+          walletAddress,
+          position,
+          exitPending
+        })
     });
     let usdcBalanceBeforeRaw = null;
     try {
       const beforeBalances = await readOnlyBalanceChecker.getOwnerBalances(walletAddress);
       usdcBalanceBeforeRaw = beforeBalances.usdcRaw;
     } catch (error) {
-      console.warn("SELL USDC PRE-SNAPSHOT UNAVAILABLE:", String(error.message || "BALANCE_READ_FAILED"));
+      console.warn("SELL USDC PRE-SNAPSHOT UNAVAILABLE:", safeErrorCode(error, "BALANCE_READ_FAILED", 180));
     }
     positionMonitoring = await monitor.monitorAll();
     positionMonitoring.externalWalletReconciliation = externalWalletReconciliation;
@@ -1315,7 +1315,7 @@ async function startBot({
       const afterBalances = await readOnlyBalanceChecker.getOwnerBalances(walletAddress);
       usdcBalanceAfterRaw = afterBalances.usdcRaw;
     } catch (error) {
-      console.warn("SELL USDC POST-SNAPSHOT UNAVAILABLE:", String(error.message || "BALANCE_READ_FAILED"));
+      console.warn("SELL USDC POST-SNAPSHOT UNAVAILABLE:", safeErrorCode(error, "BALANCE_READ_FAILED", 180));
     }
     positionMonitoring.sellOperations = buildSellOperationsReport({
       results: positionMonitoring.results,
@@ -1487,7 +1487,7 @@ async function startBot({
 
 if (require.main === module) {
   startBot().catch(error => {
-    console.error("\nPREDATOR X ERROR:", error.message);
+    console.error("\nPREDATOR X ERROR:", safeErrorCode(error, "BOT_STARTUP_FAILED", 240));
     process.exitCode = 1;
   });
 }

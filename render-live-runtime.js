@@ -11,23 +11,40 @@ const { scanTokens, discoverTokens, isValidSolanaAddress } = require("./scanner"
 const { createRealtimeMarketEngine } = require("./realtime-market-engine");
 const { startRealtimeWorker } = require("./realtime-worker");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
+const { createBoundedTtlCache, safeErrorCode } = require("./runtime-hardening");
 
 const DEFAULT_RISK_PATH = "/var/data/risk-state.json";
 const DEFAULT_IMPORT_ID = "initial-main-ledger";
 
-function createSerialQueue() {
+function createSerialQueue({ maxPending = 25 } = {}) {
+  if (!Number.isInteger(maxPending) || maxPending < 1 || maxPending > 1_000) {
+    throw new Error("QUEUE_MAX_PENDING_INVALID");
+  }
   let tail = Promise.resolve();
   let pending = 0;
+  const keyedTasks = new Map();
   return {
-    run(task) {
+    run(task, { key } = {}) {
       if (typeof task !== "function") return Promise.reject(new Error("QUEUE_TASK_REQUIRED"));
+      if (key !== undefined && (typeof key !== "string" || !key.trim())) {
+        return Promise.reject(new Error("QUEUE_TASK_KEY_INVALID"));
+      }
+      if (key && keyedTasks.has(key)) return keyedTasks.get(key);
+      if (pending >= maxPending) return Promise.reject(new Error("QUEUE_CAPACITY_EXCEEDED"));
       pending += 1;
       const result = tail.then(task, task);
-      tail = result.catch(() => {}).finally(() => { pending -= 1; });
-      return result;
+      const tracked = result.finally(() => {
+        pending -= 1;
+        if (key && keyedTasks.get(key) === tracked) keyedTasks.delete(key);
+      });
+      if (key) keyedTasks.set(key, tracked);
+      tail = tracked.catch(() => {});
+      return tracked;
     },
     idle() { return tail; },
-    get pending() { return pending; }
+    get pending() { return pending; },
+    get maxPending() { return maxPending; },
+    get queuedKeys() { return [...keyedTasks.keys()]; }
   };
 }
 
@@ -183,11 +200,19 @@ function startRenderLiveRuntime({
   discover = discoverTokens,
   ledgerSeeder = seedPersistentRiskLedger,
   setIntervalImpl = setInterval,
-  clearIntervalImpl = clearInterval
+  clearIntervalImpl = clearInterval,
+  maxQueuedCycles = 25,
+  maxQueuedSignalMints = 250,
+  maxSignalAgeMs = 120_000,
+  maxSignalFutureSkewMs = 30_000,
+  now = () => Date.now()
 } = {}) {
   if (typeof botRunner !== "function" || typeof realtimeWorkerFactory !== "function" ||
       typeof ledgerSeeder !== "function" || typeof setIntervalImpl !== "function" ||
-      typeof clearIntervalImpl !== "function") {
+      typeof clearIntervalImpl !== "function" || typeof now !== "function" ||
+      !Number.isInteger(maxQueuedSignalMints) || maxQueuedSignalMints < 1 || maxQueuedSignalMints > 5_000 ||
+      !Number.isFinite(maxSignalAgeMs) || maxSignalAgeMs < 1 || maxSignalAgeMs > 10 * 60_000 ||
+      !Number.isFinite(maxSignalFutureSkewMs) || maxSignalFutureSkewMs < 0 || maxSignalFutureSkewMs > 5 * 60_000) {
     throw new Error("RENDER_RUNTIME_DEPENDENCIES_INVALID");
   }
   const config = validateRenderRuntimeEnvironment(env);
@@ -195,9 +220,11 @@ function startRenderLiveRuntime({
     60_000, 30_000, 600_000, "RENDER_SCAN_INTERVAL");
   const monitorIntervalMs = boundedInterval(env.PREDATOR_X_RENDER_MONITOR_INTERVAL_MS,
     20_000, 5_000, 120_000, "RENDER_MONITOR_INTERVAL");
-  const queue = createSerialQueue();
-  const lastSignalScanAt = new Map();
+  const queue = createSerialQueue({ maxPending: maxQueuedCycles });
+  const lastSignalScanAt = createBoundedTtlCache({ maxEntries: 10_000, ttlMs: 60 * 60_000, now });
   const queuedSignalMints = new Set();
+  const activeSignalMints = new Set();
+  const hintDiagnostics = { droppedCapacity: 0, droppedQueueOverload: 0, droppedStaleOrFuture: 0, accepted: 0 };
   let signalDrainScheduled = false;
   let worker = null;
   let scanTimer = null;
@@ -234,26 +261,54 @@ function startRenderLiveRuntime({
         console.error("PREDATOR X RENDER " + label + " FAILED:", lastCycleError);
         throw error;
       }
-    });
+    }, ["SCHEDULED_SCAN", "POSITION_MONITOR"].includes(label) ? { key: label } : {});
   }
 
   async function onSignal(signal) {
     if (stopped || !signal || signal.eligible !== true ||
-        typeof signal.mint !== "string" || !isValidSolanaAddress(signal.mint)) return;
-    const now = Date.now();
-    const previous = lastSignalScanAt.get(signal.mint) || 0;
-    if (now - previous < 45_000) return;
-    lastSignalScanAt.set(signal.mint, now);
+        typeof signal.mint !== "string" || !isValidSolanaAddress(signal.mint)) return false;
+    const observedAt = now();
+    const sourceObservedAt = signal.observedAt;
+    if (!Number.isFinite(observedAt) || !Number.isFinite(sourceObservedAt) || sourceObservedAt <= 0) return false;
+    const signalAgeMs = observedAt - sourceObservedAt;
+    if (signalAgeMs > maxSignalAgeMs || signalAgeMs < -maxSignalFutureSkewMs) {
+      hintDiagnostics.droppedStaleOrFuture += 1;
+      return false;
+    }
+    const previous = lastSignalScanAt.get(signal.mint);
+    if (previous !== undefined && observedAt - previous < 45_000) return false;
+    if (!queuedSignalMints.has(signal.mint) && !activeSignalMints.has(signal.mint) &&
+        queuedSignalMints.size + activeSignalMints.size >= maxQueuedSignalMints) {
+      hintDiagnostics.droppedCapacity += 1;
+      return false;
+    }
+    lastSignalScanAt.set(signal.mint, observedAt);
     queuedSignalMints.add(signal.mint);
-    if (signalDrainScheduled) return;
+    hintDiagnostics.accepted += 1;
+    if (signalDrainScheduled) return true;
     signalDrainScheduled = true;
     return enqueue(async () => {
       const mints = [...queuedSignalMints];
       queuedSignalMints.clear();
+      for (const mint of mints) activeSignalMints.add(mint);
       signalDrainScheduled = false;
       console.log("PREDATOR X REALTIME DISCOVERY HINTS QUEUED FOR FULL SCANNER:", mints);
-      return runCycle({ signalMints: mints });
-    }, "SIGNAL_SCAN");
+      try {
+        return await runCycle({ signalMints: mints });
+      } catch (error) {
+        for (const mint of mints) lastSignalScanAt.delete(mint);
+        throw error;
+      } finally {
+        for (const mint of mints) activeSignalMints.delete(mint);
+      }
+    }, "SIGNAL_SCAN").catch(error => {
+      signalDrainScheduled = false;
+      hintDiagnostics.droppedQueueOverload += queuedSignalMints.size;
+      for (const mint of queuedSignalMints) lastSignalScanAt.delete(mint);
+      queuedSignalMints.clear();
+      lastCycleError = String(error?.message || error).slice(0, 200);
+      return false;
+    });
   }
 
   async function start() {
@@ -269,10 +324,12 @@ function startRenderLiveRuntime({
       riskPath: config.riskPath,
       importId: env.PREDATOR_X_RENDER_RISK_STATE_IMPORT_ID || DEFAULT_IMPORT_ID
     });
+    if (stopped) return status();
     console.log("PREDATOR X RENDER RISK LEDGER IMPORT:", JSON.stringify(ledgerImport));
     // Reconcile pending entries and run the standard scanner/preflight/execution
     // path before accepting real-time signals.
     await enqueue(() => runCycle(), "STARTUP_RECONCILIATION_AND_SCAN");
+    if (stopped) return status();
     worker = realtimeWorkerFactory({
       engine: createRealtimeMarketEngine(),
       onSignal,
@@ -282,6 +339,10 @@ function startRenderLiveRuntime({
       throw new Error("RENDER_REALTIME_WORKER_INVALID");
     }
     await worker.start();
+    if (stopped) {
+      await Promise.resolve(worker.stop()).catch(() => {});
+      return status();
+    }
     scanTimer = setIntervalImpl(() => {
       if (!stopped) enqueue(() => runCycle(), "SCHEDULED_SCAN").catch(() => {});
     }, scanIntervalMs);
@@ -317,6 +378,8 @@ function startRenderLiveRuntime({
       riskLedger: config.riskPath,
       feed: worker?.status?.() || null,
       queuedTasks: queue.pending,
+      realtimeHints: Object.freeze({ queued: queuedSignalMints.size + activeSignalMints.size, maxQueued: maxQueuedSignalMints,
+        recentMintCacheSize: lastSignalScanAt.size, ...hintDiagnostics }),
       lastCycleAt,
       lastCycleError
     });
@@ -334,12 +397,11 @@ if (require.main === module) {
       shuttingDown = true;
       console.log("PREDATOR X RENDER SHUTDOWN:", signal);
       await runtime.stop();
-      process.exit(0);
     };
     process.on("SIGINT", () => shutdown("SIGINT"));
     process.on("SIGTERM", () => shutdown("SIGTERM"));
   }).catch(error => {
-    console.error("PREDATOR X RENDER STARTUP FAILED:", String(error?.message || error));
+    console.error("PREDATOR X RENDER STARTUP FAILED:", safeErrorCode(error, "RENDER_STARTUP_FAILED", 240));
     process.exitCode = 1;
   });
 }

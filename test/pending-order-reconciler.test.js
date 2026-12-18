@@ -28,6 +28,14 @@ function manager(entries) {
 const reserved = { intentId: "i-res", mint: "mint-res", costUsd: 20, status: "RESERVED", createdAt: "2026-12-16T00:00:00.000Z" };
 const unknown = { intentId: "i-unk", mint: "mint-unk", costUsd: 20, status: "SUBMISSION_UNKNOWN", createdAt: "2026-12-16T00:00:00.000Z" };
 const submitted = { intentId: "i-sub", mint: "mint-sub", costUsd: 20, status: "SUBMITTED", orderId: "sig-1", createdAt: "2026-12-16T00:00:00.000Z" };
+const failedRefundEvidence = {
+  type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+  commitment: "finalized",
+  signature: "sig-1",
+  walletSignerVerified: true,
+  transactionFailed: true,
+  matchingFillCount: 0
+};
 
 test("releases only RESERVED entries because executor submission was not yet permitted", async () => {
   const rm = manager([reserved]);
@@ -117,13 +125,47 @@ test("provider-confirmed fill reconstructs a position from actual fill details",
     riskManager: rm,
     lookupOrder: async () => ({
       status: "FILLED",
-      fill: { orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+      fill: { mint: submitted.mint, orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
     })
   });
   assert.equal(result.results[0].status, "FILLED_RECONCILED");
   assert.equal(rm.opened[0].tokenAmount, "12345");
   assert.equal(rm.opened[0].costUsd, 19.5);
   assert.equal(rm.state.length, 0);
+});
+
+test("does not relabel a fill for another mint as the reserved token position", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FILLED",
+      fill: { mint: "different-mint", orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+    })
+  });
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(result.results[0].reason, "CONFIRMED_FILL_MINT_MISMATCH");
+  assert.equal(rm.opened.length, 0);
+  assert.equal(rm.state.length, 1);
+});
+
+test("does not consume a pending reservation with a fill for a different persisted order ID", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FILLED",
+      fill: { mint: submitted.mint, orderId: "different-signature", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+    })
+  });
+  assert.equal(result.entryGateBlocked, true);
+  assert.deepEqual(result.results[0], {
+    intentId: submitted.intentId,
+    status: "UNRESOLVED",
+    reason: "CONFIRMED_FILL_ORDER_ID_MISMATCH"
+  });
+  assert.equal(rm.opened.length, 0);
+  assert.equal(rm.state.length, 1);
 });
 
 test("rejects incomplete, nonfinite, zero and over-budget fill evidence", async () => {
@@ -146,7 +188,8 @@ test("releases a submitted order only with matching final refund proof", async (
   const result = await reconcilePendingOrders({
     riskManager: rm,
     lookupOrder: async () => ({
-      status: "CANCELLED_REFUNDED", orderId: "sig-1", refundConfirmed: true, final: true
+      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true,
+      reconciliationEvidence: failedRefundEvidence
     })
   });
   assert.equal(result.results[0].status, "CONFIRMED_TERMINAL_REFUND");
@@ -177,7 +220,7 @@ test("provider errors, malformed responses and persistence failures remain unres
   third.recordOpen = async () => { throw new Error("disk full"); };
   const failedWrite = await reconcilePendingOrders({
     riskManager: third,
-    lookupOrder: async () => ({ status: "FILLED", fill: { orderId: "sig-1", costUsd: 19, tokenAmount: "2", entryPrice: 1 } })
+    lookupOrder: async () => ({ status: "FILLED", fill: { mint: submitted.mint, orderId: "sig-1", costUsd: 19, tokenAmount: "2", entryPrice: 1 } })
   });
   assert.match(failedWrite.results[0].reason, /disk full/);
   assert.equal(failedWrite.entryGateBlocked, true);
@@ -239,17 +282,19 @@ test("rejects array provider responses and unrecognized provider statuses", asyn
   }
 });
 
-test("reconstructs fill using the reserved order id when provider omits one", async () => {
+test("does not attach a fill to a persisted signature when provider omits the fill order ID", async () => {
   const rm = manager([submitted]);
   const result = await reconcilePendingOrders({
     riskManager: rm,
     lookupOrder: async () => ({
       status: "FILLED",
-      fill: { costUsd: 19, tokenAmount: "2", entryPrice: 9.5 }
+      fill: { mint: submitted.mint, costUsd: 19, tokenAmount: "2", entryPrice: 9.5 }
     })
   });
-  assert.equal(result.results[0].status, "FILLED_RECONCILED");
-  assert.equal(rm.opened[0].orderId, "sig-1");
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(result.results[0].reason, "CONFIRMED_FILL_ORDER_ID_MISSING");
+  assert.equal(rm.opened.length, 0);
+  assert.equal(rm.state.length, 1);
 });
 
 test("terminal refund release persistence failures remain unresolved", async () => {
@@ -258,7 +303,8 @@ test("terminal refund release persistence failures remain unresolved", async () 
   const result = await reconcilePendingOrders({
     riskManager: rm,
     lookupOrder: async () => ({
-      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true
+      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true,
+      reconciliationEvidence: failedRefundEvidence
     })
   });
   assert.equal(result.entryGateBlocked, true);

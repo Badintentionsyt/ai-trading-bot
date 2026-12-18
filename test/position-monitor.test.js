@@ -27,6 +27,8 @@ function setup({ outAmount = "85000000", solUsdPrice = 100 } = {}) {
       return {
         request,
         response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
           inAmount: request.amount,
           outAmount,
           requestId: "read-only-quote",
@@ -73,7 +75,8 @@ test("fails closed on mismatched or invalid quote amounts", async () => {
   const { monitor } = setup();
   monitor.executor.getOrder = async request => ({
     request,
-    response: { inAmount: "1", outAmount: "100000000" }
+    response: { inputMint: request.inputMint, outputMint: request.outputMint,
+      inAmount: "1", outAmount: "100000000" }
   });
   const result = await monitor.monitorAll();
   assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
@@ -122,4 +125,98 @@ test("selects the deepest wrapped-SOL USD market for the free SOL price", async 
     }
   });
   assert.equal(price, 100);
+});
+
+
+test("SOL price provider rejects malformed and oversized provider payloads", async () => {
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({ ok: true, json: async () => ({ pairs: {} }) }) }),
+    /PAYLOAD_INVALID/);
+  await assert.rejects(fetchSolUsdPrice({ maxPairs: 1, fetchImpl: async () => ({
+    ok: true, json: async () => ({ pairs: [{}, {}] })
+  }) }), /PAYLOAD_INVALID/);
+});
+
+test("SOL price provider rejects non-finite, zero, and thin-liquidity markets", async () => {
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({
+    ok: true, json: async () => ({ pairs: [
+      { chainId: "solana", baseToken: { address: SOL_MINT }, priceUsd: "NaN", liquidity: { usd: 50_000 } },
+      { chainId: "solana", baseToken: { address: SOL_MINT }, priceUsd: "100", liquidity: { usd: 999 } }
+    ] })
+  }) }), /NOT_FOUND/);
+});
+
+test("SOL price provider rejects invalid response envelopes and status codes", async () => {
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({}) }), /RESPONSE_INVALID/);
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({ ok: false, status: 429 }) }), /HTTP_429/);
+});
+
+test("SOL price provider validates timeout, liquidity, and pair bounds", () => {
+  assert.rejects(fetchSolUsdPrice({ requestTimeoutMs: 0 }), /OPTIONS_INVALID/);
+  assert.rejects(fetchSolUsdPrice({ minimumLiquidityUsd: -1 }), /OPTIONS_INVALID/);
+  assert.rejects(fetchSolUsdPrice({ maxPairs: 0 }), /OPTIONS_INVALID/);
+});
+
+test("SOL price provider aborts timed-out requests and clears its timer", async () => {
+  let timeoutCallback, cleared = false, signal;
+  const pending = fetchSolUsdPrice({
+    requestTimeoutMs: 100,
+    setTimeoutImpl: callback => { timeoutCallback = callback; return 1; },
+    clearTimeoutImpl: id => { cleared = id === 1; },
+    fetchImpl: async (_url, options) => {
+      signal = options.signal;
+      return new Promise((resolve, reject) => signal.addEventListener("abort",
+        () => reject(new Error("request aborted")), { once: true }));
+    }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  timeoutCallback();
+  await assert.rejects(pending, /aborted/);
+  assert.equal(signal.aborted, true);
+  assert.equal(cleared, true);
+});
+
+
+test("position monitor rejects quotes bound to a different mint, output asset, or wallet", async () => {
+  const cases = [
+    quote => { quote.request.inputMint = "OtherMint"; },
+    quote => { quote.request.outputMint = "OtherAsset"; },
+    quote => { quote.request.taker = "OtherWallet"; },
+    quote => { quote.response.outputMint = "OtherAsset"; }
+  ];
+  for (const mutate of cases) {
+    const { monitor } = setup();
+    monitor.executor.getOrder = async request => {
+      const quote = { request: { ...request }, response: {
+        inputMint: request.inputMint, outputMint: request.outputMint,
+        inAmount: request.amount, outAmount: "85000000"
+      } };
+      mutate(quote);
+      return quote;
+    };
+    const result = await monitor.monitorAll();
+    assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+    assert.match(result.results[0].error, /MISMATCH/);
+  }
+});
+
+test("position monitor rejects malformed quote envelopes and invalid position cost", async () => {
+  const { monitor } = setup();
+  monitor.executor.getOrder = async () => ({ response: {} });
+  let result = await monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.match(result.results[0].error, /ENVELOPE_INVALID/);
+  monitor.riskManager.getPositions = async () => [{ mint: "ExampleMint111111111111111111111111111111", tokenAmount: "1", costUsd: 0 }];
+  result = await monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.match(result.results[0].error, /POSITION_INVALID/);
+});
+
+
+test("position monitor redacts provider URLs from mark failures", async () => {
+  const { monitor } = setup();
+  monitor.executor.getOrder = async () => { throw new Error("quote failed https://jupiter.example.test/order"); };
+  const result = await monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.doesNotMatch(result.results[0].error, /jupiter\.example\.test/);
+  assert.match(result.results[0].error, /\[URL\]/);
 });

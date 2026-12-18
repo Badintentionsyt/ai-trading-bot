@@ -1,6 +1,7 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
+const { safeErrorCode } = require("./runtime-hardening");
 const { JupiterTriggerReadOnlyClient } = require("./jupiter-trigger-client");
 const { JupiterTriggerOtocoExecutor, LIVE_CONFIRMATION, hashOtocoPlan } = require("./jupiter-trigger-otoco-executor");
 const { buildCandidateOtocoPlan } = require("./otoco-strategy");
@@ -50,12 +51,25 @@ async function executeLiveOtocoCandidates({
   if (!Number.isInteger(maxOrdersPerRun) || maxOrdersPerRun < 1 || maxOrdersPerRun > 5) {
     throw new Error("MAX_LIVE_ORDERS_PER_RUN_MUST_BE_1_TO_5");
   }
-  const candidateByMint = new Map(candidates.map(token => [token.address, token]));
-  const eligibleResults = preflight.results.filter(result =>
-    result && result.mode === "QUOTE_ONLY" &&
-    result.otocoPlan?.status === "PLAN_ONLY_READY" &&
-    candidateByMint.has(result.mint)
-  ).slice(0, maxOrdersPerRun);
+  // Rebuild a first-wins map from currently eligible candidates only.
+  // Duplicate or stale scanner rows must never let a later ineligible row
+  // replace the candidate that actually passed read-only preflight.
+  const candidateByMint = new Map();
+  for (const token of candidates) {
+    if (!token || token.eligible !== true ||
+        typeof token.address !== "string" || !token.address.trim()) continue;
+    const mint = token.address.trim();
+    if (!candidateByMint.has(mint)) candidateByMint.set(mint, token);
+  }
+  const seenPreflightMints = new Set();
+  const eligibleResults = preflight.results.filter(result => {
+    if (!result || result.mode !== "QUOTE_ONLY" || result.liveExecution !== false ||
+        result.otocoPlan?.status !== "PLAN_ONLY_READY" ||
+        typeof result.mint !== "string" || !candidateByMint.has(result.mint) ||
+        seenPreflightMints.has(result.mint)) return false;
+    seenPreflightMints.add(result.mint);
+    return true;
+  }).slice(0, maxOrdersPerRun);
   if (!eligibleResults.length) {
     return {
       mode: "JUPITER_TRIGGER_V2_OTOCO_AUTOMATION",
@@ -171,7 +185,7 @@ async function executeLiveOtocoCandidates({
       results.push({
         mint: token.address,
         status: submissionAttempted ? "SUBMISSION_STATE_UNKNOWN_HOLD" : "PREPARE_FAILED_NO_ORDER",
-        reason: String(error.message || "LIVE_EXECUTION_FAILED").slice(0, 500)
+        reason: safeErrorCode(error, "LIVE_EXECUTION_FAILED", 500)
       });
     }
   }

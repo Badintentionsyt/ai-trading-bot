@@ -39,7 +39,9 @@ function createRealtimeMomentumProvider(engine, {
       open: candle.open,
       close: candle.close,
       buys: candle.buys,
-      sells: candle.sells
+      sells: candle.sells,
+      buyVolumeUsd: candle.buyVolumeUsd,
+      sellVolumeUsd: candle.sellVolumeUsd
     }));
   };
 }

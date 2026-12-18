@@ -55,13 +55,45 @@ function resolveSolanaRpcUrl(env = process.env) {
       : null);
 }
 
+const SOLANA_TRANSACTION_ERROR_VARIANTS = new Set([
+  "AccountInUse", "AccountLoadedTwice", "AccountNotFound", "ProgramAccountNotFound",
+  "InsufficientFundsForFee", "InvalidAccountForFee", "AlreadyProcessed", "BlockhashNotFound",
+  "InstructionError", "CallChainTooDeep", "MissingSignatureForFee", "InvalidAccountIndex",
+  "SignatureFailure", "InvalidProgramForExecution", "SanitizeFailure", "ClusterMaintenance",
+  "AccountBorrowOutstanding", "WouldExceedMaxBlockCostLimit", "WouldExceedMaxAccountCostLimit",
+  "WouldExceedMaxVoteCostLimit", "WouldExceedAccountDataBlockLimit", "TooManyAccountLocks",
+  "AddressLookupTableNotFound", "InvalidAddressLookupTableOwner", "InvalidAddressLookupTableData",
+  "InvalidAddressLookupTableIndex", "InvalidRentPayingAccount", "DuplicateInstruction",
+  "InsufficientFundsForRent", "MaxLoadedAccountsDataSizeExceeded",
+  "InvalidLoadedAccountsDataSizeLimit", "ResanitizationNeeded", "UnbalancedTransaction",
+  "ProgramExecutionTemporarilyRestricted"
+]);
+
+function isDefinitiveTransactionError(error) {
+  if (!error || typeof error !== "object" || Array.isArray(error)) return false;
+  const variants = Object.keys(error);
+  if (variants.length !== 1 || !SOLANA_TRANSACTION_ERROR_VARIANTS.has(variants[0])) return false;
+  if (variants[0] === "InstructionError") {
+    const detail = error.InstructionError;
+    return Array.isArray(detail) && detail.length === 2 &&
+      Number.isSafeInteger(detail[0]) && detail[0] >= 0 &&
+      (typeof detail[1] === "string" ||
+        (detail[1] !== null && typeof detail[1] === "object" && !Array.isArray(detail[1]) &&
+          Object.keys(detail[1]).length === 1));
+  }
+  return true;
+}
+
 function transactionIncludesOwnerSigner(transaction, owner) {
   const message = transaction?.transaction?.message;
   const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
     Array.isArray(message?.accountKeys) ? message.accountKeys : [];
   const required = message?.header?.numRequiredSignatures;
-  const signerKeys = Number.isInteger(required) && required >= 1 && required <= keys.length
-    ? keys.slice(0, required) : keys.slice(0, 1);
+  // Do not guess that the first account is the wallet signer when transaction
+  // signer metadata is missing or malformed. Reconciliation must prove control.
+  if (!Array.isArray(keys) || keys.length === 0 ||
+      !Number.isSafeInteger(required) || required < 1 || required > keys.length) return false;
+  const signerKeys = keys.slice(0, required);
   return signerKeys.some(key => {
     const value = typeof key === "string" ? key :
       key?.pubkey?.toBase58?.() || key?.pubkey?.toString?.() ||
@@ -99,7 +131,7 @@ function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
   if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > entry.costUsd + 0.000001 ||
       !Number.isFinite(tokenUnits) || tokenUnits <= 0 ||
       !Number.isFinite(entryPrice) || entryPrice <= 0) return null;
-  return { status: "FILLED", fill: { orderId: signature, costUsd, tokenAmount, entryPrice } };
+  return { status: "FILLED", fill: { orderId: signature, mint, costUsd, tokenAmount, entryPrice } };
 }
 
 function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connection, commitment = "finalized",
@@ -146,15 +178,29 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           );
           if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
               !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
-          if (transaction.meta.err !== null) {
-            return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+          if (isDefinitiveTransactionError(transaction.meta.err)) {
+            if (!transactionIncludesOwnerSigner(transaction, owner)) return { status: "UNRESOLVED" };
+            return {
+              status: "FAILED_NO_FILL",
+              orderId: signature,
+              refundConfirmed: true,
+              final: true,
+              reconciliationEvidence: {
+                type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+                commitment: "finalized",
+                signature,
+                walletSignerVerified: true,
+                transactionFailed: true,
+                matchingFillCount: 0
+              }
+            };
           }
           return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
         }
         if (Number.isSafeInteger(entry.lastValidBlockHeight) &&
             typeof connection.getBlockHeight === "function") {
           const observedBlockHeight = await withRateLimitRetry(
-            () => connection.getBlockHeight("confirmed"),
+            () => connection.getBlockHeight("finalized"),
             retryOptions
           );
           if (!Number.isSafeInteger(observedBlockHeight) ||
@@ -183,7 +229,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       if (!entry.orderId && Number.isSafeInteger(entry.lastValidBlockHeight) &&
           typeof connection.getBlockHeight === "function") {
         const observedBlockHeight = await withRateLimitRetry(
-          () => connection.getBlockHeight("confirmed"),
+          () => connection.getBlockHeight("finalized"),
           retryOptions
         );
         if (!Number.isSafeInteger(observedBlockHeight)) return { status: "UNRESOLVED" };
@@ -214,6 +260,8 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       // Page backwards so a busy wallet cannot silently hide an older match.
       const historyStartMs = createdAt - HISTORY_CLOCK_SKEW_MS;
       const signatures = [];
+      const seenHistorySignatures = new Set();
+      let previousNewestBlockTime = Infinity;
       let before;
       let historyComplete = false;
       while (signatures.length < MAX_WALLET_HISTORY_SIGNATURES) {
@@ -231,9 +279,15 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           historyComplete = true;
           break;
         }
-        if (page.some(item => !item || typeof item.signature !== "string" || !item.signature.trim() ||
-            !Number.isFinite(item.blockTime))) {
-          return { status: "UNRESOLVED", reason: "WALLET_HISTORY_TIMESTAMP_INCOMPLETE" };
+        for (const item of page) {
+          if (!item || typeof item.signature !== "string" || !item.signature.trim() ||
+              !Number.isSafeInteger(item.blockTime) || item.blockTime < 0 ||
+              seenHistorySignatures.has(item.signature) ||
+              item.blockTime > previousNewestBlockTime) {
+            return { status: "UNRESOLVED", reason: "WALLET_HISTORY_ORDER_OR_TIMESTAMP_INVALID" };
+          }
+          seenHistorySignatures.add(item.signature);
+          previousNewestBlockTime = item.blockTime;
         }
         signatures.push(...page);
         const oldest = page[page.length - 1];
@@ -260,7 +314,10 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           try {
             const tx = await withRateLimitRetry(
               () => connection.getTransaction(item.signature, {
-                commitment: "confirmed", maxSupportedTransactionVersion: 0
+                // A reconstructed fill is written into the live position ledger.
+                // Confirmed-but-not-finalized transactions can still be rolled
+                // back, so never use them as authoritative fill evidence.
+                commitment: "finalized", maxSupportedTransactionVersion: 0
               }),
               retryOptions
             );
@@ -283,7 +340,32 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       if (expiredSignatureEvidence?.signature) {
         const exactHistoryItem = signatures.find(item => item.signature === entry.orderId);
         if (exactHistoryItem?.err != null) {
-          return { status: "FAILED_NO_FILL", orderId: entry.orderId, refundConfirmed: true, final: true };
+          // A failed status alone is not enough to release a reservation:
+          // prove the exact failed transaction was signed by this wallet.
+          const failedTransaction = await withRateLimitRetry(
+            () => connection.getTransaction(entry.orderId, {
+              commitment: "finalized", maxSupportedTransactionVersion: 0
+            }),
+            retryOptions
+          );
+          if (!failedTransaction || !isDefinitiveTransactionError(failedTransaction.meta?.err) ||
+              !transactionIncludesOwnerSigner(failedTransaction, owner)) {
+            return { status: "UNRESOLVED", reason: "FAILED_TRANSACTION_WALLET_OWNERSHIP_UNPROVEN" };
+          }
+          return {
+            status: "FAILED_NO_FILL",
+            orderId: entry.orderId,
+            refundConfirmed: true,
+            final: true,
+            reconciliationEvidence: {
+              type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+              commitment: "finalized",
+              signature: entry.orderId,
+              walletSignerVerified: true,
+              transactionFailed: true,
+              matchingFillCount: 0
+            }
+          };
         }
         if (exactHistoryItem) {
           return { status: "UNRESOLVED", reason: "EXACT_SIGNATURE_PRESENT_BUT_FILL_NOT_RECONSTRUCTED" };

@@ -16,6 +16,41 @@ const {
   evaluateLiquidityShock
 } = require("../trade-intelligence");
 
+test("liquidity shock rejects invalid thresholds and out-of-range price impact", () => {
+  for (const options of [
+    { dropThresholdPercent: 0 },
+    { dropThresholdPercent: 101 },
+    { dropThresholdPercent: NaN },
+    { impactThresholdPercent: 0 },
+    { impactThresholdPercent: 101 },
+    { impactThresholdPercent: Infinity }
+  ]) {
+    const result = evaluateLiquidityShock({
+      previousValueUsd: 100, currentValueUsd: 50, priceImpactPercent: 5, ...options
+    });
+    assert.equal(result.triggered, false);
+    assert.equal(result.status, "INVALID_LIQUIDITY_THRESHOLDS");
+  }
+  const invalidImpact = evaluateLiquidityShock({
+    previousValueUsd: 100, currentValueUsd: 50, priceImpactPercent: 101
+  });
+  assert.equal(invalidImpact.triggered, false);
+  assert.equal(invalidImpact.status, "INSUFFICIENT_LIQUIDITY_EVIDENCE");
+});
+
+test("liquidity shock bounds percentage math and does not flag improving executable value", () => {
+  const improved = evaluateLiquidityShock({
+    previousValueUsd: 100, currentValueUsd: 125, priceImpactPercent: 5
+  });
+  assert.equal(improved.triggered, false);
+  assert.equal(improved.dropPercent, 0);
+  const drained = evaluateLiquidityShock({
+    previousValueUsd: Number.MAX_VALUE, currentValueUsd: Number.MIN_VALUE, priceImpactPercent: 5
+  });
+  assert.equal(drained.triggered, true);
+  assert.equal(drained.dropPercent, 100);
+});
+
 test("false-breakout intelligence flags a short spike with fading trend and selling pressure", () => {
   const result = evaluateFalseBreakout({
     priceChanges: { fiveMinutes: 12, oneHour: -2 },
@@ -35,6 +70,26 @@ test("false-breakout intelligence remains neutral when confirmation data is abse
   assert.deepEqual(result.flags, []);
 });
 
+test("false-breakout intelligence ignores impossible buyer ratios, counts and percentage changes", () => {
+  const invalidSellingEvidence = evaluateFalseBreakout({
+    priceChanges: { fiveMinutes: 2, oneHour: 5 },
+    marketAcceleration: { volumeGrowthPercent: -120, transactionGrowthPercent: -140 },
+    activity: { oneHour: { buyRatio: -0.2, transactions: 80 } }
+  });
+  assert.equal(invalidSellingEvidence.status, "NO_STRONG_FALSE_BREAKOUT_SIGNAL");
+  assert.deepEqual(invalidSellingEvidence.flags, []);
+
+  const fractionalCount = evaluateFalseBreakout({
+    activity: { oneHour: { buyRatio: 0.2, transactions: 20.5 } }
+  });
+  assert.equal(fractionalCount.flags.includes("ACTIVE_SELL_PRESSURE"), false);
+
+  const validSellingEvidence = evaluateFalseBreakout({
+    activity: { oneHour: { buyRatio: 0.2, transactions: 20 } }
+  });
+  assert.equal(validSellingEvidence.flags.includes("ACTIVE_SELL_PRESSURE"), true);
+});
+
 test("entry timing flags late or extended moves without changing eligibility", () => {
   const late = evaluateEntryTiming({
     priceChanges: { fiveMinutes: 22, oneHour: 30, sixHours: 50 }
@@ -46,6 +101,31 @@ test("entry timing flags late or extended moves without changing eligibility", (
   assert.equal(late.penalty, 10);
   assert.equal(early.status, "NOT_OBVIOUSLY_EXTENDED");
   assert.equal(early.penalty, 0);
+});
+
+test("entry timing excludes impossible buyer ratios, transaction counts and percentage data", () => {
+  const result = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: 2, oneHour: 8, sixHours: 14 },
+    marketAcceleration: {
+      volumeGrowthPercent: 20, transactionGrowthPercent: 20,
+      liquidityGrowthPercent: 10
+    },
+    activity: { oneHour: { buyRatio: 1.2, transactions: 20.5 } }
+  });
+  assert.equal(result.accelerationSignals, 3);
+  assert.equal(result.status, "EARLY_MOMENTUM_CONFIRMED");
+  assert.equal(result.evidence.oneHourBuyRatio, null);
+  assert.equal(result.evidence.oneHourTransactions, null);
+  const impossible = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: -101, oneHour: 5, sixHours: 8 },
+    marketAcceleration: {
+      volumeGrowthPercent: -101, transactionGrowthPercent: 20,
+      liquidityGrowthPercent: 10
+    },
+    activity: { oneHour: { buyRatio: 0.7, transactions: 25 } }
+  });
+  assert.equal(impossible.evidence.volumeGrowthPercent, null);
+  assert.equal(impossible.status, "EARLY_MOMENTUM_CONFIRMED");
 });
 
 test("conversion funnel reports each distinct stage and null-safe conversion rates", () => {
@@ -267,6 +347,27 @@ test("portfolio correlation guard blocks only supplied high-correlation evidence
   assert.equal(evaluatePortfolioCorrelation({}, positions).status, "CORRELATION_DATA_UNAVAILABLE");
 });
 
+test("portfolio correlation guard fails closed on invalid thresholds and coefficients", () => {
+  const positions = [{ mint: "open-a" }];
+  for (const threshold of [0, -0.1, 1.01, NaN, Infinity]) {
+    const result = evaluatePortfolioCorrelation({
+      correlationSignals: [{ mint: "open-a", coefficient: 0.1 }]
+    }, positions, threshold);
+    assert.equal(result.blocked, true);
+    assert.equal(result.status, "INVALID_CORRELATION_THRESHOLD");
+  }
+  for (const coefficient of [1.01, -1.01, NaN, Infinity]) {
+    const result = evaluatePortfolioCorrelation({
+      correlationSignals: [{ mint: "open-a", coefficient }]
+    }, positions);
+    assert.equal(result.blocked, true);
+    assert.equal(result.status, "INVALID_CORRELATION_EVIDENCE");
+  }
+  assert.equal(evaluatePortfolioCorrelation({
+    correlationSignals: [{ mint: "unrelated", coefficient: 4 }]
+  }, positions).blocked, false);
+});
+
 test("liquidity shock requires both a sharp executable-value drop and elevated quote impact", () => {
   assert.equal(evaluateLiquidityShock({
     previousValueUsd: 20, currentValueUsd: 14, priceImpactPercent: 3
@@ -308,6 +409,55 @@ test("momentum acceleration rewards aligned early volume, transaction and buyer 
     activity: { oneHour: { buyRatio: 0.42, transactions: 80 } }
   });
   assert.equal(weak.score, 0);
+});
+
+test("momentum acceleration excludes impossible ratios, counts and percentage returns", () => {
+  const { evaluateMomentumAcceleration } = require("../trade-intelligence");
+  const result = evaluateMomentumAcceleration({
+    priceChanges: { fiveMinutes: 12, oneHour: 20 },
+    marketAcceleration: { volumeGrowthPercent: 30, transactionGrowthPercent: 25 },
+    activity: { oneHour: { buyRatio: 1.4, transactions: 20.5 } }
+  });
+  assert.equal(result.status, "MOMENTUM_ACCELERATING");
+  assert.equal(result.signals, 4);
+  assert.equal(result.evidence.oneHourBuyRatio, null);
+  assert.equal(result.evidence.oneHourTransactions, null);
+  const impossibleReturns = evaluateMomentumAcceleration({
+    priceChanges: { fiveMinutes: -101, oneHour: 15 },
+    marketAcceleration: { volumeGrowthPercent: 20, transactionGrowthPercent: 20 },
+    activity: { oneHour: { buyRatio: 0.7, transactions: 30 } }
+  });
+  assert.equal(impossibleReturns.evidence.fiveMinuteChangePercent, null);
+  assert.equal(impossibleReturns.status, "MOMENTUM_ACCELERATING");
+});
+
+test("profit velocity rejects arithmetic overflow from extreme executable marks", () => {
+  const { evaluateProfitVelocity } = require("../trade-intelligence");
+  const result = evaluateProfitVelocity({
+    previousValueUsd: Number.MIN_VALUE,
+    currentValueUsd: Number.MAX_VALUE,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T10:00:00.001Z"
+  });
+  assert.equal(result.status, "INVALID_MARK_VELOCITY");
+  assert.equal(result.dollarsPerHour, null);
+  assert.equal(result.percentPerHour, null);
+});
+
+test("profit velocity keeps valid losses and rejects non-finite mark values", () => {
+  const { evaluateProfitVelocity } = require("../trade-intelligence");
+  const loss = evaluateProfitVelocity({
+    previousValueUsd: 20, currentValueUsd: 19,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T11:00:00.000Z"
+  });
+  assert.equal(loss.status, "LOSING");
+  assert.equal(loss.dollarsPerHour, -1);
+  assert.equal(evaluateProfitVelocity({
+    previousValueUsd: Number.POSITIVE_INFINITY, currentValueUsd: 19,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T11:00:00.000Z"
+  }).status, "INSUFFICIENT_MARK_HISTORY");
 });
 
 test("profit velocity uses consecutive executable marks and reports hourly pace", () => {

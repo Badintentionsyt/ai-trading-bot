@@ -1,6 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
+const { safeErrorCode } = require("./runtime-hardening");
 const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock, evaluateProfitVelocity } = require("./trade-intelligence");
 const { evaluateMomentumRollover } = require("./realtime-market-engine");
 const { chooseExitSignal } = require("./sell-exit-operations");
@@ -49,6 +50,8 @@ class SwapV2PositionMonitor {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
         typeof riskManager.markExitPending !== "function" ||
+        typeof riskManager.recordExitSubmissionSignature !== "function" ||
+        typeof riskManager.recordExitFailure !== "function" ||
         typeof riskManager.clearExitPending !== "function" ||
         typeof riskManager.recordClose !== "function") {
       throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
@@ -131,12 +134,65 @@ class SwapV2PositionMonitor {
           retryBlocked: true
         };
       }
-      // Retry is permitted only after finalized-chain expiry is proven and
-      // the wallet still holds the exact original token amount.
-      await this.riskManager.clearExitPending(position.mint, position.exitPending.requestId);
+      // Chain expiry alone is not enough to safely retry a sell. Require an
+      // independent wallet balance read and prove the exact original amount is
+      // still present before releasing the persisted exit reservation.
+      if (!this.tokenBalanceProvider) {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: "WALLET_BALANCE_PROVIDER_REQUIRED",
+          retryBlocked: true
+        };
+      }
+      const expectedRetryRaw = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
+      if (position.exitPending.expectedInputAmount !== expectedRetryRaw) {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: "EXIT_RESERVED_INPUT_AMOUNT_MISMATCH",
+          retryBlocked: true,
+          reconciliationRequired: true
+        };
+      }
+      let retryBalance;
+      try {
+        retryBalance = await this.tokenBalanceProvider({
+          walletAddress: this.walletAddress, mint: position.mint
+        });
+      } catch {
+        retryBalance = null;
+      }
+      const retryRaw = String(retryBalance?.raw ?? "");
+      if (!/^\d+$/.test(retryRaw) || retryRaw !== expectedRetryRaw) {
+        return {
+          mint: position.mint,
+          symbol: position.symbol,
+          signal: "EXIT_SUBMISSION_UNKNOWN",
+          execution: "HELD_NO_RETRY",
+          requestId: position.exitPending.requestId,
+          reconciliationStatus: retryRaw && /^\d+$/.test(retryRaw)
+            ? "WALLET_BALANCE_MISMATCH" : "WALLET_BALANCE_UNAVAILABLE",
+          retryBlocked: true,
+          reconciliationRequired: true
+        };
+      }
+      await this.riskManager.clearExitPending(position.mint, position.exitPending.requestId, expectedRetryRaw);
       position.exitPending = undefined;
     }
 
+    if (!Number.isFinite(nowMs) || nowMs <= 0) {
+      throw new Error("POSITION_MONITOR_CLOCK_INVALID");
+    }
+    if (!Number.isFinite(position.costUsd) || position.costUsd <= 0) {
+      throw new Error("POSITION_COST_BASIS_INVALID");
+    }
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
     let walletBalanceDiagnostics = null;
     if (this.tokenBalanceProvider) {
@@ -157,26 +213,37 @@ class SwapV2PositionMonitor {
         differenceRaw: (walletRaw >= recordedRaw ? walletRaw - recordedRaw : recordedRaw - walletRaw).toString(),
         tokenDecimals: Number.isInteger(balance?.decimals) ? balance.decimals : null
       };
-      if (walletRaw < recordedRaw) {
-        // A smaller wallet balance can mean an operator sold tokens directly
-        // in Phantom, but a transfer, burn, or pending transaction can look
-        // identical at the balance layer. Never guess proceeds or mutate the
-        // cost basis here. Hold all automated exits until transaction history
-        // is verified and the ledger is explicitly reconciled.
+      if (walletRaw !== recordedRaw) {
+        // Any wallet/ledger mismatch is held for explicit reconciliation.
+        // A shortfall may reflect an external sale, transfer, or burn; a
+        // surplus may be an airdrop, transfer, or unrecorded purchase. Selling
+        // only the ledger amount would leave unexplained tokens behind, while
+        // selling the surplus would risk disposing of assets the bot does not
+        // own in its cost basis. Never guess or mutate accounting from balance
+        // data alone.
+        const shortfall = walletRaw < recordedRaw;
         return {
           mint: position.mint,
           symbol: position.symbol,
-          signal: "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
+          signal: shortfall
+            ? "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED"
+            : "UNRECONCILED_WALLET_SURPLUS_DETECTED",
           execution: "HELD_NO_RETRY",
           reconciliationRequired: true,
           reconciliationStatus: "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
           walletBalanceDiagnostics,
-          estimatedRemainingTokenAmount: walletTokenAmount,
-          estimatedRemainingCostUsd: Number((
-            position.costUsd * Number(walletRaw) / Number(recordedRaw)
-          ).toFixed(6)),
+          ...(shortfall ? {
+            estimatedRemainingTokenAmount: walletTokenAmount,
+            estimatedRemainingCostUsd: Number((
+              position.costUsd * Number(walletRaw) / Number(recordedRaw)
+            ).toFixed(6))
+          } : {
+            untrackedTokenAmount: (walletRaw - recordedRaw).toString()
+          }),
           ledgerUnchanged: true,
-          reason: "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
+          reason: shortfall
+            ? "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
+            : "WALLET_BALANCE_ABOVE_LEDGER; surplus token origin and cost basis have not been verified"
         };
       }
     }
@@ -324,6 +391,7 @@ class SwapV2PositionMonitor {
         adaptiveExit,
         profitLock,
         profitRegime,
+        momentumRollover,
         profitVelocity,
         capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",
         takeProfitAlert,
@@ -349,6 +417,8 @@ class SwapV2PositionMonitor {
         sellOrder.request?.inputMint !== position.mint ||
         sellOrder.request?.outputMint !== USDC_MINT ||
         String(sellOrder.request?.amount) !== sellAmount ||
+        sellOrder.response?.inputMint !== position.mint ||
+        sellOrder.response?.outputMint !== USDC_MINT ||
         String(sellOrder.response?.inAmount) !== sellAmount ||
         !sellOrder.response?.transaction ||
         (typeof sellOrder.response?.requestId !== "string" || !sellOrder.response.requestId.trim())) {
@@ -385,11 +455,38 @@ class SwapV2PositionMonitor {
         ? { estimatedOutputUsd: estimatedSellValueUsd } : {}),
       expectedInputAmount: sellAmount
     });
+    let submittedSignature = null;
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
         ...(this.keypair ? { keypair: this.keypair } : {}),
-        confirmation: this.confirmation
+        confirmation: this.confirmation,
+        requireOnSigned: true,
+        // Persist the exact transaction identity before /execute can submit
+        // it. Sponsored orders have no final transaction ID until Jupiter
+        // returns, so persist their reservation and reconcile by request ID.
+        onSigned: async ({ signature }) => {
+          if (signature == null) return;
+          if (typeof signature !== "string" || !signature.trim()) {
+            throw new Error("SWAP_V2_SELL_SIGNED_SIGNATURE_INVALID");
+          }
+          submittedSignature = signature;
+          await this.riskManager.recordExitSubmissionSignature(
+            position.mint, sellOrder.response.requestId, signature
+          );
+        }
       });
+      if (typeof sold?.signature !== "string" || !sold.signature.trim()) {
+        throw new Error("SWAP_V2_SELL_SIGNATURE_MISSING");
+      }
+      if (submittedSignature && submittedSignature !== sold.signature) {
+        throw new Error("SWAP_V2_SELL_SIGNATURE_MISMATCH");
+      }
+      if (!submittedSignature) {
+        submittedSignature = sold.signature;
+        await this.riskManager.recordExitSubmissionSignature(
+          position.mint, sellOrder.response.requestId, submittedSignature
+        );
+      }
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
       if (BigInt(soldInputRaw) !== BigInt(sellAmount)) {
@@ -410,7 +507,9 @@ class SwapV2PositionMonitor {
           remainingRaw = null;
         }
         if (remainingRaw !== "0") {
-          await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId);
+          // Keep the reservation until a zero wallet balance is independently
+          // verified. Clearing it on a positive, malformed, or unavailable
+          // balance could allow a later monitor run to submit a duplicate sell.
           return {
             mint: position.mint,
             symbol: position.symbol,
@@ -430,7 +529,7 @@ class SwapV2PositionMonitor {
       }
       const ledgerResult = await this.riskManager.recordClose({
         mint: position.mint, proceedsUsd, orderId: sold.signature,
-        exitRequestId: sellOrder.response.requestId
+        exitRequestId: sellOrder.response.requestId, expectedTokenAmount: sellAmount
       });
       return {
         mint: position.mint,
@@ -438,6 +537,7 @@ class SwapV2PositionMonitor {
         signal,
         trailingExit,
         profitRegime,
+        momentumRollover,
         profitVelocity,
         capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",
         takeProfitAlert,
@@ -461,19 +561,42 @@ class SwapV2PositionMonitor {
         solscanUrl: sold.solscanUrl
       };
     } catch (error) {
-      if (error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-        const reason = String(error.message || "JUPITER_SELL_FAILED").slice(0, 240);
-        const retryState = typeof this.riskManager.recordExitFailure === "function"
-          ? await this.riskManager.recordExitFailure({
-              mint: position.mint, requestId: sellOrder.response.requestId,
-              reason, nowMs: Date.now()
-            })
-          : (await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId), null);
+      const definitivePreSubmission = error?.definitive === true &&
+        error?.executionSubmitted === false &&
+        error?.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      const signature = definitivePreSubmission
+        ? null
+        : (typeof error?.signature === "string" ? error.signature : submittedSignature);
+      if (typeof signature === "string") {
+        try {
+          await this.riskManager.recordExitSubmissionSignature(
+            position.mint, sellOrder.response.requestId, signature
+          );
+        } catch (signaturePersistenceError) {
+          return {
+            mint: position.mint,
+            symbol: position.symbol,
+            signal,
+            execution: "SELL_OUTCOME_UNKNOWN_HOLD",
+            requestId: sellOrder.response.requestId,
+            signature,
+            signaturePersistenceFailed: true,
+            reconciliationRequired: true,
+            reason: safeErrorCode(signaturePersistenceError, "SELL_SIGNATURE_PERSISTENCE_FAILED", 240)
+          };
+        }
+      }
+      if (definitivePreSubmission) {
+        const reason = safeErrorCode(error, "JUPITER_SELL_PRE_SUBMISSION_FAILED", 240);
+        const retryState = await this.riskManager.recordExitFailure({
+          mint: position.mint, requestId: sellOrder.response.requestId,
+          reason, nowMs: Date.now(), expectedTokenAmount: sellAmount
+        });
         return {
           mint: position.mint,
           symbol: position.symbol,
           signal,
-          execution: retryState?.exhausted ? "SELL_RETRY_EXHAUSTED" : "SELL_CONFIRMED_FAILED",
+          execution: retryState?.exhausted ? "SELL_RETRY_EXHAUSTED" : "SELL_PRE_SUBMISSION_FAILED",
           ...(retryState ? {
             retryAttemptCount: retryState.attemptCount,
             retryAt: retryState.nextAttemptAt,
@@ -488,7 +611,9 @@ class SwapV2PositionMonitor {
         signal,
         execution: "SELL_OUTCOME_UNKNOWN_HOLD",
         requestId: sellOrder.response.requestId,
-        reason: String(error.message || "JUPITER_SELL_OUTCOME_UNKNOWN").slice(0, 240)
+        ...(typeof signature === "string" ? { signature } : {}),
+        reconciliationRequired: true,
+        reason: safeErrorCode(error, "JUPITER_SELL_OUTCOME_UNKNOWN", 240)
       };
     }
   }
@@ -506,7 +631,7 @@ class SwapV2PositionMonitor {
           symbol: position.symbol,
           signal: "MARK_UNAVAILABLE",
           execution: "NOT_EXECUTED",
-          error: String(error.message || "POSITION_MONITOR_FAILED").slice(0, 240),
+          error: safeErrorCode(error, "POSITION_MONITOR_FAILED", 240),
           ...(error.balanceDiagnostics ? { balanceDiagnostics: error.balanceDiagnostics } : {})
         });
       }
@@ -515,7 +640,11 @@ class SwapV2PositionMonitor {
       checked: positions.length,
       results,
       takeProfitAlerts: results.map(result => result?.takeProfitAlert).filter(Boolean),
-      unresolvedExits: results.filter(result => result?.execution === "HELD_NO_RETRY").length,
+      unresolvedExits: results.filter(result =>
+        result?.execution === "HELD_NO_RETRY" ||
+        result?.execution === "SELL_OUTCOME_UNKNOWN_HOLD" ||
+        result?.reconciliationRequired === true
+      ).length,
       warning: "Swap V2 exits are checked on each scheduled run. GitHub Actions scheduled workflows have a five-minute minimum cadence and are not continuous. Ambiguous sells are retried only after finalized block-height expiry and an unchanged wallet token balance prove the prior attempt did not fill."
     };
   }

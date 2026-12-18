@@ -1,6 +1,7 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
+const { safeErrorCode } = require("./runtime-hardening");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 const { evaluateExecutionQuote, evaluateEntryTiming } = require("./entry-intelligence");
 const { evaluatePortfolioCorrelation } = require("./trade-intelligence");
@@ -14,6 +15,25 @@ function amountString(value, name) {
   }
   return result;
 }
+function calculateEntryPrice(inputAmountRaw, outputAmountRaw, outputDecimals) {
+  const input = BigInt(amountString(inputAmountRaw, "SWAP_V2_BUY_INPUT"));
+  const output = BigInt(amountString(outputAmountRaw, "SWAP_V2_BUY_OUTPUT"));
+  if (!Number.isInteger(outputDecimals) || outputDecimals < 0 || outputDecimals > 18) {
+    throw new Error("SWAP_V2_TOKEN_DECIMALS_INVALID");
+  }
+  // Keep raw token quantities exact; Number(rawAmount) loses precision for
+  // high-supply SPL tokens and can distort persisted cost basis.
+  const scale = 10n ** 30n;
+  const numerator = input * (10n ** BigInt(outputDecimals)) * scale;
+  const denominator = output * 1_000_000n;
+  const scaledPrice = numerator / denominator;
+  if (scaledPrice <= 0n) throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
+  const digits = scaledPrice.toString().padStart(31, "0");
+  const price = Number(digits.slice(0, -30) + "." + digits.slice(-30));
+  if (!Number.isFinite(price) || price <= 0) throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
+  return price;
+}
+
 
 
 async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
@@ -211,6 +231,7 @@ async function executeLiveSwapCandidates({
       const executed = await executor.executeOrder(order, {
         keypair,
         confirmation: env.PREDATOR_X_LIVE_CONFIRMATION,
+        requireOnSigned: true,
         onSigned: async ({ signature, lastValidBlockHeight }) => {
           await riskManager.markPendingEntryUnknown(intentId, signature, {
             ...(lastValidBlockHeight !== null ? { lastValidBlockHeight } : {})
@@ -237,11 +258,7 @@ async function executeLiveSwapCandidates({
           BigInt(actualInputRaw) > BigInt(USDC_RAW)) {
         throw new Error("SWAP_V2_ACTUAL_INPUT_EXCEEDED_20_USD_OR_UNVERIFIED");
       }
-      const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
-      const entryPrice = actualCostUsd / tokenUnits;
-      if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
-        throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
-      }
+      const entryPrice = calculateEntryPrice(actualInputRaw, tokenAmount, safety.decimals);
 
       executionPhase = "RECORD_CONFIRMED_FILL";
       await riskManager.recordOpen({
@@ -279,11 +296,18 @@ async function executeLiveSwapCandidates({
         error?.definitive === true &&
         error?.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED" &&
         error?.executionSubmitted === false;
+      // A provider's "Failed" response is releasable only when it includes
+      // the exact transaction signature for chain-backed terminal reconciliation.
+      // Sponsored orders may not expose a client-known signature before /execute.
+      const failedExecutionSignature = typeof error?.signature === "string" &&
+        error.signature.trim() ? error.signature.trim() : null;
+      if (failedExecutionSignature) executionSignature = failedExecutionSignature;
       const definitiveFailure = executionAttempted &&
-        error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED";
+        error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED" &&
+        Boolean(failedExecutionSignature);
       let reservationCleanupError = null;
       if (reserved) {
-        if (preSubmissionFailure || definitiveFailure) {
+        if (preSubmissionFailure) {
           try {
             await riskManager.releasePendingEntry({
               intentId,
@@ -321,14 +345,14 @@ async function executeLiveSwapCandidates({
         status: preSubmissionFailure
           ? (reservationCleanupError ? "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED" : "BUY_NOT_SUBMITTED")
           : definitiveFailure
-            ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
+            ? "BUY_FAILED_RECONCILIATION_REQUIRED"
             : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
         phase: executionPhase,
         quoteTelemetry,
         ...(executionQuote ? { executionQuote } : {}),
         executionAttempted,
         retryPolicy: executionAttempted ? "NO_AUTOMATIC_RETRY_AMBIGUOUS_SUBMISSION_REQUIRES_RECONCILIATION" : "NOT_RETRIED",
-        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300),
+        reason: safeErrorCode(error, "SWAP_V2_BUY_FAILED", 300),
         ...(reservationCleanupError ? { reservationCleanupError } : {})
       });
     }
@@ -342,4 +366,4 @@ async function executeLiveSwapCandidates({
   });
 }
 
-module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString, getBudgetSafeBuyOrder };
+module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString, calculateEntryPrice, getBudgetSafeBuyOrder };

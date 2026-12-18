@@ -360,16 +360,32 @@ test("releases a pending reservation when order creation fails before submission
   assert.equal(f.calls.some(call => call.method === "execute"), false);
 });
 
-test("releases a reservation only for a definitive Jupiter execution failure", async () => {
-  const definitive = new Error("Jupiter confirmed failed transaction");
+test("keeps failed execution reserved when Jupiter provides no transaction signature", async () => {
+  const definitive = new Error("Jupiter reported failure without transaction identity");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
   const f = setup({ executeError: definitive });
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
-  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED");
-  assert.equal(f.state.released.length, 1);
-  assert.equal(f.state.unknown.length, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.unknown[0].orderId, null);
+  assert.equal(f.state.opened.length, 0);
+});
+
+test("keeps a signed failed execution reserved until chain reconciliation confirms the refund", async () => {
+  const definitive = new Error("Jupiter confirmed failed transaction");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  definitive.signature = "1".repeat(64);
+  const f = setup({ executeError: definitive });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.unknown[0].orderId, "1".repeat(64));
   assert.equal(f.state.opened.length, 0);
 });
 
@@ -424,21 +440,35 @@ test("rejects invalid Jupiter input-fee metadata and missing fee mint before sig
 
 
 test("reports reconciliation when a definitive failed buy cannot release its reservation", async () => {
-  const definitive = new Error("Jupiter confirmed failed transaction");
-  definitive.code = "JUPITER_EXECUTION_FAILED";
+  const definitive = new Error("Jupiter rejected before transaction submission");
+  definitive.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   definitive.definitive = true;
+  definitive.executionSubmitted = false;
   const f = setup({ executeError: definitive });
   f.riskManager.releasePendingEntry = async () => {
     throw new Error("risk ledger write unavailable");
   };
   const result = await executeLiveSwapCandidates(input(f));
-  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED");
   assert.equal(result.results[0].reservationCleanupError, "risk ledger write unavailable");
   // The pre-submit unknown marker remains durable when definitive-failure cleanup fails.
   assert.equal(f.state.unknown.length, 1);
   assert.equal(f.state.opened.length, 0);
 });
 
+
+test("entry-price accounting preserves precision for raw SPL amounts above Number.MAX_SAFE_INTEGER", () => {
+  const { calculateEntryPrice } = require("../swap-v2-live-trading");
+  const inputRaw = "20000000";
+  const outputRaw = "900719925474099300000";
+  const decimals = 9;
+  const actual = calculateEntryPrice(inputRaw, outputRaw, decimals);
+  const expected = 2.2204460492503128e-11;
+  assert.ok(Math.abs(actual - expected) <= expected * 1e-15,
+    "expected precise entry price near " + expected + ", received " + actual);
+  assert.throws(() => calculateEntryPrice(inputRaw, outputRaw, 19),
+    /SWAP_V2_TOKEN_DECIMALS_INVALID/);
+});
 
 test("amountString rejects missing, nonnumeric, and zero execution amounts", () => {
   const { amountString } = require("../swap-v2-live-trading");
@@ -552,13 +582,14 @@ test("rejects a zero-output confirmed buy without recording an invalid entry pri
 });
 
 test("records a stable fallback when reservation cleanup rejects with a primitive value", async () => {
-  const definitive = new Error("Jupiter confirmed failed transaction");
-  definitive.code = "JUPITER_EXECUTION_FAILED";
+  const definitive = new Error("Jupiter rejected before transaction submission");
+  definitive.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   definitive.definitive = true;
+  definitive.executionSubmitted = false;
   const f = setup({ executeError: definitive });
   f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
   const result = await executeLiveSwapCandidates(input(f));
-  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED");
   assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
   assert.equal(f.state.opened.length, 0);
 });
@@ -692,4 +723,13 @@ test("blocks a candidate with confirmed high correlation to an open position", a
   assert.equal(result.correlationRejections[0].status, "HIGH_CORRELATION_WITH_OPEN_POSITION");
   assert.equal(f.state.reserved.length, 0);
   assert.equal(f.calls.length, 0);
+});
+
+
+test("Swap V2 execution diagnostics redact provider URLs", async () => {
+  const f = setup({ executeError: new Error("execute failed https://api.example.test/execute") });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.doesNotMatch(result.results[0].reason, /api\.example\.test/);
+  assert.match(result.results[0].reason, /\[URL\]/);
 });

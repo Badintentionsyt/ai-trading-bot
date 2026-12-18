@@ -2,6 +2,7 @@
 
 const { PublicKey } = require("@solana/web3.js");
 const { MintSafetyChecker, TOKEN_PROGRAM_ID } = require("./mint-safety");
+const { createBoundedTtlCache } = require("./runtime-hardening");
 
 const BASE_URL = "https://api.jup.ag/tokens/v2";
 const RUGCHECK_BASE_URL = "https://api.rugcheck.xyz/v1/tokens";
@@ -20,6 +21,14 @@ function normalizeExtensionName(name) {
   return String(name).replace(/[^a-z0-9]/gi, "").toLowerCase();
 }
 
+function normalizeHttpsBaseUrl(value, errorCode) {
+  let parsed;
+  try { parsed = new URL(value); } catch { throw new Error(errorCode); }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+      parsed.search || parsed.hash) throw new Error(errorCode);
+  return parsed.toString().replace(/\/+$/, "");
+}
+
 class JupiterTokenSafetyChecker {
   constructor({
     apiKey = process.env.JUPITER_API_KEY,
@@ -32,6 +41,8 @@ class JupiterTokenSafetyChecker {
     now = () => Date.now(),
     rateLimitRetries = 3,
     retryDelayMs = 1500,
+    cacheTtlMs = 30_000,
+    maxCacheEntries = 2_000,
     mintSafetyChecker = null
   } = {}) {
     if (typeof fetchImpl !== "function") throw new Error("TOKEN_API_FETCH_UNAVAILABLE");
@@ -41,17 +52,20 @@ class JupiterTokenSafetyChecker {
     if (!Number.isFinite(rugCheckMinIntervalMs) || rugCheckMinIntervalMs < 0 ||
         typeof waitImpl !== "function" || typeof now !== "function" ||
         !Number.isInteger(rateLimitRetries) || rateLimitRetries < 0 || rateLimitRetries > 5 ||
-        !Number.isFinite(retryDelayMs) || retryDelayMs < 100 || retryDelayMs > 30_000) {
+        !Number.isFinite(retryDelayMs) || retryDelayMs < 100 || retryDelayMs > 30_000 ||
+        !Number.isFinite(cacheTtlMs) || cacheTtlMs < 0 || cacheTtlMs > 10 * 60_000 ||
+        !Number.isInteger(maxCacheEntries) || maxCacheEntries < 1 || maxCacheEntries > 20_000) {
       throw new Error("TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID");
     }
     this.apiKey = apiKey || "";
     this.fetchImpl = fetchImpl;
-    this.baseUrl = String(baseUrl).replace(/\/+$/, "");
-    this.rugCheckBaseUrl = String(rugCheckBaseUrl).replace(/\/+$/, "");
+    this.baseUrl = normalizeHttpsBaseUrl(baseUrl, "TOKEN_API_BASE_URL_INVALID");
+    this.rugCheckBaseUrl = normalizeHttpsBaseUrl(rugCheckBaseUrl, "RUGCHECK_BASE_URL_INVALID");
     this.timeoutMs = timeoutMs;
     this.rugCheckMinIntervalMs = rugCheckMinIntervalMs;
     this.waitImpl = waitImpl;
     this.now = now;
+    this.readNow();
     this.rateLimitRetries = rateLimitRetries;
     this.retryDelayMs = retryDelayMs;
     this.rateLimitBlockedUntil = 0;
@@ -59,7 +73,14 @@ class JupiterTokenSafetyChecker {
     this.mintSafetyChecker = mintSafetyChecker || new MintSafetyChecker({ fetchImpl });
     this.lastRugCheckAt = null;
     this.rugCheckQueue = Promise.resolve();
-    this.cache = new Map();
+    this.cache = createBoundedTtlCache({ maxEntries: maxCacheEntries, ttlMs: cacheTtlMs, now });
+    this.inFlightAudits = new Map();
+  }
+
+  readNow() {
+    const current = this.now();
+    if (!Number.isFinite(current)) throw new Error("TOKEN_AUDIT_CLOCK_INVALID");
+    return current;
   }
 
   validateMint(mint) {
@@ -114,7 +135,7 @@ class JupiterTokenSafetyChecker {
   async fetchTokenSearch(params) {
     const operation = this.tokenApiQueue.then(async () => {
       for (let attempt = 0; ; attempt++) {
-        const waitForCooldown = this.rateLimitBlockedUntil - this.now();
+        const waitForCooldown = this.rateLimitBlockedUntil - this.readNow();
         if (waitForCooldown > 0) await this.waitImpl(waitForCooldown);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -138,9 +159,9 @@ class JupiterTokenSafetyChecker {
         const delay = raw && Number.isFinite(seconds) && seconds >= 0
           ? Math.min(30_000, Math.max(250, seconds * 1000))
           : raw && Number.isFinite(date)
-            ? Math.min(30_000, Math.max(250, date - this.now()))
+            ? Math.min(30_000, Math.max(250, date - this.readNow()))
             : Math.min(15_000, this.retryDelayMs * (2 ** attempt));
-        this.rateLimitBlockedUntil = this.now() + delay;
+        this.rateLimitBlockedUntil = this.readNow() + delay;
       }
     });
     this.tokenApiQueue = operation.then(() => undefined, () => undefined);
@@ -355,10 +376,10 @@ class JupiterTokenSafetyChecker {
   async fetchRugCheckEndpoint(mint, suffix) {
     const operation = this.rugCheckQueue.then(async () => {
       if (this.lastRugCheckAt !== null) {
-        const remaining = this.rugCheckMinIntervalMs - (this.now() - this.lastRugCheckAt);
+        const remaining = this.rugCheckMinIntervalMs - (this.readNow() - this.lastRugCheckAt);
         if (remaining > 0) await this.waitImpl(remaining);
       }
-      this.lastRugCheckAt = this.now();
+      this.lastRugCheckAt = this.readNow();
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
       try {
@@ -448,7 +469,17 @@ class JupiterTokenSafetyChecker {
 
   async checkMint(mint, { refresh = false } = {}) {
     const address = this.validateMint(mint);
-    if (refresh === true || !this.cache.has(address)) await this.checkMints([address]);
+    if (typeof refresh !== "boolean") throw new Error("TOKEN_AUDIT_REFRESH_FLAG_INVALID");
+    if (refresh === true || !this.cache.has(address)) {
+      let pending = this.inFlightAudits.get(address);
+      if (!pending) {
+        pending = this.checkMints([address]).finally(() => {
+          if (this.inFlightAudits.get(address) === pending) this.inFlightAudits.delete(address);
+        });
+        this.inFlightAudits.set(address, pending);
+      }
+      await pending;
+    }
     const result = this.cache.get(address);
     if (!result || result.safeForPreflight !== true) {
       throw new Error(result?.rejectionReason || "TOKEN_AUDIT_UNAVAILABLE");

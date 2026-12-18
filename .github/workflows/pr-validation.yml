@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: pr-validation-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -29,9 +29,8 @@ jobs:
         run: npm install
       - name: Run test suite
         run: npm test
-      - name: Syntax-check changed intelligence modules
+      - name: Syntax-check every tracked JavaScript source file
         run: |
-          node --check advanced-intelligence.js
-          node --check bot.js
-          node --check predator-elite-intelligence.js
-          node --check predator-elite-batch2.js
+          while IFS= read -r file; do
+            node --check "$file"
+          done < <(find . -path './node_modules' -prune -o -type f -name '*.js' -print)

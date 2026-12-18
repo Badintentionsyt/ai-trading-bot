@@ -21,6 +21,19 @@ function requireString(value, name) {
   return value.trim();
 }
 
+function validateRequestId(value) {
+  if (typeof value !== "string" || !value.trim() || value.length > 256 ||
+      /[\x00-\x1f\x7f]/.test(value)) {
+    throw new Error("Jupiter order response is missing requestId or contains an invalid requestId.");
+  }
+  return value;
+}
+
+function validateRequestIdForEnvelope(value) {
+  return typeof value === "string" && value.trim().length > 0 &&
+    value.length <= 256 && !/[\x00-\x1f\x7f]/.test(value);
+}
+
 function validateAmount(amount) {
   const value = String(amount);
   if (!/^\d+$/.test(value) || BigInt(value) <= 0n) {
@@ -114,6 +127,13 @@ class JupiterExecutor {
     this.retryDelayMs = retryDelayMs;
     this.waitImpl = waitImpl;
     this.now = now;
+    this.readNow();
+  }
+
+  readNow() {
+    const value = this.now();
+    if (!Number.isFinite(value)) throw new Error("JUPITER_CLOCK_INVALID");
+    return value;
   }
 
   retryAfterMs(response, attempt) {
@@ -122,13 +142,13 @@ class JupiterExecutor {
       const seconds = Number(raw);
       if (Number.isFinite(seconds) && seconds >= 0) return Math.min(30_000, Math.max(250, seconds * 1000));
       const date = Date.parse(raw);
-      if (Number.isFinite(date)) return Math.min(30_000, Math.max(250, date - this.now()));
+      if (Number.isFinite(date)) return Math.min(30_000, Math.max(250, date - this.readNow()));
     }
     return Math.min(15_000, this.retryDelayMs * (2 ** attempt));
   }
 
   async fetchJsonWithTimeout(url, options = {}) {
-    const startedAt = this.now();
+    const startedAt = this.readNow();
     const retryableGet = String(options.method || "GET").toUpperCase() === "GET";
     for (let attempt = 0; ; attempt++) {
       const controller = new AbortController();
@@ -148,7 +168,7 @@ class JupiterExecutor {
         }
         if (response.ok) {
           if (typeof response.json !== "function") throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
-          return { response, payload: await response.json(), durationMs: Math.max(0, this.now() - startedAt), attemptCount: attempt + 1 };
+          return { response, payload: await response.json(), durationMs: Math.max(0, this.readNow() - startedAt), attemptCount: attempt + 1 };
         }
         let payload = "";
         if (typeof response.text === "function") {
@@ -213,9 +233,7 @@ class JupiterExecutor {
     if (!wallet && order.transaction != null) {
       throw new Error("Jupiter quote-only response unexpectedly included a transaction.");
     }
-    if (!order.requestId) {
-      throw new Error("Jupiter order is missing requestId.");
-    }
+    validateRequestId(order.requestId);
     // Bind the returned quote to the exact request before it can be considered
     // for signing. Jupiter documents these fields on the V2 /order response.
     if (order.inputMint !== input || order.outputMint !== output) {
@@ -226,6 +244,10 @@ class JupiterExecutor {
     }
     if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
+    }
+    if (order.lastValidBlockHeight != null &&
+        (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) {
+      throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
     }
 
     // Keep the exact request details alongside the response for later checks.
@@ -249,8 +271,26 @@ class JupiterExecutor {
   async executeOrder(orderEnvelope, {
     keypair = createKeypairFromEnvironment(),
     confirmation = process.env.PREDATOR_X_LIVE_CONFIRMATION,
-    onSigned = null
+    onSigned = null,
+    requireOnSigned = false
   } = {}) {
+    if (typeof requireOnSigned !== "boolean") {
+      throw new Error("JUPITER_REQUIRE_ON_SIGNED_INVALID");
+    }
+    if (onSigned !== null && typeof onSigned !== "function") {
+      const error = new Error("JUPITER_ON_SIGNED_CALLBACK_INVALID");
+      error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      error.definitive = true;
+      error.executionSubmitted = false;
+      throw error;
+    }
+    if (requireOnSigned && typeof onSigned !== "function") {
+      const error = new Error("JUPITER_SIGNED_INTENT_CALLBACK_REQUIRED");
+      error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      error.definitive = true;
+      error.executionSubmitted = false;
+      throw error;
+    }
     if (confirmation !== LIVE_CONFIRMATION) {
       throw new Error("LIVE_EXECUTION_LOCKED: explicit confirmation is not configured.");
     }
@@ -273,7 +313,9 @@ class JupiterExecutor {
         order.inputMint !== inputMint || order.outputMint !== outputMint ||
         String(order.inAmount || "") !== amount ||
         !/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
-        typeof order.requestId !== "string" || !order.requestId.trim() ||
+        (order.lastValidBlockHeight != null &&
+          (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) ||
+        !validateRequestIdForEnvelope(order.requestId) ||
         typeof order.transaction !== "string" || !order.transaction.trim()) {
       throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
     }
@@ -350,9 +392,6 @@ class JupiterExecutor {
       }
       signedSignature = validateSignature(bs58.encode(transactionIdBytes));
     }
-    if (onSigned !== null && typeof onSigned !== "function") {
-      throw new Error("JUPITER_ON_SIGNED_CALLBACK_INVALID");
-    }
     if (onSigned) {
       try {
         await onSigned({
@@ -392,7 +431,15 @@ class JupiterExecutor {
       const error = new Error("Jupiter confirmed the swap failed (code " + result.code + ").");
       error.code = "JUPITER_EXECUTION_FAILED";
       error.definitive = true;
-      error.signature = result.signature || null;
+      // Only a canonical 64-byte Solana transaction signature may be
+      // handed to the reconciliation ledger. An invalid provider value keeps
+      // the order ambiguous rather than becoming a lookup key.
+      try {
+        error.signature = result.signature ? validateSignature(result.signature) : null;
+      } catch {
+        error.signature = null;
+        error.signatureValidationError = true;
+      }
       throw error;
     }
     if (!result || result.status !== "Success" || result.code !== 0) {

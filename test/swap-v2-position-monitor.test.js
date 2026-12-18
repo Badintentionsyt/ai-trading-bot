@@ -9,7 +9,7 @@ const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
 function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeError, forceExitAll = false, earlyLossExitPercent = 8, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
-  const state = { marks: [], pending: [], cleared: [], closed: [] };
+  const state = { marks: [], pending: [], cleared: [], closed: [], signatures: [] };
   const position = {
     mint: MINT, symbol: "TEST", costUsd: 20, tokenAmount: "1000000", openedAt,
     ...(timeExitReferenceValueUsd === undefined ? {} : { timeExitReferenceValueUsd }),
@@ -25,6 +25,21 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
       }
     },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
+    async recordExitSubmissionSignature(mint, requestId, signature) {
+      const existing = state.signatures.find(item =>
+        item.mint === mint && item.requestId === requestId
+      );
+      if (existing && existing.signature !== signature) {
+        throw new Error("EXIT_SIGNATURE_CONFLICT");
+      }
+      if (!existing) state.signatures.push({ mint, requestId, signature });
+      return { recorded: true };
+    },
+    async recordExitFailure(value) {
+      state.failures = state.failures || [];
+      state.failures.push(value);
+      return { attemptCount: 1, nextAttemptAt: new Date(Date.now() + 1000).toISOString() };
+    },
     async clearExitPending(mint, requestId) { state.cleared.push({ mint, requestId }); },
     async recordClose(value) { state.closed.push(value); },
     async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
@@ -44,10 +59,14 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
         }
       };
     },
-    async executeOrder(order) {
+    async executeOrder(order, options = {}) {
+      const signature = executeError?.signature || "sell-signature";
+      if (typeof options.onSigned === "function") {
+        await options.onSigned({ signature, lastValidBlockHeight: null });
+      }
       if (executeError) throw executeError;
       const partial = order.request.amount === "500000";
-      return { status: "Success", signature: "sell-signature", totalInputAmount: order.request.amount,
+      return { status: "Success", signature, totalInputAmount: order.request.amount,
         totalOutputAmount: partial ? "8400000" : "16800000" };
     }
   };
@@ -59,6 +78,18 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
   });
   return { monitor, position, calls, state };
 }
+
+test("rejects invalid cost basis and monitor clock before requesting executable quotes", async () => {
+  const badCost = setup();
+  badCost.position.costUsd = 0;
+  await assert.rejects(badCost.monitor.checkPosition(badCost.position), /POSITION_COST_BASIS_INVALID/);
+  assert.equal(badCost.calls.length, 0);
+
+  const badClock = setup();
+  await assert.rejects(badClock.monitor.checkPosition(badClock.position, Infinity),
+    /POSITION_MONITOR_CLOCK_INVALID/);
+  assert.equal(badClock.calls.length, 0);
+});
 
 test("parses Jupiter decimal price impact into percentage units defensively", () => {
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "0.025" }), 2.5);
@@ -81,6 +112,9 @@ test("automatically sells a position when the Swap V2 quote reaches the hard sto
   assert.equal(f.state.pending.length, 1);
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
   assert.equal(f.state.closed[0].orderId, "sell-signature");
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT, requestId: "sell-request-1", signature: "sell-signature"
+  }]);
 });
 
 test("automatically exits at the earlier 8 percent loss threshold before the 15 percent hard stop", async () => {
@@ -131,6 +165,9 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   const first = await f.monitor.checkPosition(f.position);
   assert.equal(first.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
   assert.equal(f.state.pending.length, 1);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT, requestId: "sell-request-1", signature: "sell-signature"
+  }]);
   const before = f.calls.length;
   const second = await f.monitor.checkPosition({
     ...f.position,
@@ -140,15 +177,113 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   assert.equal(f.calls.length, before);
 });
 
-test("clears an exit lock only when Jupiter explicitly confirms the sell failed", async () => {
-  const error = new Error("Jupiter confirmed failure");
+test("keeps sponsored sell reservations locked when submission outcome is ambiguous", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: null, lastValidBlockHeight: 123 });
+    const error = new Error("sponsored submission response timed out");
+    error.code = "JUPITER_EXECUTION_OUTCOME_UNKNOWN";
+    error.executionSubmitted = true;
+    throw error;
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.pending.length, 1);
+  assert.deepEqual(f.state.signatures, []);
+});
+
+test("supports sponsored sells whose final transaction signature arrives after submission", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: null, lastValidBlockHeight: 123 });
+    return {
+      status: "Success",
+      signature: "sponsored-final-transaction-signature",
+      totalInputAmount: f.position.tokenAmount,
+      totalOutputAmount: "16800000"
+    };
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.state.closed.length, 1);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT,
+    requestId: "sell-request-1",
+    signature: "sponsored-final-transaction-signature"
+  }]);
+});
+
+test("holds a sell when Jupiter omits the signature for a submitted transaction", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: "persisted-signed-signature", lastValidBlockHeight: 123 });
+    return {
+      status: "Success",
+      totalInputAmount: f.position.tokenAmount,
+      totalOutputAmount: "16800000"
+    };
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.closed.length, 0);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT,
+    requestId: "sell-request-1",
+    signature: "persisted-signed-signature"
+  }]);
+});
+
+test("holds a sell when Jupiter's returned signature differs from the pre-persisted signed transaction", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: "persisted-signed-signature", lastValidBlockHeight: 123 });
+    return {
+      status: "Success",
+      signature: "different-returned-signature",
+      totalInputAmount: f.position.tokenAmount,
+      totalOutputAmount: "16800000"
+    };
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.closed.length, 0);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT,
+    requestId: "sell-request-1",
+    signature: "persisted-signed-signature"
+  }]);
+});
+
+test("monitor report counts ambiguous submitted sells as unresolved exits", async () => {
+  const f = setup({ executeError: new Error("network timeout") });
+  const report = await f.monitor.monitorAll();
+  assert.equal(report.results[0].execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(report.results[0].reconciliationRequired, true);
+  assert.equal(report.unresolvedExits, 1);
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
+});
+
+test("keeps a submitted Jupiter sell failure locked until chain reconciliation", async () => {
+  const error = new Error("Jupiter reported a failed execution");
   error.code = "JUPITER_EXECUTION_FAILED";
   error.definitive = true;
+  error.signature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
   const f = setup({ executeError: error });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SELL_CONFIRMED_FAILED");
-  assert.equal(f.state.cleared.length, 1);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.requestId, "sell-request-1");
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
   assert.equal(f.state.closed.length, 0);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT, requestId: "sell-request-1",
+    signature: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+  }]);
 });
 
 test("automatically sells and emits a take-profit alert at the executable 30 percent threshold", async () => {
@@ -168,6 +303,7 @@ test("retries an ambiguous exit only after finalized expiry and unchanged wallet
   f.position.exitPending = {
     requestId: "old-request",
     createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "1000000",
     lastValidBlockHeight: 100
   };
   f.monitor.pendingExitReconciler = async ({ position, exitPending }) => {
@@ -175,10 +311,66 @@ test("retries an ambiguous exit only after finalized expiry and unchanged wallet
     assert.equal(exitPending.requestId, "old-request");
     return { status: "CONFIRMED_EXPIRED_NO_FILL", finalizedBlockHeight: 110 };
   };
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => {
+    balanceReads++;
+    return { raw: balanceReads <= 2 ? f.position.tokenAmount : "0", decimals: 6 };
+  };
   const result = await f.monitor.checkPosition(f.position);
+  assert.equal(balanceReads, 3);
   assert.equal(f.state.cleared.length, 1);
   assert.equal(f.state.cleared[0].requestId, "old-request");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+test("does not retry an expired exit when its persisted reserved amount is missing or stale", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "999999",
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "1000000", decimals: 6 });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.reconciliationStatus, "EXIT_RESERVED_INPUT_AMOUNT_MISMATCH");
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+test("does not release an expired sell reservation without an independent wallet balance provider", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "1000000",
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.reconciliationStatus, "WALLET_BALANCE_PROVIDER_REQUIRED");
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+test("does not release an expired sell reservation when wallet balance differs from the original position", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "1000000",
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "999999", decimals: 6 });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.reconciliationStatus, "WALLET_BALANCE_MISMATCH");
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.calls.length, 0);
 });
 
 test("keeps ambiguous exits locked when chain expiry cannot be proven", async () => {
@@ -186,6 +378,7 @@ test("keeps ambiguous exits locked when chain expiry cannot be proven", async ()
   f.position.exitPending = {
     requestId: "old-request",
     createdAt: new Date().toISOString(),
+    expectedInputAmount: "1000000",
     lastValidBlockHeight: 100
   };
   f.monitor.pendingExitReconciler = async () => ({ status: "STILL_VALID_OR_UNFINALIZED" });
@@ -318,12 +511,19 @@ test("future-dated openedAt metadata fails closed without submitting a sell", as
 test("position monitor constructor rejects incomplete dependencies and unsafe threshold combinations", () => {
   const validRisk = {
     getPositions() {}, updateMark() {}, markExitPending() {},
-    clearExitPending() {}, recordClose() {}, recordPartialClose() {}
+    recordExitSubmissionSignature() {}, recordExitFailure() {}, clearExitPending() {},
+    recordClose() {}, recordPartialClose() {}
   };
   const validExecutor = { getOrder() {}, executeOrder() {} };
   const base = { riskManager: validRisk, executor: validExecutor, walletAddress: WALLET };
   assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: null }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: { ...validRisk, recordClose: null } }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({
+    ...base, riskManager: { ...validRisk, recordExitSubmissionSignature: null }
+  }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({
+    ...base, riskManager: { ...validRisk, recordExitFailure: null }
+  }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({ ...base, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({
     ...base, executor: { getOrder() {} }, autoSell: true
@@ -368,6 +568,26 @@ test("position monitor fails closed on malformed quote bindings and invalid posi
   await assert.rejects(f.monitor.checkPosition(f.position), /POSITION_MARK_QUOTE_MISMATCH/);
 });
 
+
+test("rejects sell quotes whose response mints do not match the requested pair", async () => {
+  for (const field of ["inputMint", "outputMint"]) {
+    const f = setup({ quoteValue: "16000000" });
+    f.monitor.executor.getOrder = async request => ({
+      request,
+      response: {
+        inputMint: field === "inputMint" && request.taker ? "WrongMint" : request.inputMint,
+        outputMint: field === "outputMint" && request.taker ? "WrongMint" : request.outputMint,
+        inAmount: request.amount,
+        outAmount: "17000000",
+        transaction: request.taker ? "unsigned-placeholder" : null,
+        requestId: request.taker ? "sell-request-1" : "quote-only"
+      }
+    });
+    await assert.rejects(f.monitor.checkPosition(f.position), /SWAP_V2_SELL_ORDER_MISMATCH/);
+    assert.equal(f.state.pending.length, 0);
+    assert.equal(f.state.closed.length, 0);
+  }
+});
 
 test("does not submit a sell when the sell quote has a missing or malformed request ID", async () => {
   for (const requestId of [undefined, "", 7]) {
@@ -452,15 +672,16 @@ test("continues monitoring other positions when one position mark is stale or un
   assert.equal(f.state.closed.length, 0);
 });
 
-test("does not clear an exit lock when clearing a definitive failure itself fails", async () => {
-  const error = new Error("definitive failure");
-  error.code = "JUPITER_EXECUTION_FAILED";
+test("does not release an exit lock when balance-bound failure persistence fails", async () => {
+  const error = new Error("pre-submission validation failure");
+  error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   error.definitive = true;
+  error.executionSubmitted = false;
   const f = setup({ executeError: error });
-  f.monitor.riskManager.clearExitPending = async () => {
-    throw new Error("exit lock clear persistence failed");
+  f.monitor.riskManager.recordExitFailure = async () => {
+    throw new Error("exit retry persistence failed");
   };
-  await assert.rejects(f.monitor.checkPosition(f.position), /exit lock clear persistence failed/);
+  await assert.rejects(f.monitor.checkPosition(f.position), /exit retry persistence failed/);
   assert.equal(f.state.closed.length, 0);
 });
 
@@ -557,19 +778,26 @@ test("hard stop-loss retains priority and remains unchanged with trailing protec
 });
 
 
-test("reports exact and surplus wallet balances without silently changing the ledger amount", async () => {
-  for (const [raw, status, delta] of [
-    ["1000000", "EXACT_MATCH", "0"],
-    ["1250000", "WALLET_SURPLUS", "250000"]
-  ]) {
-    const f = setup({ quoteValue: "20000000" });
-    f.monitor.tokenBalanceProvider = async () => ({ raw, decimals: 6, readOnly: true });
-    const result = await f.monitor.checkPosition(f.position);
-    assert.equal(result.walletBalanceDiagnostics.status, status);
-    assert.equal(result.walletBalanceDiagnostics.differenceRaw, delta);
-    assert.equal(f.calls.length, 1);
-    assert.equal(f.state.closed.length, 0);
-  }
+test("exact wallet balances proceed while unexplained surplus is held for reconciliation", async () => {
+  const exact = setup({ quoteValue: "20000000" });
+  exact.monitor.tokenBalanceProvider = async () => ({ raw: "1000000", decimals: 6, readOnly: true });
+  const exactResult = await exact.monitor.checkPosition(exact.position);
+  assert.equal(exactResult.walletBalanceDiagnostics.status, "EXACT_MATCH");
+  assert.equal(exact.calls.length, 1);
+
+  const surplus = setup({ quoteValue: "20000000" });
+  surplus.monitor.tokenBalanceProvider = async () => ({ raw: "1250000", decimals: 6, readOnly: true });
+  const surplusResult = await surplus.monitor.checkPosition(surplus.position);
+  assert.equal(surplusResult.signal, "UNRECONCILED_WALLET_SURPLUS_DETECTED");
+  assert.equal(surplusResult.execution, "HELD_NO_RETRY");
+  assert.equal(surplusResult.reconciliationRequired, true);
+  assert.equal(surplusResult.reconciliationStatus, "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED");
+  assert.equal(surplusResult.walletBalanceDiagnostics.status, "WALLET_SURPLUS");
+  assert.equal(surplusResult.walletBalanceDiagnostics.differenceRaw, "250000");
+  assert.equal(surplusResult.untrackedTokenAmount, "250000");
+  assert.equal(surplusResult.ledgerUnchanged, true);
+  assert.equal(surplus.calls.length, 0);
+  assert.equal(surplus.state.closed.length, 0);
 });
 
 
@@ -620,14 +848,18 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
     recorded = value;
     return { attemptCount: 1, nextAttemptAt: new Date(Date.now() + 300000).toISOString(), exhausted: false };
   };
-  const error = new Error("Jupiter confirmed failure");
-  error.code = "JUPITER_EXECUTION_FAILED";
+  const error = new Error("pre-submission validation failure");
+  error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   error.definitive = true;
+  error.executionSubmitted = false;
+  error.signature = "provider-artifact-not-submitted";
   f.monitor.executor.executeOrder = async () => { throw error; };
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SELL_CONFIRMED_FAILED");
+  assert.equal(result.execution, "SELL_PRE_SUBMISSION_FAILED");
+  assert.deepEqual(f.state.signatures, []);
   assert.equal(recorded.mint, MINT);
   assert.equal(recorded.requestId, "sell-request-1");
+  assert.equal(recorded.expectedTokenAmount, f.position.tokenAmount);
   assert.equal(result.retryAttemptCount, 1);
 });
 
@@ -652,6 +884,26 @@ test("full-position exits verify no residual token dust remains", async () => {
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION");
   assert.equal(result.remainingTokenAmount, "1");
   assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.state.closed.length, 0);
+});
+
+test("keeps the exit reservation when post-sale wallet balance cannot be read", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => {
+    balanceReads++;
+    if (balanceReads === 1) return { raw: f.position.tokenAmount, decimals: 6 };
+    throw new Error("RPC unavailable");
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION");
+  assert.equal(result.reason, "POST_SELL_WALLET_BALANCE_UNAVAILABLE");
+  assert.equal(result.remainingTokenAmount, null);
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
   assert.equal(f.state.closed.length, 0);
 });
 
@@ -713,6 +965,8 @@ test("sells into strength when one-minute momentum rolls over while position rem
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "MOMENTUM_ROLLOVER_EXIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.momentumRollover.triggered, true);
+  assert.equal(result.momentumRollover.lowerCloseSequence, true);
   assert.equal(f.state.closed.length, 1);
 });
 
