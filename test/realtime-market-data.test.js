@@ -41,6 +41,19 @@ test("market data provider rejects request durations beyond its timeout budget",
   await assert.rejects(provider(mint), /REQUEST_DURATION_INVALID/);
 });
 
+test("market data provider rejects boolean and empty-string liquidity values", async () => {
+  const mint = "So11111111111111111111111111111111111111112";
+  for (const usd of [true, false, "", "   ", null]) {
+    const provider = createDexScreenerMarketDataProvider({
+      fetchImpl: async () => ({ ok: true, async json() { return { pairs: [
+        { chainId: "solana", baseToken: { address: mint, symbol: "SOL" },
+          liquidity: { usd }, pairAddress: "pool" }
+      ] }; } })
+    });
+    await assert.rejects(provider(mint), /LIQUIDITY_UNAVAILABLE/);
+  }
+});
+
 test("market data provider selects the deepest Solana pair and caches liquidity", async () => {
   let calls = 0, now = 1000;
   const provider = createDexScreenerMarketDataProvider({
