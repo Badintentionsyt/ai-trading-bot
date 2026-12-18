@@ -241,3 +241,17 @@ test("OTOCO duplicate preflight mint is submitted at most once per run", async (
   assert.equal(result.submitted, 1);
   assert.equal(f.reservations.length, 1);
 });
+
+
+test("OTOCO execution errors redact provider URLs from diagnostics", async () => {
+  const f = setup({ prepareError: new Error("provider failed https://api.example.test/path") });
+  const result = await executeLiveOtocoCandidates({
+    candidates: [f.token], preflight: f.preflight, riskManager: f.riskManager,
+    mintSafetyChecker: { async checkMint() { return { safeForPreflight: true, tokenProgram: SPL_TOKEN_PROGRAM_ID }; } },
+    walletAddress: wallet, triggerClient: f.triggerClient, triggerExecutor: f.triggerExecutor,
+    env, now: f.now
+  });
+  assert.equal(result.results[0].status, "PREPARE_FAILED_NO_ORDER");
+  assert.doesNotMatch(result.results[0].reason, /api\.example\.test/);
+  assert.match(result.results[0].reason, /\[URL\]/);
+});

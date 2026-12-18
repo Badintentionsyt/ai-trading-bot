@@ -1,6 +1,7 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
+const { safeErrorCode } = require("./runtime-hardening");
 const { JupiterTriggerReadOnlyClient } = require("./jupiter-trigger-client");
 const { JupiterTriggerOtocoExecutor, LIVE_CONFIRMATION, hashOtocoPlan } = require("./jupiter-trigger-otoco-executor");
 const { buildCandidateOtocoPlan } = require("./otoco-strategy");
@@ -184,7 +185,7 @@ async function executeLiveOtocoCandidates({
       results.push({
         mint: token.address,
         status: submissionAttempted ? "SUBMISSION_STATE_UNKNOWN_HOLD" : "PREPARE_FAILED_NO_ORDER",
-        reason: String(error.message || "LIVE_EXECUTION_FAILED").slice(0, 500)
+        reason: safeErrorCode(error, "LIVE_EXECUTION_FAILED", 500)
       });
     }
   }
