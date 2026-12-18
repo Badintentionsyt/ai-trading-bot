@@ -172,6 +172,27 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   assert.equal(f.calls.length, before);
 });
 
+test("supports sponsored sells whose final transaction signature arrives after submission", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: null, lastValidBlockHeight: 123 });
+    return {
+      status: "Success",
+      signature: "sponsored-final-transaction-signature",
+      totalInputAmount: f.position.tokenAmount,
+      totalOutputAmount: "16800000"
+    };
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_CONFIRMED");
+  assert.equal(f.state.closed.length, 1);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT,
+    requestId: "sell-request-1",
+    signature: "sponsored-final-transaction-signature"
+  }]);
+});
+
 test("holds a sell when Jupiter omits the signature for a submitted transaction", async () => {
   const f = setup();
   f.monitor.executor.executeOrder = async (_order, options = {}) => {
