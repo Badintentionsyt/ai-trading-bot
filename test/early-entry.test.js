@@ -31,7 +31,7 @@ test("early-launch lane admits building momentum below the old volume floors", (
   assert.equal(result.dataQuality.status, "PARTIAL_MOMENTUM_DATA");
   assert.deepEqual(result.dataQuality.unknownWindows, ["twelveHours"]);
   assert.ok(result.score > 0);
-  assert.equal(EARLY_ENTRY_LIMITS.maxPairAgeHours, 72);
+  assert.equal(EARLY_ENTRY_LIMITS.maxPairAgeHours, 48);
   assert.equal(EARLY_ENTRY_LIMITS.minLiquidityUsd, 10_000);
   assert.equal(EARLY_ENTRY_LIMITS.minVolume5mUsd, 100);
   assert.equal(EARLY_ENTRY_LIMITS.minTransactions5m, 2);
@@ -55,8 +55,8 @@ test("early-launch lane retains minimum liquidity and real activity guardrails",
 });
 
 test("new-launch age and buying pressure remain bounded", () => {
-  assert.ok(evaluateEarlyEntry(launch({ ageHours: 72.01 })).reasons.includes(
-    "EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN"));
+  assert.ok(evaluateEarlyEntry(launch({ ageHours: 48.01 })).reasons.includes(
+    "EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"));
   assert.ok(evaluateEarlyEntry(launch({ buyRatio24h: 0.96 })).reasons.includes(
     "EARLY_ENTRY_24H_BUY_PRESSURE_UNSAFE"));
   assert.ok(evaluateEarlyEntry(launch({ activity: {
@@ -109,7 +109,7 @@ test("latest-scan historical near misses remain excluded by age and weak activit
     { symbol: "NOAF", ageHours: 114.68, liquidity: 332_863.44, volume5m: 569.98,
       transactions5m: 23, buyRatio5m: 0.6087, volume1h: 7_110.73, transactions1h: 290,
       buyRatio1h: 0.5966, buyRatio24h: 0.6002, m5: null, h1: 0.81, h6: 1.71, h24: 4.64 },
-    { symbol: "DOF", ageHours: 60.05, liquidity: 157_390.06, volume5m: 418.49,
+    { symbol: "DOF", ageHours: 36.05, liquidity: 157_390.06, volume5m: 418.49,
       transactions5m: 26, buyRatio5m: 0.6154, volume1h: 4_028.63, transactions1h: 295,
       buyRatio1h: 0.5966, buyRatio24h: 0.5997, m5: 0.25, h1: 0.5, h6: 4.78, h24: 22.13 }
   ];
@@ -220,4 +220,26 @@ test("smaller but active new launches qualify at the revised early-lane floor", 
   }));
   assert.equal(result.eligible, true);
   assert.equal(result.evidence.marketCapPreference, "PREFERRED_45K_250K");
+});
+
+
+test("fresh pairs may qualify without accumulated 6h and 24h history", () => {
+  const result = evaluateEarlyEntry(launch({
+    ageHours: 3,
+    buyRatio24h: null,
+    activity: {
+      fiveMinutes: { volume: 4_200, transactions: 18, buyRatio: 0.64, valid: true },
+      oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.61, valid: true },
+      sixHours: { valid: false },
+      twentyFourHours: { valid: false }
+    },
+    priceChanges: {
+      fiveMinutes: 1.2, oneHour: 4.5, sixHours: null,
+      twelveHours: null, twentyFourHours: null
+    }
+  }));
+  assert.equal(result.eligible, true);
+  assert.equal(result.evidence.buyRatio24h, null);
+  assert.ok(result.dataQuality.unknownWindows.includes("sixHours"));
+  assert.ok(result.dataQuality.unknownWindows.includes("twentyFourHours"));
 });
