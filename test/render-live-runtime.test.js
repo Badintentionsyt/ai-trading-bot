@@ -243,13 +243,13 @@ test("realtime hint deduplication and queued-mint memory remain bounded", async 
   await runtime.start();
   const second = "11111111111111111111111111111111";
   const third = "Vote111111111111111111111111111111111111111";
-  await signalHandler({ eligible: true, mint: MINT });
-  await signalHandler({ eligible: true, mint: second });
+  const firstHint = signalHandler({ eligible: true, mint: MINT });
+  const secondHint = signalHandler({ eligible: true, mint: second });
   const rejected = await signalHandler({ eligible: true, mint: third });
   assert.equal(rejected, false);
   assert.equal(runtime.status().realtimeHints.queued, 2);
   assert.equal(runtime.status().realtimeHints.droppedCapacity, 1);
-  await new Promise(resolve => setImmediate(resolve));
+  await Promise.all([firstHint, secondHint]);
   assert.equal(calls.length, 2);
   await runtime.stop();
 });
