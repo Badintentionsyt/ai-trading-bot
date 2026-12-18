@@ -153,6 +153,25 @@ test("markExitPending is idempotent for the same request and rejects conflicting
   await assert.rejects(manager.markExitPending("exit-reservation-edge", "different-request"), /EXIT_ALREADY_PENDING/);
 });
 
+test("markExitPending requires a persisted exact sell input amount", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-exit-amount-required-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const manager = new RiskManager(path.join(dir, "risk.json"));
+  await manager.init();
+  await manager.recordOpen({
+    mint: "required-exit-amount", costUsd: 20,
+    tokenAmount: "100", entryPrice: 0.2, orderId: "required-exit-buy"
+  });
+  await assert.rejects(
+    manager.markExitPending("required-exit-amount", "missing-amount-request"),
+    /EXIT_PENDING_METADATA_INVALID/
+  );
+  const reservation = await manager.markExitPending(
+    "required-exit-amount", "exact-amount-request", { expectedInputAmount: "100" }
+  );
+  assert.equal(reservation.expectedInputAmount, "100");
+});
+
 test("clearExitPending rejects absent reservations and mismatched request ids", async t => {
   const manager = await fixture(t);
   await open(manager, "clear-edge");
