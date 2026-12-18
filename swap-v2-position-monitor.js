@@ -428,7 +428,9 @@ class SwapV2PositionMonitor {
           remainingRaw = null;
         }
         if (remainingRaw !== "0") {
-          await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId);
+          // Keep the reservation until a zero wallet balance is independently
+          // verified. Clearing it on a positive, malformed, or unavailable
+          // balance could allow a later monitor run to submit a duplicate sell.
           return {
             mint: position.mint,
             symbol: position.symbol,
