@@ -65,6 +65,7 @@ class JupiterTokenSafetyChecker {
     this.rugCheckMinIntervalMs = rugCheckMinIntervalMs;
     this.waitImpl = waitImpl;
     this.now = now;
+    this.readNow();
     this.rateLimitRetries = rateLimitRetries;
     this.retryDelayMs = retryDelayMs;
     this.rateLimitBlockedUntil = 0;
@@ -74,6 +75,12 @@ class JupiterTokenSafetyChecker {
     this.rugCheckQueue = Promise.resolve();
     this.cache = createBoundedTtlCache({ maxEntries: maxCacheEntries, ttlMs: cacheTtlMs, now });
     this.inFlightAudits = new Map();
+  }
+
+  readNow() {
+    const current = this.readNow();
+    if (!Number.isFinite(current)) throw new Error("TOKEN_AUDIT_CLOCK_INVALID");
+    return current;
   }
 
   validateMint(mint) {
@@ -128,7 +135,7 @@ class JupiterTokenSafetyChecker {
   async fetchTokenSearch(params) {
     const operation = this.tokenApiQueue.then(async () => {
       for (let attempt = 0; ; attempt++) {
-        const waitForCooldown = this.rateLimitBlockedUntil - this.now();
+        const waitForCooldown = this.rateLimitBlockedUntil - this.readNow();
         if (waitForCooldown > 0) await this.waitImpl(waitForCooldown);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -152,9 +159,9 @@ class JupiterTokenSafetyChecker {
         const delay = raw && Number.isFinite(seconds) && seconds >= 0
           ? Math.min(30_000, Math.max(250, seconds * 1000))
           : raw && Number.isFinite(date)
-            ? Math.min(30_000, Math.max(250, date - this.now()))
+            ? Math.min(30_000, Math.max(250, date - this.readNow()))
             : Math.min(15_000, this.retryDelayMs * (2 ** attempt));
-        this.rateLimitBlockedUntil = this.now() + delay;
+        this.rateLimitBlockedUntil = this.readNow() + delay;
       }
     });
     this.tokenApiQueue = operation.then(() => undefined, () => undefined);
@@ -369,10 +376,10 @@ class JupiterTokenSafetyChecker {
   async fetchRugCheckEndpoint(mint, suffix) {
     const operation = this.rugCheckQueue.then(async () => {
       if (this.lastRugCheckAt !== null) {
-        const remaining = this.rugCheckMinIntervalMs - (this.now() - this.lastRugCheckAt);
+        const remaining = this.rugCheckMinIntervalMs - (this.readNow() - this.lastRugCheckAt);
         if (remaining > 0) await this.waitImpl(remaining);
       }
-      this.lastRugCheckAt = this.now();
+      this.lastRugCheckAt = this.readNow();
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
       try {

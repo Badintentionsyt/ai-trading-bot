@@ -1013,3 +1013,21 @@ test("token safety cache configuration and malformed endpoints fail closed", () 
     fetchImpl: async () => response([]), maxCacheEntries: 0
   }), /TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID/);
 });
+
+
+test("token safety provider fails closed on invalid clock readings before network calls", async () => {
+  let calls = 0;
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    fetchImpl: async () => { calls++; return response([]); },
+    now: () => NaN
+  }), /TOKEN_AUDIT_CLOCK_INVALID/);
+  let now = 1;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => { calls++; return response([]); },
+    now: () => now
+  });
+  now = NaN;
+  await assert.rejects(checker.fetchTokenSearch(new URLSearchParams({ query: MINT_A })),
+    /TOKEN_AUDIT_CLOCK_INVALID/);
+  assert.equal(calls, 0);
+});
