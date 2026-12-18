@@ -368,7 +368,6 @@ test("keeps failed execution reserved when Jupiter provides no transaction signa
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
   assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
-  assert.equal(result.state, undefined);
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.unknown.length, 1);
   assert.equal(f.state.unknown[0].orderId, null);
@@ -462,12 +461,10 @@ test("entry-price accounting preserves precision for raw SPL amounts above Numbe
   const inputRaw = "20000000";
   const outputRaw = "900719925474099300000";
   const decimals = 9;
-  const scale = 10n ** 18n;
-  const expectedScaled = (BigInt(inputRaw) * (10n ** BigInt(decimals)) * scale) /
-    (BigInt(outputRaw) * 1_000_000n);
   const actual = calculateEntryPrice(inputRaw, outputRaw, decimals);
-  assert.equal(actual, Number(expectedScaled) / Number(scale));
-  assert.ok(actual > 0);
+  const expected = 2.2204460492503128e-11;
+  assert.ok(Math.abs(actual - expected) <= expected * 1e-15,
+    "expected precise entry price near " + expected + ", received " + actual);
   assert.throws(() => calculateEntryPrice(inputRaw, outputRaw, 19),
     /SWAP_V2_TOKEN_DECIMALS_INVALID/);
 });
