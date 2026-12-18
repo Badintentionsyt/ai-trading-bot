@@ -4,6 +4,7 @@ const { USDC_MINT } = require("./trading-constants");
 const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock, evaluateProfitVelocity } = require("./trade-intelligence");
 const { evaluateMomentumRollover } = require("./realtime-market-engine");
 const { chooseExitSignal } = require("./sell-exit-operations");
+const { classifyProfitRegime } = require("./predator-six-engine");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -217,6 +218,9 @@ class SwapV2PositionMonitor {
       timeExitReference = { valueUsd: referenceValueUsd, at: new Date(nowMs).toISOString() };
     }
 
+    const momentumCandles = this.marketMomentumProvider
+      ? await this.marketMomentumProvider(position.mint) : null;
+    const profitRegime = classifyProfitRegime({ pnlPercent, candles: momentumCandles });
     const priorHighWaterValueUsd = Number.isFinite(position.highWaterValueUsd) &&
       position.highWaterValueUsd >= position.costUsd ? position.highWaterValueUsd : position.costUsd;
     const highWaterValueUsd = Math.max(priorHighWaterValueUsd, valueUsd);
@@ -224,12 +228,9 @@ class SwapV2PositionMonitor {
       costUsd: position.costUsd,
       currentValueUsd: valueUsd,
       highWaterValueUsd,
-      activationPercent: this.trailingStopActivationPercent,
-      baseDrawdownPercent: this.trailingStopDrawdownPercent
+      activationPercent: profitRegime.trailingActivationPercent,
+      baseDrawdownPercent: profitRegime.trailingDrawdownPercent
     });
-
-    const momentumCandles = this.marketMomentumProvider
-      ? await this.marketMomentumProvider(position.mint) : null;
     const momentumRollover = Array.isArray(momentumCandles)
       ? evaluateMomentumRollover(momentumCandles) : { triggered: false, status: "NOT_CONFIGURED" };
 
@@ -304,6 +305,7 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
         trailingExit,
+        profitRegime,
         profitVelocity,
         capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",
         takeProfitAlert,
@@ -417,6 +419,7 @@ class SwapV2PositionMonitor {
         symbol: position.symbol,
         signal,
         trailingExit,
+        profitRegime,
         profitVelocity,
         capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",
         takeProfitAlert,
