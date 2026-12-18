@@ -403,7 +403,15 @@ class JupiterExecutor {
       const error = new Error("Jupiter confirmed the swap failed (code " + result.code + ").");
       error.code = "JUPITER_EXECUTION_FAILED";
       error.definitive = true;
-      error.signature = result.signature || null;
+      // Only a canonical 64-byte Solana transaction signature may be
+      // handed to the reconciliation ledger. An invalid provider value keeps
+      // the order ambiguous rather than becoming a lookup key.
+      try {
+        error.signature = result.signature ? validateSignature(result.signature) : null;
+      } catch {
+        error.signature = null;
+        error.signatureValidationError = true;
+      }
       throw error;
     }
     if (!result || result.status !== "Success" || result.code !== 0) {
