@@ -55,36 +55,6 @@ async function fetchSolUsdPrice({
   }
 }
 
-"use strict";
-
-const { SOL_MINT } = require("./trade-coordinator");
-const { safeErrorCode } = require("./runtime-hardening");
-
-const LAMPORTS_PER_SOL = 1_000_000_000;
-
-async function fetchSolUsdPrice({ fetchImpl = global.fetch } = {}) {
-  if (typeof fetchImpl !== "function") {
-    throw new Error("SOL_PRICE_FETCH_UNAVAILABLE");
-  }
-  const response = await fetchImpl(
-    "https://api.dexscreener.com/latest/dex/tokens/" + SOL_MINT,
-    { signal: AbortSignal.timeout(10000) }
-  );
-  if (!response.ok) throw new Error("SOL_PRICE_HTTP_" + response.status);
-  const data = await response.json();
-  const pairs = Array.isArray(data?.pairs) ? data.pairs : [];
-  const candidates = pairs.filter(pair =>
-    pair.chainId === "solana" &&
-    pair.baseToken?.address === SOL_MINT &&
-    Number.isFinite(Number(pair.priceUsd)) &&
-    Number(pair.priceUsd) > 0 &&
-    Number(pair.liquidity?.usd) > 0
-  );
-  candidates.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
-  if (!candidates.length) throw new Error("SOL_USD_PRICE_NOT_FOUND");
-  return Number(candidates[0].priceUsd);
-}
-
 function positiveFinite(value, name) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed <= 0) {
