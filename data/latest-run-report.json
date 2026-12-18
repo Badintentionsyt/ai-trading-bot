@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T10:39:39.097Z",
+  "timestamp": "2026-12-18T10:48:54.491Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 33,
+      "openPositions": 34,
       "closedObservations": 13,
       "wins": 11,
       "losses": 2,
@@ -1238,13 +1238,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4774,
-          "peakPriceUsd": 0.4775,
+          "lastPriceUsd": 0.4814,
+          "peakPriceUsd": 0.4814,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T10:07:02.585Z",
+          "lastObservedAt": "2026-12-18T10:41:52.762Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1259,6 +1259,20 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-18T07:25:49.733Z",
           "lastObservedAt": "2026-12-18T07:25:49.733Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "HoqyuNRTkJxQhZFb7ThzWaEC81rkjTysWap9zW9kxae1:2026-12-18",
+          "mint": "HoqyuNRTkJxQhZFb7ThzWaEC81rkjTysWap9zW9kxae1",
+          "symbol": "CONSO",
+          "entryPriceUsd": 0.00008882,
+          "lastPriceUsd": 0.00008882,
+          "peakPriceUsd": 0.00008882,
+          "troughPriceUsd": 0.00008882,
+          "qualityScore": 66.3,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T10:41:52.762Z",
+          "lastObservedAt": "2026-12-18T10:41:52.762Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2017,7 +2031,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T10:39:39.096Z",
+      "generatedAt": "2026-12-18T10:48:54.491Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2151,7 +2165,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797590379096,
+      "checkedAt": 1797590934491,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
