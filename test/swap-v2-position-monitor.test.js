@@ -98,6 +98,9 @@ test("automatically sells a position when the Swap V2 quote reaches the hard sto
   assert.equal(f.state.pending.length, 1);
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
   assert.equal(f.state.closed[0].orderId, "sell-signature");
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT, requestId: "sell-request-1", signature: "sell-signature"
+  }]);
 });
 
 test("automatically exits at the earlier 8 percent loss threshold before the 15 percent hard stop", async () => {
@@ -179,6 +182,10 @@ test("keeps a submitted Jupiter sell failure locked until chain reconciliation",
   assert.equal(f.state.pending.length, 1);
   assert.equal(f.state.cleared.length, 0);
   assert.equal(f.state.closed.length, 0);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT, requestId: "sell-request-1",
+    signature: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+  }]);
 });
 
 test("automatically sells and emits a take-profit alert at the executable 30 percent threshold", async () => {
