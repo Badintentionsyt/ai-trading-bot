@@ -710,7 +710,12 @@ test("full-position exits verify no residual token dust remains", async () => {
 
 test("keeps the exit reservation when post-sale wallet balance cannot be read", async () => {
   const f = setup({ quoteValue: "26000000" });
-  f.monitor.tokenBalanceProvider = async () => { throw new Error("RPC unavailable"); };
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => {
+    balanceReads++;
+    if (balanceReads === 1) return { raw: f.position.tokenAmount, decimals: 6 };
+    throw new Error("RPC unavailable");
+  };
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION");
   assert.equal(result.reason, "POST_SELL_WALLET_BALANCE_UNAVAILABLE");

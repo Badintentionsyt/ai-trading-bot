@@ -1001,7 +1001,7 @@ test("configuration validation exercises each fail-closed limit and confirmation
     config: { ...base, tradeSizeUSD: base.tradeSizeUSD - 1, maxOpenPositions: 1 }
   }), /Bot and persistent risk-manager limits do not match/);
   assert.throws(() => validateConfig({
-    config: { ...base, maxOpenPositions: base.maxOpenPositions + 1 }
+    config: { ...base, tradeSizeUSD: base.tradeSizeUSD - 4, maxOpenPositions: base.maxOpenPositions + 1 }
   }), /Bot and persistent risk-manager limits do not match/);
   assert.throws(() => validateConfig({
     config: { ...base, maxDailyLossUSD: base.maxDailyLossUSD + 1 }

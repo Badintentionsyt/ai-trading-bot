@@ -119,7 +119,7 @@ test("entry timing excludes impossible buyer ratios, transaction counts and perc
   const impossible = evaluateEntryTiming({
     priceChanges: { fiveMinutes: -101, oneHour: 5, sixHours: 8 },
     marketAcceleration: {
-      volumeGrowthPercent: 20, transactionGrowthPercent: 20,
+      volumeGrowthPercent: -101, transactionGrowthPercent: 20,
       liquidityGrowthPercent: 10
     },
     activity: { oneHour: { buyRatio: 0.7, transactions: 25 } }
