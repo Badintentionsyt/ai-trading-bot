@@ -2765,7 +2765,7 @@ test("early-entry qualification rejects stale, thin, weakly bought, or extended 
     }
   };
   assert.ok(evaluateEarlyEntry({ ...base, ageHours: 48.01 }).reasons.includes("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"));
-  assert.ok(evaluateEarlyEntry({ ...base, liquidity: 24_999 }).reasons.includes("EARLY_ENTRY_LIQUIDITY_BELOW_25000"));
+  assert.ok(evaluateEarlyEntry({ ...base, liquidity: 14_999 }).reasons.includes("EARLY_ENTRY_LIQUIDITY_BELOW_15000"));
   assert.ok(evaluateEarlyEntry({ ...base, priceChanges: { ...base.priceChanges, fiveMinutes: 9 } }).reasons.includes("EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE"));
   assert.ok(evaluateEarlyEntry({ ...base, activity: { ...base.activity, fiveMinutes: { volume: 35_000, transactions: 80, buyRatio: 0.49 } } }).reasons.includes("EARLY_ENTRY_5M_BUY_RATIO_OUTSIDE_RANGE"));
   assert.equal(evaluateEarlyEntry({ ...base, marketMetricsValid: false }).eligible, false);
