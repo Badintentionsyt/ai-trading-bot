@@ -60,8 +60,11 @@ function transactionIncludesOwnerSigner(transaction, owner) {
   const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
     Array.isArray(message?.accountKeys) ? message.accountKeys : [];
   const required = message?.header?.numRequiredSignatures;
-  const signerKeys = Number.isInteger(required) && required >= 1 && required <= keys.length
-    ? keys.slice(0, required) : keys.slice(0, 1);
+  // Do not guess that the first account is the wallet signer when transaction
+  // signer metadata is missing or malformed. Reconciliation must prove control.
+  if (!Array.isArray(keys) || keys.length === 0 ||
+      !Number.isSafeInteger(required) || required < 1 || required > keys.length) return false;
+  const signerKeys = keys.slice(0, required);
   return signerKeys.some(key => {
     const value = typeof key === "string" ? key :
       key?.pubkey?.toBase58?.() || key?.pubkey?.toString?.() ||
