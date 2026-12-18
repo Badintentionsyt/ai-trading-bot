@@ -1708,6 +1708,46 @@ test("confirmed partial close atomically realizes proportional PnL and preserves
 });
 
 
+test("persists submitted sell signatures on the exact exit reservation across restarts", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "signature-exit-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "signature-exit-buy"
+  });
+  await manager.markExitPending("signature-exit-mint", "signature-exit-request", {
+    expectedInputAmount: "100", lastValidBlockHeight: 500
+  });
+  await assert.rejects(
+    manager.recordExitSubmissionSignature("signature-exit-mint", "wrong-request", "submitted-signature"),
+    /EXIT_REQUEST_ID_MISMATCH/
+  );
+  await assert.rejects(
+    manager.recordExitSubmissionSignature("signature-exit-mint", "signature-exit-request", " "),
+    /EXIT_SIGNATURE_INVALID/
+  );
+  const recorded = await manager.recordExitSubmissionSignature(
+    "signature-exit-mint", "signature-exit-request", "submitted-signature"
+  );
+  assert.equal(recorded.recorded, true);
+  assert.equal(recorded.idempotent, false);
+  const repeated = await manager.recordExitSubmissionSignature(
+    "signature-exit-mint", "signature-exit-request", "submitted-signature"
+  );
+  assert.equal(repeated.idempotent, true);
+  await assert.rejects(
+    manager.recordExitSubmissionSignature("signature-exit-mint", "signature-exit-request", "different-signature"),
+    /EXIT_SIGNATURE_CONFLICT/
+  );
+
+  const restarted = new RiskManager(manager.filePath);
+  await restarted.init();
+  const [position] = await restarted.getPositions();
+  assert.equal(position.exitPending.signature, "submitted-signature");
+  assert.equal(position.exitPending.submittedAt, position.exitPending.submittedAt);
+  assert.equal(position.exitPending.expectedInputAmount, "100");
+  assert.equal(position.exitPending.lastValidBlockHeight, 500);
+});
+
 test("sell accounting refuses reservations without an exact persisted input amount", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
