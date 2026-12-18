@@ -613,3 +613,34 @@ test("reconciles a sponsored signature-less swap immediately after its blockhash
   assert.equal(result.evidence.lastValidBlockHeight, 700);
   assert.equal(result.evidence.observedBlockHeight, 701);
 });
+
+
+test("refuses to treat malformed or unordered wallet history as complete reconciliation proof", async () => {
+  const createdAt = "2026-12-17T00:44:50.232Z";
+  const now = Date.parse("2026-12-17T01:31:35.000Z");
+  const malformedPages = [
+    [{ signature: "bad-time", blockTime: 1.5, err: null }],
+    [{ signature: "negative-time", blockTime: -1, err: null }],
+    [
+      { signature: "newer", blockTime: 100, err: null },
+      { signature: "older-then-newer", blockTime: 101, err: null }
+    ],
+    [
+      { signature: "duplicate", blockTime: 100, err: null },
+      { signature: "duplicate", blockTime: 99, err: null }
+    ]
+  ];
+  for (const page of malformedPages) {
+    const lookup = createSolanaPendingOrderLookup({
+      now: () => now,
+      connection: {
+        async getSignatureStatuses() { return { value: [null] }; },
+        async getSignaturesForAddress() { return page; },
+        async getTransaction() { throw new Error("malformed history must not fetch transactions"); }
+      }
+    });
+    assert.deepEqual(await lookup({
+      walletAddress: wallet, mint: tokenMint, costUsd: 20, createdAt
+    }), { status: "UNRESOLVED", reason: "WALLET_HISTORY_ORDER_OR_TIMESTAMP_INVALID" });
+  }
+});
