@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T04:56:05.948Z",
+  "timestamp": "2026-12-18T05:03:57.219Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -707,13 +707,13 @@
           "mint": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt",
           "symbol": "ANTFUN",
           "entryPriceUsd": 0.004494,
-          "lastPriceUsd": 0.004967,
-          "peakPriceUsd": 0.004967,
+          "lastPriceUsd": 0.004978,
+          "peakPriceUsd": 0.004978,
           "troughPriceUsd": 0.004472,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T07:51:13.533Z",
-          "lastObservedAt": "2026-12-18T04:47:07.902Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -909,7 +909,7 @@
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -987,13 +987,13 @@
           "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4216,
-          "lastPriceUsd": 0.4364,
+          "lastPriceUsd": 0.4368,
           "peakPriceUsd": 0.4369,
           "troughPriceUsd": 0.4216,
           "qualityScore": 76.2,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T23:37:10.031Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1001,13 +1001,13 @@
           "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.1498,
-          "lastPriceUsd": 0.1915,
-          "peakPriceUsd": 0.1915,
+          "lastPriceUsd": 0.1939,
+          "peakPriceUsd": 0.1939,
           "troughPriceUsd": 0.1498,
           "qualityScore": 73.5,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T00:23:04.438Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1049,7 +1049,7 @@
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1057,13 +1057,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7573,
-          "peakPriceUsd": 0.7612,
+          "lastPriceUsd": 0.7623,
+          "peakPriceUsd": 0.7623,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1085,13 +1085,13 @@
           "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
           "symbol": "DOOMSDAY",
           "entryPriceUsd": 0.00006809,
-          "lastPriceUsd": 0.00007353,
-          "peakPriceUsd": 0.00007353,
+          "lastPriceUsd": 0.00007465,
+          "peakPriceUsd": 0.00007465,
           "troughPriceUsd": 0.00006809,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:29:13.742Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1099,13 +1099,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4466,
-          "peakPriceUsd": 0.4466,
+          "lastPriceUsd": 0.4498,
+          "peakPriceUsd": 0.4498,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T04:53:50.233Z",
+          "lastObservedAt": "2026-12-18T04:58:07.984Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1389,6 +1389,34 @@
         "signalPerformance": [],
         "policy": "REALIZED_CONFIRMED_CLOSED_TRADES_ONLY; UNATTRIBUTED_TRADES_ARE_NOT_GUESSED; SMALL_SAMPLES_ARE_NOT_RANKED"
       },
+      "chronologicalHoldoutLearning": {
+        "status": "INSUFFICIENT_CHRONOLOGICAL_EVIDENCE",
+        "confirmedChronologicalSamples": 0,
+        "excludedUnverifiedOrUndatedSamples": 0,
+        "training": {
+          "sampleSize": 0,
+          "expectancyUsd": null,
+          "winRate": null,
+          "realizedPnlUsd": null
+        },
+        "holdout": {
+          "sampleSize": 0,
+          "expectancyUsd": null,
+          "winRate": null,
+          "realizedPnlUsd": null
+        },
+        "validatedForHumanReview": false,
+        "automaticPromotion": false,
+        "policy": "CONFIRMED_DATED_CLOSED_TRADES_ONLY; NEWEST_30_PERCENT_HELD_OUT; POSITIVE_HOLDOUT_IS_REVIEW_EVIDENCE_NOT_A_LIVE_RULE_CHANGE"
+      },
+      "executionReliability": {
+        "status": "HEALTHY",
+        "allowNewEntries": true,
+        "blockers": [],
+        "pendingOrdersUnresolved": null,
+        "positionsChecked": 0,
+        "policy": "FAIL_CLOSED_FOR_NEW_ENTRIES; NEVER_RETRIES_AMBIGUOUS_SUBMISSIONS; CONFIRMED_CHAIN_EVIDENCE_REQUIRED"
+      },
       "strategyTestingLab": {
         "status": "COLLECTING_EVIDENCE",
         "performanceByEntrySignal": {
@@ -1579,7 +1607,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T04:56:05.948Z",
+      "generatedAt": "2026-12-18T05:03:57.218Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1713,7 +1741,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797569765948,
+      "checkedAt": 1797570237218,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
@@ -1887,6 +1915,34 @@
       "minimumSignalSampleSize": 5,
       "signalPerformance": [],
       "policy": "REALIZED_CONFIRMED_CLOSED_TRADES_ONLY; UNATTRIBUTED_TRADES_ARE_NOT_GUESSED; SMALL_SAMPLES_ARE_NOT_RANKED"
+    },
+    "chronologicalHoldoutLearning": {
+      "status": "INSUFFICIENT_CHRONOLOGICAL_EVIDENCE",
+      "confirmedChronologicalSamples": 0,
+      "excludedUnverifiedOrUndatedSamples": 0,
+      "training": {
+        "sampleSize": 0,
+        "expectancyUsd": null,
+        "winRate": null,
+        "realizedPnlUsd": null
+      },
+      "holdout": {
+        "sampleSize": 0,
+        "expectancyUsd": null,
+        "winRate": null,
+        "realizedPnlUsd": null
+      },
+      "validatedForHumanReview": false,
+      "automaticPromotion": false,
+      "policy": "CONFIRMED_DATED_CLOSED_TRADES_ONLY; NEWEST_30_PERCENT_HELD_OUT; POSITIVE_HOLDOUT_IS_REVIEW_EVIDENCE_NOT_A_LIVE_RULE_CHANGE"
+    },
+    "executionReliability": {
+      "status": "HEALTHY",
+      "allowNewEntries": true,
+      "blockers": [],
+      "pendingOrdersUnresolved": 0,
+      "positionsChecked": 0,
+      "policy": "FAIL_CLOSED_FOR_NEW_ENTRIES; NEVER_RETRIES_AMBIGUOUS_SUBMISSIONS; CONFIRMED_CHAIN_EVIDENCE_REQUIRED"
     },
     "strategyTestingLab": {
       "status": "COLLECTING_EVIDENCE",
