@@ -172,6 +172,23 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   assert.equal(f.calls.length, before);
 });
 
+test("keeps sponsored sell reservations locked when submission outcome is ambiguous", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: null, lastValidBlockHeight: 123 });
+    const error = new Error("sponsored submission response timed out");
+    error.code = "JUPITER_EXECUTION_OUTCOME_UNKNOWN";
+    error.executionSubmitted = true;
+    throw error;
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.closed.length, 0);
+  assert.equal(f.state.pending.length, 1);
+  assert.deepEqual(f.state.signatures, []);
+});
+
 test("supports sponsored sells whose final transaction signature arrives after submission", async () => {
   const f = setup();
   f.monitor.executor.executeOrder = async (_order, options = {}) => {
