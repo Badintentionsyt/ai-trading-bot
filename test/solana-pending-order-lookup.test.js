@@ -43,12 +43,32 @@ test("keeps finalized transaction missing from RPC unresolved", async () => {
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, null) });
   assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
 });
+test("does not reconstruct a fill when transaction signer metadata is missing", async () => {
+  const tx = {
+    transaction: { message: { accountKeys: [wallet] } },
+    meta: {
+      err: null,
+      preTokenBalances: [
+        { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }
+      ],
+      postTokenBalances: [
+        { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
+        { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "2000000000", decimals: 9 } }
+      ]
+    }
+  };
+  const lookup = createSolanaPendingOrderLookup({
+    connection: connection({ confirmationStatus: "finalized" }, tx)
+  });
+  assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+});
+
 test("classifies finalized failed transaction as definitive no-fill", async () => {
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, { meta: { err: { InstructionError: [1, "Custom"] } } }) });
   assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
 });
 test("reconstructs finalized fill from wallet-owned USDC and token deltas", async () => {
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
@@ -280,7 +300,7 @@ test("resolves the reconciliation RPC from SOLANA_RPC_URL or Helius key", () => 
 test("recovers a signature-less pending swap from one unique finalized wallet-history fill", async () => {
   const createdAt = "2026-12-17T00:44:50.232Z";
   const now = Date.parse("2026-12-17T01:03:21.121Z");
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } },
       { mint: tokenMint, owner: wallet, uiTokenAmount: { amount: "1000000000", decimals: 9 } }
@@ -332,7 +352,7 @@ test("keeps a signature-less absence unresolved until the conservative expiry gr
 test("does not guess when signature-less wallet history has zero or multiple matching fills", async () => {
   const now = Date.parse("2026-12-17T01:03:21.121Z");
   const createdAt = "2026-12-17T00:44:50.232Z";
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
     postTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
@@ -390,7 +410,7 @@ test("recovers a delayed fill well after the reservation timestamp", async () =>
   const now = Date.parse("2026-12-17T01:31:35.000Z");
   const fillTime = Math.floor(Date.parse("2026-12-17T01:12:00.000Z") / 1000);
   const foundSignature = "delayed-finalized-fill";
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }
     ],
@@ -445,7 +465,7 @@ test("retries HTTP 429 wallet-history and transaction RPC calls with bounded bac
   const now = Date.parse("2026-12-17T01:31:35.000Z");
   const fillTime = Math.floor(Date.parse("2026-12-17T01:12:00.000Z") / 1000);
   const foundSignature = "rate-limited-fill";
-  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: null,
+  const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
     preTokenBalances: [{ mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "100000000", decimals: 6 } }],
     postTokenBalances: [
       { mint: USDC_MINT, owner: wallet, uiTokenAmount: { amount: "80000000", decimals: 6 } },
