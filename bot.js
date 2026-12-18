@@ -14,6 +14,7 @@ const { runCandidatePreflight, createRateLimitedExecutor } = require("./candidat
 const { executeLiveSwapCandidates } = require("./swap-v2-live-trading");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const { PredatorBrain } = require("./learning-brain");
+const { buildStrategySuccessProfile } = require("./strategy-success-engine");
 const { analyzeMarketRegime, getRegimeRankingPenalty } = require("./market-regime");
 const { reconcilePendingOrders } = require("./pending-order-reconciler");
 const { buildConversionFunnel, buildCandidateDecisionTrace, analyzeMarketDataCoverage, analyzeLiveExecutionHealth, analyzeProviderHealth } = require("./trade-intelligence");
@@ -136,6 +137,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
     ? await riskManager.getClosedTradesForLearning()
     : (ledger?.recentClosedTrades || []);
   const learning = await brain.learnFromClosedTrades(learningTrades);
+  const strategySuccessProfile = buildStrategySuccessProfile(learningTrades);
   // Calibrate entry-direction buckets only from confirmed closed ledger trades
   // that retained a finite entry prediction and realized outcome.
   const signalOutcomes = learningTrades
@@ -166,7 +168,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
   });
   // Predator's early-momentum evidence now changes the real candidate order
   // used by the approval/preflight pipeline; scanner and risk gates remain mandatory.
-  const rankedTokens = rankCandidatesForLiveSelection(regimeRankedTokens);
+  const rankedTokens = rankCandidatesForLiveSelection(regimeRankedTokens, { strategySuccessProfile });
   let shadowTrading = { status: "UNAVAILABLE", reason: "SHADOW_LAB_NOT_RUN",
     policy: "SHADOW_ONLY_NO_WALLET_ACCESS_NO_ORDER_SUBMISSION" };
   try {
@@ -381,6 +383,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
     marketRegimePerformance: analyzeRegimePerformance(learningTrades)
   };
   const nextLevelIntelligence = {
+    strategySuccessFeedback: strategySuccessProfile,
     tradeQuality: {
       scoredCandidates: rankedTokens.filter(token => token.qualityScore?.status === "SCORED").length,
       insufficientEvidence: rankedTokens.filter(token => token.qualityScore?.status !== "SCORED").length,
