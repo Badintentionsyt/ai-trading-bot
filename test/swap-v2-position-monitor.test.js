@@ -172,6 +172,28 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   assert.equal(f.calls.length, before);
 });
 
+test("holds a sell when Jupiter's returned signature differs from the pre-persisted signed transaction", async () => {
+  const f = setup();
+  f.monitor.executor.executeOrder = async (_order, options = {}) => {
+    await options.onSigned({ signature: "persisted-signed-signature", lastValidBlockHeight: 123 });
+    return {
+      status: "Success",
+      signature: "different-returned-signature",
+      totalInputAmount: f.position.tokenAmount,
+      totalOutputAmount: "16800000"
+    };
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(f.state.closed.length, 0);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT,
+    requestId: "sell-request-1",
+    signature: "persisted-signed-signature"
+  }]);
+});
+
 test("monitor report counts ambiguous submitted sells as unresolved exits", async () => {
   const f = setup({ executeError: new Error("network timeout") });
   const report = await f.monitor.monitorAll();
