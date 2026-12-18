@@ -83,6 +83,31 @@ test("entry timing flags late or extended moves without changing eligibility", (
   assert.equal(early.penalty, 0);
 });
 
+test("entry timing excludes impossible buyer ratios, transaction counts and percentage data", () => {
+  const result = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: 2, oneHour: 8, sixHours: 14 },
+    marketAcceleration: {
+      volumeGrowthPercent: 20, transactionGrowthPercent: 20,
+      liquidityGrowthPercent: 10
+    },
+    activity: { oneHour: { buyRatio: 1.2, transactions: 20.5 } }
+  });
+  assert.equal(result.accelerationSignals, 3);
+  assert.equal(result.status, "EARLY_MOMENTUM_CONFIRMED");
+  assert.equal(result.evidence.oneHourBuyRatio, null);
+  assert.equal(result.evidence.oneHourTransactions, null);
+  const impossible = evaluateEntryTiming({
+    priceChanges: { fiveMinutes: -101, oneHour: 5, sixHours: 8 },
+    marketAcceleration: {
+      volumeGrowthPercent: 20, transactionGrowthPercent: 20,
+      liquidityGrowthPercent: 10
+    },
+    activity: { oneHour: { buyRatio: 0.7, transactions: 25 } }
+  });
+  assert.equal(impossible.evidence.volumeGrowthPercent, null);
+  assert.equal(impossible.status, "EARLY_MOMENTUM_CONFIRMED");
+});
+
 test("conversion funnel reports each distinct stage and null-safe conversion rates", () => {
   const result = buildConversionFunnel({
     scan: {
