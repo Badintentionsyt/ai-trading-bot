@@ -557,19 +557,26 @@ test("hard stop-loss retains priority and remains unchanged with trailing protec
 });
 
 
-test("reports exact and surplus wallet balances without silently changing the ledger amount", async () => {
-  for (const [raw, status, delta] of [
-    ["1000000", "EXACT_MATCH", "0"],
-    ["1250000", "WALLET_SURPLUS", "250000"]
-  ]) {
-    const f = setup({ quoteValue: "20000000" });
-    f.monitor.tokenBalanceProvider = async () => ({ raw, decimals: 6, readOnly: true });
-    const result = await f.monitor.checkPosition(f.position);
-    assert.equal(result.walletBalanceDiagnostics.status, status);
-    assert.equal(result.walletBalanceDiagnostics.differenceRaw, delta);
-    assert.equal(f.calls.length, 1);
-    assert.equal(f.state.closed.length, 0);
-  }
+test("exact wallet balances proceed while unexplained surplus is held for reconciliation", async () => {
+  const exact = setup({ quoteValue: "20000000" });
+  exact.monitor.tokenBalanceProvider = async () => ({ raw: "1000000", decimals: 6, readOnly: true });
+  const exactResult = await exact.monitor.checkPosition(exact.position);
+  assert.equal(exactResult.walletBalanceDiagnostics.status, "EXACT_MATCH");
+  assert.equal(exact.calls.length, 1);
+
+  const surplus = setup({ quoteValue: "20000000" });
+  surplus.monitor.tokenBalanceProvider = async () => ({ raw: "1250000", decimals: 6, readOnly: true });
+  const surplusResult = await surplus.monitor.checkPosition(surplus.position);
+  assert.equal(surplusResult.signal, "UNRECONCILED_WALLET_SURPLUS_DETECTED");
+  assert.equal(surplusResult.execution, "HELD_NO_RETRY");
+  assert.equal(surplusResult.reconciliationRequired, true);
+  assert.equal(surplusResult.reconciliationStatus, "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED");
+  assert.equal(surplusResult.walletBalanceDiagnostics.status, "WALLET_SURPLUS");
+  assert.equal(surplusResult.walletBalanceDiagnostics.differenceRaw, "250000");
+  assert.equal(surplusResult.untrackedTokenAmount, "250000");
+  assert.equal(surplusResult.ledgerUnchanged, true);
+  assert.equal(surplus.calls.length, 0);
+  assert.equal(surplus.state.closed.length, 0);
 });
 
 
