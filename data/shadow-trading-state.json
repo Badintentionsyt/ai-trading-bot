@@ -356,13 +356,13 @@
       "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4216,
-      "lastPriceUsd": 0.4335,
-      "peakPriceUsd": 0.4335,
+      "lastPriceUsd": 0.4347,
+      "peakPriceUsd": 0.4347,
       "troughPriceUsd": 0.4216,
       "qualityScore": 76.2,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T23:37:10.031Z",
-      "lastObservedAt": "2026-12-18T04:11:50.172Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -370,13 +370,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.25,
-      "lastPriceUsd": 0.2732,
-      "peakPriceUsd": 0.2732,
+      "lastPriceUsd": 0.2812,
+      "peakPriceUsd": 0.2812,
       "troughPriceUsd": 0.25,
       "qualityScore": 68.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T23:37:10.031Z",
-      "lastObservedAt": "2026-12-18T04:11:50.172Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -384,13 +384,13 @@
       "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
       "symbol": "GTFS",
       "entryPriceUsd": 0.1498,
-      "lastPriceUsd": 0.1785,
-      "peakPriceUsd": 0.1786,
+      "lastPriceUsd": 0.1845,
+      "peakPriceUsd": 0.1845,
       "troughPriceUsd": 0.1498,
       "qualityScore": 73.5,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T00:23:04.438Z",
-      "lastObservedAt": "2026-12-18T04:11:50.172Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -405,20 +405,6 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-18T00:56:00.286Z",
       "lastObservedAt": "2026-12-18T00:56:00.286Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
-      "shadowId": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump:2026-12-18",
-      "mint": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump",
-      "symbol": "NBC",
-      "entryPriceUsd": 0.3954,
-      "lastPriceUsd": 0.4316,
-      "peakPriceUsd": 0.4316,
-      "troughPriceUsd": 0.3954,
-      "qualityScore": 66.3,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-18T01:25:03.077Z",
-      "lastObservedAt": "2026-12-18T04:11:50.172Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -440,13 +426,13 @@
       "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
       "symbol": "GTFS",
       "entryPriceUsd": 0.3826,
-      "lastPriceUsd": 0.3892,
-      "peakPriceUsd": 0.391,
+      "lastPriceUsd": 0.3938,
+      "peakPriceUsd": 0.3938,
       "troughPriceUsd": 0.3826,
       "qualityScore": 68.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T02:55:58.563Z",
-      "lastObservedAt": "2026-12-18T04:11:50.172Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -454,13 +440,41 @@
       "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
       "symbol": "NBC",
       "entryPriceUsd": 0.7459,
-      "lastPriceUsd": 0.7597,
-      "peakPriceUsd": 0.7597,
+      "lastPriceUsd": 0.7601,
+      "peakPriceUsd": 0.7601,
       "troughPriceUsd": 0.7459,
       "qualityScore": 69.7,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T03:21:04.711Z",
-      "lastObservedAt": "2026-12-18T04:11:50.172Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "BAF8KDjHLud6ZtdKQvjUdHJXVMRh2FhQF5djEmUWRWCK:2026-12-18",
+      "mint": "BAF8KDjHLud6ZtdKQvjUdHJXVMRh2FhQF5djEmUWRWCK",
+      "symbol": "GEN",
+      "entryPriceUsd": 0.00008452,
+      "lastPriceUsd": 0.00008452,
+      "peakPriceUsd": 0.00008452,
+      "troughPriceUsd": 0.00008452,
+      "qualityScore": 67.1,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T04:29:13.742Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT:2026-12-18",
+      "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
+      "symbol": "DOOMSDAY",
+      "entryPriceUsd": 0.00006809,
+      "lastPriceUsd": 0.00006809,
+      "peakPriceUsd": 0.00006809,
+      "troughPriceUsd": 0.00006809,
+      "qualityScore": 66.1,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T04:29:13.742Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -597,6 +611,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 37.4361,
       "grossPnlUsd": 7.487224
+    },
+    {
+      "shadowId": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump:2026-12-18",
+      "mint": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump",
+      "symbol": "NBC",
+      "entryPriceUsd": 0.3954,
+      "lastPriceUsd": 0.04885,
+      "peakPriceUsd": 0.4316,
+      "troughPriceUsd": 0.04885,
+      "qualityScore": 66.3,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T01:25:03.077Z",
+      "lastObservedAt": "2026-12-18T04:29:13.742Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.04885,
+      "exitAt": "2026-12-18T04:29:13.742Z",
+      "exitReason": "SHADOW_STOP_LOSS",
+      "realizedReturnPercent": -87.6454,
+      "grossPnlUsd": -17.529084
     }
   ],
   "seenMintDays": [
@@ -639,6 +672,8 @@
     "BEjY7UpzkHYdxihFbb39mZymWUJackgPPXeZbyZdK5bt:2026-12-18",
     "BDovxmSujSXZGPRs22MceVBfeJE64HBJA4oHpdgg38MX:2026-12-18",
     "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump:2026-12-18",
-    "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump:2026-12-18"
+    "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump:2026-12-18",
+    "BAF8KDjHLud6ZtdKQvjUdHJXVMRh2FhQF5djEmUWRWCK:2026-12-18",
+    "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT:2026-12-18"
   ]
 }
