@@ -71,6 +71,12 @@ test("sell reconciliation never retries missing, unfinalized, successful, or mal
     confirmationStatus: "finalized", err: { UnknownTransactionError: true }
   }))).status, "SIGNATURE_STATUS_MALFORMED");
   assert.equal((await reconcilePendingSell(make({
+    confirmationStatus: "finalized", err: { InstructionError: "not-an-instruction-error" }
+  }))).status, "SIGNATURE_STATUS_MALFORMED");
+  assert.equal((await reconcilePendingSell(make({
+    confirmationStatus: "finalized", err: { InstructionError: [-1, "Custom"] }
+  }))).status, "SIGNATURE_STATUS_MALFORMED");
+  assert.equal((await reconcilePendingSell(make({
     confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"], BlockhashNotFound: null }
   }))).status, "SIGNATURE_STATUS_MALFORMED");
 });
