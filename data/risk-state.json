@@ -2,49 +2,7 @@
   "version": 1,
   "day": "2026-12-18",
   "dailyRealizedPnlUsd": -33.191629999999996,
-  "openPositions": {
-    "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump": {
-      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
-      "symbol": "JIMMY",
-      "costUsd": 19.936204,
-      "tokenAmount": "142062628029",
-      "entryPrice": 0.00014033390960450424,
-      "unrealizedPnlUsd": 1.7898829999999997,
-      "highWaterValueUsd": 22.002511,
-      "maxDrawdownPercent": 4.075535141995939,
-      "openedAt": "2026-12-18T07:34:50.843Z",
-      "entryOrderId": "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE",
-      "learningFeatures": {
-        "liquidity": -0.24390303368387267,
-        "volumeLiquidityRatio": 0.259031999925498,
-        "buyRatio24h": 0.21113285496847145,
-        "fiveMinuteMomentum": 0.051000000000000004,
-        "oneHourMomentum": -0.14075,
-        "oneHourBuyRatio": 0.47916666666666674,
-        "transactions24h": 0.9156658523935094,
-        "pairQuality": 0.4960809085076109,
-        "sixHourMomentum": 0.030166666666666668,
-        "sixHourBuyRatio": 0.049180327868852514,
-        "oneHourTransactions": 0.6005008241801351,
-        "sixHourTransactions": 0.7641917930817071,
-        "trendAlignment": -1,
-        "downsideRisk": 0.04691666666666666,
-        "buyPressureConsistency": 0.3019798495039905,
-        "volumeAcceleration": 0.08109999999999999,
-        "transactionAcceleration": 0.11628,
-        "liquidityAcceleration": 0.00383
-      },
-      "learningPrediction": -0.048,
-      "learningConfidence": 0,
-      "entryStrategy": "DIP_RECOVERY",
-      "lastExecutableSellValueUsd": 21.726087,
-      "lastExecutableSellQuoteAt": "2026-12-18T10:08:19.182Z",
-      "highestExecutableSellValueUsd": 22.002511,
-      "lastMarkedAt": "2026-12-18T10:08:19.182Z",
-      "timeExitReferenceValueUsd": 22.002511,
-      "timeExitReferenceAt": "2026-12-18T09:18:06.530Z"
-    }
-  },
+  "openPositions": {},
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -656,6 +614,12 @@
       "symbol": "NBC",
       "closedAt": "2026-12-18T06:05:58.670Z",
       "reason": "EXTERNAL_SALE_RECONCILED"
+    },
+    {
+      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
+      "symbol": "JIMMY",
+      "closedAt": "2026-12-18T10:40:43.824Z",
+      "reason": "EXTERNAL_SALE_RECONCILED"
     }
   ],
   "symbolReentryBlocks": [
@@ -809,6 +773,18 @@
       "costUsd": 19.81375,
       "entryOrderId": "V6ASTP22a4iwtr8kog2Sus75a5VFVFd47oELMjS4XPvDszzfS3rtuR1nmRbhVjE2zKUpGmsTahfv5MzrBvrEdjv",
       "detectedAt": "2026-12-18T06:05:58.670Z",
+      "reason": "WALLET_CONFIRMED_ZERO_AFTER_EXTERNAL_OR_MANUAL_SALE",
+      "realizedPnlUsd": null,
+      "proceedsUsd": null
+    },
+    {
+      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
+      "symbol": "JIMMY",
+      "walletAddress": "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc",
+      "tokenAmount": "142062628029",
+      "costUsd": 19.936204,
+      "entryOrderId": "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE",
+      "detectedAt": "2026-12-18T10:40:43.824Z",
       "reason": "WALLET_CONFIRMED_ZERO_AFTER_EXTERNAL_OR_MANUAL_SALE",
       "realizedPnlUsd": null,
       "proceedsUsd": null
