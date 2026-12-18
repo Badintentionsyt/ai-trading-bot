@@ -30,6 +30,7 @@ class SwapV2PositionMonitor {
     executor,
     walletAddress,
     stopLossPercent = 15,
+    earlyLossExitPercent = 8,
     takeProfitPercent = 30,
     autoSell = false,
     keypair,
@@ -60,6 +61,8 @@ class SwapV2PositionMonitor {
       throw new Error("EXPECTED_WALLET_REQUIRED");
     }
     if (!Number.isFinite(stopLossPercent) || stopLossPercent <= 0 || stopLossPercent >= 100 ||
+        !Number.isFinite(earlyLossExitPercent) || earlyLossExitPercent <= 0 ||
+        earlyLossExitPercent >= stopLossPercent ||
         !Number.isFinite(takeProfitPercent) || takeProfitPercent <= 0) {
       throw new Error("EXIT_THRESHOLDS_INVALID");
     }
@@ -67,6 +70,7 @@ class SwapV2PositionMonitor {
     this.executor = executor;
     this.walletAddress = walletAddress;
     this.stopLossPercent = stopLossPercent;
+    this.earlyLossExitPercent = earlyLossExitPercent;
     this.takeProfitPercent = takeProfitPercent;
     if (!Number.isFinite(steadyCheckHours) || steadyCheckHours <= 0 ||
         !Number.isFinite(maxHoldHours) || maxHoldHours < steadyCheckHours ||
@@ -252,6 +256,7 @@ class SwapV2PositionMonitor {
     let signal = chooseExitSignal({
       forceExitAll: this.forceExitAll,
       liquidityShock: liquidityShock.triggered,
+      earlyLoss: pnlPercent <= -this.earlyLossExitPercent,
       stopLoss: pnlPercent <= -this.stopLossPercent,
       momentumDrawdown: pnlPercent <= -this.momentumDrawdownExitPercent &&
         profitVelocity.status === "LOSING" && profitVelocity.elapsedMinutes >= 4,
@@ -269,7 +274,7 @@ class SwapV2PositionMonitor {
     }
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
     const retryState = position.exitRetry;
-    const emergencyExit = ["MANUAL_EXIT_ALL", "LIQUIDITY_SHOCK", "STOP_LOSS",
+    const emergencyExit = ["MANUAL_EXIT_ALL", "LIQUIDITY_SHOCK", "EARLY_LOSS_EXIT", "STOP_LOSS",
       "MOMENTUM_DRAWDOWN_EXIT", "MOMENTUM_ROLLOVER_EXIT", "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
     if (retryState && Number.isInteger(retryState.attemptCount) && !this.forceExitAll) {
       if (retryState.attemptCount >= 3) {

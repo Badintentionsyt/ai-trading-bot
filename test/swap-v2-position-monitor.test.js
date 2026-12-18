@@ -69,8 +69,8 @@ test("parses Jupiter decimal price impact into percentage units defensively", ()
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "not-a-number" }), null);
 });
 
-test("automatically sells a position when the Swap V2 quote reaches the stop-loss threshold", async () => {
-  const f = setup();
+test("automatically sells a position when the Swap V2 quote reaches the hard stop-loss threshold", async () => {
+  const f = setup({ quoteValue: "16000000" });
   const result = await f.monitor.monitorAll();
   assert.equal(result.results[0].signal, "STOP_LOSS");
   assert.equal(result.results[0].execution, "SWAP_V2_SELL_CONFIRMED");
@@ -80,6 +80,14 @@ test("automatically sells a position when the Swap V2 quote reaches the stop-los
   assert.equal(f.state.pending.length, 1);
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
   assert.equal(f.state.closed[0].orderId, "sell-signature");
+});
+
+test("automatically exits at the earlier 8 percent loss threshold before the 15 percent hard stop", async () => {
+  const f = setup({ quoteValue: "18400000" });
+  const result = await f.monitor.monitorAll();
+  assert.equal(result.results[0].signal, "EARLY_LOSS_EXIT");
+  assert.equal(result.results[0].execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.state.closed.length, 1);
 });
 
 test("blocks a confirmed-exit attempt when the signed sell quote returns effectively zero proceeds", async () => {

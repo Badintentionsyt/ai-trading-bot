@@ -3,6 +3,7 @@
 const EXIT_PRIORITY = Object.freeze([
   "MANUAL_EXIT_ALL",
   "LIQUIDITY_SHOCK",
+  "EARLY_LOSS_EXIT",
   "STOP_LOSS",
   "MOMENTUM_DRAWDOWN_EXIT",
   "MOMENTUM_ROLLOVER_EXIT",
@@ -15,6 +16,7 @@ const EXIT_PRIORITY = Object.freeze([
 function chooseExitSignal({
   forceExitAll = false,
   liquidityShock = false,
+  earlyLoss = false,
   stopLoss = false,
   momentumDrawdown = false,
   momentumRollover = false,
@@ -26,6 +28,7 @@ function chooseExitSignal({
   const active = new Set([
     ...(forceExitAll ? ["MANUAL_EXIT_ALL"] : []),
     ...(liquidityShock ? ["LIQUIDITY_SHOCK"] : []),
+    ...(earlyLoss ? ["EARLY_LOSS_EXIT"] : []),
     ...(stopLoss ? ["STOP_LOSS"] : []),
     ...(momentumDrawdown ? ["MOMENTUM_DRAWDOWN_EXIT"] : []),
     ...(momentumRollover ? ["MOMENTUM_ROLLOVER_EXIT"] : []),
