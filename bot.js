@@ -1323,6 +1323,14 @@ async function startBot({
             signatureStatus: signatureStatus.confirmationStatus || "unknown"
           };
         }
+        if (!Object.prototype.hasOwnProperty.call(signatureStatus, "err") ||
+            signatureStatus.err === undefined) {
+          return {
+            status: "SIGNATURE_STATUS_MALFORMED",
+            finalizedBlockHeight,
+            signature: exitPending.signature
+          };
+        }
         if (signatureStatus.err === null) {
           return {
             status: "SIGNATURE_FINALIZED_SUCCESS_REQUIRES_BALANCE_RECONCILIATION",
