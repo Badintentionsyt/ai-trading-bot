@@ -32,6 +32,7 @@ const { buildPerformanceIntelligence } = require("./performance-intelligence");
 const { buildSellOperationsReport } = require("./sell-exit-operations");
 const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
 const { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection } = require("./predator-monster-intelligence");
+const { evaluateFreshEntryThreats, rankPortfolioCandidates, buildSixEngineOperationalReport } = require("./predator-six-engine");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -266,7 +267,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
   // requirements or the dedicated early-entry requirements. Early-entry is
   // an additional discovery lane, not a second mandatory gate for every coin.
   // Only scanner-approved AND portfolio-risk-approved candidates reach preflight.
-  const entryCandidates = approved;
+  let entryCandidates = approved;
   const earlyEntryQualifiedCandidates = approved.filter(token =>
     isRecord(token.earlyEntry) && token.earlyEntry.eligible === true
   );
@@ -348,6 +349,27 @@ async function runScanner({ scanner = scanTokens, riskManager,
     }
   }
 
+  // The six-engine threat guard now consumes verified, fresh on-chain events before preflight.
+  const sixEngineThreatGuard = evaluateFreshEntryThreats(
+    approved, advancedFeeds.onChainEvents, Date.now()
+  );
+  for (const threat of sixEngineThreatGuard.blocked) {
+    rejected.push({
+      mint: threat.mint, symbol: threat.symbol, stage: "ONCHAIN_THREAT_GUARD",
+      reason: threat.reason, verifiedEvents: threat.events
+    });
+  }
+  // Portfolio quality/correlation affects ordering only; eligibility and RiskManager gates remain unchanged.
+  entryCandidates = rankPortfolioCandidates(
+    sixEngineThreatGuard.allowed, portfolioPositions, advancedFeeds.correlationPairs
+  );
+  const sixEngineOperational = buildSixEngineOperationalReport({
+    candidates: entryCandidates,
+    positions: portfolioPositions,
+    events: advancedFeeds.onChainEvents,
+    closedTrades: learningTrades
+  });
+
   const profitAttribution = attributeClosedTrades(learningTrades);
   const coordinatedWalletActivity = analyzeCoordinatedWalletActivity(
     advancedFeeds.walletNetwork?.events || []
@@ -382,6 +404,8 @@ async function runScanner({ scanner = scanTokens, riskManager,
       state: ledger,
       liveExecution: {}
     }),
+    sixEngineOperational,
+    sixEngineThreatGuard,
     monsterIntelligence: buildPredatorMonsterIntelligence({
       candidates: rankedTokens,
       positions: portfolioPositions,
@@ -389,7 +413,7 @@ async function runScanner({ scanner = scanTokens, riskManager,
       onChainEvents: advancedFeeds.onChainEvents,
       closedTrades: learningTrades
     }),
-    policy: "ALL_INTELLIGENCE_AND_OPTIMIZATION_RESEARCH_IS_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
+    policy: "MOMENTUM_AND_PORTFOLIO_RANKING_AFFECT_LIVE_CANDIDATE_ORDER; VERIFIED_FRESH_ONCHAIN_THREATS_BLOCK_MATCHING_ENTRIES; RISK_MANAGER_REMAINS_FINAL_AUTHORITY"
   };
   console.log("Tokens scanned:", tokens.length);
   console.log("Risk-approved candidates:", approved.length);

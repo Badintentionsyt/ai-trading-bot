@@ -180,11 +180,11 @@ function createAdvancedIntelligenceProvider({
         const type = instruction?.parsed?.type;
         const info = instruction?.parsed?.info || {};
         if (type === "mintTo" || type === "mintToChecked") {
-          events.push({ type: "TOKEN_MINT", timestamp, signature, mint, amount: info.tokenAmount?.uiAmountString ?? info.amount ?? null });
+          events.push({ type: "TOKEN_MINT", timestamp, signature, mint, amount: info.tokenAmount?.uiAmountString ?? info.amount ?? null, verifiedBy: "PARSED_ONCHAIN_TRANSACTION" });
         }
         if (type === "setAuthority" && ["mintTokens", "freezeAccount"].includes(info.authorityType) && info.newAuthority) {
           events.push({ type: info.authorityType === "mintTokens" ? "MINT_AUTHORITY_ENABLED" : "FREEZE_AUTHORITY_ENABLED",
-            timestamp, signature, mint });
+            timestamp, signature, mint, verifiedBy: "PARSED_ONCHAIN_TRANSACTION" });
         }
       }
     }
