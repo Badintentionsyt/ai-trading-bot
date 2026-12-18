@@ -70,19 +70,25 @@ function decodeSwapTransaction(transaction, { signature, observedAt = Date.now()
     if (tokenRows.length !== 1 || quoteRows.length > 1) continue;
     const token = tokenRows[0];
     let quoteUsd = 0;
+    let quoteDelta = null;
     if (quoteRows.length === 1 && quoteRows[0].mint !== "So11111111111111111111111111111111111111112") {
-      quoteUsd = Math.abs(quoteRows[0].delta);
+      quoteDelta = quoteRows[0].delta;
+      quoteUsd = Math.abs(quoteDelta);
     } else if (quoteRows.length === 1 && Number.isFinite(solUsd) && solUsd > 0) {
-      quoteUsd = Math.abs(quoteRows[0].delta) * solUsd;
+      quoteDelta = quoteRows[0].delta;
+      quoteUsd = Math.abs(quoteDelta) * solUsd;
     } else if (quoteRows.length === 0 && Number.isFinite(solUsd) && solUsd > 0) {
       const ownerIndex = keys.indexOf(owner);
       if (ownerIndex < 0 || !Number.isFinite(preBalances[ownerIndex]) || !Number.isFinite(postBalances[ownerIndex])) continue;
-      let nativeDelta = (postBalances[ownerIndex] - preBalances[ownerIndex]) / 1_000_000_000;
-      if (owner === feePayer && Number.isFinite(meta.fee)) nativeDelta += meta.fee / 1_000_000_000;
-      quoteUsd = Math.abs(nativeDelta) * solUsd;
+      quoteDelta = (postBalances[ownerIndex] - preBalances[ownerIndex]) / 1_000_000_000;
+      if (owner === feePayer && Number.isFinite(meta.fee)) quoteDelta += meta.fee / 1_000_000_000;
+      quoteUsd = Math.abs(quoteDelta) * solUsd;
     } else {
       continue;
     }
+    // A swap must move token and quote balances in opposite directions.
+    // Same-direction transfers are not treated as buys or sells.
+    if (!Number.isFinite(quoteDelta) || quoteDelta === 0 || token.delta * quoteDelta >= 0) continue;
     const tokenAmount = Math.abs(token.delta);
     const priceUsd = tokenAmount > 0 ? quoteUsd / tokenAmount : 0;
     if (!(priceUsd > 0) || !Number.isFinite(priceUsd)) continue;
