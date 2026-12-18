@@ -18,14 +18,96 @@ const CONFIG = Object.freeze({
 });
 
 class RiskManager {
-  constructor(filePath = process.env.PREDATOR_X_RISK_STATE_PATH || path.join(process.cwd(), "data", "risk-state.json")) {
+  constructor(filePath = process.env.PREDATOR_X_RISK_STATE_PATH || path.join(process.cwd(), "data", "risk-state.json"),
+    { lockTimeoutMs = 10_000, lockRetryMs = 25, staleLockMs = 5 * 60_000 } = {}) {
+    if (typeof filePath !== "string" || !filePath.trim() ||
+        !Number.isFinite(lockTimeoutMs) || lockTimeoutMs < 1 || lockTimeoutMs > 120_000 ||
+        !Number.isFinite(lockRetryMs) || lockRetryMs < 1 || lockRetryMs > 1_000 ||
+        !Number.isFinite(staleLockMs) || staleLockMs < 1_000 || staleLockMs > 24 * 60 * 60_000) {
+      throw new Error("RISK_STATE_LOCK_OPTIONS_INVALID");
+    }
     this.filePath = filePath;
+    this.lockPath = filePath + ".lock";
+    this.lockTimeoutMs = lockTimeoutMs;
+    this.lockRetryMs = lockRetryMs;
+    this.staleLockMs = staleLockMs;
     this.state = null;
     this.lock = Promise.resolve();
   }
 
+  async removeStaleFileLock() {
+    try {
+      const stat = await fs.stat(this.lockPath);
+      if (Date.now() - stat.mtimeMs < this.staleLockMs) return false;
+      let metadata = null;
+      try { metadata = JSON.parse(await fs.readFile(this.lockPath, "utf8")); } catch {}
+      const pid = Number(metadata?.pid);
+      if (Number.isSafeInteger(pid) && pid > 0) {
+        try {
+          process.kill(pid, 0);
+          return false;
+        } catch (error) {
+          if (error?.code !== "ESRCH" && error?.code !== "EPERM") return false;
+          if (error?.code === "EPERM") return false;
+        }
+      }
+      await fs.rm(this.lockPath, { force: true });
+      return true;
+    } catch (error) {
+      return error?.code === "ENOENT";
+    }
+  }
+
+  async acquireFileLock() {
+    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    const deadline = Date.now() + this.lockTimeoutMs;
+    while (true) {
+      let handle;
+      try {
+        handle = await fs.open(this.lockPath, "wx", 0o600);
+        await handle.writeFile(JSON.stringify({ pid: process.pid, acquiredAt: new Date().toISOString() }));
+        await handle.sync();
+        return handle;
+      } catch (error) {
+        if (handle) {
+          await handle.close().catch(() => {});
+          await fs.rm(this.lockPath, { force: true }).catch(() => {});
+        }
+        if (error?.code !== "EEXIST") throw error;
+        await this.removeStaleFileLock();
+        if (Date.now() >= deadline) throw new Error("RISK_STATE_LOCK_BUSY");
+        await new Promise(resolve => setTimeout(resolve, this.lockRetryMs));
+      }
+    }
+  }
+
+  async refreshStateFromDisk() {
+    if (this.state === null) return;
+    let raw;
+    try { raw = await fs.readFile(this.filePath, "utf8"); }
+    catch (error) {
+      if (error?.code === "ENOENT") throw new Error("RISK_STATE_MISSING_AFTER_INITIALIZATION");
+      throw error;
+    }
+    let parsed;
+    try { parsed = JSON.parse(raw); }
+    catch { throw new Error("RISK_STATE_CORRUPT: persisted JSON is unreadable; refusing to trade"); }
+    this.state = this.validateState(parsed);
+  }
+
   withLock(operation) {
-    const result = this.lock.then(operation, operation);
+    if (typeof operation !== "function") return Promise.reject(new Error("RISK_STATE_OPERATION_INVALID"));
+    const run = async () => {
+      const handle = await this.acquireFileLock();
+      try {
+        await this.refreshStateFromDisk();
+        return await operation();
+      } finally {
+        await handle.close().catch(() => {});
+        await fs.rm(this.lockPath, { force: true }).catch(() => {});
+      }
+    };
+    const result = this.lock.then(run, run);
     this.lock = result.then(() => undefined, () => undefined);
     return result;
   }
@@ -243,6 +325,7 @@ class RiskManager {
   }
 
   async init() {
+    return this.withLock(async () => {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     try {
       const raw = await fs.readFile(this.filePath, "utf8");
@@ -292,6 +375,7 @@ class RiskManager {
     }
     if (this.rollDay()) await this.save();
     return this.snapshot();
+    });
   }
 
   rollDay() {
