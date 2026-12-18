@@ -151,7 +151,20 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
               !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
           if (transaction.meta.err !== null) {
             if (!transactionIncludesOwnerSigner(transaction, owner)) return { status: "UNRESOLVED" };
-            return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
+            return {
+              status: "FAILED_NO_FILL",
+              orderId: signature,
+              refundConfirmed: true,
+              final: true,
+              reconciliationEvidence: {
+                type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+                commitment: "finalized",
+                signature,
+                walletSignerVerified: true,
+                transactionFailed: true,
+                matchingFillCount: 0
+              }
+            };
           }
           return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
         }
