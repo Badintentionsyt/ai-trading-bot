@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T07:20:47.464Z",
+  "timestamp": "2026-12-18T07:23:32.824Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -320,6 +320,50 @@
           "baseScore": 95,
           "qualityScore": null,
           "momentumBonus": 0,
+          "opportunityIntelligence": {
+            "status": "INSUFFICIENT_EDGE",
+            "scoreAdjustment": 0,
+            "accumulation": {
+              "status": "NO_ACCUMULATION_SIGNAL",
+              "score": 0,
+              "signals": [],
+              "evidence": {
+                "volumeGrowthPercent": null,
+                "transactionGrowthPercent": null,
+                "liquidityGrowthPercent": null,
+                "fiveMinuteChangePercent": null,
+                "oneHourChangePercent": null,
+                "sixHourChangePercent": null
+              }
+            },
+            "walletFlow": {
+              "status": "WALLET_FLOW_UNKNOWN",
+              "known": false,
+              "score": 0,
+              "signals": [],
+              "evidence": {
+                "independentBuyers": null,
+                "uniqueBuyers": null,
+                "topHolderShare": null,
+                "netInflowUsd": null,
+                "suspiciousCoordination": false
+              }
+            },
+            "economics": {
+              "known": false,
+              "netRewardRisk": null,
+              "expectedNetProfitUsd": null,
+              "score": 0
+            }
+          },
+          "executionQuality": {
+            "status": "NO_CONFIRMED_EXECUTION_DATA",
+            "samples": 0,
+            "averageSlippageBps": null,
+            "averageDelayMs": null,
+            "failureRate": null,
+            "scoreAdjustment": 0
+          },
           "decisionScore": 95,
           "signals": [],
           "status": "BASE_RANKING_ONLY"
@@ -380,6 +424,50 @@
           "baseScore": 80,
           "qualityScore": null,
           "momentumBonus": 0,
+          "opportunityIntelligence": {
+            "status": "INSUFFICIENT_EDGE",
+            "scoreAdjustment": 0,
+            "accumulation": {
+              "status": "NO_ACCUMULATION_SIGNAL",
+              "score": 0,
+              "signals": [],
+              "evidence": {
+                "volumeGrowthPercent": null,
+                "transactionGrowthPercent": null,
+                "liquidityGrowthPercent": null,
+                "fiveMinuteChangePercent": null,
+                "oneHourChangePercent": null,
+                "sixHourChangePercent": null
+              }
+            },
+            "walletFlow": {
+              "status": "WALLET_FLOW_UNKNOWN",
+              "known": false,
+              "score": 0,
+              "signals": [],
+              "evidence": {
+                "independentBuyers": null,
+                "uniqueBuyers": null,
+                "topHolderShare": null,
+                "netInflowUsd": null,
+                "suspiciousCoordination": false
+              }
+            },
+            "economics": {
+              "known": false,
+              "netRewardRisk": null,
+              "expectedNetProfitUsd": null,
+              "score": 0
+            }
+          },
+          "executionQuality": {
+            "status": "NO_CONFIRMED_EXECUTION_DATA",
+            "samples": 0,
+            "averageSlippageBps": null,
+            "averageDelayMs": null,
+            "failureRate": null,
+            "scoreAdjustment": 0
+          },
           "decisionScore": 80,
           "signals": [],
           "status": "BASE_RANKING_ONLY"
@@ -1622,6 +1710,50 @@
             "baseScore": 95,
             "qualityScore": null,
             "momentumBonus": 0,
+            "opportunityIntelligence": {
+              "status": "INSUFFICIENT_EDGE",
+              "scoreAdjustment": 0,
+              "accumulation": {
+                "status": "NO_ACCUMULATION_SIGNAL",
+                "score": 0,
+                "signals": [],
+                "evidence": {
+                  "volumeGrowthPercent": null,
+                  "transactionGrowthPercent": null,
+                  "liquidityGrowthPercent": null,
+                  "fiveMinuteChangePercent": null,
+                  "oneHourChangePercent": null,
+                  "sixHourChangePercent": null
+                }
+              },
+              "walletFlow": {
+                "status": "WALLET_FLOW_UNKNOWN",
+                "known": false,
+                "score": 0,
+                "signals": [],
+                "evidence": {
+                  "independentBuyers": null,
+                  "uniqueBuyers": null,
+                  "topHolderShare": null,
+                  "netInflowUsd": null,
+                  "suspiciousCoordination": false
+                }
+              },
+              "economics": {
+                "known": false,
+                "netRewardRisk": null,
+                "expectedNetProfitUsd": null,
+                "score": 0
+              }
+            },
+            "executionQuality": {
+              "status": "NO_CONFIRMED_EXECUTION_DATA",
+              "samples": 0,
+              "averageSlippageBps": null,
+              "averageDelayMs": null,
+              "failureRate": null,
+              "scoreAdjustment": 0
+            },
             "decisionScore": 95,
             "signals": [],
             "status": "BASE_RANKING_ONLY"
@@ -1680,6 +1812,50 @@
             "baseScore": 80,
             "qualityScore": null,
             "momentumBonus": 0,
+            "opportunityIntelligence": {
+              "status": "INSUFFICIENT_EDGE",
+              "scoreAdjustment": 0,
+              "accumulation": {
+                "status": "NO_ACCUMULATION_SIGNAL",
+                "score": 0,
+                "signals": [],
+                "evidence": {
+                  "volumeGrowthPercent": null,
+                  "transactionGrowthPercent": null,
+                  "liquidityGrowthPercent": null,
+                  "fiveMinuteChangePercent": null,
+                  "oneHourChangePercent": null,
+                  "sixHourChangePercent": null
+                }
+              },
+              "walletFlow": {
+                "status": "WALLET_FLOW_UNKNOWN",
+                "known": false,
+                "score": 0,
+                "signals": [],
+                "evidence": {
+                  "independentBuyers": null,
+                  "uniqueBuyers": null,
+                  "topHolderShare": null,
+                  "netInflowUsd": null,
+                  "suspiciousCoordination": false
+                }
+              },
+              "economics": {
+                "known": false,
+                "netRewardRisk": null,
+                "expectedNetProfitUsd": null,
+                "score": 0
+              }
+            },
+            "executionQuality": {
+              "status": "NO_CONFIRMED_EXECUTION_DATA",
+              "samples": 0,
+              "averageSlippageBps": null,
+              "averageDelayMs": null,
+              "failureRate": null,
+              "scoreAdjustment": 0
+            },
             "decisionScore": 80,
             "signals": [],
             "status": "BASE_RANKING_ONLY"
@@ -1692,7 +1868,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T07:20:47.463Z",
+      "generatedAt": "2026-12-18T07:23:32.824Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1826,7 +2002,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797578447463,
+      "checkedAt": 1797578612823,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
