@@ -133,6 +133,8 @@ test("market-cap journey records observed low-to-high growth and first conservat
   assert.equal(rollover.marketCapJourney.potentialRolloverObserved, true);
   assert.equal(rollover.marketCapJourney.firstRolloverAt, now + 120_000);
   assert.equal(rollover.marketCapJourney.firstRolloverMarketCapUsd, 230_000);
+  assert.equal(rollover.marketCapJourney.firstRolloverPeakAt, now + 60_000);
+  assert.equal(rollover.marketCapJourney.firstRolloverPeakMarketCapUsd, 260_000);
   assert.equal(rollover.marketCapJourney.signalLagFromObservedHighSeconds, 60);
   assert.equal(rollover.marketCapJourney.peakToFirstSignalDropPercent, -11.538);
   assert.equal(rollover.marketCapJourney.policy, "OBSERVATIONAL_ONLY_NOT_A_BUY_OR_SELL_TRIGGER");
