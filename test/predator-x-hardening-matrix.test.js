@@ -214,3 +214,30 @@ for (const [index, sample] of credentialSamples.entries()) {
     assert.match(result, /\[URL\]|\[REDACTED\]/);
   });
 }
+
+
+test("concurrent mapper stops scheduling new work after first failure and drains in-flight work", async () => {
+  const started = [];
+  let releaseInFlight;
+  const inFlight = new Promise(resolve => { releaseInFlight = resolve; });
+  const failure = new Error("MAPPER_FAILED");
+  const operation = mapWithConcurrency([0, 1, 2, 3, 4], 2, async value => {
+    started.push(value);
+    if (value === 0) throw failure;
+    if (value === 1) await inFlight;
+    return value;
+  });
+
+  await Promise.resolve();
+  assert.deepEqual(started, [0, 1]);
+  releaseInFlight();
+  await assert.rejects(operation, error => error === failure);
+  assert.deepEqual(started, [0, 1]);
+});
+
+test("concurrent mapper preserves even a falsy thrown value", async () => {
+  await assert.rejects(
+    mapWithConcurrency([1, 2], 1, async () => { throw undefined; }),
+    error => error === undefined
+  );
+});
