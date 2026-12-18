@@ -25,7 +25,13 @@ function fakeRiskManager({ rejectMint } = {}) {
         ? { ok: false, reason: "DAILY_LOSS_LIMIT" }
         : { ok: true };
     },
+    async getPositions() { return []; },
+    async updateMark() {},
+    async markExitPending() {},
     async recordExitSubmissionSignature() { return { recorded: true }; },
+    async recordExitFailure() { return { attemptCount: 0 }; },
+    async clearExitPending() {},
+    async recordClose() {},
     snapshot() {
       return {
         openPositions: 1,
