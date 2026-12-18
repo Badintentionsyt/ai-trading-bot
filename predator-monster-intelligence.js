@@ -2,6 +2,7 @@
 const { analyzeOnChainEvents, assessPortfolioExposure } = require("./advanced-intelligence");
 const { optimizeEntryTiming, runStrategyTournament } = require("./predator-optimization-lab");
 const { evaluateOpportunityIntelligence, evaluateExecutionQuality } = require("./opportunity-intelligence");
+const { buildStrategySuccessProfile, scoreCandidateStrategy } = require("./strategy-success-engine");
 const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 function buildPredatorMonsterIntelligence({ candidates = [], positions = [], correlationPairs = [], onChainEvents = [], closedTrades = [], now = Date.now(), minimumSamples = 20 } = {}) {
@@ -43,8 +44,9 @@ function buildPredatorMonsterIntelligence({ candidates = [], positions = [], cor
  * Apply the evidence score to the actual live candidate ordering. Scanner
  * eligibility and RiskManager.canOpen remain mandatory downstream gates.
  */
-function rankCandidatesForLiveSelection(candidates = []) {
-  if (!Array.isArray(candidates)) throw new Error("LIVE_SELECTION_CANDIDATES_INVALID");
+function rankCandidatesForLiveSelection(candidates = [], { strategySuccessProfile = null, closedTrades = [] } = {}) {
+  if (!Array.isArray(candidates) || !Array.isArray(closedTrades)) throw new Error("LIVE_SELECTION_CANDIDATES_INVALID");
+  const successProfile = strategySuccessProfile || buildStrategySuccessProfile(closedTrades);
   return candidates.map(token => {
     const fiveMinute = finite(token?.priceChanges?.fiveMinutes);
     const oneHour = finite(token?.priceChanges?.oneHour);
@@ -66,13 +68,16 @@ function rankCandidatesForLiveSelection(candidates = []) {
     }
     const opportunity = evaluateOpportunityIntelligence(token);
     const execution = evaluateExecutionQuality(token?.executionSamples || []);
+    const strategySuccess = scoreCandidateStrategy(token, successProfile);
     const opportunityBonus = opportunity.scoreAdjustment;
-    momentumBonus += opportunityBonus + execution.scoreAdjustment;
+    momentumBonus += opportunityBonus + execution.scoreAdjustment + strategySuccess.scoreAdjustment;
     signals.push(...opportunity.accumulation.signals, ...opportunity.walletFlow.signals);
     if (opportunity.status !== "INSUFFICIENT_EDGE") signals.push(opportunity.status);
     if (execution.status !== "NO_CONFIRMED_EXECUTION_DATA") signals.push(execution.status);
+    if (strategySuccess.profileStatus === "SUCCESS_PROFILE_ACTIVE") signals.push("CONFIRMED_STRATEGY_SUCCESS_FEEDBACK");
     const baseScore = finite(token?.brainScore) ?? finite(token?.score) ?? 0;
     return { ...token,
+      entryStrategy: strategySuccess.strategy,
       predatorDecision: {
         baseScore,
         qualityScore: quality,
@@ -85,6 +90,7 @@ function rankCandidatesForLiveSelection(candidates = []) {
           economics: opportunity.economics
         },
         executionQuality: execution,
+        strategySuccess: { ...strategySuccess, profileStatus: successProfile.status },
         decisionScore: Number((baseScore + momentumBonus).toFixed(2)),
         signals,
         status: signals.length ? "RANKED_WITH_LIVE_SELECTION_EVIDENCE" : "BASE_RANKING_ONLY"
