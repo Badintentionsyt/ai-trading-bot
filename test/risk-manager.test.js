@@ -5,8 +5,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const bs58 = require("bs58");
 const { RiskManager } = require("../risk-manager");
 const { PredatorBrain } = require("../learning-brain");
+
+const VALID_SELL_SIGNATURE = bs58.encode(Buffer.alloc(64, 1));
+const OTHER_SELL_SIGNATURE = bs58.encode(Buffer.alloc(64, 2));
 
 function finalizedFailureEvidence(signature) {
   return {
@@ -515,7 +519,7 @@ test("ambiguous entry identity cannot be overwritten by a later signature or blo
   await manager.reservePendingEntry({ mint: "ambiguous-mint", costUsd: 20, intentId: "ambiguous-intent" });
   await manager.markPendingEntryUnknown("ambiguous-intent", "first-signature", { lastValidBlockHeight: 700 });
   await assert.rejects(
-    manager.markPendingEntryUnknown("ambiguous-intent", "different-signature"),
+    manager.markPendingEntryUnknown("ambiguous-intent", OTHER_SELL_SIGNATURE),
     /PENDING_ORDER_ID_CONFLICT/
   );
   await assert.rejects(
@@ -1785,31 +1789,35 @@ test("persists submitted sell signatures on the exact exit reservation across re
     expectedInputAmount: "100", lastValidBlockHeight: 500
   });
   await assert.rejects(
-    manager.recordExitSubmissionSignature("signature-exit-mint", "wrong-request", "submitted-signature"),
+    manager.recordExitSubmissionSignature("signature-exit-mint", "wrong-request", VALID_SELL_SIGNATURE),
     /EXIT_REQUEST_ID_MISMATCH/
   );
   await assert.rejects(
     manager.recordExitSubmissionSignature("signature-exit-mint", "signature-exit-request", " "),
     /EXIT_SIGNATURE_INVALID/
   );
+  await assert.rejects(
+    manager.recordExitSubmissionSignature("signature-exit-mint", "signature-exit-request", "not-a-solana-signature"),
+    /EXIT_SIGNATURE_INVALID/
+  );
   const recorded = await manager.recordExitSubmissionSignature(
-    "signature-exit-mint", "signature-exit-request", "submitted-signature"
+    "signature-exit-mint", "signature-exit-request", VALID_SELL_SIGNATURE
   );
   assert.equal(recorded.recorded, true);
   assert.equal(recorded.idempotent, false);
   const repeated = await manager.recordExitSubmissionSignature(
-    "signature-exit-mint", "signature-exit-request", "submitted-signature"
+    "signature-exit-mint", "signature-exit-request", VALID_SELL_SIGNATURE
   );
   assert.equal(repeated.idempotent, true);
   await assert.rejects(
-    manager.recordExitSubmissionSignature("signature-exit-mint", "signature-exit-request", "different-signature"),
+    manager.recordExitSubmissionSignature("signature-exit-mint", "signature-exit-request", OTHER_SELL_SIGNATURE),
     /EXIT_SIGNATURE_CONFLICT/
   );
 
   const restarted = new RiskManager(manager.filePath);
   await restarted.init();
   const [position] = await restarted.getPositions();
-  assert.equal(position.exitPending.signature, "submitted-signature");
+  assert.equal(position.exitPending.signature, VALID_SELL_SIGNATURE);
   assert.equal(Number.isFinite(Date.parse(position.exitPending.submittedAt)), true);
   assert.equal(position.exitPending.expectedInputAmount, "100");
   assert.equal(position.exitPending.lastValidBlockHeight, 500);
