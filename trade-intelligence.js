@@ -558,12 +558,20 @@ function evaluateMomentumAcceleration(token = {}) {
   const acceleration = token.marketAcceleration || {};
   const activity = token.activity?.oneHour || {};
   const changes = token.priceChanges || {};
-  const volumeGrowth = finite(acceleration.volumeGrowthPercent);
-  const transactionGrowth = finite(acceleration.transactionGrowthPercent);
-  const buyRatio = finite(activity.buyRatio);
-  const transactions = finite(activity.transactions);
-  const m5 = finite(changes.fiveMinutes);
-  const h1 = finite(changes.oneHour);
+  // Growth rates and price returns cannot be below -100%; buyer ratios are
+  // fractions, and transaction counts must be non-negative safe integers.
+  // Invalid fields are excluded rather than allowed to create bullish signals.
+  const boundedPercent = value => Number.isFinite(value) && value >= -100 ? value : null;
+  const volumeGrowth = boundedPercent(acceleration.volumeGrowthPercent);
+  const transactionGrowth = boundedPercent(acceleration.transactionGrowthPercent);
+  const rawBuyRatio = finite(activity.buyRatio);
+  const buyRatio = rawBuyRatio !== null && rawBuyRatio >= 0 && rawBuyRatio <= 1
+    ? rawBuyRatio : null;
+  const rawTransactions = activity.transactions;
+  const transactions = Number.isSafeInteger(rawTransactions) && rawTransactions >= 0
+    ? rawTransactions : null;
+  const m5 = boundedPercent(changes.fiveMinutes);
+  const h1 = boundedPercent(changes.oneHour);
   const signals = [
     volumeGrowth !== null && volumeGrowth >= 15,
     transactionGrowth !== null && transactionGrowth >= 15,
