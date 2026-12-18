@@ -272,3 +272,13 @@ test("bounded cache refuses invalid clocks so token audit entries cannot become 
   now = 101;
   assert.equal(cache.get("mint"), undefined);
 });
+
+
+test("rolling metrics reject invalid clocks and counter overflow", () => {
+  let now = 0;
+  const metrics = createRollingMetrics({ now: () => now });
+  metrics.increment("count", Number.MAX_VALUE);
+  assert.throws(() => metrics.increment("count", Number.MAX_VALUE), /COUNTER_OVERFLOW/);
+  now = NaN;
+  assert.throws(() => metrics.observe("latency", 10), /CLOCK_INVALID/);
+});
