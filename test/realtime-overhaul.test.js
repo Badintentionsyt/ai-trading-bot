@@ -51,3 +51,24 @@ test("momentum rollover rejects invalid thresholds and negative trade counts", (
     { open: 2, close: 1, buys: 1, sells: 3 }
   ]).status, "INVALID_CANDLE_DATA");
 });
+
+
+test("realtime engine rejects invalid clocks without mutating market state", () => {
+  const engine = createRealtimeMarketEngine({ now: () => NaN });
+  const result = engine.ingestTrade({ mint: "MINT", signature: "bad-clock", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, liquidityUsd: 20_000, timestamp: Date.now() });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "TRADE_MARKET_DATA_INVALID");
+  assert.equal(engine.health().marketCount, 0);
+});
+
+test("realtime engine rejects volume that would overflow retained candle totals", () => {
+  const now = 1_800_000_000_000;
+  const engine = createRealtimeMarketEngine({ now: () => now });
+  const base = { mint: "MINT", side: "BUY", priceUsd: 1, liquidityUsd: 20_000, timestamp: now };
+  assert.equal(engine.ingestTrade({ ...base, signature: "huge-one", volumeUsd: Number.MAX_SAFE_INTEGER }).accepted, true);
+  const result = engine.ingestTrade({ ...base, signature: "huge-two", volumeUsd: 1 });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "TRADE_AGGREGATE_OVERFLOW");
+  assert.equal(engine.snapshot("MINT").candles.at(-1).volumeUsd, Number.MAX_SAFE_INTEGER);
+});
