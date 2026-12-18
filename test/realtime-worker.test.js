@@ -5,14 +5,16 @@ const assert = require("node:assert/strict");
 const { startRealtimeWorker } = require("../realtime-worker");
 
 function fixture(overrides = {}) {
-  const state = { starts: 0, stops: 0, statuses: [], signals: [], ingested: [] };
+  const state = { starts: 0, stops: 0, statuses: [], signals: [], ingested: [], callbacks: null };
   const worker = startRealtimeWorker({
-    feedFactory: callbacks => ({
-      start() { state.starts++; },
-      stop() { state.stops++; },
-      status() { return { connected: true }; },
-      callbacks
-    }),
+    feedFactory: callbacks => {
+      state.callbacks = callbacks;
+      return {
+        start() { state.starts++; },
+        stop() { state.stops++; },
+        status() { return { connected: true }; }
+      };
+    },
     engine: { ingestTrade(event) {
       state.ingested.push(event);
       return { accepted: true, signal: { eligible: false } };
@@ -38,18 +40,46 @@ test("realtime worker rejects start after stop", async () => {
   await worker.stop();
   await assert.rejects(worker.start(), /ALREADY_STOPPED/);
 });
-test("realtime worker validates all injected dependencies", () => {
+test("realtime worker validates injected dependencies", () => {
   assert.throws(() => startRealtimeWorker({ marketDataProvider: null }), /DEPENDENCY_INVALID/);
 });
-test("realtime worker skips invalid trade events without provider calls", async () => {
+test("realtime worker rejects malformed trade events before enrichment", async () => {
   let calls = 0;
-  const { worker, state } = fixture({ marketDataProvider: async () => { calls++; } });
-  const feed = worker;
-  await feed.status();
-  // The injected feed callback is captured by the test factory.
-  const callbacks = worker.__unused;
+  const { state } = fixture({ marketDataProvider: async () => { calls++; } });
+  await state.callbacks.onTrade({ mint: "", signature: "sig" });
   assert.equal(calls, 0);
+  assert.equal(state.statuses[0].status, "TRADE_SKIPPED_INVALID_EVENT");
+});
+test("realtime worker enriches accepted trades and reports health", async () => {
+  const { worker, state } = fixture();
+  await state.callbacks.onTrade({ mint: "MINT", signature: "sig", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, liquidityUsd: 1, timestamp: Date.now() });
+  assert.equal(state.ingested.length, 1);
+  assert.equal(state.ingested[0].liquidityUsd, 20_000);
+  assert.equal(worker.status().metrics.counters.trades_accepted, 1);
+});
+test("realtime worker reports market enrichment failures without crashing feed callback", async () => {
+  const { worker, state } = fixture({ marketDataProvider: async () => { throw new Error("provider down"); } });
+  await state.callbacks.onTrade({ mint: "MINT", signature: "sig", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, liquidityUsd: 1, timestamp: Date.now() });
   assert.equal(state.ingested.length, 0);
+  assert.equal(state.statuses[0].status, "TRADE_SKIPPED_MARKET_ENRICHMENT_FAILED");
+  assert.equal(worker.status().metrics.counters.market_enrichment_failures, 1);
+});
+test("realtime worker isolates signal callback errors", async () => {
+  const { worker, state } = fixture({
+    engine: { ingestTrade: () => ({ accepted: true, signal: { eligible: true } }), snapshot: () => null },
+    onSignal: async () => { throw new Error("callback failed"); }
+  });
+  await state.callbacks.onTrade({ mint: "MINT", signature: "sig", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, liquidityUsd: 1, timestamp: Date.now() });
+  assert.equal(state.statuses[0].status, "REALTIME_SIGNAL_CALLBACK_FAILED");
+  assert.equal(worker.status().metrics.counters.signal_callback_failures, 1);
+});
+test("realtime worker isolates status callback errors", async () => {
+  const { worker, state } = fixture({ onStatus: async () => { throw new Error("status callback failed"); } });
+  await state.callbacks.onTrade({ mint: "", signature: "" });
+  assert.equal(worker.status().metrics.counters.status_callback_failures, 1);
 });
 test("realtime worker exposes feed, engine and provider health", async () => {
   const { worker } = fixture();
