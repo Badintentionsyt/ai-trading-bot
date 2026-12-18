@@ -216,16 +216,28 @@ function evaluatePreBreakoutAccumulation(market, limits = {}) {
 function evaluateMomentumRollover(candles, {
   minRedCandles = 2,
   minimumSellRatio = 0.55,
-  minimumVolumeWeightedSellRatio = 0.55
+  minimumVolumeWeightedSellRatio = 0.55,
+  candleDurationMs = 60_000
 } = {}) {
   if (!Array.isArray(candles) || !Number.isInteger(minRedCandles) || minRedCandles < 1 ||
       !Number.isFinite(minimumSellRatio) || minimumSellRatio < 0 || minimumSellRatio > 1 ||
       !Number.isFinite(minimumVolumeWeightedSellRatio) ||
       minimumVolumeWeightedSellRatio < 0 || minimumVolumeWeightedSellRatio > 1 ||
+      !Number.isSafeInteger(candleDurationMs) || candleDurationMs < 1 ||
       candles.length < minRedCandles) {
     return { triggered: false, status: "INSUFFICIENT_CANDLE_HISTORY" };
   }
   const recent = candles.slice(-minRedCandles);
+  const hasAnyMinute = recent.some(candle => candle?.minute !== undefined);
+  const hasCompleteMinutes = recent.every(candle => Number.isSafeInteger(candle?.minute));
+  if (hasAnyMinute && !hasCompleteMinutes) {
+    return { triggered: false, status: "INVALID_CANDLE_TIMESTAMPS" };
+  }
+  if (hasCompleteMinutes && recent.some((candle, index) =>
+    candle.minute % candleDurationMs !== 0 ||
+    (index > 0 && candle.minute - recent[index - 1].minute !== candleDurationMs))) {
+    return { triggered: false, status: "NON_CONSECUTIVE_CANDLE_TIMESTAMPS" };
+  }
   const valid = recent.every(c => finite(c.open) > 0 && finite(c.close) > 0 &&
     Number.isSafeInteger(c.buys) && Number.isSafeInteger(c.sells) &&
     c.buys >= 0 && c.sells >= 0 && c.buys + c.sells > 0 &&
@@ -276,13 +288,18 @@ function evaluateMomentumRollover(candles, {
   const volumeWeightedSellRatio = totalVolumeUsd > 0
     ? sellVolumeUsd / totalVolumeUsd : null;
   const consecutiveRed = recent.every(c => c.close < c.open);
+  const lowerCloseSequence = recent.slice(1).every((candle, index) =>
+    candle.close < recent[index].close);
   const sellPressureConfirmed = hasDirectionalVolumes
     ? volumeWeightedSellRatio !== null && volumeWeightedSellRatio >= minimumVolumeWeightedSellRatio
     : sellRatio >= minimumSellRatio;
-  const triggered = consecutiveRed && sellRatio >= minimumSellRatio && sellPressureConfirmed;
+  const triggered = consecutiveRed && lowerCloseSequence &&
+    sellRatio >= minimumSellRatio && sellPressureConfirmed;
   return {
     triggered,
     status: triggered ? "MOMENTUM_ROLLOVER" : "MOMENTUM_INTACT",
+    timestampContinuity: hasCompleteMinutes ? "VERIFIED" : "LEGACY_UNVERIFIED",
+    lowerCloseSequence,
     sellRatio: Number(sellRatio.toFixed(4)),
     volumeWeightedSellRatio: volumeWeightedSellRatio === null
       ? null : Number(volumeWeightedSellRatio.toFixed(4)),
