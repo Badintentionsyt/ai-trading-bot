@@ -95,6 +95,29 @@ test("classifies confirmed, definitive, and ambiguous sell outcomes differently"
   assert.equal(classifySellOutcome({ execution: "SELL_OUTCOME_UNKNOWN_HOLD" }).retry, "BLOCKED_PENDING_RECONCILIATION");
 });
 
+test("sell retry policy documents finalized signature proof instead of blockheight-only expiry", () => {
+  const report = buildSellOperationsReport({ results: [] });
+  assert.match(report.retryPolicy, /persisted signature/i);
+  assert.match(report.retryPolicy, /finalized failure status/i);
+  assert.match(report.retryPolicy, /unchanged wallet balance/i);
+});
+
+test("sell reconciliation waits while the persisted blockhash can still be valid", async () => {
+  let statusLookups = 0;
+  const result = await reconcilePendingSell({
+    connection: {
+      async getBlockHeight() { return 500; },
+      async getSignatureStatuses() { statusLookups += 1; return { value: [null] }; }
+    },
+    async readTokenBalance() { throw new Error("balance must not be read"); },
+    walletAddress: "wallet",
+    position: { mint: "mint", tokenAmount: "1000" },
+    exitPending: { signature: "sell-signature", lastValidBlockHeight: 500 }
+  });
+  assert.equal(result.status, "STILL_VALID_OR_UNFINALIZED");
+  assert.equal(statusLookups, 0);
+});
+
 test("builds watchdog report and reconciles exact USDC delta from confirmed raw proceeds", () => {
   const report = buildSellOperationsReport({
     results: [
