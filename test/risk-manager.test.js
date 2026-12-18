@@ -882,6 +882,34 @@ test("allows an exact full-position exit reservation but rejects amounts above t
   assert.equal((await manager.getPositions())[0].exitPending, undefined);
 });
 
+test("exit reservation cannot be cleared from a stale position-balance snapshot", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "stale-exit-balance-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "stale-exit-balance-entry"
+  });
+  await manager.markExitPending("stale-exit-balance-mint", "stale-exit-request", {
+    expectedInputAmount: "100"
+  });
+
+  // Simulate another ledger writer recording a changed balance after the
+  // monitor's wallet read but before it tries to release the reservation.
+  manager.state.openPositions["stale-exit-balance-mint"].tokenAmount = "101";
+  await manager.save();
+
+  await assert.rejects(
+    manager.clearExitPending("stale-exit-balance-mint", "stale-exit-request", "100"),
+    /EXIT_POSITION_BALANCE_CHANGED/
+  );
+  const [stillLocked] = await manager.getPositions();
+  assert.equal(stillLocked.exitPending.requestId, "stale-exit-request");
+  assert.equal(stillLocked.tokenAmount, "101");
+  await assert.rejects(
+    manager.clearExitPending("stale-exit-balance-mint", "stale-exit-request", "not-a-raw-amount"),
+    /EXIT_EXPECTED_TOKEN_AMOUNT_INVALID/
+  );
+});
+
 test("risk ledger rejects duplicate orders, invalid fills and mismatched exit state", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
