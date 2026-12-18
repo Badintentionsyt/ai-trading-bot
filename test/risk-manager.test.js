@@ -536,9 +536,9 @@ test("ambiguous entry identity cannot be overwritten by a later signature or blo
 test("pending entry order IDs cannot collide across intents or with processed orders", async t => {
   const manager = await fixture(t);
   await manager.reservePendingEntry({ mint: "first-mint", costUsd: 20, intentId: "first-intent" });
+  await manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" });
   await manager.markPendingEntryUnknown("first-intent");
   await manager.attachPendingEntryOrderId("first-intent", "shared-signature");
-  await manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" });
   await manager.markPendingEntryUnknown("second-intent");
   await assert.rejects(
     manager.attachPendingEntryOrderId("second-intent", "shared-signature"),
