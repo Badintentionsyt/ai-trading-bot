@@ -7,7 +7,7 @@ const { SwapV2PositionMonitor, quotePriceImpactPercent } = require("../swap-v2-p
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeError, forceExitAll = false, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
+function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeError, forceExitAll = false, earlyLossExitPercent = 8, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
   const state = { marks: [], pending: [], cleared: [], closed: [] };
   const position = {
@@ -54,6 +54,7 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
   const monitor = new SwapV2PositionMonitor({
     riskManager, executor, walletAddress: WALLET, autoSell: true,
     confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK",
+    earlyLossExitPercent,
     forceExitAll
   });
   return { monitor, position, calls, state };
@@ -687,7 +688,7 @@ test("stagnant-loss exit is explicitly surfaced as a capital-rotation review", a
 
 
 test("exits a losing position early when consecutive executable marks confirm momentum deterioration", async () => {
-  const f = setup({ quoteValue: "18400000" });
+  const f = setup({ quoteValue: "18400000", earlyLossExitPercent: 10 });
   f.position.lastExecutableSellValueUsd = 19.5;
   f.position.lastExecutableSellQuoteAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
   const result = await f.monitor.checkPosition(f.position);
@@ -699,7 +700,7 @@ test("exits a losing position early when consecutive executable marks confirm mo
 });
 
 test("does not trigger early momentum drawdown exit without consecutive executable mark history", async () => {
-  const f = setup({ quoteValue: "18400000" });
+  const f = setup({ quoteValue: "18400000", earlyLossExitPercent: 10 });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.profitVelocity.status, "INSUFFICIENT_MARK_HISTORY");
   assert.equal(result.signal, "HOLD");
