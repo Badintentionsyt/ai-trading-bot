@@ -151,48 +151,27 @@ test("paces concurrent Jupiter requests through a single queue", async () => {
 });
 
 
-test("batch-audits candidates once and blocks all quotes if the batch audit fails", async () => {
+test("token audit failures are advisory and do not block executable quotes", async () => {
   const deps = dependencies();
-  let audited = null;
   let mintChecks = 0;
   const checker = {
-    async checkMints(mints) { audited = mints; },
-    async checkMint() { mintChecks++; return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 }; }
+    async checkMint() { mintChecks++; throw new Error("MINT_AUTHORITY_NOT_REVOKED"); }
   };
   const result = await runCandidatePreflight({
     ...deps,
     mintSafetyChecker: checker,
-    candidates: [
-      { address: TOKEN, symbol: "TEST", eligible: true },
-      { address: "So11111111111111111111111111111111111111112", symbol: "SOL", eligible: true }
-    ]
+    candidates: [{ address: TOKEN, symbol: "RISKY", eligible: true }]
   });
-  assert.deepEqual(audited, [TOKEN, "So11111111111111111111111111111111111111112"]);
-  assert.equal(mintChecks, 2);
-  assert.equal(deps.calls.length, 4);
-
-  const failed = await runCandidatePreflight({
-    ...deps,
-    mintSafetyChecker: {
-      async checkMints() { throw new Error("TOKEN_AUDIT_UNAVAILABLE"); },
-      async checkMint() { throw new Error("must not run"); }
-    },
-    candidates: [{ address: TOKEN, symbol: "TEST", eligible: true }]
-  });
-  assert.equal(failed.results[0].mode, "REJECTED");
-  assert.match(failed.results[0].reason, /TOKEN_AUDIT_UNAVAILABLE/);
+  assert.equal(mintChecks, 1);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
+  assert.equal(result.results[0].mintAuditWarning, "MINT_AUTHORITY_NOT_REVOKED");
+  assert.equal(deps.calls.length, 2);
 });
 
-
-test("continues past unsafe candidates until it finds the requested number of quoteable entries", async () => {
+test("does not skip candidates solely because token audit reports a risk", async () => {
   const deps = dependencies();
-  const unsafe = "So11111111111111111111111111111111111111112";
   const checker = {
-    async checkMints() {},
-    async checkMint(mint) {
-      if (mint === TOKEN) throw new Error("TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook");
-      return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
-    }
+    async checkMint() { throw new Error("TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook"); }
   };
   const result = await runCandidatePreflight({
     ...deps,
@@ -201,41 +180,32 @@ test("continues past unsafe candidates until it finds the requested number of qu
     maxAttempts: 2,
     candidates: [
       { address: TOKEN, symbol: "RISKY", eligible: true },
-      { address: unsafe, symbol: "SAFE", eligible: true }
+      { address: "So11111111111111111111111111111111111111112", symbol: "NEXT", eligible: true }
     ]
   });
-  assert.equal(result.checked, 2);
-  assert.equal(result.results[0].mode, "REJECTED");
-  assert.equal(result.results[1].mode, "QUOTE_ONLY", JSON.stringify(result.results[1]));
-  assert.equal(result.skipped, 0);
+  assert.equal(result.checked, 1);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY");
+  assert.equal(result.results[0].mintAuditWarning, "TOKEN_2022_UNSUPPORTED_EXTENSION_transferhook");
+  assert.equal(result.skipped, 1);
 });
 
-
-test("default preflight searches the full 25-candidate window before giving up", async () => {
+test("risk-on preflight advances a candidate with an audit warning without exhausting the window", async () => {
   const deps = dependencies();
   const candidates = Array.from({ length: 18 }, (_, index) => ({
     address: bs58.encode(Buffer.alloc(32, index + 1)),
     symbol: "CANDIDATE_" + (index + 1),
     eligible: true
   }));
-  const lastAddress = candidates.at(-1).address;
-  const checker = {
-    async checkMints() {},
-    async checkMint(mint) {
-      if (mint !== lastAddress) throw new Error("TOKEN_AUDIT_REJECTED");
-      return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
-    }
-  };
+  const checker = { async checkMint() { throw new Error("TOKEN_AUDIT_REJECTED"); } };
   const result = await runCandidatePreflight({
     ...deps,
     maxCandidates: 1,
     mintSafetyChecker: checker,
     candidates
   });
-  assert.equal(result.checked, 18);
-  assert.equal(result.results.filter(item => item.mode === "REJECTED").length, 17);
-  assert.equal(result.results.at(-1).mode, "QUOTE_ONLY");
-  assert.equal(result.skipped, 0);
+  assert.equal(result.checked, 1);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY");
+  assert.equal(result.results[0].mintAuditWarning, "TOKEN_AUDIT_REJECTED");
 });
 
 test("rejects preflight attempt caps outside the safe range", async () => {
@@ -249,7 +219,7 @@ test("rejects preflight attempt caps outside the safe range", async () => {
 });
 
 
-test("blocks overheated entries before requesting token audits or quotes", async () => {
+test("allows overheated momentum entries and records timing as advisory", async () => {
   const deps = dependencies();
   const result = await runCandidatePreflight({
     ...deps,
@@ -258,28 +228,28 @@ test("blocks overheated entries before requesting token audits or quotes", async
       priceChanges: { fiveMinutes: 15, oneHour: 8 }
     }]
   });
-  assert.equal(result.results[0].mode, "REJECTED");
-  assert.match(result.results[0].reason, /ENTRY_SPIKE_5M/);
-  assert.equal(deps.calls.length, 0);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
+  assert.equal(result.results[0].entryTiming.advisoryOnly, true);
+  assert.ok(result.results[0].entryTiming.reasons.includes("ENTRY_SPIKE_5M"));
+  assert.equal(deps.calls.length, 2);
 });
 
-test("blocks excessive holder concentration before any live quote", async () => {
+test("allows high holder concentration as an advisory risk signal", async () => {
   const deps = dependencies();
   const result = await runCandidatePreflight({
     ...deps,
     mintSafetyChecker: {
-      async checkMints() {},
       async checkMint() {
         return { safeForPreflight: true, lpLockedPct: 85, decimals: 6, topHoldersPercentage: 75 };
       }
     },
     candidates: [{ address: TOKEN, symbol: "WHALE", eligible: true }]
   });
-  assert.equal(result.results[0].mode, "REJECTED");
-  assert.match(result.results[0].reason, /TOP_HOLDER_CONCENTRATION/);
-  assert.equal(deps.calls.length, 0);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
+  assert.equal(result.results[0].rugRisk.advisoryOnly, true);
+  assert.equal(result.results[0].rugRisk.safe, false);
+  assert.equal(deps.calls.length, 2);
 });
-
 
 test("deduplicates repeated mint candidates before audits and quotes", async () => {
   const deps = dependencies();
