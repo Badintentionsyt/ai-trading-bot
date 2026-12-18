@@ -71,7 +71,7 @@ test("realtime worker emits paper signals and never submits transactions", async
     onSignal: async signal => emitted.push(signal)
   });
   await callbacks.onTrade({ mint: "TOKEN", symbol: "T", signature: "sig",
-    timestamp: Date.now() });
+    side: "BUY", priceUsd: 1, volumeUsd: 10, timestamp: Date.now() });
   assert.equal(emitted.length, 1);
   assert.equal(emitted[0].mode, "PAPER_SIGNAL_ONLY");
   assert.equal(emitted[0].execution, "NOT_EXECUTED");

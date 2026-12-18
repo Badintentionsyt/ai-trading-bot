@@ -998,7 +998,7 @@ test("configuration validation exercises each fail-closed limit and confirmation
     config: { ...base, minTransactions24h: base.minTransactions24h + 1 }
   }), /Bot and scanner eligibility thresholds do not match/);
   assert.throws(() => validateConfig({
-    config: { ...base, tradeSizeUSD: base.tradeSizeUSD + 1 }
+    config: { ...base, tradeSizeUSD: base.tradeSizeUSD - 1 }
   }), /Bot and persistent risk-manager limits do not match/);
   assert.throws(() => validateConfig({
     config: { ...base, maxOpenPositions: base.maxOpenPositions + 1 }

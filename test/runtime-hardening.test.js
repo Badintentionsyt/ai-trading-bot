@@ -209,9 +209,8 @@ test("token bucket never exceeds its configured capacity after repeated refills"
   assert.ok(limiter.snapshot().availableTokens <= 4);
 });
 
-test("token bucket rejects a non-finite injected clock", () => {
-  const limiter = createTokenBucketRateLimiter({ now: () => NaN });
-  assert.throws(() => limiter.snapshot(), /CLOCK_INVALID/);
+test("token bucket rejects a non-finite initial clock during construction", () => {
+  assert.throws(() => createTokenBucketRateLimiter({ now: () => NaN }), /CLOCK_INVALID/);
 });
 
 
