@@ -24,7 +24,7 @@ test("realtime entry signal passes only through existing safety, risk and round-
     } },
     executor: { async getOrder(request) {
       calls.push(["quote", request]);
-      const outAmount = request.inputMint === "USDC" ? "100000000" : "19000000";
+      const outAmount = request.inputMint === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" ? "100000000" : "19000000";
       return { request: { ...request, taker: undefined },
         response: { inputMint: request.inputMint, outputMint: request.outputMint,
           inAmount: request.amount, outAmount, transaction: null } };
