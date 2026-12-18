@@ -259,7 +259,12 @@ class JupiterTokenSafetyChecker {
         warning: "Jupiter and RugCheck are screening sources, not proof a token is safe, sellable, or free of future malicious behavior."
       });
     } catch (error) {
-      return { safeForPreflight: false, rejectionReason: String(error.message || "SPL_TOKEN_AUDIT_FAILED").slice(0, 160) };
+      return {
+        safeForPreflight: false,
+        tokenProgram: token.tokenProgram,
+        decimals: token.decimals,
+        rejectionReason: String(error.message || "SPL_TOKEN_AUDIT_FAILED").slice(0, 160)
+      };
     }
   }
 
@@ -463,13 +468,20 @@ class JupiterTokenSafetyChecker {
         warning: "Token-2022 was screened using Jupiter and RugCheck reports. Unknown extensions and danger-level RugCheck risks are rejected; a clean report is not a guarantee against scams or future changes."
       });
     } catch (error) {
-      return { safeForPreflight: false, rejectionReason: String(error.message || "TOKEN_2022_AUDIT_FAILED").slice(0, 160) };
+      return {
+        safeForPreflight: false,
+        tokenProgram: token.tokenProgram,
+        decimals: token.decimals,
+        rejectionReason: String(error.message || "TOKEN_2022_AUDIT_FAILED").slice(0, 160)
+      };
     }
   }
 
-  async checkMint(mint, { refresh = false } = {}) {
+  async checkMint(mint, { refresh = false, allowUnsafe = false } = {}) {
     const address = this.validateMint(mint);
-    if (typeof refresh !== "boolean") throw new Error("TOKEN_AUDIT_REFRESH_FLAG_INVALID");
+    if (typeof refresh !== "boolean" || typeof allowUnsafe !== "boolean") {
+      throw new Error("TOKEN_AUDIT_REFRESH_FLAG_INVALID");
+    }
     if (refresh === true || !this.cache.has(address)) {
       let pending = this.inFlightAudits.get(address);
       if (!pending) {
@@ -481,7 +493,7 @@ class JupiterTokenSafetyChecker {
       await pending;
     }
     const result = this.cache.get(address);
-    if (!result || result.safeForPreflight !== true) {
+    if (!result || (!allowUnsafe && result.safeForPreflight !== true)) {
       throw new Error(result?.rejectionReason || "TOKEN_AUDIT_UNAVAILABLE");
     }
     return result;
