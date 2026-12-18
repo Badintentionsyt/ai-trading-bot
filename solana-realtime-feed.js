@@ -122,9 +122,14 @@ function createSolanaRealtimeFeed({
     if (!signature || result.err) return;
     const logs = Array.isArray(result.logs) ? result.logs : [];
     const poolLike = logs.some(line => /initialize|create.*pool|initialize.*pool/i.test(line));
-    if (poolLike) await onPoolActivity({ signature, programId: subscriptions.get(message.params.subscription) || null,
-      logs: logs.slice(0, 80), observedAt: Date.now(), status: "POOL_ACTIVITY_UNVERIFIED" });
     const tx = await fetchTransaction(signature);
+    if (poolLike) {
+      const observedMints = [...new Set((tx?.meta?.postTokenBalances || [])
+        .map(item => item?.mint).filter(mint => typeof mint === "string" && !QUOTE_MINTS.has(mint)))];
+      await onPoolActivity({ signature, programId: subscriptions.get(message.params.subscription) || null,
+        tokenMints: observedMints, logs: logs.slice(0, 80), observedAt: Date.now(),
+        status: observedMints.length ? "POOL_ACTIVITY_MINTS_OBSERVED_UNVERIFIED" : "POOL_ACTIVITY_UNVERIFIED" });
+    }
     if (!tx) return;
     const solUsd = await solUsdProvider().catch(() => null);
     for (const event of decodeSwapTransaction(tx, { signature, observedAt: Date.now(), solUsd })) {
