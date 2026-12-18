@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T06:19:09.764Z",
+  "timestamp": "2026-12-18T07:20:47.464Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -1029,13 +1029,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.4206,
-          "peakPriceUsd": 0.4212,
+          "lastPriceUsd": 0.4228,
+          "peakPriceUsd": 0.4228,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T06:11:38.240Z",
+          "lastObservedAt": "2026-12-18T06:21:07.025Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1043,13 +1043,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7788,
-          "peakPriceUsd": 0.7788,
+          "lastPriceUsd": 0.7819,
+          "peakPriceUsd": 0.7819,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T06:11:38.240Z",
+          "lastObservedAt": "2026-12-18T06:21:07.025Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1071,13 +1071,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4586,
-          "peakPriceUsd": 0.4586,
+          "lastPriceUsd": 0.4604,
+          "peakPriceUsd": 0.4604,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T06:11:38.240Z",
+          "lastObservedAt": "2026-12-18T06:21:07.025Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1692,7 +1692,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T06:19:09.763Z",
+      "generatedAt": "2026-12-18T07:20:47.463Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1826,7 +1826,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797574749763,
+      "checkedAt": 1797578447463,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
