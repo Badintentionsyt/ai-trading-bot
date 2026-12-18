@@ -576,11 +576,22 @@ class RiskManager {
     });
   }
 
+  assertPendingOrderIdAvailable(intentId, orderId) {
+    if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+    if ((this.state.processedOrderIds || []).includes(orderId) ||
+        (this.state.pendingEntries || []).some(entry =>
+          entry.intentId !== intentId && entry.orderId === orderId
+        )) {
+      throw new Error("DUPLICATE_PENDING_ORDER_ID");
+    }
+  }
+
   async markPendingEntryUnknown(intentId, orderId = null, metadata = {}) {
     return this.withLock(async () => {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
+      if (orderId !== null && orderId !== undefined) this.assertPendingOrderIdAvailable(intentId, orderId);
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
           (metadata.lastValidBlockHeight !== undefined &&
             (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0))) {
@@ -602,6 +613,8 @@ class RiskManager {
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
       if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+      this.assertPendingOrderIdAvailable(intentId, orderId);
+      if (entry.orderId === orderId) return { ...entry, idempotent: true };
       return this.persistMutation(() => {
         entry.orderId = orderId;
         entry.status = "SUBMITTED";
@@ -620,6 +633,7 @@ class RiskManager {
         if (entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
         return { ...entry, idempotent: true };
       }
+      this.assertPendingOrderIdAvailable(intentId, orderId);
       return this.persistMutation(() => {
         entry.status = "SUBMITTED";
         entry.orderId = orderId;
