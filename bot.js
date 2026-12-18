@@ -1293,13 +1293,42 @@ async function startBot({
         readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint),
       pendingExitReconciler: async ({ position, exitPending }) => {
         const connection = readOnlyBalanceChecker.connection;
-        if (!connection || !Number.isSafeInteger(exitPending?.lastValidBlockHeight)) {
-          return { status: "UNRESOLVED" };
+        if (!connection || !Number.isSafeInteger(exitPending?.lastValidBlockHeight) ||
+            typeof exitPending?.signature !== "string" || !exitPending.signature.trim() ||
+            typeof connection.getSignatureStatuses !== "function") {
+          // A crash can occur after submission but before the signature is
+          // durably recorded. Blockhash expiry alone cannot prove no sell landed.
+          return { status: "SIGNATURE_EVIDENCE_REQUIRED" };
         }
         const finalizedBlockHeight = await connection.getBlockHeight("finalized");
         if (!Number.isSafeInteger(finalizedBlockHeight) ||
             finalizedBlockHeight <= exitPending.lastValidBlockHeight) {
           return { status: "STILL_VALID_OR_UNFINALIZED", finalizedBlockHeight };
+        }
+        const signatureResponse = await connection.getSignatureStatuses(
+          [exitPending.signature], { searchTransactionHistory: true }
+        );
+        const signatureStatus = signatureResponse?.value?.[0];
+        if (!signatureStatus) {
+          return {
+            status: "SIGNATURE_NOT_FOUND_REQUIRES_MANUAL_RECONCILIATION",
+            finalizedBlockHeight,
+            signature: exitPending.signature
+          };
+        }
+        if (signatureStatus.confirmationStatus !== "finalized") {
+          return {
+            status: "SIGNATURE_NOT_FINALIZED",
+            finalizedBlockHeight,
+            signatureStatus: signatureStatus.confirmationStatus || "unknown"
+          };
+        }
+        if (signatureStatus.err === null) {
+          return {
+            status: "SIGNATURE_FINALIZED_SUCCESS_REQUIRES_BALANCE_RECONCILIATION",
+            finalizedBlockHeight,
+            signature: exitPending.signature
+          };
         }
         const balance = await readOnlyBalanceChecker.getTokenBalance(walletAddress, position.mint);
         if (String(balance.raw) !== String(position.tokenAmount)) {
@@ -1309,6 +1338,8 @@ async function startBot({
           status: "CONFIRMED_EXPIRED_NO_FILL",
           finalizedBlockHeight,
           walletTokenAmount: balance.raw,
+          signature: exitPending.signature,
+          finalizedFailure: true,
           readOnly: true
         };
       }
