@@ -60,38 +60,57 @@ function rankPortfolioCandidates(candidates = [], positions = [], correlationPai
     throw new Error("SIX_ENGINE_PORTFOLIO_INPUT_INVALID");
   }
   const heldMints = new Set(positions.map(position => position?.mint).filter(value => typeof value === "string"));
-  const correlations = new Map();
+  const pairCorrelation = new Map();
   for (const pair of correlationPairs) {
     const a = pair?.assetA, b = pair?.assetB;
     const value = finite(pair?.correlation);
     if (typeof a !== "string" || typeof b !== "string" || value === null) continue;
-    if (heldMints.has(a)) correlations.set(b, Math.max(correlations.get(b) || 0, Math.abs(value)));
-    if (heldMints.has(b)) correlations.set(a, Math.max(correlations.get(a) || 0, Math.abs(value)));
+    // Positive correlation duplicates risk; negative correlation is diversification.
+    if (value > 0) {
+      pairCorrelation.set(a + "|" + b, value);
+      pairCorrelation.set(b + "|" + a, value);
+    }
   }
-  return candidates.map(candidate => {
+  const pool = candidates.map(candidate => {
     const quality = finite(candidate?.qualityScore?.score);
     const base = finite(candidate?.brainScore) ?? finite(candidate?.score) ?? 0;
     const momentum = finite(candidate?.predatorDecision?.momentumBonus) ?? 0;
-    const correlation = correlations.get(candidate?.address) || 0;
-    const correlationPenalty = correlation >= 0.9 ? 8 : correlation >= 0.8 ? 4 : 0;
     const qualityAdjusted = quality === null ? base : base * 0.7 + quality * 0.3;
-    return {
-      ...candidate,
-      portfolioDecision: {
-        baseScore: Number(base.toFixed(2)),
-        qualityScore: quality,
-        momentumBonus: Number(momentum.toFixed(2)),
-        heldPortfolioCorrelation: Number(correlation.toFixed(3)),
+    return { ...candidate, _baseDecisionScore: qualityAdjusted, _heldCorrelation:
+      positions.reduce((maximum, position) => Math.max(maximum,
+        pairCorrelation.get(candidate?.address + "|" + position?.mint) || 0), 0) };
+  });
+  const selected = [];
+  while (pool.length) {
+    for (const candidate of pool) {
+      const selectedCorrelation = selected.reduce((maximum, prior) => Math.max(maximum,
+        pairCorrelation.get(candidate?.address + "|" + prior?.address) || 0), 0);
+      const correlation = Math.max(candidate._heldCorrelation, selectedCorrelation);
+      const correlationPenalty = correlation >= 0.9 ? 8 : correlation >= 0.8 ? 4 : 0;
+      candidate.portfolioDecision = {
+        baseScore: Number((finite(candidate.brainScore) ?? finite(candidate.score) ?? 0).toFixed(2)),
+        qualityScore: finite(candidate?.qualityScore?.score),
+        momentumBonus: Number((finite(candidate?.predatorDecision?.momentumBonus) ?? 0).toFixed(2)),
+        heldPortfolioCorrelation: Number(candidate._heldCorrelation.toFixed(3)),
+        selectedCandidateCorrelation: Number(selectedCorrelation.toFixed(3)),
         correlationPenalty,
-        decisionScore: Number((qualityAdjusted - correlationPenalty).toFixed(2)),
-        status: quality === null ? "QUALITY_EVIDENCE_INCOMPLETE" : "PORTFOLIO_RANKED"
-      },
-      brainScore: Number((qualityAdjusted - correlationPenalty).toFixed(2))
-    };
-  }).sort((a, b) =>
-    Number(b.eligible === true) - Number(a.eligible === true) ||
-    b.brainScore - a.brainScore ||
-    Number(b.liquidity || 0) - Number(a.liquidity || 0));
+        decisionScore: Number((candidate._baseDecisionScore - correlationPenalty).toFixed(2)),
+        status: finite(candidate?.qualityScore?.score) === null
+          ? "QUALITY_EVIDENCE_INCOMPLETE" : "PORTFOLIO_RANKED"
+      };
+      candidate.brainScore = candidate.portfolioDecision.decisionScore;
+    }
+    pool.sort((a, b) =>
+      Number(b.eligible === true) - Number(a.eligible === true) ||
+      b.brainScore - a.brainScore ||
+      Number(b.liquidity || 0) - Number(a.liquidity || 0));
+    selected.push(pool.shift());
+  }
+  for (const candidate of selected) {
+    delete candidate._baseDecisionScore;
+    delete candidate._heldCorrelation;
+  }
+  return selected;
 }
 
 /** A runner classification informs exit room; it never overrides hard stops,
