@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T04:27:12.476Z",
+  "timestamp": "2026-12-18T04:40:51.774Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -98,7 +98,7 @@
             "twentyFourHours": null
           },
           "selectionBreakdown": null,
-          "learningPrediction": 0.0143,
+          "learningPrediction": 0.0099,
           "learningConfidence": 0,
           "rejectionReasons": []
         },
@@ -124,7 +124,7 @@
             "twentyFourHours": null
           },
           "selectionBreakdown": null,
-          "learningPrediction": 0.0143,
+          "learningPrediction": 0.0099,
           "learningConfidence": 0,
           "rejectionReasons": []
         }
@@ -155,7 +155,7 @@
     "intelligence": {
       "version": 4,
       "model": "BOUNDED_ONLINE_LINEAR_V4_QUALITY_GATED",
-      "examples": 9,
+      "examples": 10,
       "legacyExamples": 0,
       "trained": false,
       "confidence": 0,
@@ -164,13 +164,13 @@
       "maxRankingBonus": 6,
       "outcomeStats": {
         "wins": 2,
-        "losses": 7,
+        "losses": 8,
         "breakeven": 0,
-        "cumulativeReturnPct": 19.343563993442853
+        "cumulativeReturnPct": -68.53887842137192
       },
-      "outcomeSamples": 9,
-      "recentOutcomeSamples": 9,
-      "recentWinRate": 0.222,
+      "outcomeSamples": 10,
+      "recentOutcomeSamples": 10,
+      "recentWinRate": 0.2,
       "validation": {
         "evaluatedPredictions": 2,
         "correctPredictions": 2,
@@ -179,26 +179,26 @@
         "validationFactor": 0.25
       },
       "learningRateQualityFactor": 1,
-      "lastTrainedAt": "2026-12-18T02:32:33.112Z",
+      "lastTrainedAt": "2026-12-18T04:29:13.716Z",
       "weights": {
-        "liquidity": 0.004303009496320257,
-        "volumeLiquidityRatio": -0.01244637799885079,
-        "buyRatio24h": -0.0023763189232702455,
-        "fiveMinuteMomentum": 0.009602019379984197,
-        "oneHourMomentum": 0.016976657502293133,
-        "oneHourBuyRatio": -0.006571442294842632,
-        "transactions24h": -0.021056546478570384,
-        "pairQuality": -0.007864957093723651,
-        "sixHourMomentum": 0.021637961356935603,
-        "sixHourBuyRatio": -0.0017534087043725175,
-        "oneHourTransactions": -0.016841909765965488,
-        "sixHourTransactions": -0.020284897923679563,
-        "trendAlignment": 0.05547372390963767,
-        "downsideRisk": -0.00586682008839343,
-        "buyPressureConsistency": -0.013756110274968916,
-        "volumeAcceleration": -0.005597299918896523,
-        "transactionAcceleration": -0.005950009621398318,
-        "liquidityAcceleration": 0.0010132505948963414
+        "liquidity": 0.00402530760386741,
+        "volumeLiquidityRatio": -0.010064164651127347,
+        "buyRatio24h": -0.007860545184658674,
+        "fiveMinuteMomentum": 0.009165314136846552,
+        "oneHourMomentum": 0.0161935963161643,
+        "oneHourBuyRatio": -0.012041529842064462,
+        "transactions24h": -0.035281701688766834,
+        "pairQuality": -0.020434082991354213,
+        "sixHourMomentum": 0.02155061031047177,
+        "sixHourBuyRatio": -0.007246313516969469,
+        "oneHourTransactions": -0.032819746404370354,
+        "sixHourTransactions": -0.035657445528919585,
+        "trendAlignment": 0.038911232759232334,
+        "downsideRisk": -0.005856529005180715,
+        "buyPressureConsistency": -0.030176018406524396,
+        "volumeAcceleration": -0.0057284235786773255,
+        "transactionAcceleration": -0.006072775951046248,
+        "liquidityAcceleration": 0.0010030759920378958
       }
     },
     "marketRegime": {
@@ -456,11 +456,11 @@
   },
   "learningReadiness": {
     "status": "WAITING_FOR_CONFIRMED_CLOSED_TRADES",
-    "examples": 9,
+    "examples": 10,
     "minTrainingExamples": 20,
-    "outcomeSamples": 9,
+    "outcomeSamples": 10,
     "closedTradesWithLearningFeatures": 0,
-    "trainingExamplesRemaining": 11,
+    "trainingExamplesRemaining": 10,
     "modelConfidence": 0,
     "learningRateQualityFactor": 1,
     "validation": {
@@ -492,12 +492,12 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 33,
-      "closedObservations": 7,
+      "openPositions": 34,
+      "closedObservations": 8,
       "wins": 6,
-      "losses": 1,
-      "winRate": 0.8571,
-      "grossRealizedPnlUsd": 36.741815,
+      "losses": 2,
+      "winRate": 0.75,
+      "grossRealizedPnlUsd": 19.212731,
       "open": [
         {
           "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
@@ -854,13 +854,13 @@
           "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4216,
-          "lastPriceUsd": 0.4335,
-          "peakPriceUsd": 0.4335,
+          "lastPriceUsd": 0.4347,
+          "peakPriceUsd": 0.4347,
           "troughPriceUsd": 0.4216,
           "qualityScore": 76.2,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T23:37:10.031Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -868,13 +868,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.25,
-          "lastPriceUsd": 0.2732,
-          "peakPriceUsd": 0.2732,
+          "lastPriceUsd": 0.2812,
+          "peakPriceUsd": 0.2812,
           "troughPriceUsd": 0.25,
           "qualityScore": 68.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T23:37:10.031Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -882,13 +882,13 @@
           "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.1498,
-          "lastPriceUsd": 0.1785,
-          "peakPriceUsd": 0.1786,
+          "lastPriceUsd": 0.1845,
+          "peakPriceUsd": 0.1845,
           "troughPriceUsd": 0.1498,
           "qualityScore": 73.5,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T00:23:04.438Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -903,20 +903,6 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-18T00:56:00.286Z",
           "lastObservedAt": "2026-12-18T00:56:00.286Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
-          "shadowId": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump:2026-12-18",
-          "mint": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump",
-          "symbol": "NBC",
-          "entryPriceUsd": 0.3954,
-          "lastPriceUsd": 0.4316,
-          "peakPriceUsd": 0.4316,
-          "troughPriceUsd": 0.3954,
-          "qualityScore": 66.3,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-18T01:25:03.077Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -938,13 +924,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.3892,
-          "peakPriceUsd": 0.391,
+          "lastPriceUsd": 0.3938,
+          "peakPriceUsd": 0.3938,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -952,13 +938,41 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7597,
-          "peakPriceUsd": 0.7597,
+          "lastPriceUsd": 0.7601,
+          "peakPriceUsd": 0.7601,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "BAF8KDjHLud6ZtdKQvjUdHJXVMRh2FhQF5djEmUWRWCK:2026-12-18",
+          "mint": "BAF8KDjHLud6ZtdKQvjUdHJXVMRh2FhQF5djEmUWRWCK",
+          "symbol": "GEN",
+          "entryPriceUsd": 0.00008452,
+          "lastPriceUsd": 0.00008452,
+          "peakPriceUsd": 0.00008452,
+          "troughPriceUsd": 0.00008452,
+          "qualityScore": 67.1,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T04:29:13.742Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT:2026-12-18",
+          "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
+          "symbol": "DOOMSDAY",
+          "entryPriceUsd": 0.00006809,
+          "lastPriceUsd": 0.00006809,
+          "peakPriceUsd": 0.00006809,
+          "troughPriceUsd": 0.00006809,
+          "qualityScore": 66.1,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T04:29:13.742Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1095,6 +1109,25 @@
           "exitReason": "SHADOW_TAKE_PROFIT",
           "realizedReturnPercent": 37.4361,
           "grossPnlUsd": 7.487224
+        },
+        {
+          "shadowId": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump:2026-12-18",
+          "mint": "nCCavdnbMmES3rCE4PKtxhphvCGuyJqBHm93zNHpump",
+          "symbol": "NBC",
+          "entryPriceUsd": 0.3954,
+          "lastPriceUsd": 0.04885,
+          "peakPriceUsd": 0.4316,
+          "troughPriceUsd": 0.04885,
+          "qualityScore": 66.3,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T01:25:03.077Z",
+          "lastObservedAt": "2026-12-18T04:29:13.742Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.04885,
+          "exitAt": "2026-12-18T04:29:13.742Z",
+          "exitReason": "SHADOW_STOP_LOSS",
+          "realizedReturnPercent": -87.6454,
+          "grossPnlUsd": -17.529084
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -1121,13 +1154,13 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 7,
+          "sampleCount": 8,
           "wins": 6,
-          "losses": 1,
-          "winRate": 0.8571,
-          "netPnlUsd": 36.741815,
-          "expectancyPercent": 26.2441,
-          "maxDrawdownUsd": 3.245808,
+          "losses": 2,
+          "winRate": 0.75,
+          "netPnlUsd": 19.212731,
+          "expectancyPercent": 12.008,
+          "maxDrawdownUsd": 17.529084,
           "validated": false
         },
         "comparisonPolicy": "UNPAIRED_COHORTS; SHADOW_GROSS_EXCLUDES_REAL_EXECUTION_FEES_AND_SLIPPAGE; NOT_CAUSAL"
@@ -1237,9 +1270,164 @@
       },
       "policy": "ALL_FIVE_UPGRADES_ARE_OBSERVATIONAL_OR_RESEARCH_ONLY; NO_NEW_ENTRY_PERMISSION; NO_BUDGET_OR_RISK_LIMIT_CHANGE"
     },
+    "sixEngineOperational": {
+      "entry": {
+        "candidates": 2,
+        "ranked": 2
+      },
+      "profit": {
+        "openPositions": 0,
+        "policy": "RUNNER_ROOM_REQUIRES_FRESH_CANDLE_EVIDENCE; HARD_STOPS_REMAIN_AUTHORITATIVE"
+      },
+      "rug": {
+        "eventFeed": "UNKNOWN",
+        "observedEvents": 0
+      },
+      "learning": {
+        "verifiedClosedTrades": 0,
+        "winRate": null,
+        "expectancyUsd": null,
+        "profitFactor": 0,
+        "promotion": "NO_AUTOMATIC_LIVE_RULE_CHANGES"
+      },
+      "portfolio": {
+        "positions": 0,
+        "candidates": 2,
+        "rankedWithPortfolioDecision": 2
+      },
+      "execution": {},
+      "safety": "EXISTING_RISK_MANAGER_AND_TOKEN_SAFETY_GATES_REMAIN_FINAL_AUTHORITY"
+    },
+    "sixEngineThreatGuard": {
+      "status": "UNKNOWN",
+      "checkedCandidates": 2,
+      "blockedCount": 0,
+      "blocked": [],
+      "allowed": [
+        {
+          "address": "mint-established",
+          "symbol": "EST",
+          "eligible": true,
+          "score": 95,
+          "earlyEntry": {
+            "eligible": false,
+            "reasons": [
+              "EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"
+            ]
+          },
+          "learningFeatures": {
+            "liquidity": -1,
+            "volumeLiquidityRatio": -1,
+            "buyRatio24h": -1,
+            "fiveMinuteMomentum": 0,
+            "oneHourMomentum": 0,
+            "oneHourBuyRatio": -1,
+            "transactions24h": 0,
+            "pairQuality": 0,
+            "sixHourMomentum": 0,
+            "sixHourBuyRatio": -1,
+            "oneHourTransactions": 0,
+            "sixHourTransactions": 0,
+            "trendAlignment": 1,
+            "downsideRisk": 0,
+            "buyPressureConsistency": 1,
+            "volumeAcceleration": 0,
+            "transactionAcceleration": 0,
+            "liquidityAcceleration": 0
+          },
+          "learningPrediction": 0.0099,
+          "learningConfidence": 0,
+          "brainBonus": 0,
+          "brainScore": 95,
+          "qualityScore": {
+            "status": "INSUFFICIENT_EVIDENCE",
+            "score": null,
+            "coveragePercent": 10,
+            "components": [
+              {
+                "name": "modelSignal",
+                "score": 3.03,
+                "weight": 10
+              }
+            ],
+            "policy": "ADVISORY_ONLY_NO_ENTRY_GATE_OR_POSITION_SIZE_EFFECT"
+          },
+          "regimeRankingPenalty": 0,
+          "predatorDecision": {
+            "baseScore": 95,
+            "qualityScore": null,
+            "momentumBonus": 0,
+            "decisionScore": 95,
+            "signals": [],
+            "status": "BASE_RANKING_ONLY"
+          },
+          "suggestedPositionSize": 20,
+          "executionStatus": "NOT_EXECUTED"
+        },
+        {
+          "address": "mint-early",
+          "symbol": "EARLY",
+          "eligible": true,
+          "score": 80,
+          "earlyEntry": {
+            "eligible": true,
+            "reasons": []
+          },
+          "learningFeatures": {
+            "liquidity": -1,
+            "volumeLiquidityRatio": -1,
+            "buyRatio24h": -1,
+            "fiveMinuteMomentum": 0,
+            "oneHourMomentum": 0,
+            "oneHourBuyRatio": -1,
+            "transactions24h": 0,
+            "pairQuality": 0,
+            "sixHourMomentum": 0,
+            "sixHourBuyRatio": -1,
+            "oneHourTransactions": 0,
+            "sixHourTransactions": 0,
+            "trendAlignment": 1,
+            "downsideRisk": 0,
+            "buyPressureConsistency": 1,
+            "volumeAcceleration": 0,
+            "transactionAcceleration": 0,
+            "liquidityAcceleration": 0
+          },
+          "learningPrediction": 0.0099,
+          "learningConfidence": 0,
+          "brainBonus": 0,
+          "brainScore": 80,
+          "qualityScore": {
+            "status": "INSUFFICIENT_EVIDENCE",
+            "score": null,
+            "coveragePercent": 10,
+            "components": [
+              {
+                "name": "modelSignal",
+                "score": 3.03,
+                "weight": 10
+              }
+            ],
+            "policy": "ADVISORY_ONLY_NO_ENTRY_GATE_OR_POSITION_SIZE_EFFECT"
+          },
+          "regimeRankingPenalty": 0,
+          "predatorDecision": {
+            "baseScore": 80,
+            "qualityScore": null,
+            "momentumBonus": 0,
+            "decisionScore": 80,
+            "signals": [],
+            "status": "BASE_RANKING_ONLY"
+          },
+          "suggestedPositionSize": 20,
+          "executionStatus": "NOT_EXECUTED"
+        }
+      ],
+      "policy": "ONLY_FRESH_SIGNATURE_BACKED_MINT_MATCHED_CRITICAL_EVENTS_BLOCK_ENTRIES; MISSING_FEED_IS_UNKNOWN"
+    },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T04:27:12.476Z",
+      "generatedAt": "2026-12-18T04:40:51.774Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1327,7 +1515,7 @@
       },
       "globalPolicy": "ALL_FIVE_PILLARS_ARE_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_SIZING_OR_RISK_LIMIT_CHANGES"
     },
-    "policy": "ALL_INTELLIGENCE_AND_OPTIMIZATION_RESEARCH_IS_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
+    "policy": "MOMENTUM_AND_PORTFOLIO_RANKING_AFFECT_LIVE_CANDIDATE_ORDER; VERIFIED_FRESH_ONCHAIN_THREATS_BLOCK_MATCHING_ENTRIES; RISK_MANAGER_REMAINS_FINAL_AUTHORITY"
   },
   "advancedIntelligence": {
     "integrationStatus": {
@@ -1373,7 +1561,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797568032476,
+      "checkedAt": 1797568851774,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
