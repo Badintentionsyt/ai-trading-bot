@@ -817,6 +817,7 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck, rota
   // feed must never crash selection or be interpreted as a list of addresses.
   const sourcePriority = source => {
     const name = String(source || "").toUpperCase();
+    if (name.includes("MANUAL_WATCHLIST")) return 0;
     if (name.includes("JUPITER_RECENT") || name.includes("GECKOTERMINAL_NEW_POOLS")) return 0;
     if (name.includes("LATEST_PROFILES")) return 1;
     if (name.includes("DEXPAPRIKA_NEW_POOLS")) return 2;
