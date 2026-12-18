@@ -63,6 +63,12 @@ test("does not reconstruct a fill when transaction signer metadata is missing", 
   assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
 });
 
+test("does not release a finalized failed transaction without wallet signer proof", async () => {
+  const tx = { transaction: { message: { accountKeys: [wallet] } }, meta: { err: { InstructionError: [1, "Custom"] } } };
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, tx) });
+  assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+});
+
 test("classifies finalized failed transaction as definitive no-fill", async () => {
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, { meta: { err: { InstructionError: [1, "Custom"] } } }) });
   assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
