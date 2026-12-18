@@ -39,7 +39,9 @@ function evaluateEarlyEntry(token = {}) {
   const volume1h = finite(oneHour.volume);
   const transactions1h = finite(oneHour.transactions);
   const buyRatio1h = finite(oneHour.buyRatio);
-  // A missing/invalid 24h window is normal for a fresh pair. Use it when it is\n  // available, but do not make accumulated history a prerequisite for entry.\n  const buyRatio24h = activity.twentyFourHours?.valid === false ? null : finite(token.buyRatio24h);
+  // A missing/invalid 24h window is normal for a fresh pair. Use it when it is
+  // available, but do not make accumulated history a prerequisite for entry.
+  const buyRatio24h = activity.twentyFourHours?.valid === false ? null : finite(token.buyRatio24h);
   // Compare the latest 5m turnover with the average 5m slice of the last hour.
   // A value below 1 means the current pace is below the hourly average.
   const accelerationRatio = volume5m === null || volume1h === null || volume1h <= 0
@@ -87,11 +89,10 @@ function evaluateEarlyEntry(token = {}) {
       buyRatio1h > EARLY_ENTRY_LIMITS.maxBuyRatio1h) {
     reasons.push("EARLY_ENTRY_1H_BUY_RATIO_OUTSIDE_RANGE");
   }
-  if (buyRatio24h === null || buyRatio24h < EARLY_ENTRY_LIMITS.minBuyRatio24h ||
-      buyRatio24h > EARLY_ENTRY_LIMITS.maxBuyRatio24h) {
+  if (buyRatio24h !== null && (buyRatio24h < EARLY_ENTRY_LIMITS.minBuyRatio24h ||
+      buyRatio24h > EARLY_ENTRY_LIMITS.maxBuyRatio24h)) {
     reasons.push("EARLY_ENTRY_24H_BUY_PRESSURE_UNSAFE");
   }
-
   // 5m/1h/6h are required to confirm a developing move. 12h is not exposed by
   // every DEX feed, and 24h can be unavailable for very new pairs: unknown is
   // recorded as unknown, never coerced to zero or treated as negative momentum.
