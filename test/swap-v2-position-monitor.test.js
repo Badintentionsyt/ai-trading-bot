@@ -184,7 +184,7 @@ test("supports sponsored sells whose final transaction signature arrives after s
     };
   };
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SELL_CONFIRMED");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.state.closed.length, 1);
   assert.deepEqual(f.state.signatures, [{
     mint: MINT,
