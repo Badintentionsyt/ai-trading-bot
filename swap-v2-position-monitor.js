@@ -1,6 +1,7 @@
 "use strict";
 
 const { USDC_MINT } = require("./trading-constants");
+const { safeErrorCode } = require("./runtime-hardening");
 const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock, evaluateProfitVelocity } = require("./trade-intelligence");
 const { evaluateMomentumRollover } = require("./realtime-market-engine");
 const { chooseExitSignal } = require("./sell-exit-operations");
@@ -462,7 +463,7 @@ class SwapV2PositionMonitor {
       };
     } catch (error) {
       if (error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-        const reason = String(error.message || "JUPITER_SELL_FAILED").slice(0, 240);
+        const reason = safeErrorCode(error, "JUPITER_SELL_FAILED", 240);
         const retryState = typeof this.riskManager.recordExitFailure === "function"
           ? await this.riskManager.recordExitFailure({
               mint: position.mint, requestId: sellOrder.response.requestId,
@@ -488,7 +489,7 @@ class SwapV2PositionMonitor {
         signal,
         execution: "SELL_OUTCOME_UNKNOWN_HOLD",
         requestId: sellOrder.response.requestId,
-        reason: String(error.message || "JUPITER_SELL_OUTCOME_UNKNOWN").slice(0, 240)
+        reason: safeErrorCode(error, "JUPITER_SELL_OUTCOME_UNKNOWN", 240)
       };
     }
   }
@@ -506,7 +507,7 @@ class SwapV2PositionMonitor {
           symbol: position.symbol,
           signal: "MARK_UNAVAILABLE",
           execution: "NOT_EXECUTED",
-          error: String(error.message || "POSITION_MONITOR_FAILED").slice(0, 240),
+          error: safeErrorCode(error, "POSITION_MONITOR_FAILED", 240),
           ...(error.balanceDiagnostics ? { balanceDiagnostics: error.balanceDiagnostics } : {})
         });
       }
