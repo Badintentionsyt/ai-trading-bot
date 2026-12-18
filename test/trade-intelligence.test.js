@@ -366,6 +366,26 @@ test("momentum acceleration rewards aligned early volume, transaction and buyer 
   assert.equal(weak.score, 0);
 });
 
+test("momentum acceleration excludes impossible ratios, counts and percentage returns", () => {
+  const { evaluateMomentumAcceleration } = require("../trade-intelligence");
+  const result = evaluateMomentumAcceleration({
+    priceChanges: { fiveMinutes: 12, oneHour: 20 },
+    marketAcceleration: { volumeGrowthPercent: 30, transactionGrowthPercent: 25 },
+    activity: { oneHour: { buyRatio: 1.4, transactions: 20.5 } }
+  });
+  assert.equal(result.status, "MOMENTUM_DEVELOPING");
+  assert.equal(result.signals, 2);
+  assert.equal(result.evidence.oneHourBuyRatio, null);
+  assert.equal(result.evidence.oneHourTransactions, null);
+  const impossibleReturns = evaluateMomentumAcceleration({
+    priceChanges: { fiveMinutes: -101, oneHour: 15 },
+    marketAcceleration: { volumeGrowthPercent: 20, transactionGrowthPercent: 20 },
+    activity: { oneHour: { buyRatio: 0.7, transactions: 30 } }
+  });
+  assert.equal(impossibleReturns.evidence.fiveMinuteChangePercent, null);
+  assert.equal(impossibleReturns.status, "MOMENTUM_DEVELOPING");
+});
+
 test("profit velocity rejects arithmetic overflow from extreme executable marks", () => {
   const { evaluateProfitVelocity } = require("../trade-intelligence");
   const result = evaluateProfitVelocity({
