@@ -152,6 +152,7 @@ function createTokenBucketRateLimiter({ capacity = 20, refillPerSecond = 10, now
   }
   let tokens = capacity;
   let lastRefillAt = now();
+  if (!Number.isFinite(lastRefillAt)) throw new Error("TOKEN_BUCKET_CLOCK_INVALID");
   function refill() {
     const current = now();
     if (!Number.isFinite(current)) throw new Error("TOKEN_BUCKET_CLOCK_INVALID");
@@ -176,8 +177,10 @@ function createTokenBucketRateLimiter({ capacity = 20, refillPerSecond = 10, now
     return tokens >= cost ? 0 : Math.ceil((cost - tokens) * 1000 / refillPerSecond);
   }
   function reset() {
+    const current = now();
+    if (!Number.isFinite(current)) throw new Error("TOKEN_BUCKET_CLOCK_INVALID");
     tokens = capacity;
-    lastRefillAt = now();
+    lastRefillAt = current;
   }
   return Object.freeze({
     tryTake,
