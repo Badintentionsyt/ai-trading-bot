@@ -44,6 +44,7 @@ const CONFIG = Object.freeze({
   bankrollUSD: 100,
   tradeSizeUSD: 20,
   maxOpenPositions: 5,
+  maxPositionExposureUSD: 100,
   stopLossPercent: 15,
   takeProfitPercent: 30,
   maxDailyLossUSD: 50,
@@ -89,6 +90,15 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   if (config.tradeSizeUSD > config.bankrollUSD) {
     throw new Error("Trade size exceeds bankroll.");
   }
+  if (!Number.isFinite(config.maxPositionExposureUSD) ||
+      config.maxPositionExposureUSD < config.tradeSizeUSD ||
+      config.maxPositionExposureUSD > config.bankrollUSD ||
+      config.tradeSizeUSD * config.maxOpenPositions > config.maxPositionExposureUSD) {
+    throw new Error("Invalid maximum portfolio exposure.");
+  }
+  if (config.maxDailyLossUSD > config.bankrollUSD) {
+    throw new Error("Daily loss limit exceeds bankroll.");
+  }
   if (
     config.minLiquidity !== scannerSettings.minLiquidity ||
     config.minVolume24h !== scannerSettings.minVolume24h ||
@@ -105,6 +115,7 @@ function validateConfig({ config = CONFIG, scannerSettings = SCANNER_SETTINGS, r
   if (
     config.tradeSizeUSD !== riskConfig.tradeSizeUsd ||
     config.maxOpenPositions !== riskConfig.maxOpenPositions ||
+    config.maxPositionExposureUSD !== riskConfig.maxPositionExposureUsd ||
     config.maxDailyLossUSD !== riskConfig.maxDailyLossUsd
   ) {
     throw new Error("Bot and persistent risk-manager limits do not match.");

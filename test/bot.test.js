@@ -2105,6 +2105,23 @@ test("run report permits preflight readiness when all independent safety blocker
 });
 
 
+test("configuration enforces a consistent maximum portfolio exposure envelope", () => {
+  assert.equal(CONFIG.maxPositionExposureUSD, 100);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxPositionExposureUSD: 0 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxPositionExposureUSD: 101 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxPositionExposureUSD: 19 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxOpenPositions: 6 } }),
+    /Invalid maximum portfolio exposure/);
+  assert.throws(() => validateConfig({ config: { ...CONFIG, maxDailyLossUSD: 101 } }),
+    /Daily loss limit exceeds bankroll/);
+  assert.throws(() => validateConfig({
+    riskConfig: { ...require("../risk-manager").CONFIG, maxPositionExposureUsd: 99 }
+  }), /persistent risk-manager limits do not match/);
+});
+
 test("configuration rejects non-finite, zero and fractional portfolio limits", () => {
   assert.throws(() => validateConfig({ config: { ...CONFIG, bankrollUSD: Number.NaN } }), /Invalid bankroll or trade size/);
   assert.throws(() => validateConfig({ config: { ...CONFIG, tradeSizeUSD: 0 } }), /Invalid bankroll or trade size/);
