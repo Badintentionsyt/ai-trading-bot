@@ -224,3 +224,13 @@ test("bounded cache has checks TTL without confusing cached null with a miss", (
   now = 10;
   assert.equal(cache.has("null-value"), false);
 });
+
+
+test("safe error formatter redacts bearer headers and JSON-style credentials", () => {
+  const value = safeErrorCode(new Error(
+    'Authorization: Bearer abc.def.ghi; x-api-key: key-123 access_token="refresh-secret"'
+  ));
+  assert.doesNotMatch(value, /abc\.def\.ghi|key-123|refresh-secret/);
+  assert.match(value, /Bearer \[REDACTED\]/);
+  assert.match(value, /x-api-key: \[REDACTED\]/);
+});
