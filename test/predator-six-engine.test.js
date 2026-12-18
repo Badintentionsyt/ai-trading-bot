@@ -21,10 +21,10 @@ test("stale, unsigned, or unverified events never block entries", () => {
   const events = [
     { mint: "mint-a", type: "LIQUIDITY_REMOVAL", timestamp: 1, signature: "old",
       verifiedBy: "PARSED_ONCHAIN_POOL_INSTRUCTION" },
-    { mint: "mint-a", type: "MINT_AUTHORITY_ENABLED", timestamp: 9_500,
+    { mint: "mint-a", type: "MINT_AUTHORITY_ENABLED", timestamp: 999_500,
       verifiedBy: "PARSED_ONCHAIN_TRANSACTION" }
   ];
-  const result = evaluateFreshEntryThreats(candidates, events, 10_000);
+  const result = evaluateFreshEntryThreats(candidates, events, 1_000_000);
   assert.equal(result.blockedCount, 0);
   assert.equal(result.allowed.length, 1);
 });
