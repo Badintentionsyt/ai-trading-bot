@@ -31,29 +31,32 @@ test("early-launch lane admits building momentum below the old volume floors", (
   assert.equal(result.dataQuality.status, "PARTIAL_MOMENTUM_DATA");
   assert.deepEqual(result.dataQuality.unknownWindows, ["twelveHours"]);
   assert.ok(result.score > 0);
-  assert.equal(EARLY_ENTRY_LIMITS.minLiquidityUsd, 15_000);
-  assert.equal(EARLY_ENTRY_LIMITS.minVolume5mUsd, 200);
-  assert.equal(EARLY_ENTRY_LIMITS.minTransactions5m, 3);
-  assert.equal(EARLY_ENTRY_LIMITS.minVolume1hUsd, 1_500);
-  assert.equal(EARLY_ENTRY_LIMITS.minTransactions1h, 8);
-  assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio5m, 0.52);
-  assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio1h, 0.52);
-  assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio24h, 0.52);
+  assert.equal(EARLY_ENTRY_LIMITS.maxPairAgeHours, 72);
+  assert.equal(EARLY_ENTRY_LIMITS.minLiquidityUsd, 10_000);
+  assert.equal(EARLY_ENTRY_LIMITS.minVolume5mUsd, 100);
+  assert.equal(EARLY_ENTRY_LIMITS.minTransactions5m, 2);
+  assert.equal(EARLY_ENTRY_LIMITS.minVolume1hUsd, 750);
+  assert.equal(EARLY_ENTRY_LIMITS.minTransactions1h, 5);
+  assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio5m, 0.51);
+  assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio1h, 0.51);
+  assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio24h, 0.51);
+  assert.equal(EARLY_ENTRY_LIMITS.preferredMarketCapMinUsd, 45_000);
+  assert.equal(EARLY_ENTRY_LIMITS.preferredMarketCapMaxUsd, 250_000);
 });
 
 test("early-launch lane retains minimum liquidity and real activity guardrails", () => {
   for (const token of [
-    launch({ liquidity: 14_999 }),
-    launch({ activity: { fiveMinutes: { volume: 299, transactions: 18, buyRatio: 0.64 },
+    launch({ liquidity: 9_999 }),
+    launch({ activity: { fiveMinutes: { volume: 99, transactions: 18, buyRatio: 0.64 },
       oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 } } }),
-    launch({ activity: { fiveMinutes: { volume: 4_200, transactions: 2, buyRatio: 0.64 },
+    launch({ activity: { fiveMinutes: { volume: 4_200, transactions: 1, buyRatio: 0.64 },
       oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 } } })
   ]) assert.equal(evaluateEarlyEntry(token).eligible, false);
 });
 
 test("new-launch age and buying pressure remain bounded", () => {
-  assert.ok(evaluateEarlyEntry(launch({ ageHours: 48.01 })).reasons.includes(
-    "EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"));
+  assert.ok(evaluateEarlyEntry(launch({ ageHours: 72.01 })).reasons.includes(
+    "EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN"));
   assert.ok(evaluateEarlyEntry(launch({ buyRatio24h: 0.96 })).reasons.includes(
     "EARLY_ENTRY_24H_BUY_PRESSURE_UNSAFE"));
   assert.ok(evaluateEarlyEntry(launch({ activity: {
@@ -75,11 +78,11 @@ test("missing momentum is reported as unknown and never converted to zero moveme
 
 test("all supplied momentum windows are checked for dump or chase conditions", () => {
   for (const [window, value, reason] of [
-    ["fiveMinutes", 7, "EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE"],
-    ["oneHour", 19, "EARLY_ENTRY_1H_PRICE_MOVE_OUTSIDE_RANGE"],
-    ["sixHours", -21, "EARLY_ENTRY_6H_PRICE_MOVE_OUTSIDE_RANGE"],
-    ["twelveHours", 71, "EARLY_ENTRY_12H_PRICE_MOVE_OUTSIDE_RANGE"],
-    ["twentyFourHours", 101, "EARLY_ENTRY_24H_PRICE_MOVE_OUTSIDE_RANGE"]
+    ["fiveMinutes", 8.01, "EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE"],
+    ["oneHour", 25.01, "EARLY_ENTRY_1H_PRICE_MOVE_OUTSIDE_RANGE"],
+    ["sixHours", -25.01, "EARLY_ENTRY_6H_PRICE_MOVE_OUTSIDE_RANGE"],
+    ["twelveHours", 80.01, "EARLY_ENTRY_12H_PRICE_MOVE_OUTSIDE_RANGE"],
+    ["twentyFourHours", 120.01, "EARLY_ENTRY_24H_PRICE_MOVE_OUTSIDE_RANGE"]
   ]) {
     const token = launch({ priceChanges: { ...launch().priceChanges, [window]: value } });
     assert.ok(evaluateEarlyEntry(token).reasons.includes(reason), reason);
@@ -125,9 +128,13 @@ test("latest-scan historical near misses remain excluded by age and weak activit
         twelveHours: null, twentyFourHours: sample.h24
       }
     });
-    assert.equal(result.eligible, false, sample.symbol);
-    assert.ok(result.reasons.some(reason => reason.includes("PAIR_AGE") ||
-      reason.includes("VOLUME") || reason.includes("MOMENTUM_DATA")), sample.symbol);
+    if (sample.symbol === "DOF") {
+      assert.equal(result.eligible, true, "DOF fits the newly widened early-launch envelope");
+    } else {
+      assert.equal(result.eligible, false, sample.symbol);
+      assert.ok(result.reasons.some(reason => reason.includes("PAIR_AGE") ||
+        reason.includes("VOLUME") || reason.includes("MOMENTUM_DATA")), sample.symbol);
+    }
   }
 });
 
@@ -136,10 +143,10 @@ test("early-entry acceleration rewards rising activity and rejects a sharp slowd
   assert.equal(rising.eligible, true);
   assert.equal(rising.evidence.accelerationRatio, 1.2);
   const slowing = evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 1_333, transactions: 18, buyRatio: 0.64 },
+    fiveMinutes: { volume: 666, transactions: 18, buyRatio: 0.64 },
     oneHour: { volume: 80_000, transactions: 74, buyRatio: 0.51 }
   }}));
-  assert.equal(slowing.evidence.accelerationRatio, 0.2);
+  assert.equal(slowing.evidence.accelerationRatio, 0.1);
   assert.equal(slowing.eligible, false);
   assert.ok(slowing.reasons.includes("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK"));
 });
@@ -150,20 +157,20 @@ test("moderately lower volume floors admit developing launches but keep activity
     fiveMinutes: { volume: 300, transactions: 4, buyRatio: 0.52 },
     oneHour: { volume: 2_500, transactions: 12, buyRatio: 0.52 }
   }, buyRatio24h: 0.52 })).eligible, true);
-  assert.equal(evaluateEarlyEntry(launch({ liquidity: 14_999 })).eligible, false);
-  assert.equal(evaluateEarlyEntry(launch({ buyRatio24h: 0.51 })).eligible, false);
+  assert.equal(evaluateEarlyEntry(launch({ liquidity: 9_999 })).eligible, false);
+  assert.equal(evaluateEarlyEntry(launch({ buyRatio24h: 0.50 })).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ buyRatio24h: 0.96 })).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 749, transactions: 18, buyRatio: 0.64 },
+    fiveMinutes: { volume: 99, transactions: 18, buyRatio: 0.64 },
     oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 }
   }})).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ activity: {
     fiveMinutes: { volume: 4_200, transactions: 18, buyRatio: 0.64 },
-    oneHour: { volume: 1_499, transactions: 74, buyRatio: 0.51 }
+    oneHour: { volume: 749, transactions: 74, buyRatio: 0.51 }
   }})).eligible, false);
-  assert.equal(evaluateEarlyEntry(launch({ liquidity: 14_999 })).eligible, false);
+  assert.equal(evaluateEarlyEntry(launch({ liquidity: 9_999 })).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 4_200, transactions: 2, buyRatio: 0.64 },
+    fiveMinutes: { volume: 4_200, transactions: 1, buyRatio: 0.64 },
     oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 }
   }})).eligible, false);
 });
@@ -176,7 +183,41 @@ test("lower early-launch floors admit smaller but active launches", () => {
   }, buyRatio24h: 0.55 }));
   assert.equal(result.eligible, true);
   assert.equal(evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 199, transactions: 3, buyRatio: 0.55 },
+    fiveMinutes: { volume: 99, transactions: 2, buyRatio: 0.51 },
     oneHour: { volume: 1_500, transactions: 8, buyRatio: 0.55 }
   }})).eligible, false);
+});
+
+
+test("preferred micro-cap range adds ranking evidence but never acts as an eligibility gate", () => {
+  const preferred = evaluateEarlyEntry(launch({ marketCap: 125_000 }));
+  const outside = evaluateEarlyEntry(launch({ marketCap: 900_000 }));
+  const missing = evaluateEarlyEntry(launch({ marketCap: null, fdv: null }));
+  assert.equal(preferred.eligible, true);
+  assert.equal(preferred.evidence.marketCapPreference, "PREFERRED_45K_250K");
+  assert.equal(preferred.evidence.marketCapPreferenceScore, 3);
+  assert.equal(outside.eligible, true);
+  assert.equal(outside.evidence.marketCapPreference, "NO_PREFERENCE");
+  assert.equal(missing.eligible, true);
+  assert.equal(missing.evidence.marketCapUsd, null);
+  assert.equal(missing.evidence.marketCapPreferenceScore, 0);
+});
+
+test("smaller but active new launches qualify at the revised early-lane floor", () => {
+  const result = evaluateEarlyEntry(launch({
+    ageHours: 60,
+    liquidity: 10_000,
+    marketCap: 75_000,
+    buyRatio24h: 0.51,
+    activity: {
+      fiveMinutes: { volume: 100, transactions: 2, buyRatio: 0.51 },
+      oneHour: { volume: 750, transactions: 5, buyRatio: 0.51 }
+    },
+    priceChanges: {
+      fiveMinutes: 0.5, oneHour: 2, sixHours: 4,
+      twelveHours: null, twentyFourHours: null
+    }
+  }));
+  assert.equal(result.eligible, true);
+  assert.equal(result.evidence.marketCapPreference, "PREFERRED_45K_250K");
 });

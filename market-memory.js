@@ -12,6 +12,9 @@ const MIN_COMPARISON_AGE_MS = 30 * 1000;
 const PRICE_HISTORY_WINDOW_MS = 13 * 60 * 60 * 1000;
 const TWELVE_HOUR_TARGET_MS = 12 * 60 * 60 * 1000;
 const TWELVE_HOUR_TOLERANCE_MS = 30 * 60 * 1000;
+const MARKET_CAP_HISTORY_WINDOW_MS = 13 * 60 * 60 * 1000;
+const MAX_MARKET_CAP_HISTORY_POINTS = 200;
+const ROLLOVER_DRAWDOWN_THRESHOLD_PERCENT = 8;
 
 function finite(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
@@ -42,6 +45,7 @@ function marketSnapshot(token, now) {
   return {
     at: now,
     priceUsd: typeof token.price === "number" && Number.isFinite(token.price) && token.price > 0 ? token.price : null,
+    marketCapUsd: finite(token.marketCap) ?? finite(token.fdv),
     liquidity: finite(token.liquidity),
     volume1h: finite(token.activity?.oneHour?.volume),
     transactions1h: finite(token.activity?.oneHour?.transactions),
@@ -160,12 +164,74 @@ class MarketMemory {
         const previous = this.state.tokens[token.address];
         const priorHistory = Array.isArray(previous?.priceHistory) ? previous.priceHistory : [];
         const priceHistory = [...priorHistory];
+        const priorMarketCapHistory = Array.isArray(previous?.marketCapHistory)
+          ? previous.marketCapHistory : [];
+        const marketCapHistory = [...priorMarketCapHistory];
         if (current.priceUsd !== null) {
           const last = priceHistory[priceHistory.length - 1];
           if (!last || last.at !== now) priceHistory.push({ at: now, priceUsd: current.priceUsd });
         }
         const historyCutoff = now - PRICE_HISTORY_WINDOW_MS;
         current.priceHistory = priceHistory.filter(point => point.at >= historyCutoff).slice(-200);
+        if (current.marketCapUsd !== null) {
+          const lastMarketCap = marketCapHistory[marketCapHistory.length - 1];
+          if (!lastMarketCap || lastMarketCap.at !== now) {
+            marketCapHistory.push({ at: now, marketCapUsd: current.marketCapUsd });
+          }
+        }
+        current.marketCapHistory = marketCapHistory
+          .filter(point => point.at >= now - MARKET_CAP_HISTORY_WINDOW_MS)
+          .slice(-MAX_MARKET_CAP_HISTORY_POINTS);
+        const observedCaps = current.marketCapHistory.map(point => point.marketCapUsd);
+        const observedLow = observedCaps.length ? Math.min(...observedCaps) : null;
+        const observedHigh = observedCaps.length ? Math.max(...observedCaps) : null;
+        const lowPoint = observedLow === null ? null :
+          current.marketCapHistory.find(point => point.marketCapUsd === observedLow);
+        const highPoint = observedHigh === null ? null :
+          current.marketCapHistory.find(point => point.marketCapUsd === observedHigh);
+        const gainFromObservedLowPercent = current.marketCapUsd !== null && observedLow !== null
+          ? growthPercent(current.marketCapUsd, observedLow) : null;
+        const drawdownFromObservedHighPercent = current.marketCapUsd !== null && observedHigh !== null
+          ? growthPercent(current.marketCapUsd, observedHigh) : null;
+        const rolloverEvidence = drawdownFromObservedHighPercent !== null &&
+          drawdownFromObservedHighPercent <= -ROLLOVER_DRAWDOWN_THRESHOLD_PERCENT &&
+          current.price5m !== null && current.price5m < 0 &&
+          ((previous?.volume1h !== null && previous?.volume1h !== undefined &&
+            current.volume1h !== null && current.volume1h < previous.volume1h) ||
+           (previous?.transactions1h !== null && previous?.transactions1h !== undefined &&
+            current.transactions1h !== null && current.transactions1h < previous.transactions1h));
+        const firstRolloverAt = previous?.firstRolloverAt ??
+          (rolloverEvidence ? now : null);
+        const firstRolloverMarketCapUsd = previous?.firstRolloverMarketCapUsd ??
+          (rolloverEvidence ? current.marketCapUsd : null);
+        const firstRolloverPeakAt = previous?.firstRolloverPeakAt ??
+          (rolloverEvidence ? highPoint?.at ?? null : null);
+        const firstRolloverPeakMarketCapUsd = previous?.firstRolloverPeakMarketCapUsd ??
+          (rolloverEvidence ? highPoint?.marketCapUsd ?? null : null);
+        token.marketCapJourney = {
+          windowHours: MARKET_CAP_HISTORY_WINDOW_MS / (60 * 60 * 1000),
+          observedLowUsd: observedLow,
+          observedLowAt: lowPoint?.at ?? null,
+          observedHighUsd: observedHigh,
+          observedHighAt: highPoint?.at ?? null,
+          currentMarketCapUsd: current.marketCapUsd,
+          gainFromObservedLowPercent: gainFromObservedLowPercent,
+          drawdownFromObservedHighPercent: drawdownFromObservedHighPercent,
+          potentialRolloverObserved: rolloverEvidence,
+          firstRolloverAt,
+          firstRolloverMarketCapUsd,
+          firstRolloverPeakAt,
+          firstRolloverPeakMarketCapUsd,
+          signalLagFromObservedHighSeconds: firstRolloverAt !== null && firstRolloverPeakAt !== null
+            ? Number(((firstRolloverAt - firstRolloverPeakAt) / 1000).toFixed(1)) : null,
+          peakToFirstSignalDropPercent: firstRolloverMarketCapUsd !== null && firstRolloverPeakMarketCapUsd !== null
+            ? growthPercent(firstRolloverMarketCapUsd, firstRolloverPeakMarketCapUsd) : null,
+          policy: "OBSERVATIONAL_ONLY_NOT_A_BUY_OR_SELL_TRIGGER"
+        };
+        current.firstRolloverAt = firstRolloverAt;
+        current.firstRolloverMarketCapUsd = firstRolloverMarketCapUsd;
+current.firstRolloverPeakAt = firstRolloverPeakAt;
+current.firstRolloverPeakMarketCapUsd = firstRolloverPeakMarketCapUsd;
         const targetAt = now - TWELVE_HOUR_TARGET_MS;
         const historicalPrice = current.priceHistory
           .filter(point => Math.abs(point.at - targetAt) <= TWELVE_HOUR_TOLERANCE_MS)
@@ -242,5 +308,8 @@ module.exports = {
   MIN_COMPARISON_AGE_MS,
   PRICE_HISTORY_WINDOW_MS,
   TWELVE_HOUR_TARGET_MS,
-  TWELVE_HOUR_TOLERANCE_MS
+  TWELVE_HOUR_TOLERANCE_MS,
+  MARKET_CAP_HISTORY_WINDOW_MS,
+  MAX_MARKET_CAP_HISTORY_POINTS,
+  ROLLOVER_DRAWDOWN_THRESHOLD_PERCENT
 };
