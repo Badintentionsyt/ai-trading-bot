@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T14:41:25.038Z",
+  "timestamp": "2026-12-18T14:45:39.369Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 34,
+      "openPositions": 35,
       "closedObservations": 15,
       "wins": 13,
       "losses": 2,
@@ -1273,6 +1273,20 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-18T10:41:52.762Z",
           "lastObservedAt": "2026-12-18T10:41:52.762Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S:2026-12-18",
+          "mint": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
+          "symbol": "TSLA",
+          "entryPriceUsd": 385.83,
+          "lastPriceUsd": 385.83,
+          "peakPriceUsd": 385.83,
+          "troughPriceUsd": 385.83,
+          "qualityScore": 72.4,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T14:43:43.389Z",
+          "lastObservedAt": "2026-12-18T14:43:43.389Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2069,7 +2083,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T14:41:25.038Z",
+      "generatedAt": "2026-12-18T14:45:39.368Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2203,7 +2217,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797604885038,
+      "checkedAt": 1797605139368,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900

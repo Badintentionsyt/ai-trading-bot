@@ -272,13 +272,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01624,
-      "lastPriceUsd": 0.01677,
-      "peakPriceUsd": 0.01677,
+      "lastPriceUsd": 0.01678,
+      "peakPriceUsd": 0.01678,
       "troughPriceUsd": 0.01623,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-18T14:24:03.792Z",
+      "lastObservedAt": "2026-12-18T14:47:51.395Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
