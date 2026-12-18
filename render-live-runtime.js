@@ -250,7 +250,7 @@ function startRenderLiveRuntime({
         console.error("PREDATOR X RENDER " + label + " FAILED:", lastCycleError);
         throw error;
       }
-    }, { key: label });
+    }, ["SCHEDULED_SCAN", "POSITION_MONITOR"].includes(label) ? { key: label } : {});
   }
 
   async function onSignal(signal) {
