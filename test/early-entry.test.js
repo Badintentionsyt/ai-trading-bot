@@ -139,7 +139,7 @@ test("early-entry acceleration rewards rising activity and rejects a sharp slowd
     fiveMinutes: { volume: 1_333, transactions: 18, buyRatio: 0.64 },
     oneHour: { volume: 80_000, transactions: 74, buyRatio: 0.51 }
   }}));
-  assert.equal(slowing.evidence.accelerationRatio, 0.3);
+  assert.equal(slowing.evidence.accelerationRatio, 0.2);
   assert.equal(slowing.eligible, false);
   assert.ok(slowing.reasons.includes("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK"));
 });
