@@ -374,7 +374,7 @@ test("keeps failed execution reserved when Jupiter provides no transaction signa
   assert.equal(f.state.opened.length, 0);
 });
 
-test("releases a reservation only for a definitive Jupiter execution failure", async () => {
+test("keeps a signed failed execution reserved until chain reconciliation confirms the refund", async () => {
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
@@ -382,9 +382,10 @@ test("releases a reservation only for a definitive Jupiter execution failure", a
   const f = setup({ executeError: definitive });
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
-  assert.equal(result.results[0].status, "BUY_CONFIRMED_FAILED");
-  assert.equal(f.state.released.length, 1);
-  assert.equal(f.state.unknown.length, 0);
+  assert.equal(result.results[0].status, "BUY_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.unknown[0].orderId, "failed-swap-signature");
   assert.equal(f.state.opened.length, 0);
 });
 
