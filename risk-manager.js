@@ -892,7 +892,7 @@ class RiskManager {
             (typeof metadata.expectedInputAmount !== "string" ||
              !/^\d+$/.test(metadata.expectedInputAmount) ||
              BigInt(metadata.expectedInputAmount) <= 0n ||
-             BigInt(metadata.expectedInputAmount) >= BigInt(position.tokenAmount)))) {
+             BigInt(metadata.expectedInputAmount) > BigInt(position.tokenAmount)))) {
         throw new Error("EXIT_PENDING_METADATA_INVALID");
       }
       return this.persistMutation(() => {
