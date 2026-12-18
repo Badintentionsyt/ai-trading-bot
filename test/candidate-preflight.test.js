@@ -279,3 +279,43 @@ test("blocks excessive holder concentration before any live quote", async () => 
   assert.match(result.results[0].reason, /TOP_HOLDER_CONCENTRATION/);
   assert.equal(deps.calls.length, 0);
 });
+
+
+test("deduplicates repeated mint candidates before audits and quotes", async () => {
+  const deps = dependencies();
+  let auditCalls = 0;
+  const checker = {
+    async checkMints(mints) { auditCalls++; assert.deepEqual(mints, [TOKEN]); },
+    async checkMint() { return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 }; }
+  };
+  const result = await runCandidatePreflight({
+    ...deps,
+    mintSafetyChecker: checker,
+    candidates: [
+      { address: TOKEN, symbol: "FIRST", eligible: true, score: 90 },
+      { address: TOKEN, symbol: "DUPLICATE", eligible: true, score: 80 }
+    ]
+  });
+  assert.equal(result.checked, 1);
+  assert.equal(result.skipped, 1);
+  assert.equal(result.results[0].symbol, "FIRST");
+  assert.equal(auditCalls, 1);
+  assert.equal(deps.calls.length, 2);
+});
+
+test("rate-limited executor validates pacing dependencies and bounds", () => {
+  const executor = { async getOrder() { return {}; } };
+  assert.throws(() => createRateLimitedExecutor(executor, { minIntervalMs: -1 }), /OPTIONS_INVALID/);
+  assert.throws(() => createRateLimitedExecutor(executor, { minIntervalMs: 60_001 }), /OPTIONS_INVALID/);
+  assert.throws(() => createRateLimitedExecutor(executor, { waitImpl: null }), /OPTIONS_INVALID/);
+  assert.throws(() => createRateLimitedExecutor(executor, { now: null }), /OPTIONS_INVALID/);
+});
+
+test("rate-limited executor rejects a non-finite injected clock before issuing a quote", async () => {
+  let calls = 0;
+  const paced = createRateLimitedExecutor({ async getOrder() { calls++; return {}; } }, {
+    now: () => NaN, minIntervalMs: 0
+  });
+  await assert.rejects(paced.getOrder({}), /CLOCK_INVALID/);
+  assert.equal(calls, 0);
+});
