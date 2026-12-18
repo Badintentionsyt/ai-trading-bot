@@ -585,13 +585,6 @@
       "orderId": "4gNCXs6atGa8kpiYQmjHCmvCRJiCwnvtYX2x3Y7tsQy4uWHQJhSEs2d8T9jD67Ax6XP6XcRKx88QUvXLqmkKDyZ8"
     },
     {
-      "mint": "Hh3oTaqDCKKfdBgsQEvxp9sUwyNf8x9qmKqEMLBWpump",
-      "symbol": "HODL",
-      "closedAt": "2026-12-17T12:58:37.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "orderId": "z69nfnEM5AuvSG4byoCrCb2pxANb1Emp7kNoWZStufByJpZFJv7eSf6rHKdCz4s59vMK5wuGK2wMDjw7tAZ44DG"
-    },
-    {
       "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
       "symbol": "GTFS",
       "closedAt": "2026-12-18T06:05:58.485Z",
@@ -640,12 +633,6 @@
       "closedAt": "2026-12-17T12:59:28.000Z",
       "reason": "USER_CONFIRMED_EXTERNAL_SALE",
       "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump"
-    },
-    {
-      "symbol": "HODL",
-      "closedAt": "2026-12-17T12:58:37.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "mint": "Hh3oTaqDCKKfdBgsQEvxp9sUwyNf8x9qmKqEMLBWpump"
     },
     {
       "symbol": "NBC",
