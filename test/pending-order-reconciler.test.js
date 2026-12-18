@@ -126,6 +126,25 @@ test("provider-confirmed fill reconstructs a position from actual fill details",
   assert.equal(rm.state.length, 0);
 });
 
+test("does not consume a pending reservation with a fill for a different persisted order ID", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FILLED",
+      fill: { orderId: "different-signature", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+    })
+  });
+  assert.equal(result.entryGateBlocked, true);
+  assert.deepEqual(result.results[0], {
+    intentId: submitted.intentId,
+    status: "UNRESOLVED",
+    reason: "CONFIRMED_FILL_ORDER_ID_MISMATCH"
+  });
+  assert.equal(rm.opened.length, 0);
+  assert.equal(rm.state.length, 1);
+});
+
 test("rejects incomplete, nonfinite, zero and over-budget fill evidence", async () => {
   for (const fill of [
     { orderId: "sig-1", costUsd: 21, tokenAmount: "123", entryPrice: 1 },
