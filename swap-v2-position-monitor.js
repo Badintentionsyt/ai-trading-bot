@@ -487,7 +487,7 @@ class SwapV2PositionMonitor {
       }
       const ledgerResult = await this.riskManager.recordClose({
         mint: position.mint, proceedsUsd, orderId: sold.signature,
-        exitRequestId: sellOrder.response.requestId
+        exitRequestId: sellOrder.response.requestId, expectedTokenAmount: sellAmount
       });
       return {
         mint: position.mint,
