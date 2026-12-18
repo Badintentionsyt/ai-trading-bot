@@ -46,13 +46,19 @@ function classifySellOutcome(result) {
   if (execution === "SWAP_V2_SELL_CONFIRMED" || execution === "SWAP_V2_PARTIAL_SELL_CONFIRMED") {
     return { state: "CONFIRMED", retry: "NOT_NEEDED", attention: false };
   }
-  if (execution === "SELL_RETRY_BACKOFF") return { state: "RETRY_BACKOFF", retry: "WAIT_FOR_BACKOFF", attention: false };
+  if (execution === "SELL_RETRY_BACKOFF" ||
+      (execution === "SELL_PRE_SUBMISSION_FAILED" && typeof result?.retryAt === "string")) {
+    return { state: "RETRY_BACKOFF", retry: "WAIT_FOR_BACKOFF", attention: false };
+  }
   if (execution === "SELL_RETRY_EXHAUSTED") return { state: "RETRY_EXHAUSTED", retry: "OPERATOR_REVIEW_REQUIRED", attention: true };
-  if (execution === "SELL_CONFIRMED_FAILED") {
+  if (execution === "SELL_CONFIRMED_FAILED" || execution === "SELL_PRE_SUBMISSION_FAILED") {
     return { state: "DEFINITIVE_FAILURE", retry: "NEXT_MONITOR_CYCLE", attention: true };
   }
-  if (execution === "SELL_OUTCOME_UNKNOWN_HOLD" || execution === "HELD_NO_RETRY" ||
-      execution === "EXIT_SUBMISSION_UNKNOWN") {
+  if (result?.reconciliationRequired === true ||
+      execution === "SELL_OUTCOME_UNKNOWN_HOLD" || execution === "HELD_NO_RETRY" ||
+      execution === "EXIT_SUBMISSION_UNKNOWN" ||
+      execution === "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION" ||
+      execution === "SELL_QUOTE_VALUE_BELOW_EXECUTION_FLOOR") {
     return { state: "AMBIGUOUS_LOCKED", retry: "BLOCKED_PENDING_RECONCILIATION", attention: true };
   }
   if (signal === "MARK_UNAVAILABLE") {
@@ -60,6 +66,9 @@ function classifySellOutcome(result) {
   }
   if (signal !== "HOLD" && execution === "NOT_EXECUTED") {
     return { state: "EXIT_TRIGGER_NOT_EXECUTED", retry: "INVESTIGATE", attention: true };
+  }
+  if (result?.attention === true) {
+    return { state: "ATTENTION_REQUIRED", retry: "OPERATOR_REVIEW_REQUIRED", attention: true };
   }
   return { state: execution, retry: "NONE", attention: false };
 }
