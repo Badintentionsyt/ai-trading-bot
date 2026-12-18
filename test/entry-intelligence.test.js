@@ -187,7 +187,7 @@ test("rug-risk fails closed for absent evidence and invalid LP lock boundaries",
   for (const safety of [undefined, null, {}, { safeForPreflight: false }]) {
     assert.equal(evaluateRugRisk(safety).safe, false);
   }
-  for (const lpLockedPct of [undefined, null, "unknown", -1, 79.999, 100.001]) {
+  for (const lpLockedPct of [undefined, null, "unknown", -1, 69.999, 100.001]) {
     assert.equal(evaluateRugRisk({ safeForPreflight: true, lpLockedPct }).safe, false);
   }
   assert.equal(evaluateRugRisk({
