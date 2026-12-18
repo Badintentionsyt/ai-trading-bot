@@ -39,7 +39,7 @@ function evaluateEarlyEntry(token = {}) {
   const volume1h = finite(oneHour.volume);
   const transactions1h = finite(oneHour.transactions);
   const buyRatio1h = finite(oneHour.buyRatio);
-  const buyRatio24h = finite(token.buyRatio24h);
+  // A missing/invalid 24h window is normal for a fresh pair. Use it when it is\n  // available, but do not make accumulated history a prerequisite for entry.\n  const buyRatio24h = activity.twentyFourHours?.valid === false ? null : finite(token.buyRatio24h);
   // Compare the latest 5m turnover with the average 5m slice of the last hour.
   // A value below 1 means the current pace is below the hourly average.
   const accelerationRatio = volume5m === null || volume1h === null || volume1h <= 0
@@ -57,7 +57,7 @@ function evaluateEarlyEntry(token = {}) {
     .filter(([, value]) => value === null)
     .map(([name]) => name);
 
-  if (token.marketMetricsValid !== true) reasons.push("EARLY_ENTRY_MARKET_METRICS_UNVERIFIED");
+  // Early launches are evaluated on verified 5m and 1h activity plus valid\n  // liquidity. Requiring every 6h/24h activity bucket here excluded new pairs\n  // simply because those windows had not accumulated yet.\n  if (fiveMinutes.valid === false || oneHour.valid === false ||\n      token.liquidityMetricsValid === false) {\n    reasons.push("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED");\n  }
   if (ageHours === null || ageHours < 0 || ageHours > EARLY_ENTRY_LIMITS.maxPairAgeHours) {
     reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN");
   }
