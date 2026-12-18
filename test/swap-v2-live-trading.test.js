@@ -440,16 +440,16 @@ test("rejects invalid Jupiter input-fee metadata and missing fee mint before sig
 
 
 test("reports reconciliation when a definitive failed buy cannot release its reservation", async () => {
-  const definitive = new Error("Jupiter confirmed failed transaction");
-  definitive.code = "JUPITER_EXECUTION_FAILED";
+  const definitive = new Error("Jupiter rejected before transaction submission");
+  definitive.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   definitive.definitive = true;
-  definitive.signature = "1".repeat(64);
+  definitive.executionSubmitted = false;
   const f = setup({ executeError: definitive });
-  f.riskManager.markPendingEntryUnknown = async () => {
+  f.riskManager.releasePendingEntry = async () => {
     throw new Error("risk ledger write unavailable");
   };
   const result = await executeLiveSwapCandidates(input(f));
-  assert.equal(result.results[0].status, "BUY_FAILED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED");
   assert.equal(result.results[0].reservationCleanupError, "risk ledger write unavailable");
   // The pre-submit unknown marker remains durable when definitive-failure cleanup fails.
   assert.equal(f.state.unknown.length, 1);
@@ -582,15 +582,15 @@ test("rejects a zero-output confirmed buy without recording an invalid entry pri
 });
 
 test("records a stable fallback when reservation cleanup rejects with a primitive value", async () => {
-  const definitive = new Error("Jupiter confirmed failed transaction");
-  definitive.code = "JUPITER_EXECUTION_FAILED";
+  const definitive = new Error("Jupiter rejected before transaction submission");
+  definitive.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   definitive.definitive = true;
-  definitive.signature = "1".repeat(64);
+  definitive.executionSubmitted = false;
   const f = setup({ executeError: definitive });
-  f.riskManager.markPendingEntryUnknown = async () => { throw "disk unavailable"; };
+  f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
   const result = await executeLiveSwapCandidates(input(f));
-  assert.equal(result.results[0].status, "BUY_FAILED_RECONCILIATION_REQUIRED");
-  assert.equal(result.results[0].reservationCleanupError, "UNKNOWN_RESERVATION_PERSIST_FAILED");
+  assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED");
+  assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
   assert.equal(f.state.opened.length, 0);
 });
 
