@@ -19,29 +19,39 @@ function amountString(value, name) {
 async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
   const budget = BigInt(USDC_RAW);
   let amount = budget;
-  let order = await executor.getOrder({
-    inputMint: USDC_MINT, outputMint: tokenMint,
-    amount: String(amount), taker: walletAddress
-  });
-  if (!order || !order.response) throw new Error("SWAP_V2_BUY_ORDER_INVALID");
+  let order = null;
 
-  if (order.response.feeMint === USDC_MINT) {
-    const feeBps = order.response.feeBps;
+  // Jupiter can return a different fee tier on the resized order. Re-quote
+  // against the fee on the exact order we intend to sign, never assuming the
+  // first quote's fee rate remains valid.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    order = await executor.getOrder({
+      inputMint: USDC_MINT, outputMint: tokenMint,
+      amount: String(amount), taker: walletAddress
+    });
+    if (!order || !order.response) throw new Error("SWAP_V2_BUY_ORDER_INVALID");
+
+    const feeMint = order.response.feeMint;
+    const rawFeeBps = order.response.feeBps;
+    const feeBps = rawFeeBps == null ? 0 : rawFeeBps;
+    if (feeMint !== USDC_MINT) {
+      if (feeBps > 0 && !feeMint) throw new Error("SWAP_V2_FEE_MINT_UNVERIFIED");
+      break;
+    }
     if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10000) {
       throw new Error("SWAP_V2_INPUT_FEE_RATE_UNVERIFIED");
     }
-    if (feeBps > 0) {
-      amount = (budget * 10000n) / (10000n + BigInt(feeBps));
-      if (amount <= 0n) throw new Error("SWAP_V2_FEE_LEAVES_NO_TRADE_BUDGET");
-      order = await executor.getOrder({
-        inputMint: USDC_MINT, outputMint: tokenMint,
-        amount: String(amount), taker: walletAddress
-      });
-    }
-  } else if (Number(order.response.feeBps || 0) > 0 && !order.response.feeMint) {
-    throw new Error("SWAP_V2_FEE_MINT_UNVERIFIED");
+    const fee = (amount * BigInt(feeBps) + 9999n) / 10000n;
+    if (amount + fee <= budget) break;
+
+    const safeAmount = (budget * 10000n) / (10000n + BigInt(feeBps));
+    if (safeAmount <= 0n) throw new Error("SWAP_V2_FEE_LEAVES_NO_TRADE_BUDGET");
+    if (safeAmount >= amount) throw new Error("SWAP_V2_INPUT_FEE_BUDGET_UNSTABLE");
+    amount = safeAmount;
+    order = null;
   }
 
+  if (!order) throw new Error("SWAP_V2_INPUT_FEE_BUDGET_UNSTABLE");
   const expectedAmount = String(amount);
   if (order.request?.taker !== walletAddress ||
       order.request?.inputMint !== USDC_MINT ||
@@ -57,9 +67,9 @@ async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
       throw new Error("SWAP_V2_INPUT_FEE_RATE_UNVERIFIED");
     }
     const fee = (amount * BigInt(feeBps) + 9999n) / 10000n;
-    if (amount + fee > budget) throw new Error("SWAP_V2_INPUT_FEE_EXCEEDS_20_USD_BUDGET");
+    if (amount + fee > budget) throw new Error("SWAP_V2_INPUT_FEE_BUDGET_UNSTABLE");
   }
-  // amount starts at the budget and can only be reduced for input-mint fees.
+  // Input amount plus any verified USDC-denominated fee stays within $20.
   return order;
 }
 
