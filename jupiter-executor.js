@@ -21,6 +21,16 @@ function requireString(value, name) {
   return value.trim();
 }
 
+function normalizeLastValidBlockHeight(value) {
+  if (value == null) return null;
+  const parsed = typeof value === "string" && /^\d+$/.test(value)
+    ? Number(value) : value;
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
+  }
+  return parsed;
+}
+
 function validateRequestId(value) {
   if (typeof value !== "string" || !value.trim() || value.length > 256 ||
       /[\x00-\x1f\x7f]/.test(value)) {
@@ -245,10 +255,9 @@ class JupiterExecutor {
     if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
     }
-    if (order.lastValidBlockHeight != null &&
-        (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) {
-      throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
-    }
+    const lastValidBlockHeight = normalizeLastValidBlockHeight(order.lastValidBlockHeight);
+    const normalizedOrder = lastValidBlockHeight == null
+      ? order : { ...order, lastValidBlockHeight };
 
     // Keep the exact request details alongside the response for later checks.
     return Object.freeze({
@@ -258,7 +267,7 @@ class JupiterExecutor {
         amount: rawAmount,
         taker: wallet
       }),
-      response: Object.freeze(order),
+      response: Object.freeze(normalizedOrder),
       telemetry: Object.freeze({
         requestType: "QUOTE",
         attemptCount: quoteRequest.attemptCount,
@@ -309,12 +318,16 @@ class JupiterExecutor {
     const outputMint = validateMint(request.outputMint, "request.outputMint");
     const amount = validateAmount(request.amount);
     const taker = validateMint(request.taker, "request.taker");
+    let lastValidBlockHeight;
+    try {
+      lastValidBlockHeight = normalizeLastValidBlockHeight(order.lastValidBlockHeight);
+    } catch {
+      throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
+    }
     if (inputMint === outputMint || taker !== request.taker ||
         order.inputMint !== inputMint || order.outputMint !== outputMint ||
         String(order.inAmount || "") !== amount ||
         !/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
-        (order.lastValidBlockHeight != null &&
-          (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) ||
         !validateRequestIdForEnvelope(order.requestId) ||
         typeof order.transaction !== "string" || !order.transaction.trim()) {
       throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
@@ -396,8 +409,7 @@ class JupiterExecutor {
       try {
         await onSigned({
           signature: signedSignature,
-          lastValidBlockHeight: Number.isSafeInteger(order.lastValidBlockHeight) &&
-            order.lastValidBlockHeight >= 0 ? order.lastValidBlockHeight : null
+          lastValidBlockHeight
         });
       } catch (cause) {
         const error = new Error("JUPITER_SIGNED_INTENT_PERSIST_FAILED");
@@ -416,9 +428,7 @@ class JupiterExecutor {
       body: JSON.stringify({
         signedTransaction,
         requestId: order.requestId,
-        ...(order.lastValidBlockHeight != null
-          ? { lastValidBlockHeight: order.lastValidBlockHeight }
-          : {})
+        ...(lastValidBlockHeight != null ? { lastValidBlockHeight } : {})
       })
     });
 

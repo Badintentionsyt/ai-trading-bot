@@ -729,7 +729,7 @@ test("forwards optional block-height and actual amount-result metadata on confir
     response: {
       inputMint: SOL, outputMint: USDC, inAmount: "20000000",
       outAmount: "123456", transaction: makeOrderTransaction(keypair),
-      requestId: "block-height-order", lastValidBlockHeight: 987654
+      requestId: "block-height-order", lastValidBlockHeight: "987654"
     }
   }, { keypair, confirmation: LIVE_CONFIRMATION,
     onSigned: async value => { signedMetadata = value; signedCallbackCompleted = true; } });
@@ -1136,7 +1136,7 @@ test("executor HTTP timeout bounds a fetch implementation that ignores abort", a
 });
 
 test("rejects malformed last-valid block heights in Jupiter orders", async () => {
-  for (const lastValidBlockHeight of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "123", Infinity]) {
+  for (const lastValidBlockHeight of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "-1", "1.5", "1e3", "123x", Infinity]) {
     const executor = new JupiterExecutor({
       fetchImpl: async () => ({
         ok: true,
@@ -1153,6 +1153,25 @@ test("rejects malformed last-valid block heights in Jupiter orders", async () =>
       /JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID/
     );
   }
+});
+
+test("normalizes numeric-string last-valid block heights from Jupiter orders", async () => {
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        transaction: null, requestId: "numeric-string-block-height",
+        inputMint: USDC, outputMint: SOL,
+        inAmount: "20000000", outAmount: "123456",
+        lastValidBlockHeight: "987654"
+      })
+    })
+  });
+  const envelope = await executor.getOrder({
+    inputMint: USDC, outputMint: SOL, amount: "20000000"
+  });
+  assert.equal(envelope.response.lastValidBlockHeight, 987654);
+  assert.equal(typeof envelope.response.lastValidBlockHeight, "number");
 });
 
 test("executor rejects malformed fetch response envelopes and missing JSON readers", async () => {
