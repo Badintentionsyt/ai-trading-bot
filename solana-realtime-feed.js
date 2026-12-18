@@ -15,7 +15,7 @@ function parseProgramIds(value = process.env.PREDATOR_X_STREAM_PROGRAM_IDS) {
   const ids = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : DEFAULT_PROGRAM_IDS;
   if (!Array.isArray(ids) || ids.length > 20) throw new Error("REALTIME_STREAM_PROGRAM_IDS_INVALID");
   const normalized = [...new Set(ids.map(id => String(id).trim()).filter(Boolean))];
-  if (!normalized.length || normalized.some(id => id.length < 32 || id.length > 44)) {
+  if (!normalized.length || normalized.some(id => !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(id))) {
     throw new Error("REALTIME_STREAM_PROGRAM_IDS_INVALID");
   }
   return normalized;
