@@ -1000,3 +1000,16 @@ test("token safety refresh flag and HTTPS provider endpoints are validated", asy
   const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
   await assert.rejects(checker.checkMint(MINT_A, { refresh: "yes" }), /REFRESH_FLAG_INVALID/);
 });
+
+
+test("token safety cache configuration and malformed endpoints fail closed", () => {
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([]), baseUrl: "not-a-url"
+  }), /TOKEN_API_BASE_URL_INVALID/);
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([]), cacheTtlMs: -1
+  }), /TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID/);
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([]), maxCacheEntries: 0
+  }), /TOKEN_AUDIT_RATE_LIMIT_SETTINGS_INVALID/);
+});
