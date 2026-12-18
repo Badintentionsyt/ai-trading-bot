@@ -1274,6 +1274,8 @@ test("external-sale re-entry cooldown is mint-specific and expires after 24 hour
     mint: soldMint, symbol: "SOLD", costUsd: 20, proceedsUsd: 18,
     realizedPnlUsd: -2, orderId: "sold-order", closedAt, externalClose: true
   }];
+  manager.state.totalClosedTradeCount = 1;
+  await manager.save();
 
   assert.deepEqual(await manager.canOpen({ mint: soldMint, costUsd: 20 }), {
     ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED"
@@ -1283,6 +1285,7 @@ test("external-sale re-entry cooldown is mint-specific and expires after 24 hour
   const expiredAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
   manager.state.manualReentryBlocks[0].closedAt = expiredAt;
   manager.state.closedTrades[0].closedAt = expiredAt;
+  await manager.save();
   assert.equal((await manager.canOpen({ mint: soldMint, costUsd: 20 })).ok, true);
 });
 

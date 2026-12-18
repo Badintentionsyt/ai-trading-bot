@@ -10,22 +10,22 @@ test("market data provider selects the deepest Solana pair and caches liquidity"
     now: () => now,
     fetchImpl: async url => {
       calls++;
-      assert.match(url, /TOKEN/);
+      assert.match(url, /So111/);
       return { ok: true, async json() { return { pairs: [
-        { chainId: "ethereum", baseToken: { address: "TOKEN" }, liquidity: { usd: 1_000_000 } },
-        { chainId: "solana", baseToken: { address: "TOKEN", symbol: "TKN" }, pairAddress: "pool-a", liquidity: { usd: 20_000 } },
-        { chainId: "solana", baseToken: { address: "TOKEN", symbol: "TKN" }, pairAddress: "pool-b", liquidity: { usd: 40_000 } }
+        { chainId: "ethereum", baseToken: { address: "So11111111111111111111111111111111111111112" }, liquidity: { usd: 1_000_000 } },
+        { chainId: "solana", baseToken: { address: "So11111111111111111111111111111111111111112", symbol: "TKN" }, pairAddress: "pool-a", liquidity: { usd: 20_000 } },
+        { chainId: "solana", baseToken: { address: "So11111111111111111111111111111111111111112", symbol: "TKN" }, pairAddress: "pool-b", liquidity: { usd: 40_000 } }
       ] }; } };
     }
   });
-  const first = await provider("TOKEN");
-  const second = await provider("TOKEN");
+  const first = await provider("So11111111111111111111111111111111111111112");
+  const second = await provider("So11111111111111111111111111111111111111112");
   assert.equal(first.liquidityUsd, 40_000);
   assert.equal(first.pairAddress, "pool-b");
   assert.equal(second, first);
   assert.equal(calls, 1);
   now += 15_001;
-  await provider("TOKEN");
+  await provider("So11111111111111111111111111111111111111112");
   assert.equal(calls, 2);
 });
 
@@ -33,5 +33,68 @@ test("market data provider fails closed when no Solana liquidity pair exists", a
   const provider = createDexScreenerMarketDataProvider({
     fetchImpl: async () => ({ ok: true, async json() { return { pairs: [] }; } })
   });
-  await assert.rejects(provider("TOKEN"), /REALTIME_MARKET_LIQUIDITY_UNAVAILABLE/);
+  await assert.rejects(provider("So11111111111111111111111111111111111111112"), /REALTIME_MARKET_LIQUIDITY_UNAVAILABLE/);
+});
+
+
+test("market data provider coalesces concurrent lookups for one mint", async () => {
+  let calls = 0, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const mint = "So11111111111111111111111111111111111111112";
+  const provider = createDexScreenerMarketDataProvider({
+    fetchImpl: async () => {
+      calls++; await gate;
+      return { ok: true, async json() { return { pairs: [
+        { chainId: "solana", baseToken: { address: mint, symbol: "SOL" },
+          liquidity: { usd: 25_000 }, pairAddress: "pool" }
+      ] }; } };
+    }
+  });
+  const first = provider(mint), second = provider(mint);
+  assert.equal(calls, 1);
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a, b);
+  assert.equal(calls, 1);
+  assert.equal(provider.status().metrics.counters.inflight_deduplications, 1);
+});
+
+test("market data provider validates mint and HTTPS endpoint", async () => {
+  assert.throws(() => createDexScreenerMarketDataProvider({ baseUrl: "http://example.test" }),
+    /BASE_URL_INVALID/);
+  const provider = createDexScreenerMarketDataProvider();
+  await assert.rejects(provider("not a mint"), /MINT_INVALID/);
+});
+
+test("market data provider opens its circuit after repeated provider failures", async () => {
+  let calls = 0;
+  const mint = "So11111111111111111111111111111111111111112";
+  const provider = createDexScreenerMarketDataProvider({
+    circuitFailureThreshold: 2,
+    fetchImpl: async () => { calls++; return { ok: true, async json() { return { pairs: [] }; } }; }
+  });
+  await assert.rejects(provider(mint), /LIQUIDITY_UNAVAILABLE/);
+  await assert.rejects(provider(mint), /LIQUIDITY_UNAVAILABLE/);
+  await assert.rejects(provider(mint), /CIRCUIT_OPEN/);
+  assert.equal(calls, 2);
+  assert.equal(provider.status().circuit.state, "OPEN");
+});
+
+test("market data provider rejects malformed or oversized payload shapes", async () => {
+  const mint = "So11111111111111111111111111111111111111112";
+  const provider = createDexScreenerMarketDataProvider({
+    fetchImpl: async () => ({ ok: true, async json() { return { pairs: "not-an-array" }; } })
+  });
+  await assert.rejects(provider(mint), /PAYLOAD_INVALID/);
+});
+
+test("market data provider aborts requests at its configured timeout", async () => {
+  const mint = "So11111111111111111111111111111111111111112";
+  const provider = createDexScreenerMarketDataProvider({
+    requestTimeoutMs: 100,
+    fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    })
+  });
+  await assert.rejects(provider(mint), /aborted/);
 });

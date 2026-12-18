@@ -15,19 +15,35 @@ const { LIVE_CONFIRMATION } = require("./jupiter-executor");
 const DEFAULT_RISK_PATH = "/var/data/risk-state.json";
 const DEFAULT_IMPORT_ID = "initial-main-ledger";
 
-function createSerialQueue() {
+function createSerialQueue({ maxPending = 25 } = {}) {
+  if (!Number.isInteger(maxPending) || maxPending < 1 || maxPending > 1_000) {
+    throw new Error("QUEUE_MAX_PENDING_INVALID");
+  }
   let tail = Promise.resolve();
   let pending = 0;
+  const keyedTasks = new Map();
   return {
-    run(task) {
+    run(task, { key } = {}) {
       if (typeof task !== "function") return Promise.reject(new Error("QUEUE_TASK_REQUIRED"));
+      if (key !== undefined && (typeof key !== "string" || !key.trim())) {
+        return Promise.reject(new Error("QUEUE_TASK_KEY_INVALID"));
+      }
+      if (key && keyedTasks.has(key)) return keyedTasks.get(key);
+      if (pending >= maxPending) return Promise.reject(new Error("QUEUE_CAPACITY_EXCEEDED"));
       pending += 1;
       const result = tail.then(task, task);
-      tail = result.catch(() => {}).finally(() => { pending -= 1; });
-      return result;
+      const tracked = result.finally(() => {
+        pending -= 1;
+        if (key && keyedTasks.get(key) === tracked) keyedTasks.delete(key);
+      });
+      if (key) keyedTasks.set(key, tracked);
+      tail = tracked.catch(() => {});
+      return tracked;
     },
     idle() { return tail; },
-    get pending() { return pending; }
+    get pending() { return pending; },
+    get maxPending() { return maxPending; },
+    get queuedKeys() { return [...keyedTasks.keys()]; }
   };
 }
 
@@ -183,7 +199,8 @@ function startRenderLiveRuntime({
   discover = discoverTokens,
   ledgerSeeder = seedPersistentRiskLedger,
   setIntervalImpl = setInterval,
-  clearIntervalImpl = clearInterval
+  clearIntervalImpl = clearInterval,
+  maxQueuedCycles = 25
 } = {}) {
   if (typeof botRunner !== "function" || typeof realtimeWorkerFactory !== "function" ||
       typeof ledgerSeeder !== "function" || typeof setIntervalImpl !== "function" ||
@@ -195,7 +212,7 @@ function startRenderLiveRuntime({
     60_000, 30_000, 600_000, "RENDER_SCAN_INTERVAL");
   const monitorIntervalMs = boundedInterval(env.PREDATOR_X_RENDER_MONITOR_INTERVAL_MS,
     20_000, 5_000, 120_000, "RENDER_MONITOR_INTERVAL");
-  const queue = createSerialQueue();
+  const queue = createSerialQueue({ maxPending: maxQueuedCycles });
   const lastSignalScanAt = new Map();
   const queuedSignalMints = new Set();
   let signalDrainScheduled = false;
@@ -234,7 +251,7 @@ function startRenderLiveRuntime({
         console.error("PREDATOR X RENDER " + label + " FAILED:", lastCycleError);
         throw error;
       }
-    });
+    }, ["SCHEDULED_SCAN", "POSITION_MONITOR"].includes(label) ? { key: label } : {});
   }
 
   async function onSignal(signal) {
