@@ -58,7 +58,8 @@ function createRealtimeMarketEngine({
     const liquidityUsd = finite(event.liquidityUsd);
     const timestamp = finite(event.timestamp);
     const currentTime = now();
-    if (!(priceUsd > 0) || !(volumeUsd > 0) || !(liquidityUsd >= 0) ||
+    if (!Number.isFinite(currentTime) || !(priceUsd > 0) || !(volumeUsd > 0) ||
+        volumeUsd > Number.MAX_SAFE_INTEGER || !(liquidityUsd >= 0) ||
         timestamp === null || timestamp > currentTime + maxFutureSkewMs) {
       diagnostics.invalid += 1;
       return { accepted: false, reason: "TRADE_MARKET_DATA_INVALID" };
@@ -90,6 +91,13 @@ function createRealtimeMarketEngine({
       market = { mint, symbol: typeof event.symbol === "string" ? event.symbol.slice(0, 32) : "UNKNOWN",
         liquidityUsd, candles: [], current: null, lastSignalMinute: null, lastEventAt: timestamp };
       markets.set(mint, market);
+    }
+    const existingCandle = market.current?.minute === minute ? market.current : null;
+    if (existingCandle && (!Number.isFinite(existingCandle.volumeUsd + volumeUsd) ||
+        !Number.isSafeInteger(existingCandle.trades + 1) ||
+        !Number.isSafeInteger(existingCandle.buys + existingCandle.sells + 1))) {
+      diagnostics.invalid += 1;
+      return { accepted: false, reason: "TRADE_AGGREGATE_OVERFLOW" };
     }
     seenEvents.add(eventKey);
     if (seenEvents.size > maxSeenEvents) seenEvents.delete(seenEvents.values().next().value);
