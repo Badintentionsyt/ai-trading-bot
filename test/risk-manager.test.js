@@ -1521,3 +1521,30 @@ test("persists bounded backoff and exhausts after three definitive sell failures
   assert.equal(position.exitRetry.attemptCount, 3);
   assert.equal(position.exitPending, undefined);
 });
+
+
+test("persists entry strategy attribution from confirmed buy through confirmed close", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "strategy-attribution-mint",
+    symbol: "STRAT",
+    costUsd: 20,
+    tokenAmount: "100",
+    entryPrice: 0.2,
+    orderId: "strategy-entry-order",
+    entryStrategy: "EARLY_ENTRY"
+  });
+  await manager.markExitPending("strategy-attribution-mint", "strategy-exit-request");
+  await manager.recordClose({
+    mint: "strategy-attribution-mint",
+    proceedsUsd: 24,
+    orderId: "strategy-exit-order",
+    exitRequestId: "strategy-exit-request"
+  });
+  const closed = await manager.getClosedTradesForLearning();
+  assert.equal(closed[0].entryStrategy, "EARLY_ENTRY");
+  const restarted = new RiskManager(manager.filePath);
+  await restarted.init();
+  const persisted = await restarted.getClosedTradesForLearning();
+  assert.equal(persisted[0].entryStrategy, "EARLY_ENTRY");
+});
