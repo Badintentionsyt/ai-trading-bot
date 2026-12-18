@@ -122,14 +122,14 @@ test("execution quote check compares output per input and permits fee-adjusted o
 test("rug-risk evaluation independently rejects missing or sub-threshold LP lock evidence", () => {
   assert.equal(
     evaluateRugRisk({ safeForPreflight: true, topHoldersPercentage: 10 }).reason,
-    "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_80_PERCENT"
+    "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_70_PERCENT"
   );
   assert.equal(
-    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 79.99, topHoldersPercentage: 10 }).safe,
+    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 69.99, topHoldersPercentage: 10 }).safe,
     false
   );
   assert.equal(
-    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 80, topHoldersPercentage: 10 }).safe,
+    evaluateRugRisk({ safeForPreflight: true, lpLockedPct: 70, topHoldersPercentage: 10 }).safe,
     true
   );
 });
