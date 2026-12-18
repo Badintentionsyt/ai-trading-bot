@@ -32,12 +32,13 @@ function createSerialQueue({ maxPending = 25 } = {}) {
       if (pending >= maxPending) return Promise.reject(new Error("QUEUE_CAPACITY_EXCEEDED"));
       pending += 1;
       const result = tail.then(task, task);
-      if (key) keyedTasks.set(key, result);
-      tail = result.catch(() => {}).finally(() => {
+      const tracked = result.finally(() => {
         pending -= 1;
-        if (key && keyedTasks.get(key) === result) keyedTasks.delete(key);
+        if (key && keyedTasks.get(key) === tracked) keyedTasks.delete(key);
       });
-      return result;
+      if (key) keyedTasks.set(key, tracked);
+      tail = tracked.catch(() => {});
+      return tracked;
     },
     idle() { return tail; },
     get pending() { return pending; },
