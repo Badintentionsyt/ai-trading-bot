@@ -616,7 +616,8 @@ test("classifies definitive Jupiter execution failures without confusing them wi
   await assert.rejects(definitive.executeOrder(base, {
     keypair, confirmation: LIVE_CONFIRMATION
   }), error => error.code === "JUPITER_EXECUTION_FAILED" &&
-    error.definitive === true && error.signature === "provider-failure");
+    error.definitive === true && error.signature === null &&
+    error.signatureValidationError === true);
 
   for (const payload of [
     null,
