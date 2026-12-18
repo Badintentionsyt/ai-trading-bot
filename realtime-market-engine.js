@@ -39,7 +39,6 @@ function createRealtimeMarketEngine({
       minVolumeWeightedBuyRatio <= 0.5 || minVolumeWeightedBuyRatio > 1 ||
       minAccumulationVolumeUsd <= 0 ||
       minOneMinuteMovePercent <= 0 || maxOneMinuteMovePercent <= minOneMinuteMovePercent ||
-      maxFiveMinuteMovePercent < maxOneMinuteMovePercent ||
       candleRetention < 5 || candleRetention > 10_000 || !Number.isInteger(candleRetention) ||
       !Number.isInteger(maxMarkets) || maxMarkets < 1 || maxMarkets > 10_000 ||
       !Number.isInteger(maxSeenEvents) || maxSeenEvents < 1 || maxSeenEvents > 100_000 ||
