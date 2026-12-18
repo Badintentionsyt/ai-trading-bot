@@ -1,8 +1,9 @@
 "use strict";
 
 function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () => Date.now() } = {}) {
-  if (!Number.isInteger(maxEntries) || maxEntries < 1 ||
-      !Number.isFinite(ttlMs) || ttlMs < 0 || typeof now !== "function") {
+  if (!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 100_000 ||
+      !Number.isFinite(ttlMs) || ttlMs < 0 || ttlMs > 30 * 24 * 60 * 60 * 1000 ||
+      typeof now !== "function") {
     throw new Error("BOUNDED_CACHE_OPTIONS_INVALID");
   }
   const entries = new Map();
@@ -56,8 +57,9 @@ function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () =>
 }
 
 function createCircuitBreaker({ failureThreshold = 5, cooldownMs = 30_000, now = () => Date.now() } = {}) {
-  if (!Number.isInteger(failureThreshold) || failureThreshold < 1 ||
-      !Number.isFinite(cooldownMs) || cooldownMs < 1 || typeof now !== "function") {
+  if (!Number.isInteger(failureThreshold) || failureThreshold < 1 || failureThreshold > 1_000 ||
+      !Number.isFinite(cooldownMs) || cooldownMs < 1 || cooldownMs > 24 * 60 * 60 * 1000 ||
+      typeof now !== "function") {
     throw new Error("CIRCUIT_BREAKER_OPTIONS_INVALID");
   }
   let failures = 0;
@@ -162,6 +164,9 @@ function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = ()
   function increment(name, amount = 1) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("METRIC_INCREMENT_INVALID");
     registerMetricName(name, "METRIC_INCREMENT_INVALID");
+    if (!counters.has(name) && counters.size >= maxMetrics) {
+      throw new Error("METRIC_CARDINALITY_LIMIT");
+    }
     const next = (counters.get(name) || 0) + amount;
     if (!Number.isFinite(next)) throw new Error("METRIC_COUNTER_OVERFLOW");
     counters.set(name, next);
@@ -169,6 +174,9 @@ function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = ()
   function observe(name, durationMs) {
     if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error("METRIC_OBSERVATION_INVALID");
     registerMetricName(name, "METRIC_OBSERVATION_INVALID");
+    if (!durations.has(name) && durations.size >= maxMetrics) {
+      throw new Error("METRIC_CARDINALITY_LIMIT");
+    }
     const at = now();
     if (!Number.isFinite(at)) throw new Error("METRIC_CLOCK_INVALID");
     const samples = durations.get(name) || [];
@@ -190,8 +198,9 @@ function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = ()
 }
 
 function createTokenBucketRateLimiter({ capacity = 20, refillPerSecond = 10, now = () => Date.now() } = {}) {
-  if (!Number.isFinite(capacity) || capacity <= 0 ||
-      !Number.isFinite(refillPerSecond) || refillPerSecond <= 0 || typeof now !== "function") {
+  if (!Number.isFinite(capacity) || capacity <= 0 || capacity > 100_000 ||
+      !Number.isFinite(refillPerSecond) || refillPerSecond <= 0 || refillPerSecond > 100_000 ||
+      typeof now !== "function") {
     throw new Error("TOKEN_BUCKET_OPTIONS_INVALID");
   }
   let tokens = capacity;

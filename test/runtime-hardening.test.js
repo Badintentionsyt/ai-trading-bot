@@ -290,3 +290,25 @@ test("closed circuit breaker also blocks requests when its clock becomes invalid
   assert.throws(() => breaker.canRequest(), /CLOCK_INVALID/);
   assert.throws(() => breaker.recordFailure(), /CLOCK_INVALID/);
 });
+
+
+test("runtime hardening primitives cap configured resource ceilings", () => {
+  assert.throws(() => createBoundedTtlCache({ maxEntries: 100_001 }), /BOUNDED_CACHE_OPTIONS_INVALID/);
+  assert.throws(() => createBoundedTtlCache({ ttlMs: 30 * 24 * 60 * 60 * 1000 + 1 }), /BOUNDED_CACHE_OPTIONS_INVALID/);
+  assert.throws(() => createCircuitBreaker({ failureThreshold: 1_001 }), /CIRCUIT_BREAKER_OPTIONS_INVALID/);
+  assert.throws(() => createCircuitBreaker({ cooldownMs: 24 * 60 * 60 * 1000 + 1 }), /CIRCUIT_BREAKER_OPTIONS_INVALID/);
+  assert.throws(() => createRollingMetrics({ maxSamples: 10_001 }), /ROLLING_METRICS_OPTIONS_INVALID/);
+  assert.throws(() => createRollingMetrics({ maxMetrics: 0 }), /ROLLING_METRICS_OPTIONS_INVALID/);
+  assert.throws(() => createTokenBucketRateLimiter({ capacity: 100_001 }), /TOKEN_BUCKET_OPTIONS_INVALID/);
+  assert.throws(() => createTokenBucketRateLimiter({ refillPerSecond: 100_001 }), /TOKEN_BUCKET_OPTIONS_INVALID/);
+});
+
+test("rolling metrics enforce bounded counter and timing-name cardinality", () => {
+  const metrics = createRollingMetrics({ maxMetrics: 2 });
+  metrics.increment("one");
+  metrics.observe("timing-one", 1);
+  metrics.increment("two");
+  metrics.observe("timing-two", 2);
+  assert.throws(() => metrics.increment("three"), /METRIC_CARDINALITY_LIMIT/);
+  assert.throws(() => metrics.observe("timing-three", 3), /METRIC_CARDINALITY_LIMIT/);
+});
