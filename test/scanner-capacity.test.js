@@ -3544,3 +3544,52 @@ test("qualified early launches do not inherit accumulated 24h or volume-tier act
     assert.equal(token.eligible, true);
   }
 });
+
+
+test("GeckoTerminal market-metric fallback enriches pools with missing liquidity", async () => {
+  const pair = makePair(validMint, {
+    liquidity: {},
+    pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+  });
+  const payload = {
+    data: [{
+      id: "solana_" + pairAddress,
+      attributes: {
+        address: pairAddress,
+        reserve_in_usd: "85000"
+      }
+    }]
+  };
+
+  await withSettings({
+    useGeckoTerminalMarketMetrics: true,
+    geckoTerminalMaxMetricPools: 30,
+    minQualifiedLiquidity: 50_000
+  }, async () => withFetch(async url => {
+    assert.match(String(url), /\/networks\/solana\/pools\/multi\//);
+    return { ok: true, status: 200, json: async () => payload };
+  }, async () => withConsoleLog(async () => {
+    const summary = await scanner.fetchGeckoTerminalMarketMetrics([pair]);
+    assert.equal(summary.status, "COMPLETE");
+    assert.equal(summary.requestedPools, 1);
+    assert.equal(summary.matchedPools, 1);
+    assert.equal(pair.liquidity.usd, 85_000);
+    assert.equal(getLiquidityMetrics(pair).valid, true);
+  })));
+});
+
+test("GeckoTerminal fallback does not enrich pools with explicitly insufficient liquidity", async () => {
+  const pair = makePair(validMint, {
+    liquidity: { usd: 0 },
+    pairCreatedAt: Date.now() - 2 * 60 * 60 * 1000
+  });
+  await withSettings({ useGeckoTerminalMarketMetrics: true }, async () =>
+    withFetch(async () => {
+      throw new Error("EXPLICIT_ZERO_LIQUIDITY_MUST_NOT_BE_QUERIED");
+    }, async () => withConsoleLog(async () => {
+      const summary = await scanner.fetchGeckoTerminalMarketMetrics([pair]);
+      assert.equal(summary.requestedPools, 0);
+      assert.equal(pair.liquidity.usd, 0);
+    }))
+  );
+});
