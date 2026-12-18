@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T05:03:57.219Z",
+  "timestamp": "2026-12-18T05:21:27.295Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -625,12 +625,12 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 34,
-      "closedObservations": 9,
-      "wins": 7,
+      "openPositions": 33,
+      "closedObservations": 10,
+      "wins": 8,
       "losses": 2,
-      "winRate": 0.7778,
-      "grossRealizedPnlUsd": 34.556731,
+      "winRate": 0.8,
+      "grossRealizedPnlUsd": 41.01868,
       "open": [
         {
           "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
@@ -707,13 +707,13 @@
           "mint": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt",
           "symbol": "ANTFUN",
           "entryPriceUsd": 0.004494,
-          "lastPriceUsd": 0.004978,
-          "peakPriceUsd": 0.004978,
+          "lastPriceUsd": 0.004985,
+          "peakPriceUsd": 0.004985,
           "troughPriceUsd": 0.004472,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T07:51:13.533Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -903,13 +903,13 @@
           "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
           "symbol": "FODF",
           "entryPriceUsd": 0.01624,
-          "lastPriceUsd": 0.01651,
-          "peakPriceUsd": 0.01651,
+          "lastPriceUsd": 0.01652,
+          "peakPriceUsd": 0.01652,
           "troughPriceUsd": 0.01623,
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -993,21 +993,7 @@
           "qualityScore": 76.2,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T23:37:10.031Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
-          "shadowId": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump:2026-12-18",
-          "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
-          "symbol": "GTFS",
-          "entryPriceUsd": 0.1498,
-          "lastPriceUsd": 0.1939,
-          "peakPriceUsd": 0.1939,
-          "troughPriceUsd": 0.1498,
-          "qualityScore": 73.5,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-18T00:23:04.438Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1043,13 +1029,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.4079,
+          "lastPriceUsd": 0.4059,
           "peakPriceUsd": 0.4079,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1057,13 +1043,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7623,
-          "peakPriceUsd": 0.7623,
+          "lastPriceUsd": 0.7631,
+          "peakPriceUsd": 0.7631,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1085,13 +1071,13 @@
           "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
           "symbol": "DOOMSDAY",
           "entryPriceUsd": 0.00006809,
-          "lastPriceUsd": 0.00007465,
-          "peakPriceUsd": 0.00007465,
+          "lastPriceUsd": 0.00007685,
+          "peakPriceUsd": 0.00007685,
           "troughPriceUsd": 0.00006809,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:29:13.742Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1099,13 +1085,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4498,
-          "peakPriceUsd": 0.4498,
+          "lastPriceUsd": 0.4502,
+          "peakPriceUsd": 0.4502,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T04:58:07.984Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1280,6 +1266,25 @@
           "exitReason": "SHADOW_TAKE_PROFIT",
           "realizedReturnPercent": 76.72,
           "grossPnlUsd": 15.344
+        },
+        {
+          "shadowId": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump:2026-12-18",
+          "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
+          "symbol": "GTFS",
+          "entryPriceUsd": 0.1498,
+          "lastPriceUsd": 0.1982,
+          "peakPriceUsd": 0.1982,
+          "troughPriceUsd": 0.1498,
+          "qualityScore": 73.5,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T00:23:04.438Z",
+          "lastObservedAt": "2026-12-18T05:05:59.178Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.1982,
+          "exitAt": "2026-12-18T05:05:59.178Z",
+          "exitReason": "SHADOW_TAKE_PROFIT",
+          "realizedReturnPercent": 32.3097,
+          "grossPnlUsd": 6.461949
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -1306,12 +1311,12 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 9,
-          "wins": 7,
+          "sampleCount": 10,
+          "wins": 8,
           "losses": 2,
-          "winRate": 0.7778,
-          "netPnlUsd": 34.556731,
-          "expectancyPercent": 19.1982,
+          "winRate": 0.8,
+          "netPnlUsd": 41.01868,
+          "expectancyPercent": 20.5093,
           "maxDrawdownUsd": 17.529084,
           "validated": false
         },
@@ -1409,6 +1414,35 @@
         "automaticPromotion": false,
         "policy": "CONFIRMED_DATED_CLOSED_TRADES_ONLY; NEWEST_30_PERCENT_HELD_OUT; POSITIVE_HOLDOUT_IS_REVIEW_EVIDENCE_NOT_A_LIVE_RULE_CHANGE"
       },
+      "predictionCalibration": {
+        "status": "COLLECTING_CALIBRATION_EVIDENCE",
+        "confirmedPredictions": 0,
+        "excludedMissingOrNeutralPredictions": 0,
+        "overall": {
+          "samples": 0,
+          "directionalAccuracy": null,
+          "balancedDirectionalAccuracy": null,
+          "meanAbsolutePrediction": null,
+          "meanEntryConfidence": null
+        },
+        "chronologicalEarlyWindow": {
+          "samples": 0,
+          "directionalAccuracy": null,
+          "balancedDirectionalAccuracy": null,
+          "meanAbsolutePrediction": null,
+          "meanEntryConfidence": null
+        },
+        "chronologicalRecentWindow": {
+          "samples": 0,
+          "directionalAccuracy": null,
+          "balancedDirectionalAccuracy": null,
+          "meanAbsolutePrediction": null,
+          "meanEntryConfidence": null
+        },
+        "driftDetected": false,
+        "automaticModelRollback": false,
+        "policy": "ENTRY_TIME_PREDICTIONS_MATCHED_TO_CONFIRMED_CLOSED_TRADE_OUTCOMES; CONFIDENCE_IS_MODEL_READINESS_NOT_WIN_PROBABILITY; DRIFT_IS_REVIEW_ONLY"
+      },
       "executionReliability": {
         "status": "HEALTHY",
         "allowNewEntries": true,
@@ -1416,6 +1450,52 @@
         "pendingOrdersUnresolved": null,
         "positionsChecked": 0,
         "policy": "FAIL_CLOSED_FOR_NEW_ENTRIES; NEVER_RETRIES_AMBIGUOUS_SUBMISSIONS; CONFIRMED_CHAIN_EVIDENCE_REQUIRED"
+      },
+      "executionRecoveryDiagnostics": {
+        "status": "NO_REPORTED_RECOVERY_ANOMALY",
+        "observedExecutionRecords": 0,
+        "duplicateIdentifiers": [],
+        "ambiguousRecordCount": 0,
+        "unresolvedPendingOrderCount": null,
+        "automaticResubmission": false,
+        "policy": "IDENTIFIER_COLLISIONS_WITHIN_A_SOURCE_AND_AMBIGUOUS_OUTCOMES_ARE_REVIEWED; NEVER_AUTO_RESUBMIT_AN_UNCERTAIN_TRANSACTION"
+      },
+      "executionAssurance": {
+        "status": "NO_EXECUTION_ACTIVITY",
+        "resultCount": 0,
+        "attempted": 0,
+        "confirmed": 0,
+        "failed": 0,
+        "ambiguous": 0,
+        "unresolvedPendingOrders": null,
+        "duplicateSignatures": [],
+        "measuredSlippageSamples": 0,
+        "averageSlippagePercent": null,
+        "p95SlippagePercent": null,
+        "measuredLatencySamples": 0,
+        "medianLatencyMs": null,
+        "p95LatencyMs": null,
+        "blockers": [],
+        "automaticResubmission": false,
+        "policy": "OBSERVED_EXECUTION_RESULTS_ONLY; MISSING_TELEMETRY_IS_NOT_ZERO; UNCERTAIN_TRANSACTIONS_ARE_NEVER_AUTO_RESUBMITTED"
+      },
+      "portfolioRiskSnapshot": {
+        "status": "NO_VERIFIED_POSITION_COST_BASIS",
+        "openPositionsWithCostBasis": 0,
+        "grossCostExposureUsd": 0,
+        "largestPositionSharePercent": null,
+        "highCorrelationPairs": [],
+        "correlationCoverage": "NOT_APPLICABLE",
+        "policy": "OBSERVED_COST_BASIS_AND_EXPLICIT_CORRELATION_ONLY; MISSING_CORRELATION_IS_UNKNOWN_NOT_ZERO_RISK"
+      },
+      "missedOpportunityReview": {
+        "status": "NO_POST_SCAN_OBSERVATIONS_AVAILABLE",
+        "suppliedObservations": 0,
+        "completeWindowsAnalyzed": 0,
+        "laterRalliesOver20Percent": 0,
+        "rejectedTokensWithNegativeExcursion": 0,
+        "rows": [],
+        "policy": "REJECTED_OR_NOT_SELECTED_TOKENS_ONLY; COMPLETE_POST_SCAN_PRICE_WINDOWS_REQUIRED; COUNTERFACTUAL_NOT_EXECUTABLE_PNL"
       },
       "strategyTestingLab": {
         "status": "COLLECTING_EVIDENCE",
@@ -1607,7 +1687,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T05:03:57.218Z",
+      "generatedAt": "2026-12-18T05:21:27.295Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1741,7 +1821,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797570237218,
+      "checkedAt": 1797571287294,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
@@ -1936,6 +2016,35 @@
       "automaticPromotion": false,
       "policy": "CONFIRMED_DATED_CLOSED_TRADES_ONLY; NEWEST_30_PERCENT_HELD_OUT; POSITIVE_HOLDOUT_IS_REVIEW_EVIDENCE_NOT_A_LIVE_RULE_CHANGE"
     },
+    "predictionCalibration": {
+      "status": "COLLECTING_CALIBRATION_EVIDENCE",
+      "confirmedPredictions": 0,
+      "excludedMissingOrNeutralPredictions": 0,
+      "overall": {
+        "samples": 0,
+        "directionalAccuracy": null,
+        "balancedDirectionalAccuracy": null,
+        "meanAbsolutePrediction": null,
+        "meanEntryConfidence": null
+      },
+      "chronologicalEarlyWindow": {
+        "samples": 0,
+        "directionalAccuracy": null,
+        "balancedDirectionalAccuracy": null,
+        "meanAbsolutePrediction": null,
+        "meanEntryConfidence": null
+      },
+      "chronologicalRecentWindow": {
+        "samples": 0,
+        "directionalAccuracy": null,
+        "balancedDirectionalAccuracy": null,
+        "meanAbsolutePrediction": null,
+        "meanEntryConfidence": null
+      },
+      "driftDetected": false,
+      "automaticModelRollback": false,
+      "policy": "ENTRY_TIME_PREDICTIONS_MATCHED_TO_CONFIRMED_CLOSED_TRADE_OUTCOMES; CONFIDENCE_IS_MODEL_READINESS_NOT_WIN_PROBABILITY; DRIFT_IS_REVIEW_ONLY"
+    },
     "executionReliability": {
       "status": "HEALTHY",
       "allowNewEntries": true,
@@ -1943,6 +2052,52 @@
       "pendingOrdersUnresolved": 0,
       "positionsChecked": 0,
       "policy": "FAIL_CLOSED_FOR_NEW_ENTRIES; NEVER_RETRIES_AMBIGUOUS_SUBMISSIONS; CONFIRMED_CHAIN_EVIDENCE_REQUIRED"
+    },
+    "executionRecoveryDiagnostics": {
+      "status": "NO_REPORTED_RECOVERY_ANOMALY",
+      "observedExecutionRecords": 0,
+      "duplicateIdentifiers": [],
+      "ambiguousRecordCount": 0,
+      "unresolvedPendingOrderCount": 0,
+      "automaticResubmission": false,
+      "policy": "IDENTIFIER_COLLISIONS_WITHIN_A_SOURCE_AND_AMBIGUOUS_OUTCOMES_ARE_REVIEWED; NEVER_AUTO_RESUBMIT_AN_UNCERTAIN_TRANSACTION"
+    },
+    "executionAssurance": {
+      "status": "NO_EXECUTION_ACTIVITY",
+      "resultCount": 0,
+      "attempted": 0,
+      "confirmed": 0,
+      "failed": 0,
+      "ambiguous": 0,
+      "unresolvedPendingOrders": 0,
+      "duplicateSignatures": [],
+      "measuredSlippageSamples": 0,
+      "averageSlippagePercent": null,
+      "p95SlippagePercent": null,
+      "measuredLatencySamples": 0,
+      "medianLatencyMs": null,
+      "p95LatencyMs": null,
+      "blockers": [],
+      "automaticResubmission": false,
+      "policy": "OBSERVED_EXECUTION_RESULTS_ONLY; MISSING_TELEMETRY_IS_NOT_ZERO; UNCERTAIN_TRANSACTIONS_ARE_NEVER_AUTO_RESUBMITTED"
+    },
+    "portfolioRiskSnapshot": {
+      "status": "NO_VERIFIED_POSITION_COST_BASIS",
+      "openPositionsWithCostBasis": 0,
+      "grossCostExposureUsd": 0,
+      "largestPositionSharePercent": null,
+      "highCorrelationPairs": [],
+      "correlationCoverage": "NOT_APPLICABLE",
+      "policy": "OBSERVED_COST_BASIS_AND_EXPLICIT_CORRELATION_ONLY; MISSING_CORRELATION_IS_UNKNOWN_NOT_ZERO_RISK"
+    },
+    "missedOpportunityReview": {
+      "status": "NO_POST_SCAN_OBSERVATIONS_AVAILABLE",
+      "suppliedObservations": 0,
+      "completeWindowsAnalyzed": 0,
+      "laterRalliesOver20Percent": 0,
+      "rejectedTokensWithNegativeExcursion": 0,
+      "rows": [],
+      "policy": "REJECTED_OR_NOT_SELECTED_TOKENS_ONLY; COMPLETE_POST_SCAN_PRICE_WINDOWS_REQUIRED; COUNTERFACTUAL_NOT_EXECUTABLE_PNL"
     },
     "strategyTestingLab": {
       "status": "COLLECTING_EVIDENCE",
