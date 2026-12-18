@@ -104,14 +104,31 @@ async function mapWithConcurrency(items, concurrency, mapper) {
       typeof mapper !== "function") throw new Error("CONCURRENT_MAP_INPUT_INVALID");
   const results = new Array(items.length);
   let next = 0;
+  let stopped = false;
+  let hasFailure = false;
+  let firstFailure;
+
   async function worker() {
-    while (true) {
+    while (!stopped) {
       const index = next++;
       if (index >= items.length) return;
-      results[index] = await mapper(items[index], index);
+      try {
+        results[index] = await mapper(items[index], index);
+      } catch (error) {
+        if (!hasFailure) {
+          hasFailure = true;
+          firstFailure = error;
+        }
+        stopped = true;
+        return;
+      }
     }
   }
+
+  // Wait for every already-started mapper to settle before propagating failure.
+  // This prevents fail-fast Promise.all from returning while sibling work continues.
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  if (hasFailure) throw firstFailure;
   return results;
 }
 
