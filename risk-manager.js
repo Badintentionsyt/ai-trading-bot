@@ -919,7 +919,7 @@ class RiskManager {
       if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
       if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
       if (expectedTokenAmount !== undefined &&
-          (typeof expectedTokenAmount !== "string" || !/^\\d+$/.test(expectedTokenAmount) ||
+          (typeof expectedTokenAmount !== "string" || !/^\d+$/.test(expectedTokenAmount) ||
            BigInt(expectedTokenAmount) <= 0n)) {
         throw new Error("EXIT_EXPECTED_TOKEN_AMOUNT_INVALID");
       }
