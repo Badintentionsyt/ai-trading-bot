@@ -140,3 +140,76 @@ test("rolling metrics supports deterministic clock timestamps", () => {
   metrics.observe("x", 2); now = 456; metrics.observe("x", 3);
   assert.equal(metrics.snapshot().timing.x.count, 2);
 });
+
+
+test("token bucket starts full and consumes exact request costs", () => {
+  const limiter = createTokenBucketRateLimiter({ capacity: 3, refillPerSecond: 1, now: () => 0 });
+  assert.equal(limiter.tryTake(), true);
+  assert.equal(limiter.tryTake(2), true);
+  assert.equal(limiter.tryTake(), false);
+  assert.equal(limiter.snapshot().availableTokens, 0);
+});
+
+test("token bucket refills continuously at the configured rate", () => {
+  let now = 0;
+  const limiter = createTokenBucketRateLimiter({ capacity: 2, refillPerSecond: 2, now: () => now });
+  assert.equal(limiter.tryTake(2), true);
+  now = 250;
+  assert.equal(limiter.tryTake(0.5), true);
+  assert.equal(limiter.snapshot().availableTokens, 0);
+});
+
+test("token bucket caps refill at capacity", () => {
+  let now = 0;
+  const limiter = createTokenBucketRateLimiter({ capacity: 2, refillPerSecond: 1, now: () => now });
+  now = 60_000;
+  assert.equal(limiter.snapshot().availableTokens, 2);
+});
+
+test("token bucket does not mint tokens when the clock moves backwards", () => {
+  let now = 1000;
+  const limiter = createTokenBucketRateLimiter({ capacity: 2, refillPerSecond: 1, now: () => now });
+  limiter.tryTake(2);
+  now = 500;
+  assert.equal(limiter.tryTake(), false);
+  now = 1500;
+  assert.equal(limiter.tryTake(0.5), true);
+});
+
+test("token bucket reports wait time without consuming a token", () => {
+  let now = 0;
+  const limiter = createTokenBucketRateLimiter({ capacity: 1, refillPerSecond: 2, now: () => now });
+  limiter.tryTake();
+  assert.equal(limiter.timeUntilAvailable(), 500);
+  assert.equal(limiter.snapshot().availableTokens, 0);
+  now = 500;
+  assert.equal(limiter.timeUntilAvailable(), 0);
+});
+
+test("token bucket reset restores full capacity", () => {
+  const limiter = createTokenBucketRateLimiter({ capacity: 2, now: () => 0 });
+  limiter.tryTake(2);
+  limiter.reset();
+  assert.equal(limiter.snapshot().availableTokens, 2);
+});
+
+test("token bucket rejects invalid options and costs", () => {
+  assert.throws(() => createTokenBucketRateLimiter({ capacity: 0 }), /OPTIONS_INVALID/);
+  assert.throws(() => createTokenBucketRateLimiter({ refillPerSecond: -1 }), /OPTIONS_INVALID/);
+  const limiter = createTokenBucketRateLimiter();
+  assert.throws(() => limiter.tryTake(0), /COST_INVALID/);
+  assert.throws(() => limiter.tryTake(21), /COST_INVALID/);
+  assert.throws(() => limiter.timeUntilAvailable(NaN), /COST_INVALID/);
+});
+
+test("token bucket never exceeds its configured capacity after repeated refills", () => {
+  let now = 0;
+  const limiter = createTokenBucketRateLimiter({ capacity: 4, refillPerSecond: 3, now: () => now });
+  for (let i = 0; i < 100; i++) { now += 1000; limiter.tryTake(); }
+  assert.ok(limiter.snapshot().availableTokens <= 4);
+});
+
+test("token bucket rejects a non-finite injected clock", () => {
+  const limiter = createTokenBucketRateLimiter({ now: () => NaN });
+  assert.throws(() => limiter.snapshot(), /CLOCK_INVALID/);
+});
