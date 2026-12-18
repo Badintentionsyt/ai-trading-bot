@@ -533,27 +533,18 @@ test("ambiguous entry identity cannot be overwritten by a later signature or blo
   assert.equal(entry.status, "SUBMISSION_UNKNOWN");
 });
 
-test("pending entry order IDs cannot collide across intents or with processed orders", async t => {
+test("pending reconciliation blocks a second entry reservation until the first intent is resolved", async t => {
   const manager = await fixture(t);
   await manager.reservePendingEntry({ mint: "first-mint", costUsd: 20, intentId: "first-intent" });
-  await manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" });
   await manager.markPendingEntryUnknown("first-intent");
   await manager.attachPendingEntryOrderId("first-intent", "shared-signature");
-  await manager.markPendingEntryUnknown("second-intent");
   await assert.rejects(
-    manager.attachPendingEntryOrderId("second-intent", "shared-signature"),
-    /DUPLICATE_PENDING_ORDER_ID/
+    manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" }),
+    /PENDING_ORDER_RECONCILIATION_REQUIRED/
   );
-  await assert.rejects(
-    manager.attachPendingEntryOrderId("second-intent", "shared-signature"),
-    /DUPLICATE_PENDING_ORDER_ID/
-  );
-  await assert.rejects(
-    manager.markPendingEntryUnknown("second-intent", "shared-signature"),
-    /DUPLICATE_PENDING_ORDER_ID/
-  );
-  assert.equal((await manager.getPendingEntries()).length, 2);
-  assert.equal((await manager.getPendingEntries())[1].orderId, undefined);
+  const pending = await manager.getPendingEntries();
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].orderId, "shared-signature");
 });
 
 test("rejects an order signature already consumed by an open position", async t => {
