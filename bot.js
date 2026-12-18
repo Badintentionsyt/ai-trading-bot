@@ -903,7 +903,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         };
       })(),
       marketDataCoverage: scan.marketDataCoverage || null,
-      marketDataCandidateGate,
+      marketDataCandidateGate: candidateMarketDataGate,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       earlyEntryDiagnostics: Array.isArray(scan.earlyEntryDiagnostics)
         ? scan.earlyEntryDiagnostics.slice(0, EARLY_ENTRY_DIAGNOSTICS_LIMIT) : [],
