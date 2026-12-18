@@ -323,3 +323,27 @@ test("profit velocity uses consecutive executable marks and reports hourly pace"
   assert.equal(result.evidence, "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS");
   assert.equal(evaluateProfitVelocity({}).status, "INSUFFICIENT_MARK_HISTORY");
 });
+
+
+test("exceptional runners receive wider peak pullback room as gains compound", () => {
+  const cases = [
+    [20, 21.2, 4],
+    [20, 26, 10],
+    [20, 32, 15],
+    [20, 40, 20],
+    [20, 60, 25]
+  ];
+  for (const [costUsd, highWaterValueUsd, expected] of cases) {
+    const result = evaluateAdaptiveTrailingExit({
+      costUsd, currentValueUsd: highWaterValueUsd, highWaterValueUsd,
+      activationPercent: 6, baseDrawdownPercent: 7, runnerMode: true
+    });
+    assert.equal(result.configuredDrawdownPercent, expected);
+    assert.equal(result.runnerMode, true);
+  }
+  const weakening = evaluateAdaptiveTrailingExit({
+    costUsd: 20, currentValueUsd: 60, highWaterValueUsd: 60,
+    activationPercent: 6, baseDrawdownPercent: 3, runnerMode: true
+  });
+  assert.equal(weakening.configuredDrawdownPercent, 3);
+});
