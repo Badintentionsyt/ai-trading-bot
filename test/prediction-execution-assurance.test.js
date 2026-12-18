@@ -21,11 +21,19 @@ test("prediction calibration uses entry-time predictions and reports balanced di
 });
 
 test("prediction calibration detects chronological degradation without auto-changing model", () => {
-  const trades = Array.from({ length: 12 }, (_, i) =>
-    i < 6 ? trade(i, 0.8, 2) : trade(i, 0.8, -2));
+  // Both windows contain wins and losses so balanced accuracy is meaningful.
+  // Early predictions are fully directional; recent predictions miss every loss.
+  const trades = Array.from({ length: 12 }, (_, i) => {
+    const isWin = i % 2 === 0;
+    if (i < 6) return trade(i, isWin ? 0.8 : -0.8, isWin ? 2 : -2);
+    return trade(i, 0.8, isWin ? 2 : -2);
+  });
   const result = evaluatePredictionCalibration(trades);
+  assert.equal(result.chronologicalEarlyWindow.balancedDirectionalAccuracy, 1);
+  assert.equal(result.chronologicalRecentWindow.balancedDirectionalAccuracy, 0.5);
   assert.equal(result.driftDetected, true);
   assert.equal(result.status, "PREDICTION_QUALITY_DEGRADATION_REVIEW");
+  assert.equal(result.automaticModelRollback, false);
 });
 
 test("prediction calibration waits for enough valid non-neutral outcomes", () => {
