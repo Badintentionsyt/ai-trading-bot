@@ -40,6 +40,67 @@ function chooseExitSignal({
   return EXIT_PRIORITY.find(signal => active.has(signal)) || "HOLD";
 }
 
+async function reconcilePendingSell({ connection, readTokenBalance, walletAddress, position, exitPending }) {
+  if (!connection || typeof readTokenBalance !== "function" ||
+      !Number.isSafeInteger(exitPending?.lastValidBlockHeight) ||
+      typeof exitPending?.signature !== "string" || !exitPending.signature.trim() ||
+      typeof connection.getSignatureStatuses !== "function") {
+    // A crash can occur after submission but before the signature is durably
+    // recorded. Blockhash expiry alone cannot prove that no sell landed.
+    return { status: "SIGNATURE_EVIDENCE_REQUIRED" };
+  }
+  const finalizedBlockHeight = await connection.getBlockHeight("finalized");
+  if (!Number.isSafeInteger(finalizedBlockHeight) ||
+      finalizedBlockHeight <= exitPending.lastValidBlockHeight) {
+    return { status: "STILL_VALID_OR_UNFINALIZED", finalizedBlockHeight };
+  }
+  const signatureResponse = await connection.getSignatureStatuses(
+    [exitPending.signature], { searchTransactionHistory: true }
+  );
+  const signatureStatus = signatureResponse?.value?.[0];
+  if (!signatureStatus) {
+    return {
+      status: "SIGNATURE_NOT_FOUND_REQUIRES_MANUAL_RECONCILIATION",
+      finalizedBlockHeight,
+      signature: exitPending.signature
+    };
+  }
+  if (signatureStatus.confirmationStatus !== "finalized") {
+    return {
+      status: "SIGNATURE_NOT_FINALIZED",
+      finalizedBlockHeight,
+      signatureStatus: signatureStatus.confirmationStatus || "unknown"
+    };
+  }
+  if (!Object.prototype.hasOwnProperty.call(signatureStatus, "err") ||
+      signatureStatus.err === undefined) {
+    return {
+      status: "SIGNATURE_STATUS_MALFORMED",
+      finalizedBlockHeight,
+      signature: exitPending.signature
+    };
+  }
+  if (signatureStatus.err === null) {
+    return {
+      status: "SIGNATURE_FINALIZED_SUCCESS_REQUIRES_BALANCE_RECONCILIATION",
+      finalizedBlockHeight,
+      signature: exitPending.signature
+    };
+  }
+  const balance = await readTokenBalance(walletAddress, position.mint);
+  if (String(balance?.raw) !== String(position.tokenAmount)) {
+    return { status: "WALLET_BALANCE_CHANGED", finalizedBlockHeight };
+  }
+  return {
+    status: "CONFIRMED_EXPIRED_NO_FILL",
+    finalizedBlockHeight,
+    walletTokenAmount: balance.raw,
+    signature: exitPending.signature,
+    finalizedFailure: true,
+    readOnly: true
+  };
+}
+
 function classifySellOutcome(result) {
   const execution = String(result?.execution || "UNKNOWN");
   const signal = String(result?.signal || "UNKNOWN");
@@ -129,7 +190,7 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
     markUnavailable: classified.filter(row => row.state === "MARK_UNAVAILABLE").length,
     confirmedProceedsRaw: expectedRaw.toString(),
     confirmedProceedsUsd: Number((Number(expectedRaw) / 1_000_000).toFixed(6)),
-    retryPolicy: "Only definitive failures may be retried on a later monitor cycle. Ambiguous submissions remain locked until finalized expiry and unchanged wallet balance prove no fill.",
+    retryPolicy: "Only definitive failures may be retried on a later monitor cycle. Ambiguous submissions remain locked until the exact persisted signature has a finalized failure status and the unchanged wallet balance independently confirms no fill.",
     exitPriority: EXIT_PRIORITY,
     usdcReconciliation,
     results: classified.slice(0, 100),
@@ -137,4 +198,4 @@ function buildSellOperationsReport({ results = [], usdcBeforeRaw = null, usdcAft
   };
 }
 
-module.exports = { EXIT_PRIORITY, chooseExitSignal, classifySellOutcome, buildSellOperationsReport };
+module.exports = { EXIT_PRIORITY, chooseExitSignal, reconcilePendingSell, classifySellOutcome, buildSellOperationsReport };
