@@ -55,6 +55,10 @@ function resolveSolanaRpcUrl(env = process.env) {
       : null);
 }
 
+function isDefinitiveTransactionError(error) {
+  return Boolean(error) && typeof error === "object"" && !Array.isArray(error);
+}
+
 function transactionIncludesOwnerSigner(transaction, owner) {
   const message = transaction?.transaction?.message;
   const keys = Array.isArray(message?.staticAccountKeys) ? message.staticAccountKeys :
@@ -149,7 +153,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           );
           if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
               !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
-          if (transaction.meta.err !== null) {
+          if (isDefinitiveTransactionError(transaction.meta.err)) {
             if (!transactionIncludesOwnerSigner(transaction, owner)) return { status: "UNRESOLVED" };
             return {
               status: "FAILED_NO_FILL",
@@ -308,7 +312,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
             }),
             retryOptions
           );
-          if (!failedTransaction || failedTransaction.meta?.err == null ||
+          if (!failedTransaction || !isDefinitiveTransactionError(failedTransaction.meta?.err) ||
               !transactionIncludesOwnerSigner(failedTransaction, owner)) {
             return { status: "UNRESOLVED", reason: "FAILED_TRANSACTION_WALLET_OWNERSHIP_UNPROVEN" };
           }
