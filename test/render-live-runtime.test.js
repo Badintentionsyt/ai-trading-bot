@@ -89,6 +89,25 @@ test("live Render mode requires the explicit confirmation and signing credential
   assert.equal(config.liveEnabled, true);
 });
 
+test("live startup validates the configured signing key before importing or trading", async () => {
+  let ledgerImported = false;
+  const runtime = startRenderLiveRuntime({
+    env: baseEnv({
+      PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+      PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK",
+      BS58_PRIVATE_KEY: "not-a-valid-key",
+      JUPITER_API_KEY: "configured"
+    }),
+    riskManager: {},
+    executor: {},
+    mintSafetyChecker: {},
+    ledgerSeeder: async () => { ledgerImported = true; },
+    botRunner: async () => ({})
+  });
+  await assert.rejects(runtime.start());
+  assert.equal(ledgerImported, false);
+});
+
 test("realtime discovery hints enter the standard scanner discovery list without bypassing it", async () => {
   const original = [{ address: "11111111111111111111111111111111", discoverySources: ["BASE_FEED"] }];
   Object.defineProperty(original, "discoveryCoverage", { value: { complete: true } });
