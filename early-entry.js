@@ -9,18 +9,22 @@ function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 // envelope modestly, but still requires real liquidity, observed trading activity,
 // token safety, quote, wallet, or portfolio-risk controls.
 const EARLY_ENTRY_LIMITS = Object.freeze({
-  maxPairAgeHours: 48,
-  minLiquidityUsd: 15_000,
-  minVolume5mUsd: 200,
-  minTransactions5m: 3,
-  minBuyRatio5m: 0.52,
-  maxBuyRatio5m: 0.95,
-  minVolume1hUsd: 1_500,
-  minTransactions1h: 8,
-  minBuyRatio1h: 0.52,
-  maxBuyRatio1h: 0.95,
-  minBuyRatio24h: 0.52,
-  maxBuyRatio24h: 0.95
+  // Target genuinely early Solana launches; pair age is a freshness bound,
+  // not a substitute for current momentum and execution checks.
+  maxPairAgeHours: 72,
+  minLiquidityUsd: 10_000,
+  minVolume5mUsd: 100,
+  minTransactions5m: 2,
+  minBuyRatio5m: 0.51,
+  maxBuyRatio5m: 0.92,
+  minVolume1hUsd: 750,
+  minTransactions1h: 5,
+  minBuyRatio1h: 0.51,
+  maxBuyRatio1h: 0.92,
+  minBuyRatio24h: 0.51,
+  maxBuyRatio24h: 0.92,
+  preferredMarketCapMinUsd: 45_000,
+  preferredMarketCapMaxUsd: 250_000
 });
 
 function evaluateEarlyEntry(token = {}) {
@@ -73,7 +77,7 @@ function evaluateEarlyEntry(token = {}) {
   if (volume1h === null || volume1h < EARLY_ENTRY_LIMITS.minVolume1hUsd) {
     reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_1500");
   }
-  if (accelerationRatio !== null && accelerationRatio < 0.25) {
+  if (accelerationRatio !== null && accelerationRatio < 0.15) {
     reasons.push("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK");
   }
   if (transactions1h === null || transactions1h < EARLY_ENTRY_LIMITS.minTransactions1h) {
@@ -92,23 +96,23 @@ function evaluateEarlyEntry(token = {}) {
   // every DEX feed, and 24h can be unavailable for very new pairs: unknown is
   // recorded as unknown, never coerced to zero or treated as negative momentum.
   if (windows.fiveMinutes === null) reasons.push("EARLY_ENTRY_MISSING_5M_MOMENTUM_DATA");
-  else if (windows.fiveMinutes < -2 || windows.fiveMinutes > 6) {
+  else if (windows.fiveMinutes < -3 || windows.fiveMinutes > 8) {
     reasons.push("EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE");
   }
   if (windows.oneHour === null) reasons.push("EARLY_ENTRY_MISSING_1H_MOMENTUM_DATA");
-  else if (windows.oneHour < -8 || windows.oneHour > 18) {
+  else if (windows.oneHour < -10 || windows.oneHour > 25) {
     reasons.push("EARLY_ENTRY_1H_PRICE_MOVE_OUTSIDE_RANGE");
   }
   if (windows.sixHours === null) reasons.push("EARLY_ENTRY_MISSING_6H_MOMENTUM_DATA");
-  else if (windows.sixHours < -20 || windows.sixHours > 40) {
+  else if (windows.sixHours < -25 || windows.sixHours > 50) {
     reasons.push("EARLY_ENTRY_6H_PRICE_MOVE_OUTSIDE_RANGE");
   }
   if (windows.twelveHours !== null &&
-      (windows.twelveHours < -25 || windows.twelveHours > 70)) {
+      (windows.twelveHours < -30 || windows.twelveHours > 80)) {
     reasons.push("EARLY_ENTRY_12H_PRICE_MOVE_OUTSIDE_RANGE");
   }
   if (windows.twentyFourHours !== null &&
-      (windows.twentyFourHours < -35 || windows.twentyFourHours > 100)) {
+      (windows.twentyFourHours < -40 || windows.twentyFourHours > 120)) {
     reasons.push("EARLY_ENTRY_24H_PRICE_MOVE_OUTSIDE_RANGE");
   }
 
@@ -128,8 +132,15 @@ function evaluateEarlyEntry(token = {}) {
     (windows.sixHours !== null && windows.sixHours >= -5 ? 1 : 0) +
     (windows.twelveHours !== null && windows.twelveHours >= -10 ? 0.5 : 0) +
     (windows.twentyFourHours !== null && windows.twentyFourHours >= -15 ? 0.5 : 0);
+  const marketCap = finite(token.marketCap) ?? finite(token.fdv);
+  const marketCapInPreferredRange = marketCap !== null &&
+    marketCap >= EARLY_ENTRY_LIMITS.preferredMarketCapMinUsd &&
+    marketCap <= EARLY_ENTRY_LIMITS.preferredMarketCapMaxUsd;
+  // Market cap is a soft ranking signal only. Missing/large/small caps never
+  // reject a token; the range merely nudges early micro-cap launches upward.
+  const marketCapPreferenceScore = marketCapInPreferredRange ? 3 : 0;
   const score = ageScore + fiveMinutePressureScore + hourlyPressureScore +
-    activityScore + accelerationScore + trendScore;
+    activityScore + accelerationScore + trendScore + marketCapPreferenceScore;
 
   return {
     status: eligible ? "EARLY_MOMENTUM_QUALIFIED" : "NOT_EARLY_ENTRY_QUALIFIED",
@@ -151,7 +162,10 @@ function evaluateEarlyEntry(token = {}) {
       twentyFourHourChangePercent: windows.twentyFourHours,
       momentumTrendScore: Number(trendScore.toFixed(2)),
       accelerationRatio: accelerationRatio === null ? null : Number(accelerationRatio.toFixed(3)),
-      accelerationScore: Number(accelerationScore.toFixed(2))
+      accelerationScore: Number(accelerationScore.toFixed(2)),
+      marketCapUsd: marketCap,
+      marketCapPreference: marketCapInPreferredRange ? "PREFERRED_45K_250K" : "NO_PREFERENCE",
+      marketCapPreferenceScore
     }
   };
 }
