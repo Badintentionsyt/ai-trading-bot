@@ -187,10 +187,42 @@ test("retries an ambiguous exit only after finalized expiry and unchanged wallet
     assert.equal(exitPending.requestId, "old-request");
     return { status: "CONFIRMED_EXPIRED_NO_FILL", finalizedBlockHeight: 110 };
   };
+  f.monitor.tokenBalanceProvider = async () => ({ raw: f.position.tokenAmount, decimals: 6 });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(f.state.cleared.length, 1);
   assert.equal(f.state.cleared[0].requestId, "old-request");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+});
+
+test("does not release an expired sell reservation without an independent wallet balance provider", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.reconciliationStatus, "WALLET_BALANCE_PROVIDER_REQUIRED");
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.calls.length, 0);
+});
+
+test("does not release an expired sell reservation when wallet balance differs from the original position", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "999999", decimals: 6 });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.reconciliationStatus, "WALLET_BALANCE_MISMATCH");
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.calls.length, 0);
 });
 
 test("keeps ambiguous exits locked when chain expiry cannot be proven", async () => {
