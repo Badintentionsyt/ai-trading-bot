@@ -8,12 +8,17 @@ function evaluateFalseBreakout(token = {}) {
   const changes = token.priceChanges || {};
   const activity = token.activity || {};
   const oneHour = activity.oneHour || {};
-  const m5 = finite(changes.fiveMinutes);
-  const h1 = finite(changes.oneHour);
-  const volumeGrowth = finite(token.marketAcceleration?.volumeGrowthPercent);
-  const transactionGrowth = finite(token.marketAcceleration?.transactionGrowthPercent);
-  const buyRatio = finite(oneHour.buyRatio);
-  const transactions = finite(oneHour.transactions);
+  const boundedPercent = value => Number.isFinite(value) && value >= -100 ? value : null;
+  const m5 = boundedPercent(changes.fiveMinutes);
+  const h1 = boundedPercent(changes.oneHour);
+  const volumeGrowth = boundedPercent(token.marketAcceleration?.volumeGrowthPercent);
+  const transactionGrowth = boundedPercent(token.marketAcceleration?.transactionGrowthPercent);
+  const rawBuyRatio = finite(oneHour.buyRatio);
+  const buyRatio = rawBuyRatio !== null && rawBuyRatio >= 0 && rawBuyRatio <= 1
+    ? rawBuyRatio : null;
+  const rawTransactions = oneHour.transactions;
+  const transactions = Number.isSafeInteger(rawTransactions) && rawTransactions >= 0
+    ? rawTransactions : null;
   const flags = [];
   let penalty = 0;
 
