@@ -27,6 +27,8 @@ function setup({ outAmount = "85000000", solUsdPrice = 100 } = {}) {
       return {
         request,
         response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
           inAmount: request.amount,
           outAmount,
           requestId: "read-only-quote",
@@ -73,7 +75,8 @@ test("fails closed on mismatched or invalid quote amounts", async () => {
   const { monitor } = setup();
   monitor.executor.getOrder = async request => ({
     request,
-    response: { inAmount: "1", outAmount: "100000000" }
+    response: { inputMint: request.inputMint, outputMint: request.outputMint,
+      inAmount: "1", outAmount: "100000000" }
   });
   const result = await monitor.monitorAll();
   assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
@@ -170,4 +173,40 @@ test("SOL price provider aborts timed-out requests and clears its timer", async 
   await assert.rejects(pending, /aborted/);
   assert.equal(signal.aborted, true);
   assert.equal(cleared, true);
+});
+
+
+test("position monitor rejects quotes bound to a different mint, output asset, or wallet", async () => {
+  const cases = [
+    quote => { quote.request.inputMint = "OtherMint"; },
+    quote => { quote.request.outputMint = "OtherAsset"; },
+    quote => { quote.request.taker = "OtherWallet"; },
+    quote => { quote.response.outputMint = "OtherAsset"; }
+  ];
+  for (const mutate of cases) {
+    const { monitor } = setup();
+    monitor.executor.getOrder = async request => {
+      const quote = { request: { ...request }, response: {
+        inputMint: request.inputMint, outputMint: request.outputMint,
+        inAmount: request.amount, outAmount: "85000000"
+      } };
+      mutate(quote);
+      return quote;
+    };
+    const result = await monitor.monitorAll();
+    assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+    assert.match(result.results[0].error, /MISMATCH/);
+  }
+});
+
+test("position monitor rejects malformed quote envelopes and invalid position cost", async () => {
+  const { monitor } = setup();
+  monitor.executor.getOrder = async () => ({ response: {} });
+  let result = await monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.match(result.results[0].error, /ENVELOPE_INVALID/);
+  monitor.riskManager.getPositions = async () => [{ mint: TOKEN, tokenAmount: "1", costUsd: 0 }];
+  result = await monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.match(result.results[0].error, /POSITION_INVALID/);
 });
