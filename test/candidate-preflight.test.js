@@ -320,3 +320,18 @@ test("rate-limited executor rejects a non-finite injected clock before issuing a
   await assert.rejects(paced.getOrder({}), /CLOCK_INVALID/);
   assert.equal(calls, 0);
 });
+
+
+test("candidate preflight redacts provider URLs from audit failure diagnostics", async () => {
+  const deps = dependencies();
+  const result = await runCandidatePreflight({
+    ...deps,
+    mintSafetyChecker: {
+      async checkMints() { throw new Error("audit failed https://provider.example.test/check"); },
+      async checkMint() { throw new Error("must not run"); }
+    },
+    candidates: [{ address: TOKEN, symbol: "SAFE", eligible: true }]
+  });
+  assert.doesNotMatch(result.results[0].reason, /provider\.example\.test/);
+  assert.match(result.results[0].reason, /\[URL\]/);
+});

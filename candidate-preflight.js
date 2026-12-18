@@ -1,6 +1,7 @@
 "use strict";
 
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
+const { safeErrorCode } = require("./runtime-hardening");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 const { evaluateEntryTiming, evaluateRugRisk } = require("./entry-intelligence");
 
@@ -248,7 +249,7 @@ async function runCandidatePreflight({
           symbol: token.symbol || "UNKNOWN",
           mode: "REJECTED",
           execution: "NOT_EXECUTED",
-          reason: String(error.message || "TOKEN_AUDIT_UNAVAILABLE").slice(0, 160)
+          reason: safeErrorCode(error, "TOKEN_AUDIT_UNAVAILABLE", 160)
         })),
         warning: "Token audit batch failed; no candidate was quoted or executed."
       };
@@ -280,7 +281,7 @@ async function runCandidatePreflight({
         score: Number.isFinite(token.score) ? token.score : null,
         mode: "REJECTED",
         execution: "NOT_EXECUTED",
-        reason: String(error.message || "PREFLIGHT_FAILED").slice(0, 160)
+        reason: safeErrorCode(error, "PREFLIGHT_FAILED", 160)
       });
     }
     if (results.filter(result => result.mode === "QUOTE_ONLY").length >= maxCandidates) break;

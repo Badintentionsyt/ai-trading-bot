@@ -175,7 +175,7 @@ class PositionMonitor {
           symbol: position.symbol,
           signal: "MARK_UNAVAILABLE",
           execution: "NOT_EXECUTED",
-          error: error.message
+          error: safeErrorCode(error, "POSITION_MARK_UNAVAILABLE", 240)
         });
       }
     }

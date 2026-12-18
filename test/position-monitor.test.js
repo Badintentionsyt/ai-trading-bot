@@ -210,3 +210,13 @@ test("position monitor rejects malformed quote envelopes and invalid position co
   assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
   assert.match(result.results[0].error, /POSITION_INVALID/);
 });
+
+
+test("position monitor redacts provider URLs from mark failures", async () => {
+  const { monitor } = setup();
+  monitor.executor.getOrder = async () => { throw new Error("quote failed https://jupiter.example.test/order"); };
+  const result = await monitor.monitorAll();
+  assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
+  assert.doesNotMatch(result.results[0].error, /jupiter\.example\.test/);
+  assert.match(result.results[0].error, /\[URL\]/);
+});
