@@ -51,6 +51,7 @@ class SwapV2PositionMonitor {
         typeof riskManager.updateMark !== "function" ||
         typeof riskManager.markExitPending !== "function" ||
         typeof riskManager.recordExitSubmissionSignature !== "function" ||
+        typeof riskManager.recordExitFailure !== "function" ||
         typeof riskManager.clearExitPending !== "function" ||
         typeof riskManager.recordClose !== "function") {
       throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
@@ -561,12 +562,10 @@ class SwapV2PositionMonitor {
       if (error && error.definitive === true && error.executionSubmitted === false &&
           error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED") {
         const reason = safeErrorCode(error, "JUPITER_SELL_PRE_SUBMISSION_FAILED", 240);
-        const retryState = typeof this.riskManager.recordExitFailure === "function"
-          ? await this.riskManager.recordExitFailure({
-              mint: position.mint, requestId: sellOrder.response.requestId,
-              reason, nowMs: Date.now(), expectedTokenAmount: sellAmount
-            })
-          : (await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId), null);
+        const retryState = await this.riskManager.recordExitFailure({
+          mint: position.mint, requestId: sellOrder.response.requestId,
+          reason, nowMs: Date.now(), expectedTokenAmount: sellAmount
+        });
         return {
           mint: position.mint,
           symbol: position.symbol,
