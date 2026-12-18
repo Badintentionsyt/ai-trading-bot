@@ -26,6 +26,7 @@ function setup({ valueUsd }) {
     async getPositions() { return [position]; },
     async updateMark(mint, value) { state.marks.push({ mint, value }); },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
+    async recordExitSubmissionSignature() { return { recorded: true }; },
     async clearExitPending() {},
     async recordClose(value) {
       state.closed.push(value);
