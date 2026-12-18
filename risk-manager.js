@@ -626,7 +626,7 @@ class RiskManager {
 
   async attachPendingEntryOrderId(intentId, orderId) {
     return this.withLock(async () => {
-      if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+      if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId)) throw new Error("ORDER_ID_REQUIRED");
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
@@ -810,7 +810,7 @@ class RiskManager {
       }
       const check = this.checkCanOpen({ mint, symbol, costUsd, ignorePendingIntentId: intentId });
       if (!check.ok) throw new Error(check.reason);
-      if (!orderId || this.state.processedOrderIds.includes(orderId)) {
+      if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId) || this.state.processedOrderIds.includes(orderId)) {
         throw new Error("MISSING_OR_DUPLICATE_ORDER_ID");
       }
       let amount;
@@ -930,7 +930,7 @@ class RiskManager {
       const position = this.state.openPositions[mint];
       if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
       if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
-      if (typeof signature !== "string" || !signature.trim() || signature.length > 128) {
+      if (typeof signature !== "string" || !signature.trim() || signature.length > 128 || /[\u0000-\u001f\u007f]/.test(signature)) {
         throw new Error("EXIT_SIGNATURE_INVALID");
       }
       if (position.exitPending.signature !== undefined &&
