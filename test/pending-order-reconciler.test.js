@@ -28,6 +28,14 @@ function manager(entries) {
 const reserved = { intentId: "i-res", mint: "mint-res", costUsd: 20, status: "RESERVED", createdAt: "2026-12-16T00:00:00.000Z" };
 const unknown = { intentId: "i-unk", mint: "mint-unk", costUsd: 20, status: "SUBMISSION_UNKNOWN", createdAt: "2026-12-16T00:00:00.000Z" };
 const submitted = { intentId: "i-sub", mint: "mint-sub", costUsd: 20, status: "SUBMITTED", orderId: "sig-1", createdAt: "2026-12-16T00:00:00.000Z" };
+const failedRefundEvidence = {
+  type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+  commitment: "finalized",
+  signature: "sig-1",
+  walletSignerVerified: true,
+  transactionFailed: true,
+  matchingFillCount: 0
+};
 
 test("releases only RESERVED entries because executor submission was not yet permitted", async () => {
   const rm = manager([reserved]);
@@ -180,7 +188,8 @@ test("releases a submitted order only with matching final refund proof", async (
   const result = await reconcilePendingOrders({
     riskManager: rm,
     lookupOrder: async () => ({
-      status: "CANCELLED_REFUNDED", orderId: "sig-1", refundConfirmed: true, final: true
+      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true,
+      reconciliationEvidence: failedRefundEvidence
     })
   });
   assert.equal(result.results[0].status, "CONFIRMED_TERMINAL_REFUND");
