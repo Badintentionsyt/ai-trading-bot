@@ -698,7 +698,7 @@ test("blocks a candidate with confirmed high correlation to an open position", a
 test("Swap V2 execution diagnostics redact provider URLs", async () => {
   const f = setup({ executeError: new Error("execute failed https://api.example.test/execute") });
   const result = await executeLiveSwapCandidates(input(f));
-  assert.equal(result.results[0].status, "SWAP_V2_BUY_FAILED");
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
   assert.doesNotMatch(result.results[0].reason, /api\.example\.test/);
   assert.match(result.results[0].reason, /\[URL\]/);
 });
