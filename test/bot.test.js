@@ -12,6 +12,8 @@ const { evaluateEarlyEntry } = require("../early-entry");
 const { scoreCandidate } = require("../trade-selection");
 const { getRejectionReasons } = require("../scanner");
 
+if (!process.env.EXPECTED_WALLET) process.env.EXPECTED_WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
+
 function fakeRiskManager({ rejectMint } = {}) {
   let initialized = false;
   const manager = {
@@ -686,12 +688,19 @@ test("run report separates successful, failed and ambiguous submitted transactio
 
 
 test("startup refuses persistent position monitoring without an explicitly expected wallet", async () => {
-  const riskManager = fakeRiskManager();
-  riskManager.getPositions = async () => [];
-  await assert.rejects(
-    startBot({ riskManager, scanner: async () => [] }),
-    /EXPECTED_WALLET_REQUIRED/
-  );
+  const previousWallet = process.env.EXPECTED_WALLET;
+  delete process.env.EXPECTED_WALLET;
+  try {
+    const riskManager = fakeRiskManager();
+    riskManager.getPositions = async () => [];
+    await assert.rejects(
+      startBot({ riskManager, scanner: async () => [] }),
+      /EXPECTED_WALLET_REQUIRED/
+    );
+  } finally {
+    if (previousWallet === undefined) delete process.env.EXPECTED_WALLET;
+    else process.env.EXPECTED_WALLET = previousWallet;
+  }
 });
 
 
