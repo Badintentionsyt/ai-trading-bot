@@ -55,8 +55,24 @@ function resolveSolanaRpcUrl(env = process.env) {
       : null);
 }
 
+const SOLANA_TRANSACTION_ERROR_VARIANTS = new Set([
+  "AccountInUse", "AccountLoadedTwice", "AccountNotFound", "ProgramAccountNotFound",
+  "InsufficientFundsForFee", "InvalidAccountForFee", "AlreadyProcessed", "BlockhashNotFound",
+  "InstructionError", "CallChainTooDeep", "MissingSignatureForFee", "InvalidAccountIndex",
+  "SignatureFailure", "InvalidProgramForExecution", "SanitizeFailure", "ClusterMaintenance",
+  "AccountBorrowOutstanding", "WouldExceedMaxBlockCostLimit", "WouldExceedMaxAccountCostLimit",
+  "WouldExceedMaxVoteCostLimit", "WouldExceedAccountDataBlockLimit", "TooManyAccountLocks",
+  "AddressLookupTableNotFound", "InvalidAddressLookupTableOwner", "InvalidAddressLookupTableData",
+  "InvalidAddressLookupTableIndex", "InvalidRentPayingAccount", "DuplicateInstruction",
+  "InsufficientFundsForRent", "MaxLoadedAccountsDataSizeExceeded",
+  "InvalidLoadedAccountsDataSizeLimit", "ResanitizationNeeded", "UnbalancedTransaction",
+  "ProgramExecutionTemporarilyRestricted"
+]);
+
 function isDefinitiveTransactionError(error) {
-  return Boolean(error) && typeof error === "object" && !Array.isArray(error);
+  if (!error || typeof error !== "object" || Array.isArray(error)) return false;
+  const variants = Object.keys(error);
+  return variants.length === 1 && SOLANA_TRANSACTION_ERROR_VARIANTS.has(variants[0]);
 }
 
 function transactionIncludesOwnerSigner(transaction, owner) {
