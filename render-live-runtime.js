@@ -181,11 +181,13 @@ function startRenderLiveRuntime({
   realtimeWorkerFactory = startRealtimeWorker,
   scan = scanTokens,
   discover = discoverTokens,
+  ledgerSeeder = seedPersistentRiskLedger,
   setIntervalImpl = setInterval,
   clearIntervalImpl = clearInterval
 } = {}) {
   if (typeof botRunner !== "function" || typeof realtimeWorkerFactory !== "function" ||
-      typeof setIntervalImpl !== "function" || typeof clearIntervalImpl !== "function") {
+      typeof ledgerSeeder !== "function" || typeof setIntervalImpl !== "function" ||
+      typeof clearIntervalImpl !== "function") {
     throw new Error("RENDER_RUNTIME_DEPENDENCIES_INVALID");
   }
   const config = validateRenderRuntimeEnvironment(env);
@@ -260,7 +262,7 @@ function startRenderLiveRuntime({
     // Import the existing GitHub ledger before any monitoring or execution.
     // A changed import ID is an explicit one-time cutover refresh from the
     // repository snapshot; unchanged IDs never overwrite Render's live ledger.
-    const ledgerImport = await seedPersistentRiskLedger({
+    const ledgerImport = await ledgerSeeder({
       riskPath: config.riskPath,
       importId: env.PREDATOR_X_RENDER_RISK_STATE_IMPORT_ID || DEFAULT_IMPORT_ID
     });
