@@ -524,7 +524,7 @@ class SwapV2PositionMonitor {
         const retryState = typeof this.riskManager.recordExitFailure === "function"
           ? await this.riskManager.recordExitFailure({
               mint: position.mint, requestId: sellOrder.response.requestId,
-              reason, nowMs: Date.now()
+              reason, nowMs: Date.now(), expectedTokenAmount: sellAmount
             })
           : (await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId), null);
         return {
