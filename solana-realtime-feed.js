@@ -49,6 +49,9 @@ function decodeSwapTransaction(transaction, { signature, observedAt = Date.now()
     byOwner.set(row.owner, group);
   }
   const events = [];
+  const preBalances = Array.isArray(meta.preBalances) ? meta.preBalances : [];
+  const postBalances = Array.isArray(meta.postBalances) ? meta.postBalances : [];
+  const feePayer = keys[0] || null;
   for (const [owner, rows] of byOwner) {
     const quoteRows = rows.filter(row => QUOTE_MINTS.has(row.mint));
     const tokenRows = rows.filter(row => !QUOTE_MINTS.has(row.mint));
@@ -59,6 +62,12 @@ function decodeSwapTransaction(transaction, { signature, observedAt = Date.now()
       quoteUsd = Math.abs(quoteRows[0].delta);
     } else if (quoteRows.length === 1 && Number.isFinite(solUsd) && solUsd > 0) {
       quoteUsd = Math.abs(quoteRows[0].delta) * solUsd;
+    } else if (quoteRows.length === 0 && Number.isFinite(solUsd) && solUsd > 0) {
+      const ownerIndex = keys.indexOf(owner);
+      if (ownerIndex < 0 || !Number.isFinite(preBalances[ownerIndex]) || !Number.isFinite(postBalances[ownerIndex])) continue;
+      let nativeDelta = (postBalances[ownerIndex] - preBalances[ownerIndex]) / 1_000_000_000;
+      if (owner === feePayer && Number.isFinite(meta.fee)) nativeDelta += meta.fee / 1_000_000_000;
+      quoteUsd = Math.abs(nativeDelta) * solUsd;
     } else {
       continue;
     }
