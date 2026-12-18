@@ -355,11 +355,13 @@ test("pending reservations survive restart and unknown submissions cannot be rel
     restarted.releasePendingEntry({
       intentId: "uncertain-intent", reconciliationStatus: "NOT_FOUND_YET"
     }),
-    /CONFIRMED_NO_ORDER/
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
   );
   assert.equal((await restarted.getPendingEntries()).length, 1);
   await restarted.releasePendingEntry({
-    intentId: "uncertain-intent", reconciliationStatus: "CONFIRMED_NO_ORDER"
+    intentId: "uncertain-intent",
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: completeNoSubmissionEvidence()
   });
   assert.equal((await restarted.getPendingEntries()).length, 0);
 });
@@ -476,7 +478,7 @@ test("pending entry order IDs cannot collide across intents or with processed or
   await manager.reservePendingEntry({ mint: "second-mint", costUsd: 20, intentId: "second-intent" });
   await manager.markPendingEntryUnknown("second-intent");
   await assert.rejects(
-    manager.markPendingEntrySubmitted("second-intent", "shared-signature"),
+    manager.attachPendingEntryOrderId("second-intent", "shared-signature"),
     /DUPLICATE_PENDING_ORDER_ID/
   );
   await assert.rejects(
@@ -503,7 +505,7 @@ test("rejects an order signature already consumed by an open position", async t 
     manager.markPendingEntrySubmitted("new-intent", "already-processed-signature"),
     /DUPLICATE_PENDING_ORDER_ID/
   );
-  assert.equal((await manager.getPendingEntries())[0].status, "RESERVED");
+  assert.equal((await manager.getPendingEntries())[0].status, "SUBMISSION_UNKNOWN");
 });
 
 test("persists an ambiguous exit lock and reloads it without permitting another automatic exit", async t => {
@@ -1389,7 +1391,8 @@ test("unresolved submissions globally block new entries until authoritative reco
 
   await manager.releasePendingEntry({
     intentId: "unknown-order-intent",
-    reconciliationStatus: "CONFIRMED_NO_ORDER"
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: completeNoSubmissionEvidence()
   });
   assert.deepEqual(await manager.canOpen({ mint: "unrelated-mint", costUsd: 20 }), { ok: true });
 
