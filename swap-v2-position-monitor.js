@@ -453,20 +453,17 @@ class SwapV2PositionMonitor {
         ? { estimatedOutputUsd: estimatedSellValueUsd } : {}),
       expectedInputAmount: sellAmount
     });
+    let submittedSignature = null;
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
         ...(this.keypair ? { keypair: this.keypair } : {}),
         confirmation: this.confirmation
       });
       if (typeof sold?.signature === "string") {
-        try {
-          await this.riskManager.recordExitSubmissionSignature(
-            position.mint, sellOrder.response.requestId, sold.signature
-          );
-        } catch (signatureError) {
-          signatureError.signature = sold.signature;
-          throw signatureError;
-        }
+        submittedSignature = sold.signature;
+        await this.riskManager.recordExitSubmissionSignature(
+          position.mint, sellOrder.response.requestId, submittedSignature
+        );
       }
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
@@ -541,10 +538,11 @@ class SwapV2PositionMonitor {
         solscanUrl: sold.solscanUrl
       };
     } catch (error) {
-      if (typeof error?.signature === "string") {
+      const signature = typeof error?.signature === "string" ? error.signature : submittedSignature;
+      if (typeof signature === "string") {
         try {
           await this.riskManager.recordExitSubmissionSignature(
-            position.mint, sellOrder.response.requestId, error.signature
+            position.mint, sellOrder.response.requestId, signature
           );
         } catch (signaturePersistenceError) {
           return {
@@ -553,7 +551,7 @@ class SwapV2PositionMonitor {
             signal,
             execution: "SELL_OUTCOME_UNKNOWN_HOLD",
             requestId: sellOrder.response.requestId,
-            signature: error.signature,
+            signature,
             signaturePersistenceFailed: true,
             reconciliationRequired: true,
             reason: safeErrorCode(signaturePersistenceError, "SELL_SIGNATURE_PERSISTENCE_FAILED", 240)
@@ -588,7 +586,7 @@ class SwapV2PositionMonitor {
         signal,
         execution: "SELL_OUTCOME_UNKNOWN_HOLD",
         requestId: sellOrder.response.requestId,
-        ...(typeof error?.signature === "string" ? { signature: error.signature } : {}),
+        ...(typeof signature === "string" ? { signature } : {}),
         reconciliationRequired: true,
         reason: safeErrorCode(error, "JUPITER_SELL_OUTCOME_UNKNOWN", 240)
       };
