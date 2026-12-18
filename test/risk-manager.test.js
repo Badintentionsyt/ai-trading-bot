@@ -47,6 +47,12 @@ async function fixture(t) {
         ? { expectedInputAmount: current } : {})
     });
   };
+  const recordClose = manager.recordClose.bind(manager);
+  manager.recordClose = async value => recordClose({
+    ...value,
+    ...(value.expectedTokenAmount === undefined
+      ? { expectedTokenAmount: manager.state?.openPositions?.[value.mint]?.tokenAmount } : {})
+  });
   return manager;
 }
 
@@ -296,7 +302,7 @@ test("retains entry IDs for still-open positions when pruning old duplicate hist
       orderId: "round-trip-buy-" + i
     });
     const exitRequestId = "round-trip-exit-" + i;
-    await manager.markExitPending(mint, exitRequestId);
+    await manager.markExitPending(mint, exitRequestId, { expectedInputAmount: "100" });
     await manager.recordClose({
       mint,
       proceedsUsd: 20,
@@ -549,7 +555,7 @@ test("persists an ambiguous exit lock and reloads it without permitting another 
     mint: "exit-lock-mint", costUsd: 20, tokenAmount: "100",
     entryPrice: 0.2, orderId: "exit-lock-buy"
   });
-  await first.markExitPending("exit-lock-mint", "swap-request-1");
+  await first.markExitPending("exit-lock-mint", "swap-request-1", { expectedInputAmount: "100" });
 
   const restarted = new RiskManager(file);
   await restarted.init();
@@ -559,7 +565,7 @@ test("persists an ambiguous exit lock and reloads it without permitting another 
     restarted.markExitPending("exit-lock-mint", "different-request"),
     /EXIT_ALREADY_PENDING/
   );
-  await restarted.clearExitPending("exit-lock-mint", "swap-request-1");
+  await restarted.clearExitPending("exit-lock-mint", "swap-request-1", "100");
   const [cleared] = await restarted.getPositions();
   assert.equal(cleared.exitPending, undefined);
 });
