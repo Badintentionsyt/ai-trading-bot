@@ -54,10 +54,14 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
         }
       };
     },
-    async executeOrder(order) {
+    async executeOrder(order, options = {}) {
+      const signature = executeError?.signature || "sell-signature";
+      if (typeof options.onSigned === "function") {
+        await options.onSigned({ signature, lastValidBlockHeight: null });
+      }
       if (executeError) throw executeError;
       const partial = order.request.amount === "500000";
-      return { status: "Success", signature: "sell-signature", totalInputAmount: order.request.amount,
+      return { status: "Success", signature, totalInputAmount: order.request.amount,
         totalOutputAmount: partial ? "8400000" : "16800000" };
     }
   };
