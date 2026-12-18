@@ -79,3 +79,20 @@ test("missing history remains neutral and never changes eligibility", () => {
   assert.equal(ranked.find(item => item.address === "blocked").eligible, false);
   assert.equal(ranked.find(item => item.address === "early").entryStrategy, "EARLY_ENTRY");
 });
+
+
+test("extreme finite outcomes cannot create non-finite strategy diagnostics", () => {
+  const profile = buildStrategySuccessProfile([
+    ...Array.from({ length: 20 }, (_, index) => ({
+      orderId: "extreme-" + index,
+      entryStrategy: "EARLY_ENTRY",
+      costUsd: 0.000001,
+      realizedPnlUsd: index % 2 === 0 ? Number.MAX_VALUE : -Number.MAX_VALUE
+    }))
+  ]);
+  const row = profile.strategies.find(item => item.strategy === "EARLY_ENTRY");
+  assert.ok(Number.isFinite(row.averageReturnPercent));
+  assert.ok(Number.isFinite(row.expectancyUsdPerTrade));
+  assert.ok(Number.isFinite(row.scoreAdjustment));
+  assert.ok(Math.abs(row.scoreAdjustment) <= MAX_RANKING_ADJUSTMENT);
+});
