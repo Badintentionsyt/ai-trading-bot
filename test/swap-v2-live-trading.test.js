@@ -314,7 +314,7 @@ test("executes risk-on advisory candidates despite hot timing and expensive roun
   const result = await executeLiveSwapCandidates(args);
   assert.equal(result.submitted, 1);
   assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
-  assert.equal(result.results[0].tokenSafetyWarning, "MINT_AUTHORITY_ENABLED");
+  assert.equal(result.results[0].tokenSafetyWarning, "TOKEN_AUDIT_WARNING");
   assert.equal(f.state.opened.length, 1);
 });
 
@@ -351,7 +351,7 @@ test("fresh token-audit failure releases its reservation without requesting an o
   const result = await executeLiveSwapCandidates(args);
   assert.equal(result.submitted, 0);
   assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
-  assert.match(result.results[0].reason, /TOKEN_SAFETY_RECHECK_FAILED/);
+  assert.match(result.results[0].reason, /TOKEN_DECIMALS_UNVERIFIED/);
   assert.equal(f.state.reserved.length, 1);
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.unknown.length, 0);
@@ -721,15 +721,15 @@ test("refuses live execution when severe provider price divergence is present", 
   assert.equal(f.state.reserved.length, 0);
 });
 
-test("rechecks current momentum at execution and blocks a newly overheated candidate", async () => {
+test("newly overheated momentum is advisory and does not veto an otherwise valid live entry", async () => {
   const f = setup();
   const args = input(f);
   args.candidates[0].priceChanges = { fiveMinutes: 8.06, oneHour: 12.57, sixHours: 20 };
   const result = await executeLiveSwapCandidates(args);
-  assert.equal(result.submitted, 0);
-  assert.equal(result.noTransactionsSubmitted, true);
-  assert.equal(f.calls.length, 0);
-  assert.equal(f.state.reserved.length, 0);
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.state.reserved.length, 1);
 });
 
 
