@@ -85,7 +85,7 @@ function createDexScreenerMarketDataProvider({
   }
 
   async function getMarketData(mint) {
-    if (typeof mint !== "string" || !mint.trim() || mint.length > 64 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(mint)) {
+    if (typeof mint !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint.trim())) {
       throw new Error("REALTIME_MARKET_MINT_INVALID");
     }
     const key = mint.trim();
