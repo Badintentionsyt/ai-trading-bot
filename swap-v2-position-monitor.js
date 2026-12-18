@@ -169,7 +169,7 @@ class SwapV2PositionMonitor {
           reconciliationRequired: true
         };
       }
-      await this.riskManager.clearExitPending(position.mint, position.exitPending.requestId);
+      await this.riskManager.clearExitPending(position.mint, position.exitPending.requestId, expectedRetryRaw);
       position.exitPending = undefined;
     }
 
