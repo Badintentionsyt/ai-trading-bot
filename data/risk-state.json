@@ -9,8 +9,8 @@
       "costUsd": 19.936204,
       "tokenAmount": "142062628029",
       "entryPrice": 0.00014033390960450424,
-      "unrealizedPnlUsd": -0.7479779999999998,
-      "highWaterValueUsd": 19.936204,
+      "unrealizedPnlUsd": 2.0663069999999983,
+      "highWaterValueUsd": 22.002511,
       "maxDrawdownPercent": 4.075535141995939,
       "openedAt": "2026-12-18T07:34:50.843Z",
       "entryOrderId": "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE",
@@ -37,12 +37,12 @@
       "learningPrediction": -0.048,
       "learningConfidence": 0,
       "entryStrategy": "DIP_RECOVERY",
-      "lastExecutableSellValueUsd": 19.188226,
-      "lastExecutableSellQuoteAt": "2026-12-18T08:30:19.571Z",
-      "highestExecutableSellValueUsd": 19.936204,
-      "lastMarkedAt": "2026-12-18T08:30:19.571Z",
-      "timeExitReferenceValueUsd": 19.402108,
-      "timeExitReferenceAt": "2026-12-18T07:35:23.478Z"
+      "lastExecutableSellValueUsd": 22.002511,
+      "lastExecutableSellQuoteAt": "2026-12-18T09:18:06.780Z",
+      "highestExecutableSellValueUsd": 22.002511,
+      "lastMarkedAt": "2026-12-18T09:18:06.780Z",
+      "timeExitReferenceValueUsd": 22.002511,
+      "timeExitReferenceAt": "2026-12-18T09:18:06.530Z"
     }
   },
   "processedOrderIds": [
@@ -659,24 +659,6 @@
     }
   ],
   "symbolReentryBlocks": [
-    {
-      "symbol": "FODF",
-      "closedAt": "2026-12-17T09:09:56.710Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
-      "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump"
-    },
-    {
-      "symbol": "CATE",
-      "closedAt": "2026-12-17T09:09:58.854Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
-      "mint": "Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump"
-    },
-    {
-      "symbol": "NOAF",
-      "closedAt": "2026-12-17T09:10:00.999Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
-      "mint": "jY8DH3P138xCXCEiYLC359TJRwUo2GviQbu6R47pump"
-    },
     {
       "symbol": "DOPE",
       "closedAt": "2026-12-17T11:37:19.676Z",

@@ -440,13 +440,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4418,
-      "lastPriceUsd": 0.4716,
-      "peakPriceUsd": 0.4716,
+      "lastPriceUsd": 0.4754,
+      "peakPriceUsd": 0.4754,
       "troughPriceUsd": 0.4418,
       "qualityScore": 75,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:47:07.902Z",
-      "lastObservedAt": "2026-12-18T08:27:58.549Z",
+      "lastObservedAt": "2026-12-18T09:18:57.574Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -464,31 +464,17 @@
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
-      "shadowId": "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ:2026-12-18",
-      "mint": "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ",
-      "symbol": "Christmas",
-      "entryPriceUsd": 0.00006453,
-      "lastPriceUsd": 0.00007796,
-      "peakPriceUsd": 0.00007796,
-      "troughPriceUsd": 0.00006453,
-      "qualityScore": 65.4,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-18T07:34:44.247Z",
-      "lastObservedAt": "2026-12-18T08:27:58.549Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
       "shadowId": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18",
       "mint": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg",
       "symbol": "X Money",
       "entryPriceUsd": 0.00028,
-      "lastPriceUsd": 0.00028,
-      "peakPriceUsd": 0.00028,
+      "lastPriceUsd": 0.0003587,
+      "peakPriceUsd": 0.0003587,
       "troughPriceUsd": 0.00028,
       "qualityScore": 65.7,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T08:27:58.549Z",
-      "lastObservedAt": "2026-12-18T08:27:58.549Z",
+      "lastObservedAt": "2026-12-18T09:18:57.574Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -701,6 +687,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 36.8483,
       "grossPnlUsd": 7.369658
+    },
+    {
+      "shadowId": "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ:2026-12-18",
+      "mint": "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ",
+      "symbol": "Christmas",
+      "entryPriceUsd": 0.00006453,
+      "lastPriceUsd": 0.00009106,
+      "peakPriceUsd": 0.00009106,
+      "troughPriceUsd": 0.00006453,
+      "qualityScore": 65.4,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T07:34:44.247Z",
+      "lastObservedAt": "2026-12-18T09:18:57.574Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.00009106,
+      "exitAt": "2026-12-18T09:18:57.574Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 41.1127,
+      "grossPnlUsd": 8.222532
     }
   ],
   "seenMintDays": [
