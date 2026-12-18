@@ -473,10 +473,15 @@ class SwapV2PositionMonitor {
         }
       });
       if (typeof sold?.signature === "string") {
-        submittedSignature = sold.signature;
-        await this.riskManager.recordExitSubmissionSignature(
-          position.mint, sellOrder.response.requestId, submittedSignature
-        );
+        if (submittedSignature && submittedSignature !== sold.signature) {
+          throw new Error("SWAP_V2_SELL_SIGNATURE_MISMATCH");
+        }
+        if (!submittedSignature) {
+          submittedSignature = sold.signature;
+          await this.riskManager.recordExitSubmissionSignature(
+            position.mint, sellOrder.response.requestId, submittedSignature
+          );
+        }
       }
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
