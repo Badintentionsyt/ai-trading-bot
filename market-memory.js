@@ -204,6 +204,10 @@ class MarketMemory {
           (rolloverEvidence ? now : null);
         const firstRolloverMarketCapUsd = previous?.firstRolloverMarketCapUsd ??
           (rolloverEvidence ? current.marketCapUsd : null);
+        const firstRolloverPeakAt = previous?.firstRolloverPeakAt ??
+          (rolloverEvidence ? highPoint?.at ?? null : null);
+        const firstRolloverPeakMarketCapUsd = previous?.firstRolloverPeakMarketCapUsd ??
+          (rolloverEvidence ? highPoint?.marketCapUsd ?? null : null);
         token.marketCapJourney = {
           windowHours: MARKET_CAP_HISTORY_WINDOW_MS / (60 * 60 * 1000),
           observedLowUsd: observedLow,
@@ -216,14 +220,16 @@ class MarketMemory {
           potentialRolloverObserved: rolloverEvidence,
           firstRolloverAt,
           firstRolloverMarketCapUsd,
-          signalLagFromObservedHighSeconds: firstRolloverAt !== null && highPoint
-            ? Number(((firstRolloverAt - highPoint.at) / 1000).toFixed(1)) : null,
-          peakToFirstSignalDropPercent: firstRolloverMarketCapUsd !== null && observedHigh !== null
-            ? growthPercent(firstRolloverMarketCapUsd, observedHigh) : null,
+          firstRolloverPeakAt,
+          firstRolloverPeakMarketCapUsd,
+          signalLagFromObservedHighSeconds: firstRolloverAt !== null && firstRolloverPeakAt !== null
+            ? Number(((firstRolloverAt - firstRolloverPeakAt) / 1000).toFixed(1)) : null,
+          peakToFirstSignalDropPercent: firstRolloverMarketCapUsd !== null && firstRolloverPeakMarketCapUsd !== null
+            ? growthPercent(firstRolloverMarketCapUsd, firstRolloverPeakMarketCapUsd) : null,
           policy: "OBSERVATIONAL_ONLY_NOT_A_BUY_OR_SELL_TRIGGER"
         };
         current.firstRolloverAt = firstRolloverAt;
-        current.firstRolloverMarketCapUsd = firstRolloverMarketCapUsd;
+        current.firstRolloverMarketCapUsd = firstRolloverMarketCapUsd;\n        current.firstRolloverPeakAt = firstRolloverPeakAt;\n        current.firstRolloverPeakMarketCapUsd = firstRolloverPeakMarketCapUsd;
         const targetAt = now - TWELVE_HOUR_TARGET_MS;
         const historicalPrice = current.priceHistory
           .filter(point => Math.abs(point.at - targetAt) <= TWELVE_HOUR_TOLERANCE_MS)
