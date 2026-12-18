@@ -741,6 +741,36 @@ test("forwards optional block-height and actual amount-result metadata on confir
   assert.equal(result.outputAmountResult, "123456");
 });
 
+test("never submits a signed order when durable signature persistence fails", async () => {
+  const keypair = Keypair.generate();
+  let executeCalled = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => {
+      executeCalled = true;
+      return { ok: true, json: async () => ({ status: "Success", code: 0 }) };
+    }
+  });
+  const envelope = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "signature-persistence-failure"
+    }
+  };
+  await assert.rejects(executor.executeOrder(envelope, {
+    keypair,
+    confirmation: LIVE_CONFIRMATION,
+    onSigned: async () => { throw new Error("durable ledger unavailable"); }
+  }), error => error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED" &&
+    error.definitive === true && error.executionSubmitted === false &&
+    error.message === "JUPITER_SIGNED_INTENT_PERSIST_FAILED");
+  assert.equal(executeCalled, false);
+});
+
 test("rejects malformed encoded private keys and accepts an empty taker as quote-only", async () => {
   assert.throws(() => createKeypairFromEnvironment({
     BS58_PRIVATE_KEY: "0OIl-invalid-base58",
