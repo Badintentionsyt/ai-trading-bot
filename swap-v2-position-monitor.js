@@ -402,6 +402,8 @@ class SwapV2PositionMonitor {
         sellOrder.request?.inputMint !== position.mint ||
         sellOrder.request?.outputMint !== USDC_MINT ||
         String(sellOrder.request?.amount) !== sellAmount ||
+        sellOrder.response?.inputMint !== position.mint ||
+        sellOrder.response?.outputMint !== USDC_MINT ||
         String(sellOrder.response?.inAmount) !== sellAmount ||
         !sellOrder.response?.transaction ||
         (typeof sellOrder.response?.requestId !== "string" || !sellOrder.response.requestId.trim())) {
