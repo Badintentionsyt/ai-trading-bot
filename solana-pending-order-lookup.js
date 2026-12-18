@@ -260,6 +260,8 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       // Page backwards so a busy wallet cannot silently hide an older match.
       const historyStartMs = createdAt - HISTORY_CLOCK_SKEW_MS;
       const signatures = [];
+      const seenHistorySignatures = new Set();
+      let previousNewestBlockTime = Infinity;
       let before;
       let historyComplete = false;
       while (signatures.length < MAX_WALLET_HISTORY_SIGNATURES) {
@@ -277,9 +279,15 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           historyComplete = true;
           break;
         }
-        if (page.some(item => !item || typeof item.signature !== "string" || !item.signature.trim() ||
-            !Number.isFinite(item.blockTime))) {
-          return { status: "UNRESOLVED", reason: "WALLET_HISTORY_TIMESTAMP_INCOMPLETE" };
+        for (const item of page) {
+          if (!item || typeof item.signature !== "string" || !item.signature.trim() ||
+              !Number.isSafeInteger(item.blockTime) || item.blockTime < 0 ||
+              seenHistorySignatures.has(item.signature) ||
+              item.blockTime > previousNewestBlockTime) {
+            return { status: "UNRESOLVED", reason: "WALLET_HISTORY_ORDER_OR_TIMESTAMP_INVALID" };
+          }
+          seenHistorySignatures.add(item.signature);
+          previousNewestBlockTime = item.blockTime;
         }
         signatures.push(...page);
         const oldest = page[page.length - 1];
