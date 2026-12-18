@@ -284,6 +284,7 @@ function startRenderLiveRuntime({
     }, "SIGNAL_SCAN").catch(error => {
       signalDrainScheduled = false;
       hintDiagnostics.droppedQueueOverload += queuedSignalMints.size;
+      for (const mint of queuedSignalMints) lastSignalScanAt.delete(mint);
       queuedSignalMints.clear();
       lastCycleError = String(error?.message || error).slice(0, 200);
       return false;
