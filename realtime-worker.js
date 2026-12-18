@@ -37,9 +37,13 @@ function startRealtimeWorker({
   async function handleTrade(event) {
     if (stopped) { metrics.increment("events_after_stop"); return; }
     if (!event || typeof event.mint !== "string" || !event.mint.trim() ||
-        typeof event.signature !== "string" || !event.signature.trim()) {
+        typeof event.signature !== "string" || !event.signature.trim() ||
+        !["BUY", "SELL"].includes(event.side) ||
+        !Number.isFinite(event.timestamp) || event.timestamp <= 0 ||
+        !Number.isFinite(event.priceUsd) || event.priceUsd <= 0 ||
+        !Number.isFinite(event.volumeUsd) || event.volumeUsd <= 0) {
       metrics.increment("invalid_trade_events");
-      await notifyStatus({ status: "TRADE_SKIPPED_INVALID_EVENT", reason: "TRADE_IDENTITY_INVALID" });
+      await notifyStatus({ status: "TRADE_SKIPPED_INVALID_EVENT", reason: "TRADE_MARKET_FIELDS_INVALID" });
       return;
     }
     let market;
@@ -48,6 +52,14 @@ function startRealtimeWorker({
       if (!market || (market.mint !== undefined && market.mint !== event.mint) ||
           !Number.isFinite(market.liquidityUsd) || market.liquidityUsd <= 0) {
         throw new Error("REALTIME_MARKET_ENRICHMENT_INVALID");
+      }
+      if (market.observedAt !== undefined) {
+        const observedNow = now();
+        if (!Number.isFinite(observedNow) || !Number.isFinite(market.observedAt) ||
+            observedNow - market.observedAt > 60_000 ||
+            market.observedAt - observedNow > 10_000) {
+          throw new Error("REALTIME_MARKET_ENRICHMENT_STALE");
+        }
       }
     } catch (error) {
       metrics.increment("market_enrichment_failures");

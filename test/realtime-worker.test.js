@@ -127,3 +127,50 @@ test("concurrent worker stop callers share one shutdown operation", async () => 
   await Promise.all([worker.stop(), worker.stop(), worker.stop()]);
   assert.equal(state.stops, 1);
 });
+
+
+test("worker rejects invalid trade direction and non-positive market amounts before enrichment", async () => {
+  let calls = 0;
+  const { state } = fixture({ marketDataProvider: async mint => { calls++; return { mint, liquidityUsd: 20_000 }; } });
+  for (const event of [
+    { mint: "MINT", signature: "bad-side", side: "HOLD", priceUsd: 1, volumeUsd: 10, timestamp: Date.now() },
+    { mint: "MINT", signature: "bad-price", side: "BUY", priceUsd: 0, volumeUsd: 10, timestamp: Date.now() },
+    { mint: "MINT", signature: "bad-volume", side: "BUY", priceUsd: 1, volumeUsd: -1, timestamp: Date.now() },
+    { mint: "MINT", signature: "bad-time", side: "BUY", priceUsd: 1, volumeUsd: 10, timestamp: NaN }
+  ]) await state.callbacks.onTrade(event);
+  assert.equal(calls, 0);
+  assert.equal(state.ingested.length, 0);
+  assert.equal(state.statuses.filter(item => item.status === "TRADE_SKIPPED_INVALID_EVENT").length, 4);
+});
+
+test("worker rejects stale or future market enrichment before engine ingestion", async () => {
+  const fixedNow = 1_800_000_000_000;
+  const { state } = fixture({
+    now: () => fixedNow,
+    marketDataProvider: async mint => ({ mint, liquidityUsd: 20_000, observedAt: fixedNow - 60_001 })
+  });
+  await state.callbacks.onTrade({ mint: "MINT", signature: "stale-market", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, timestamp: fixedNow });
+  assert.equal(state.ingested.length, 0);
+  assert.equal(state.statuses[0].reason, "REALTIME_MARKET_ENRICHMENT_STALE");
+});
+
+test("worker rejects implausibly future-dated market enrichment", async () => {
+  const fixedNow = 1_800_000_000_000;
+  const { state } = fixture({
+    now: () => fixedNow,
+    marketDataProvider: async mint => ({ mint, liquidityUsd: 20_000, observedAt: fixedNow + 10_001 })
+  });
+  await state.callbacks.onTrade({ mint: "MINT", signature: "future-market", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, timestamp: fixedNow });
+  assert.equal(state.ingested.length, 0);
+  assert.equal(state.statuses[0].reason, "REALTIME_MARKET_ENRICHMENT_STALE");
+});
+
+test("worker rejects a market provider result for a different mint", async () => {
+  const { state } = fixture({ marketDataProvider: async () => ({ mint: "OTHER", liquidityUsd: 20_000 }) });
+  await state.callbacks.onTrade({ mint: "MINT", signature: "wrong-mint", side: "BUY",
+    priceUsd: 1, volumeUsd: 10, timestamp: Date.now() });
+  assert.equal(state.ingested.length, 0);
+  assert.equal(state.statuses[0].reason, "REALTIME_MARKET_ENRICHMENT_INVALID");
+});
