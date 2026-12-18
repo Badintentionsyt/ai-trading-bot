@@ -11,7 +11,7 @@ const { scanTokens, discoverTokens, isValidSolanaAddress } = require("./scanner"
 const { createRealtimeMarketEngine } = require("./realtime-market-engine");
 const { startRealtimeWorker } = require("./realtime-worker");
 const { LIVE_CONFIRMATION } = require("./jupiter-executor");
-const { createBoundedTtlCache } = require("./runtime-hardening");
+const { createBoundedTtlCache, safeErrorCode } = require("./runtime-hardening");
 
 const DEFAULT_RISK_PATH = "/var/data/risk-state.json";
 const DEFAULT_IMPORT_ID = "initial-main-ledger";
@@ -381,12 +381,11 @@ if (require.main === module) {
       shuttingDown = true;
       console.log("PREDATOR X RENDER SHUTDOWN:", signal);
       await runtime.stop();
-      process.exit(0);
     };
     process.on("SIGINT", () => shutdown("SIGINT"));
     process.on("SIGTERM", () => shutdown("SIGTERM"));
   }).catch(error => {
-    console.error("PREDATOR X RENDER STARTUP FAILED:", String(error?.message || error));
+    console.error("PREDATOR X RENDER STARTUP FAILED:", safeErrorCode(error, "RENDER_STARTUP_FAILED", 240));
     process.exitCode = 1;
   });
 }
