@@ -38,10 +38,7 @@ test("risk manager refreshes state from disk before each locked operation", asyn
     const second = new RiskManager(f.filePath);
     await second.init();
     await f.manager.reservePendingEntry({ mint: "MINT_A", symbol: "A", costUsd: 20, intentId: "a" });
-    const result = await second.reservePendingEntry({ mint: "MINT_A", symbol: "A", costUsd: 20, intentId: "b" });
-    assert.equal(result, undefined);
-  } catch (error) {
-    assert.match(error.message, /ENTRY_ALREADY_PENDING/);
+    await assert.rejects(second.reservePendingEntry({ mint: "MINT_A", symbol: "A", costUsd: 20, intentId: "b" }), /ENTRY_ALREADY_PENDING/);
   } finally { await f.cleanup(); }
 });
 
@@ -61,7 +58,7 @@ test("risk manager recovers a stale lock only when its recorded process is gone"
   const filePath = path.join(directory, "risk-state.json");
   const lockPath = filePath + ".lock";
   try {
-    await fs.writeFile(lockPath, JSON.stringify({ pid: 2_000_000_000, acquiredAt: "2000-01-01T00:00:00.000Z" }));
+    await fs.writeFile(lockPath, JSON.stringify({ pid: 2_000_000, acquiredAt: "2000-01-01T00:00:00.000Z" }));
     const old = new Date(Date.now() - 5_000);
     await fs.utimes(lockPath, old, old);
     const manager = new RiskManager(filePath, { lockTimeoutMs: 500, lockRetryMs: 5, staleLockMs: 1_000 });
