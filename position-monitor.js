@@ -1,6 +1,60 @@
 "use strict";
 
-const { SOL_MINT } = require("./trade-coordinator");
+const { SOL_MINT } = require("./trade-coordinator");\nconst { safeErrorCode } = require("./runtime-hardening");
+
+const LAMPORTS_PER_SOL = 1_000_000_000;
+
+async function fetchSolUsdPrice({
+  fetchImpl = global.fetch,
+  requestTimeoutMs = 10_000,
+  minimumLiquidityUsd = 1_000,
+  maxPairs = 5_000,
+  setTimeoutImpl = setTimeout,
+  clearTimeoutImpl = clearTimeout
+} = {}) {
+  if (typeof fetchImpl !== "function") throw new Error("SOL_PRICE_FETCH_UNAVAILABLE");
+  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > 60_000 ||
+      !Number.isFinite(minimumLiquidityUsd) || minimumLiquidityUsd < 0 ||
+      !Number.isInteger(maxPairs) || maxPairs < 1 || maxPairs > 10_000 ||
+      typeof setTimeoutImpl !== "function" || typeof clearTimeoutImpl !== "function") {
+    throw new Error("SOL_PRICE_OPTIONS_INVALID");
+  }
+  const controller = new AbortController();
+  const timeout = setTimeoutImpl(() => controller.abort(), requestTimeoutMs);
+  try {
+    const response = await fetchImpl(
+      "https://api.dexscreener.com/latest/dex/tokens/" + SOL_MINT,
+      { signal: controller.signal, headers: { accept: "application/json" } }
+    );
+    if (!response || typeof response.ok !== "boolean" ||
+        (response.status !== undefined && !Number.isInteger(response.status))) {
+      throw new Error("SOL_PRICE_RESPONSE_INVALID");
+    }
+    if (!response.ok) throw new Error("SOL_PRICE_HTTP_" + response.status);
+    if (typeof response.json !== "function") throw new Error("SOL_PRICE_BODY_INVALID");
+    const data = await response.json();
+    if (!Array.isArray(data?.pairs) || data.pairs.length > maxPairs) {
+      throw new Error("SOL_PRICE_PAYLOAD_INVALID");
+    }
+    const candidates = data.pairs.filter(pair => {
+      const price = Number(pair?.priceUsd);
+      const liquidity = Number(pair?.liquidity?.usd);
+      return pair?.chainId === "solana" &&
+        pair?.baseToken?.address === SOL_MINT &&
+        Number.isFinite(price) && price > 0 &&
+        Number.isFinite(liquidity) && liquidity >= minimumLiquidityUsd;
+    });
+    candidates.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
+    if (!candidates.length) throw new Error("SOL_USD_PRICE_NOT_FOUND");
+    return Number(candidates[0].priceUsd);
+  } catch (error) {
+    throw new Error(safeErrorCode(error, "SOL_PRICE_PROVIDER_FAILED"));
+  } finally {
+    clearTimeoutImpl(timeout);
+  }
+}use strict";
+
+const { SOL_MINT } = require("./trade-coordinator");\nconst { safeErrorCode } = require("./runtime-hardening");
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
 
