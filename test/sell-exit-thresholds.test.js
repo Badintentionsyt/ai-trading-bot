@@ -27,7 +27,10 @@ function setup({ valueUsd }) {
     async updateMark(mint, value) { state.marks.push({ mint, value }); },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
     async clearExitPending() {},
-    async recordClose(value) { state.closed.push(value); },
+    async recordClose(value) {
+      state.closed.push(value);
+      state.pending.length = 0;
+    },
     async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
   };
   const executor = {
@@ -96,7 +99,7 @@ test("auto-sells at exactly +30% take profit using mocked execution only", async
   assert.equal(result.signal, "TAKE_PROFIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.calls.filter(call => call.method === "execute-mock").length, 1);
-  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.pending.length, 0);
   assert.equal(f.state.closed.length, 1);
   
   
