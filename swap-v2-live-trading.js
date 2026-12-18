@@ -305,7 +305,7 @@ async function executeLiveSwapCandidates({
         Boolean(failedExecutionSignature);
       let reservationCleanupError = null;
       if (reserved) {
-        if (preSubmissionFailure || definitiveFailure) {
+        if (preSubmissionFailure) {
           try {
             await riskManager.releasePendingEntry({
               intentId,
@@ -343,7 +343,7 @@ async function executeLiveSwapCandidates({
         status: preSubmissionFailure
           ? (reservationCleanupError ? "BUY_NOT_SUBMITTED_RECONCILIATION_REQUIRED" : "BUY_NOT_SUBMITTED")
           : definitiveFailure
-            ? (reservationCleanupError ? "BUY_CONFIRMED_FAILED_RECONCILIATION_REQUIRED" : "BUY_CONFIRMED_FAILED")
+            ? "BUY_FAILED_RECONCILIATION_REQUIRED"
             : executionAttempted ? "BUY_SUBMISSION_UNKNOWN_HOLD" : "BUY_NOT_SUBMITTED",
         phase: executionPhase,
         quoteTelemetry,
