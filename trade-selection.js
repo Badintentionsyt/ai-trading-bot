@@ -78,7 +78,7 @@ function scoreCandidate(token) {
   // bypasses eligibility, security, liquidity, quote, or portfolio checks.
   const dipRecoveryScore = dipRunner.signal === "DIP_RECOVERY_AND_EARLY_RUNNER" ||
     dipRunner.signal === "DIP_RECOVERY_WATCH" ? 8 :
-    dipRunner.signal === "EARLY_RUNNER_WATCH" ? 3 : 0;
+    dipRunner.signal === "EARLY_RUNNER_WATCH" ? 6 : 0;
   const marketRadar = evaluateMarketRadar(token);
   const liquidityTrapPenalty = clamp(n(token.liquidityTrap?.penalty), 0, 12);
   const providerPriceRankingPenalty = clamp(n(token.providerPriceRankingPenalty), 0, 10);

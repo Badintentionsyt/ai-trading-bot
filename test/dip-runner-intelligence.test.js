@@ -41,7 +41,7 @@ test("grants buy permission for early runner momentum without chasing vertical m
 
 test("requires valid short-window data and adequate liquidity", () => {
   assert.equal(evaluateDipRunnerIntelligence(sample({ liquidityMetricsValid: false })).signal, "NO_SIGNAL");
-  assert.equal(evaluateDipRunnerIntelligence(sample({ liquidity: 49_999 })).signal, "NO_SIGNAL");
+  assert.equal(evaluateDipRunnerIntelligence(sample({ liquidity: 24_999 })).signal, "NO_SIGNAL");
   assert.equal(evaluateDipRunnerIntelligence(sample({
     activity: {
       fiveMinutes: { valid: false, volume: 8_000, transactions: 24, buyRatio: 0.68 },
@@ -56,18 +56,18 @@ test("can qualify despite incomplete 24h metrics when 5m, 1h, and 6h evidence is
   assert.equal(result.buyPermission, true);
 });
 
-test("dip-runner entry requires 60 percent buying in both short windows", () => {
+test("dip-runner entry requires buyer-positive flow in short windows", () => {
   assert.equal(evaluateDipRunnerIntelligence(sample({
     activity: {
-      fiveMinutes: { valid: true, volume: 8_000, transactions: 24, buyRatio: 0.60 },
-      oneHour: { valid: true, volume: 60_000, transactions: 90, buyRatio: 0.60 },
+      fiveMinutes: { valid: true, volume: 8_000, transactions: 24, buyRatio: 0.55 },
+      oneHour: { valid: true, volume: 60_000, transactions: 90, buyRatio: 0.55 },
       sixHours: { valid: true }
     }
   })).buyPermission, true);
   assert.equal(evaluateDipRunnerIntelligence(sample({
     activity: {
-      fiveMinutes: { valid: true, volume: 8_000, transactions: 24, buyRatio: 0.59 },
-      oneHour: { valid: true, volume: 60_000, transactions: 90, buyRatio: 0.60 },
+      fiveMinutes: { valid: true, volume: 8_000, transactions: 24, buyRatio: 0.54 },
+      oneHour: { valid: true, volume: 60_000, transactions: 90, buyRatio: 0.55 },
       sixHours: { valid: true }
     }
   })).buyPermission, false);
@@ -100,4 +100,20 @@ test("recognizes a moderate 5%-8% pullback only after short-window recovery", ()
     priceChanges: { fiveMinutes: -1.5, oneHour: -5.5, sixHours: -12 }
   }));
   assert.equal(stillFalling.signal, "NO_SIGNAL");
+});
+
+
+test("admits an earlier developing runner with $25K liquidity and modestly lower activity", () => {
+  const result = evaluateDipRunnerIntelligence(sample({
+    liquidity: 25_000,
+    buyRatio24h: 0.55,
+    activity: {
+      fiveMinutes: { valid: true, volume: 2_000, transactions: 8, buyRatio: 0.56 },
+      oneHour: { valid: true, volume: 10_000, transactions: 20, buyRatio: 0.56 },
+      sixHours: { valid: true }
+    },
+    priceChanges: { fiveMinutes: 1.5, oneHour: 7, sixHours: 12 }
+  }));
+  assert.equal(result.signal, "EARLY_RUNNER_WATCH");
+  assert.equal(result.buyPermission, true);
 });

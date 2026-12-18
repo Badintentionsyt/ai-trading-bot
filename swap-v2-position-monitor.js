@@ -233,14 +233,19 @@ class SwapV2PositionMonitor {
     const priorHighWaterValueUsd = Number.isFinite(position.highWaterValueUsd) &&
       position.highWaterValueUsd >= position.costUsd ? position.highWaterValueUsd : position.costUsd;
     const highWaterValueUsd = Math.max(priorHighWaterValueUsd, valueUsd);
+    const exceptionalRunner = profitRegime.mode === "EXCEPTIONAL_RUNNER";
     const trailingExit = evaluateAdaptiveTrailingExit({
       costUsd: position.costUsd,
       currentValueUsd: valueUsd,
       highWaterValueUsd,
       activationPercent: adaptiveExit.activationPercent,
-      baseDrawdownPercent: adaptiveExit.drawdownPercent
+      baseDrawdownPercent: adaptiveExit.drawdownPercent,
+      runnerMode: exceptionalRunner
     });
-    const profitLock = evaluateExecutableProfitLock({ costUsd: position.costUsd, currentValueUsd: valueUsd, highWaterValueUsd });
+    const profitLock = evaluateExecutableProfitLock({
+      costUsd: position.costUsd, currentValueUsd: valueUsd, highWaterValueUsd,
+      runnerMode: exceptionalRunner
+    });
     const momentumRollover = Array.isArray(momentumCandles)
       ? evaluateMomentumRollover(momentumCandles) : { triggered: false, status: "NOT_CONFIGURED" };
 
@@ -262,10 +267,10 @@ class SwapV2PositionMonitor {
         profitVelocity.status === "LOSING" && profitVelocity.elapsedMinutes >= 4,
       momentumRollover: momentumRollover.triggered && valueUsd > position.costUsd,
       trailingProfit: profitLock.triggered || trailingExit.triggered,
-      maxHold: heldMs >= this.maxHoldMs,
+      maxHold: heldMs >= this.maxHoldMs && !exceptionalRunner,
       stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
         Math.abs(steadyDriftUsd) <= this.steadyBandUsd,
-      takeProfit: pnlPercent >= this.takeProfitPercent
+      takeProfit: pnlPercent >= this.takeProfitPercent && !exceptionalRunner
     });
     if (signal === "HOLD" && steadyWindowElapsed) {
       referenceValueUsd = valueUsd;

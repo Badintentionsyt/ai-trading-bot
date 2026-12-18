@@ -32,7 +32,7 @@ test("verified dip recovery ranks ahead of an early runner", () => {
   assert.equal(dip.dipEntrySignal, "DIP_RECOVERY_WATCH");
   assert.equal(runner.dipEntrySignal, "EARLY_RUNNER_WATCH");
   assert.equal(dip.dipRecoveryScore, 8);
-  assert.equal(runner.dipRecoveryScore, 3);
+  assert.equal(runner.dipRecoveryScore, 6);
 });
 
 test("late vertical moves receive no dip-recovery ranking bonus", () => {

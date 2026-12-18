@@ -715,3 +715,21 @@ test("sells into strength when one-minute momentum rolls over while position rem
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
   assert.equal(f.state.closed.length, 1);
 });
+
+
+test("momentum-confirmed exceptional runner is not auto-closed at the fixed take-profit target", async () => {
+  const f = setup({ quoteValue: "26000000" });
+  f.monitor.marketMomentumProvider = async () => [
+    { open: 1.00, close: 1.01, buys: 10, sells: 2 },
+    { open: 1.01, close: 1.02, buys: 10, sells: 2 },
+    { open: 1.02, close: 1.03, buys: 10, sells: 2 },
+    { open: 1.03, close: 1.04, buys: 10, sells: 2 },
+    { open: 1.04, close: 1.05, buys: 10, sells: 2 },
+    { open: 1.05, close: 1.06, buys: 10, sells: 2 }
+  ];
+  f.position.openedAt = new Date(Date.now() - 13 * 60 * 60 * 1000).toISOString();
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "HOLD");
+  assert.equal(result.execution, "NOT_EXECUTED");
+  assert.equal(f.state.closed.length, 0);
+});
