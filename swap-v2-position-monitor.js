@@ -573,7 +573,11 @@ class SwapV2PositionMonitor {
       checked: positions.length,
       results,
       takeProfitAlerts: results.map(result => result?.takeProfitAlert).filter(Boolean),
-      unresolvedExits: results.filter(result => result?.execution === "HELD_NO_RETRY").length,
+      unresolvedExits: results.filter(result =>
+        result?.execution === "HELD_NO_RETRY" ||
+        result?.execution === "SELL_OUTCOME_UNKNOWN_HOLD" ||
+        result?.reconciliationRequired === true
+      ).length,
       warning: "Swap V2 exits are checked on each scheduled run. GitHub Actions scheduled workflows have a five-minute minimum cadence and are not continuous. Ambiguous sells are retried only after finalized block-height expiry and an unchanged wallet token balance prove the prior attempt did not fill."
     };
   }
