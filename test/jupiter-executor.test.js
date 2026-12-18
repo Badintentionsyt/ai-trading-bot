@@ -1163,8 +1163,10 @@ test("accepts a Jupiter-sponsored fee payer only when the order explicitly decla
   }).compileToV0Message());
   const encoded = Buffer.from(transaction.serialize()).toString("base64");
   let submitted = false;
+  let signedIntent;
   const executor = new JupiterExecutor({
     fetchImpl: async (_url, options) => {
+      assert.deepEqual(signedIntent, { signature: null, lastValidBlockHeight: null });
       submitted = true;
       const body = JSON.parse(options.body);
       const signed = VersionedTransaction.deserialize(Buffer.from(body.signedTransaction, "base64"));
@@ -1182,7 +1184,12 @@ test("accepts a Jupiter-sponsored fee payer only when the order explicitly decla
       transaction: encoded, requestId: "sponsored-order",
       gasless: true, signatureFeePayer: sponsor.publicKey.toBase58()
     }
-  }, { keypair: taker, confirmation: LIVE_CONFIRMATION });
+  }, {
+    keypair: taker,
+    confirmation: LIVE_CONFIRMATION,
+    requireOnSigned: true,
+    onSigned: async value => { signedIntent = value; }
+  });
   assert.equal(result.status, "Success");
   assert.equal(submitted, true);
 });
