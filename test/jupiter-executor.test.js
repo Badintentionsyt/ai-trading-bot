@@ -1174,3 +1174,20 @@ test("never retries Jupiter /execute POST requests after submission", async () =
   }, { keypair, confirmation: LIVE_CONFIRMATION }), /Jupiter \/execute failed \(429\)/);
   assert.equal(calls, 1);
 });
+
+
+test("Jupiter executor rejects invalid clocks before issuing HTTP requests", async () => {
+  let calls = 0;
+  assert.throws(() => new JupiterExecutor({
+    now: () => NaN,
+    fetchImpl: async () => { calls++; return { ok: true, json: async () => ({}) }; }
+  }), /JUPITER_CLOCK_INVALID/);
+  const executor = new JupiterExecutor({
+    now: () => 1,
+    fetchImpl: async () => { calls++; return { ok: true, json: async () => ({}) }; }
+  });
+  executor.now = () => Infinity;
+  await assert.rejects(executor.fetchJsonWithTimeout("https://api.example.test/order"),
+    /JUPITER_CLOCK_INVALID/);
+  assert.equal(calls, 0);
+});

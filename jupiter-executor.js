@@ -114,6 +114,13 @@ class JupiterExecutor {
     this.retryDelayMs = retryDelayMs;
     this.waitImpl = waitImpl;
     this.now = now;
+    this.readNow();
+  }
+
+  readNow() {
+    const value = this.now();
+    if (!Number.isFinite(value)) throw new Error("JUPITER_CLOCK_INVALID");
+    return value;
   }
 
   retryAfterMs(response, attempt) {
@@ -122,13 +129,13 @@ class JupiterExecutor {
       const seconds = Number(raw);
       if (Number.isFinite(seconds) && seconds >= 0) return Math.min(30_000, Math.max(250, seconds * 1000));
       const date = Date.parse(raw);
-      if (Number.isFinite(date)) return Math.min(30_000, Math.max(250, date - this.now()));
+      if (Number.isFinite(date)) return Math.min(30_000, Math.max(250, date - this.readNow()));
     }
     return Math.min(15_000, this.retryDelayMs * (2 ** attempt));
   }
 
   async fetchJsonWithTimeout(url, options = {}) {
-    const startedAt = this.now();
+    const startedAt = this.readNow();
     const retryableGet = String(options.method || "GET").toUpperCase() === "GET";
     for (let attempt = 0; ; attempt++) {
       const controller = new AbortController();
@@ -148,7 +155,7 @@ class JupiterExecutor {
         }
         if (response.ok) {
           if (typeof response.json !== "function") throw new Error("JUPITER_HTTP_RESPONSE_BODY_INVALID");
-          return { response, payload: await response.json(), durationMs: Math.max(0, this.now() - startedAt), attemptCount: attempt + 1 };
+          return { response, payload: await response.json(), durationMs: Math.max(0, this.readNow() - startedAt), attemptCount: attempt + 1 };
         }
         let payload = "";
         if (typeof response.text === "function") {
