@@ -414,7 +414,7 @@ class SwapV2PositionMonitor {
             attention: true,
             reconciliationRequired: true,
             soldTokenAmount: soldInputRaw,
-            remainingTokenAmount: /^\\d+$/.test(remainingRaw || "") ? remainingRaw : null,
+            remainingTokenAmount: remainingRaw && [...remainingRaw].every(char => char >= "0" && char <= "9") ? remainingRaw : null,
             signature: sold.signature,
             solscanUrl: sold.solscanUrl,
             reason: remainingRaw === null
