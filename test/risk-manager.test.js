@@ -313,6 +313,28 @@ test("retains entry IDs for still-open positions when pruning old duplicate hist
 });
 
 
+test("rejects oversized and control-character trade intent and order identifiers", async t => {
+  const manager = await fixture(t);
+  await assert.rejects(
+    manager.reservePendingEntry({ mint: "bad-long-intent", costUsd: 20, intentId: "x".repeat(257) }),
+    /PENDING_INTENT_ID_REQUIRED/
+  );
+  await assert.rejects(
+    manager.reservePendingEntry({ mint: "bad-control-intent", costUsd: 20, intentId: "bad\\u0000intent" }),
+    /PENDING_INTENT_ID_REQUIRED/
+  );
+  await manager.reservePendingEntry({ mint: "identifier-mint", costUsd: 20, intentId: "identifier-intent" });
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("identifier-intent", "x".repeat(257)),
+    /ORDER_ID_REQUIRED/
+  );
+  await assert.rejects(
+    manager.markPendingEntrySubmitted("identifier-intent", "bad\\u0000order"),
+    /ORDER_ID_REQUIRED/
+  );
+  assert.equal((await manager.getPendingEntries())[0].status, "RESERVED");
+});
+
 test("pending entry reservations prevent duplicate buys and reserve exposure", async t => {
   const manager = await fixture(t);
   const first = await manager.reservePendingEntry({
