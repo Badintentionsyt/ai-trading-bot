@@ -68,6 +68,7 @@ function setup({ prepareError, submitResult } = {}) {
     results: [{
       mint,
       mode: "QUOTE_ONLY",
+      liveExecution: false,
       otocoPlan: { status: "PLAN_ONLY_READY", planHash: hashOtocoPlan(plan) }
     }]
   };
