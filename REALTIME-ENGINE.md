@@ -6,7 +6,7 @@
 - Transaction-level swap observations from confirmed transaction token-balance deltas, including USDC/USDT, wrapped SOL and native SOL quotes.
 - New-pool log hints with observed non-quote token mints when transaction metadata exposes them. These are discovery hints, not proof of a tradable pool.
 - DexScreener liquidity enrichment with a short cache.
-- Rolling one-minute OHLCV/trade-count candles and an early-breakout signal.
+- Rolling one-minute OHLCV/trade-count candles and an intraminute pre-breakout accumulation signal.
 - A momentum-rollover evaluator requiring consecutive red candles plus sell-side transaction pressure.
 - A realtime entry preflight adapter that calls the existing entry-timing, mint/RugCheck safety, persistent portfolio-risk and Jupiter round-trip quote checks.
 - An optional momentum provider hook in the Swap V2 position monitor. If configured, it can trigger a momentum-rollover exit while the executable quote remains above cost. Existing trailing, stop-loss, pending-exit and wallet-balance protections remain in force.
@@ -31,6 +31,6 @@ The worker now exposes `marketMomentumProvider`, which returns only completed, f
 
 ## Signal conditions
 
-A one-minute setup requires at least $15,000 observed liquidity, four confirmed trades in the current minute, at least 52% buy-side trade count, a bullish current candle and a close above the prior candle when available. One-minute moves above 8% and five-minute moves above 25% are rejected as extended. These are discovery thresholds only; they do not bypass mint/freeze authority, RugCheck, holder concentration, quote quality, wallet, position-count, exposure or daily-loss controls.
+A pre-breakout accumulation setup requires at least $15,000 observed liquidity, three confirmed trades in the current minute, at least $300 current-minute volume, at least 60% buy-side trade count, and a 0.35%-4% lift from the current minute open. It does not wait for a prior candle to close. One-minute moves above 4% and five-minute moves above 12% are rejected as already extended. The signal is emitted at most once per mint per minute. These are paper-discovery thresholds only; they do not bypass mint/freeze authority, RugCheck, holder concentration, quote quality, wallet, position-count, exposure or daily-loss controls. These are discovery thresholds only; they do not bypass mint/freeze authority, RugCheck, holder concentration, quote quality, wallet, position-count, exposure or daily-loss controls.
 
 All trade event prices are estimates derived from on-chain balance deltas. Ambiguous multi-token routes and transactions without a reliable quote-asset delta are ignored. DexScreener liquidity is a cross-check, not an executable quote. The Jupiter preflight remains the source for quote validation.

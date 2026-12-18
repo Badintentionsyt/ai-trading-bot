@@ -2,10 +2,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createRealtimeMarketEngine, evaluateMomentumRollover } = require("../realtime-market-engine");
+const { createRealtimeMarketEngine, evaluatePreBreakoutAccumulation, evaluateMomentumRollover } = require("../realtime-market-engine");
 const { decodeSwapTransaction, parseProgramIds } = require("../solana-realtime-feed");
 
-test("one-minute engine flags an early breakout from four confirmed buys", () => {
+test("one-minute engine flags pre-breakout accumulation before a prior candle closes", () => {
   let now = 1_800_000_000_000;
   const engine = createRealtimeMarketEngine({ now: () => now });
   for (let i = 0; i < 2; i++) {
@@ -14,18 +14,59 @@ test("one-minute engine flags an early breakout from four confirmed buys", () =>
   }
   now += 60_000;
   let result;
+  let qualifiedSignal = null;
   for (let i = 0; i < 4; i++) {
     result = engine.ingestTrade({
       mint: "TOKEN_MINT", signature: "sig-" + i, side: "BUY",
       priceUsd: 1.01 + i * 0.01, volumeUsd: 100, liquidityUsd: 20_000,
       timestamp: now + i * 1000
     });
+    if (result.signal.eligible) qualifiedSignal = result.signal;
   }
   assert.equal(result.accepted, true);
-  assert.equal(result.signal.eligible, true);
-  assert.equal(result.signal.status, "REALTIME_EARLY_BREAKOUT");
-  assert.equal(result.signal.metrics.trades, 4);
-  assert.equal(result.signal.metrics.buyRatio, 1);
+  assert.ok(qualifiedSignal);
+  assert.equal(qualifiedSignal.status, "REALTIME_PRE_BREAKOUT_ACCUMULATION");
+  assert.equal(qualifiedSignal.metrics.trades, 3);
+  assert.equal(qualifiedSignal.metrics.buyRatio, 1);
+});
+
+test("pre-breakout accumulation can qualify without waiting for a prior completed candle", () => {
+  const signal = evaluatePreBreakoutAccumulation({ liquidityUsd: 20_000, candles: [],
+    current: { open: 1, close: 1.012, trades: 3, buys: 3, sells: 0, volumeUsd: 360 } });
+  assert.equal(signal.eligible, true);
+  assert.equal(signal.status, "REALTIME_PRE_BREAKOUT_ACCUMULATION");
+  assert.ok(signal.metrics.oneMinuteMovePercent < 2);
+});
+
+test("pre-breakout accumulation rejects late spikes, weak pressure and thin activity", () => {
+  const base = { liquidityUsd: 20_000, candles: [] };
+  const spike = evaluatePreBreakoutAccumulation({ ...base,
+    current: { open: 1, close: 1.10, trades: 5, buys: 5, sells: 0, volumeUsd: 900 } });
+  assert.ok(spike.reasons.includes("REALTIME_ONE_MINUTE_MOVE_ALREADY_EXTENDED"));
+  const weak = evaluatePreBreakoutAccumulation({ ...base,
+    current: { open: 1, close: 1.01, trades: 5, buys: 2, sells: 3, volumeUsd: 900 } });
+  assert.ok(weak.reasons.includes("REALTIME_BUY_PRESSURE_BELOW_MINIMUM"));
+  const thin = evaluatePreBreakoutAccumulation({ ...base,
+    current: { open: 1, close: 1.01, trades: 3, buys: 3, sells: 0, volumeUsd: 200 } });
+  assert.ok(thin.reasons.includes("REALTIME_ACCUMULATION_VOLUME_BELOW_MINIMUM"));
+});
+
+test("one-minute engine emits at most one pre-breakout signal per mint per minute", () => {
+  let now = 1_800_000_000_000;
+  const engine = createRealtimeMarketEngine({ now: () => now });
+  let result;
+  let firstEligible = null;
+  for (let i = 0; i < 4; i++) {
+    result = engine.ingestTrade({ mint: "TOKEN_MINT", signature: "once-" + i,
+      side: "BUY", priceUsd: 1 + i * 0.004, volumeUsd: 120,
+      liquidityUsd: 20_000, timestamp: now + i * 1000 });
+    if (result.signal.eligible) firstEligible = result.signal;
+  }
+  assert.ok(firstEligible, "first qualifying intraminute signal should be emitted");
+  result = engine.ingestTrade({ mint: "TOKEN_MINT", signature: "once-more",
+    side: "BUY", priceUsd: 1.02, volumeUsd: 120, liquidityUsd: 20_000, timestamp: now + 5000 });
+  assert.equal(result.signal.eligible, false);
+  assert.ok(result.signal.reasons.includes("REALTIME_SIGNAL_ALREADY_EMITTED_THIS_MINUTE"));
 });
 
 test("one-minute engine rejects low liquidity, low buyer ratio and duplicate signatures", () => {
@@ -50,7 +91,7 @@ test("one-minute breakout refuses a sharp already-extended candle", () => {
       liquidityUsd: 20_000, timestamp: now + i * 1000 });
   }
   assert.equal(result.signal.eligible, false);
-  assert.ok(result.signal.reasons.includes("REALTIME_ONE_MINUTE_MOVE_EXTENDED"));
+  assert.ok(result.signal.reasons.includes("REALTIME_ONE_MINUTE_MOVE_ALREADY_EXTENDED"));
 });
 
 test("momentum rollover requires consecutive red candles and sell pressure", () => {
