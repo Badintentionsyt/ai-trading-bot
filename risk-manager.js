@@ -674,7 +674,7 @@ class RiskManager {
           evidence.transactionFailed === true &&
           evidence.matchingFillCount === 0;
         if (!finalizedFailedTransaction) {
-          throw new Error("SUBMITTED_ORDER_REQUIRES_FINALIZED_FAILED_TRANSACTION_PROOF");
+          throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
         }
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
