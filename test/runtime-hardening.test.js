@@ -298,13 +298,13 @@ test("runtime hardening primitives cap configured resource ceilings", () => {
   assert.throws(() => createCircuitBreaker({ failureThreshold: 1_001 }), /CIRCUIT_BREAKER_OPTIONS_INVALID/);
   assert.throws(() => createCircuitBreaker({ cooldownMs: 24 * 60 * 60 * 1000 + 1 }), /CIRCUIT_BREAKER_OPTIONS_INVALID/);
   assert.throws(() => createRollingMetrics({ maxSamples: 10_001 }), /ROLLING_METRICS_OPTIONS_INVALID/);
-  assert.throws(() => createRollingMetrics({ maxMetrics: 0 }), /ROLLING_METRICS_OPTIONS_INVALID/);
+  assert.throws(() => createRollingMetrics({ maxMetricNames: 0 }), /ROLLING_METRICS_OPTIONS_INVALID/);
   assert.throws(() => createTokenBucketRateLimiter({ capacity: 100_001 }), /TOKEN_BUCKET_OPTIONS_INVALID/);
   assert.throws(() => createTokenBucketRateLimiter({ refillPerSecond: 100_001 }), /TOKEN_BUCKET_OPTIONS_INVALID/);
 });
 
 test("rolling metrics enforce bounded counter and timing-name cardinality", () => {
-  const metrics = createRollingMetrics({ maxMetrics: 2 });
+  const metrics = createRollingMetrics({ maxMetricNames: 2 });
   metrics.increment("one");
   metrics.observe("timing-one", 1);
   metrics.increment("two");

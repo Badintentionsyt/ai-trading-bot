@@ -146,7 +146,7 @@ function safeErrorCode(error, fallback = "UNEXPECTED_ERROR", maxLength = 120) {
 }
 
 function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = () => Date.now() } = {}) {
-  if (!Number.isInteger(maxSamples) || maxSamples < 1 ||
+  if (!Number.isInteger(maxSamples) || maxSamples < 1 || maxSamples > 10_000 ||
       !Number.isInteger(maxMetricNames) || maxMetricNames < 1 || maxMetricNames > 10_000 ||
       typeof now !== "function") {
     throw new Error("ROLLING_METRICS_OPTIONS_INVALID");
