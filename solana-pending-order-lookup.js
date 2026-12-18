@@ -191,7 +191,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
         if (Number.isSafeInteger(entry.lastValidBlockHeight) &&
             typeof connection.getBlockHeight === "function") {
           const observedBlockHeight = await withRateLimitRetry(
-            () => connection.getBlockHeight("confirmed"),
+            () => connection.getBlockHeight("finalized"),
             retryOptions
           );
           if (!Number.isSafeInteger(observedBlockHeight) ||
@@ -220,7 +220,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       if (!entry.orderId && Number.isSafeInteger(entry.lastValidBlockHeight) &&
           typeof connection.getBlockHeight === "function") {
         const observedBlockHeight = await withRateLimitRetry(
-          () => connection.getBlockHeight("confirmed"),
+          () => connection.getBlockHeight("finalized"),
           retryOptions
         );
         if (!Number.isSafeInteger(observedBlockHeight)) return { status: "UNRESOLVED" };
