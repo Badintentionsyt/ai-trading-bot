@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   createBoundedTtlCache, createCircuitBreaker, mapWithConcurrency,
-  safeErrorCode, createRollingMetrics
+  safeErrorCode, createRollingMetrics, createTokenBucketRateLimiter
 } = require("../runtime-hardening");
 
 test("bounded cache expires values at the TTL boundary", () => {
