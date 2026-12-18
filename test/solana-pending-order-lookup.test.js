@@ -69,6 +69,19 @@ test("does not release a finalized failed transaction without wallet signer proo
   assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
 });
 
+test("rejects malformed transaction error metadata as failed proof", async () => {
+  for (const err of [undefined, "InstructionError", false, []]) {
+    const tx = {
+      transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
+      meta: { err }
+    };
+    const lookup = createSolanaPendingOrderLookup({
+      connection: connection({ confirmationStatus: "finalized" }, tx)
+    });
+    assert.deepEqual(await lookup(entry), { status: "UNRESOLVED" });
+  }
+});
+
 test("classifies finalized failed transaction as definitive no-fill", async () => {
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, {
     transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
