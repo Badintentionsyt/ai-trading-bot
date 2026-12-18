@@ -1,0 +1,15 @@
+services:
+  - type: worker
+    name: predator-x-realtime-discovery
+    runtime: node
+    plan: starter
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: npm run realtime
+    autoDeploy: false
+    envVars:
+      - key: SOLANA_RPC_URL
+        sync: false
+      - key: SOLANA_RPC_WS_URL
+        sync: false
+      - key: PREDATOR_X_STREAM_PROGRAM_IDS
+        value: 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P
