@@ -158,26 +158,37 @@ class SwapV2PositionMonitor {
         differenceRaw: (walletRaw >= recordedRaw ? walletRaw - recordedRaw : recordedRaw - walletRaw).toString(),
         tokenDecimals: Number.isInteger(balance?.decimals) ? balance.decimals : null
       };
-      if (walletRaw < recordedRaw) {
-        // A smaller wallet balance can mean an operator sold tokens directly
-        // in Phantom, but a transfer, burn, or pending transaction can look
-        // identical at the balance layer. Never guess proceeds or mutate the
-        // cost basis here. Hold all automated exits until transaction history
-        // is verified and the ledger is explicitly reconciled.
+      if (walletRaw !== recordedRaw) {
+        // Any wallet/ledger mismatch is held for explicit reconciliation.
+        // A shortfall may reflect an external sale, transfer, or burn; a
+        // surplus may be an airdrop, transfer, or unrecorded purchase. Selling
+        // only the ledger amount would leave unexplained tokens behind, while
+        // selling the surplus would risk disposing of assets the bot does not
+        // own in its cost basis. Never guess or mutate accounting from balance
+        // data alone.
+        const shortfall = walletRaw < recordedRaw;
         return {
           mint: position.mint,
           symbol: position.symbol,
-          signal: "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED",
+          signal: shortfall
+            ? "MANUAL_WALLET_SALE_OR_BALANCE_CHANGE_DETECTED"
+            : "UNRECONCILED_WALLET_SURPLUS_DETECTED",
           execution: "HELD_NO_RETRY",
           reconciliationRequired: true,
           reconciliationStatus: "ONCHAIN_TRANSACTION_VERIFICATION_REQUIRED",
           walletBalanceDiagnostics,
-          estimatedRemainingTokenAmount: walletTokenAmount,
-          estimatedRemainingCostUsd: Number((
-            position.costUsd * Number(walletRaw) / Number(recordedRaw)
-          ).toFixed(6)),
+          ...(shortfall ? {
+            estimatedRemainingTokenAmount: walletTokenAmount,
+            estimatedRemainingCostUsd: Number((
+              position.costUsd * Number(walletRaw) / Number(recordedRaw)
+            ).toFixed(6))
+          } : {
+            untrackedTokenAmount: (walletRaw - recordedRaw).toString()
+          }),
           ledgerUnchanged: true,
-          reason: "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
+          reason: shortfall
+            ? "WALLET_BALANCE_BELOW_LEDGER; sale proceeds and transaction type have not been verified"
+            : "WALLET_BALANCE_ABOVE_LEDGER; surplus token origin and cost basis have not been verified"
         };
       }
     }
