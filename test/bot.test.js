@@ -25,6 +25,7 @@ function fakeRiskManager({ rejectMint } = {}) {
         ? { ok: false, reason: "DAILY_LOSS_LIMIT" }
         : { ok: true };
     },
+    async recordExitSubmissionSignature() { return { recorded: true }; },
     snapshot() {
       return {
         openPositions: 1,
