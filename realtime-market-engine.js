@@ -110,7 +110,8 @@ function createRealtimeMarketEngine({
         if (market.candles.length > candleRetention) market.candles.shift();
       }
       market.current = { minute, open: priceUsd, high: priceUsd, low: priceUsd,
-        close: priceUsd, volumeUsd: 0, buys: 0, sells: 0, trades: 0 };
+        close: priceUsd, volumeUsd: 0, buyVolumeUsd: 0, sellVolumeUsd: 0,
+        buys: 0, sells: 0, trades: 0 };
     }
     const candle = market.current;
     candle.high = Math.max(candle.high, priceUsd);
@@ -118,8 +119,13 @@ function createRealtimeMarketEngine({
     candle.close = priceUsd;
     candle.volumeUsd += volumeUsd;
     candle.trades += 1;
-    if (event.side === "BUY") candle.buys += 1;
-    else candle.sells += 1;
+    if (event.side === "BUY") {
+      candle.buys += 1;
+      candle.buyVolumeUsd += volumeUsd;
+    } else {
+      candle.sells += 1;
+      candle.sellVolumeUsd += volumeUsd;
+    }
 
     diagnostics.accepted += 1;
     const signal = evaluatePreBreakoutAccumulation(market, {
@@ -160,6 +166,11 @@ function evaluatePreBreakoutAccumulation(market, limits = {}) {
   const fiveMinuteReference = candles.length >= 4 ? candles[candles.length - 4] : null;
   const liquidityUsd = finite(market?.liquidityUsd);
   const buyRatio = current && current.trades > 0 ? current.buys / current.trades : null;
+  const totalDirectionalVolume = current
+    ? current.buyVolumeUsd + current.sellVolumeUsd : 0;
+  const volumeWeightedBuyRatio = totalDirectionalVolume > 0
+    ? current.buyVolumeUsd / totalDirectionalVolume : null;
+  const netFlowUsd = current ? current.buyVolumeUsd - current.sellVolumeUsd : null;
   const oneMinuteMovePercent = current && current.open > 0
     ? (current.close - current.open) / current.open * 100 : null;
   const fiveMinuteMovePercent = fiveMinuteReference && fiveMinuteReference.close > 0 && current
@@ -179,6 +190,10 @@ function evaluatePreBreakoutAccumulation(market, limits = {}) {
     metrics: {
       liquidityUsd,
       buyRatio: buyRatio === null ? null : Number(buyRatio.toFixed(4)),
+      volumeWeightedBuyRatio: volumeWeightedBuyRatio === null ? null : Number(volumeWeightedBuyRatio.toFixed(4)),
+      netFlowUsd: netFlowUsd === null ? null : Number(netFlowUsd.toFixed(4)),
+      buyVolumeUsd: current?.buyVolumeUsd ?? 0,
+      sellVolumeUsd: current?.sellVolumeUsd ?? 0,
       trades: current?.trades ?? 0,
       volumeUsd: current?.volumeUsd ?? 0,
       oneMinuteMovePercent: oneMinuteMovePercent === null ? null : Number(oneMinuteMovePercent.toFixed(3)),
