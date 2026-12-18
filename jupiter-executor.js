@@ -318,7 +318,12 @@ class JupiterExecutor {
     const outputMint = validateMint(request.outputMint, "request.outputMint");
     const amount = validateAmount(request.amount);
     const taker = validateMint(request.taker, "request.taker");
-    const lastValidBlockHeight = normalizeLastValidBlockHeight(order.lastValidBlockHeight);
+    let lastValidBlockHeight;
+    try {
+      lastValidBlockHeight = normalizeLastValidBlockHeight(order.lastValidBlockHeight);
+    } catch {
+      throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
+    }
     if (inputMint === outputMint || taker !== request.taker ||
         order.inputMint !== inputMint || order.outputMint !== outputMint ||
         String(order.inAmount || "") !== amount ||
