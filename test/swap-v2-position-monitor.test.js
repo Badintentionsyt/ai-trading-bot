@@ -187,8 +187,13 @@ test("retries an ambiguous exit only after finalized expiry and unchanged wallet
     assert.equal(exitPending.requestId, "old-request");
     return { status: "CONFIRMED_EXPIRED_NO_FILL", finalizedBlockHeight: 110 };
   };
-  f.monitor.tokenBalanceProvider = async () => ({ raw: f.position.tokenAmount, decimals: 6 });
+  let balanceReads = 0;
+  f.monitor.tokenBalanceProvider = async () => {
+    balanceReads++;
+    return { raw: balanceReads <= 2 ? f.position.tokenAmount : "0", decimals: 6 };
+  };
   const result = await f.monitor.checkPosition(f.position);
+  assert.equal(balanceReads, 3);
   assert.equal(f.state.cleared.length, 1);
   assert.equal(f.state.cleared[0].requestId, "old-request");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
