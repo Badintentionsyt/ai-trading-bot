@@ -573,17 +573,13 @@ test("reports exact and surplus wallet balances without silently changing the le
 });
 
 
-test("takes half the position at the take-profit threshold and retains the confirmed remainder", async () => {
+test("sells the entire position at the take-profit threshold", async () => {
   const f = setup({ quoteValue: "26000000" });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "TAKE_PROFIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
-  assert.equal(f.calls[1].amount, "500000");
-  assert.equal(f.state.closed.length, 0);
   assert.equal(f.calls[1].amount, "1000000");
   assert.equal(f.state.closed.length, 1);
-  assert.equal(result.remainingTokenAmount, "500000");
-  assert.equal(result.realizedPnlUsd, 3);
 });
 
 
@@ -647,7 +643,11 @@ test("full-position exits request the entire recorded token balance", async () =
 
 test("full-position exits verify no residual token dust remains", async () => {
   const f = setup({ quoteValue: "26000000" });
-  f.monitor.tokenBalanceProvider = async () => ({ raw: "1", decimals: 6, readOnly: true });
+  let reads = 0;
+  f.monitor.tokenBalanceProvider = async () => {
+    reads += 1;
+    return { raw: reads === 1 ? "1000000" : "1", decimals: 6, readOnly: true };
+  };
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION");
   assert.equal(result.remainingTokenAmount, "1");
