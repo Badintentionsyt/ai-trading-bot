@@ -19,6 +19,20 @@ function finalizedFailureEvidence(signature) {
   };
 }
 
+function completeNoSubmissionEvidence() {
+  return {
+    type: "COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+    commitment: "confirmed",
+    historyComplete: true,
+    transactionBodiesComplete: true,
+    matchingFillCount: 0,
+    intentAgeMs: 900000,
+    graceMs: 900000,
+    signaturesInspected: 12,
+    successfulTransactionsInspected: 12
+  };
+}
+
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -980,9 +994,17 @@ test("unknown reservations require matching proof for every release path", async
     }),
     /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
   );
+  await assert.rejects(
+    manager.releasePendingEntry({
+      intentId: "unknown-without-order-intent",
+      reconciliationStatus: "CONFIRMED_NO_ORDER"
+    }),
+    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+  );
   await manager.releasePendingEntry({
     intentId: "unknown-without-order-intent",
-    reconciliationStatus: "CONFIRMED_NO_ORDER"
+    reconciliationStatus: "CONFIRMED_NO_SUBMISSION",
+    reconciliationEvidence: completeNoSubmissionEvidence()
   });
   assert.equal((await manager.getPendingEntries()).length, 0);
 });
