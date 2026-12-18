@@ -43,7 +43,7 @@ function startRealtimeWorker({
     let market;
     try {
       market = await marketDataProvider(event.mint);
-      if (!market || market.mint !== event.mint ||
+      if (!market || (market.mint !== undefined && market.mint !== event.mint) ||
           !Number.isFinite(market.liquidityUsd) || market.liquidityUsd <= 0) {
         throw new Error("REALTIME_MARKET_ENRICHMENT_INVALID");
       }
@@ -104,7 +104,9 @@ function startRealtimeWorker({
       await Promise.resolve(feed.stop());
     },
     status() {
-      return Object.freeze({ started, stopped, feed: feed.status(),
+      const feedStatus = feed.status();
+      return Object.freeze({ started, stopped, connected: feedStatus?.connected === true,
+        feed: feedStatus,
         engine: typeof engine.health === "function" ? engine.health() : null,
         metrics: metrics.snapshot(),
         provider: typeof marketDataProvider.status === "function" ? marketDataProvider.status() : null });
