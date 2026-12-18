@@ -177,6 +177,57 @@ test("reduces the requested USDC amount when Jupiter charges the input mint so t
   assert.ok(input + fee <= 20000000n);
 });
 
+test("re-quotes when Jupiter changes the USDC fee rate on the resized order", async () => {
+  const requests = [];
+  const executor = {
+    async getOrder(request) {
+      requests.push({ ...request });
+      const feeBps = requests.length === 1 ? 50 : 100;
+      return {
+        request,
+        response: {
+          inputMint: USDC_MINT, outputMint: MINT,
+          inAmount: request.amount, outAmount: "1000000",
+          feeMint: USDC_MINT, feeBps,
+          transaction: "unsigned", requestId: "changing-fee-" + requests.length
+        }
+      };
+    }
+  };
+  const order = await getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT });
+  assert.equal(requests.length, 3);
+  assert.equal(requests[0].amount, "20000000");
+  assert.equal(requests[1].amount, "19900497");
+  assert.equal(requests[2].amount, "19801980");
+  assert.equal(order.request.amount, "19801980");
+  const input = BigInt(order.request.amount);
+  const fee = (input * 100n + 9999n) / 10000n;
+  assert.ok(input + fee <= 20000000n);
+});
+
+test("fails closed when Jupiter fee rate keeps changing across budget re-quotes", async () => {
+  let calls = 0;
+  const executor = {
+    async getOrder(request) {
+      calls += 1;
+      return {
+        request,
+        response: {
+          inputMint: USDC_MINT, outputMint: MINT,
+          inAmount: request.amount, outAmount: "1000000",
+          feeMint: USDC_MINT, feeBps: calls * 100,
+          transaction: "unsigned", requestId: "unstable-fee-" + calls
+        }
+      };
+    }
+  };
+  await assert.rejects(
+    getBudgetSafeBuyOrder(executor, { walletAddress: WALLET, tokenMint: MINT }),
+    /SWAP_V2_INPUT_FEE_BUDGET_UNSTABLE/
+  );
+  assert.equal(calls, 4);
+});
+
 test("records confirmed execution slippage against the quoted output amount", async () => {
   const f=setup();
   f.executor.executeOrder=async()=>({status:"Success",signature:"slippage-check",totalInputAmount:"20000000",totalOutputAmount:"198000000",solscanUrl:"https://solscan.io/tx/slippage-check"});
