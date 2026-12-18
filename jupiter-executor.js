@@ -234,6 +234,10 @@ class JupiterExecutor {
     if (!/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n) {
       throw new Error("Jupiter order has an invalid output amount.");
     }
+    if (order.lastValidBlockHeight != null &&
+        (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) {
+      throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
+    }
 
     // Keep the exact request details alongside the response for later checks.
     return Object.freeze({
