@@ -53,7 +53,9 @@ async function fetchSolUsdPrice({
   } finally {
     clearTimeoutImpl(timeout);
   }
-}use strict";
+}
+
+"use strict";
 
 const { SOL_MINT } = require("./trade-coordinator");
 const { safeErrorCode } = require("./runtime-hardening");
