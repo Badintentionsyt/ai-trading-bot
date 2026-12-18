@@ -137,11 +137,18 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
         ? fill.orderId : null;
       // If this intent already has a persisted provider order ID, a fill for
       // any other order must never be allowed to consume its reservation.
-      if (entry.orderId && reportedOrderId && reportedOrderId !== entry.orderId) {
-        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "CONFIRMED_FILL_ORDER_ID_MISMATCH" });
+      if ((entry.orderId && reportedOrderId !== entry.orderId) || !reportedOrderId) {
+        results.push({
+          intentId: entry.intentId,
+          status: "UNRESOLVED",
+          reason: reportedOrderId ? "CONFIRMED_FILL_ORDER_ID_MISMATCH" : "CONFIRMED_FILL_ORDER_ID_MISSING"
+        });
         continue;
       }
-      const orderId = reportedOrderId || entry.orderId;
+      // A known signature is the identity of this submitted order. Never
+      // attach fill details to it merely because a provider omitted the
+      // signature; require the actual fill evidence to carry the exact ID.
+      const orderId = reportedOrderId;
       if (!orderId || !Number.isFinite(fill?.costUsd) || fill.costUsd <= 0 ||
           fill.costUsd > entry.costUsd + 0.000001 ||
           typeof fill.tokenAmount !== "string" || !/^\d+$/.test(fill.tokenAmount) ||
