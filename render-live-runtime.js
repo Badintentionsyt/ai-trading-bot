@@ -324,10 +324,12 @@ function startRenderLiveRuntime({
       riskPath: config.riskPath,
       importId: env.PREDATOR_X_RENDER_RISK_STATE_IMPORT_ID || DEFAULT_IMPORT_ID
     });
+    if (stopped) return status();
     console.log("PREDATOR X RENDER RISK LEDGER IMPORT:", JSON.stringify(ledgerImport));
     // Reconcile pending entries and run the standard scanner/preflight/execution
     // path before accepting real-time signals.
     await enqueue(() => runCycle(), "STARTUP_RECONCILIATION_AND_SCAN");
+    if (stopped) return status();
     worker = realtimeWorkerFactory({
       engine: createRealtimeMarketEngine(),
       onSignal,
@@ -337,6 +339,10 @@ function startRenderLiveRuntime({
       throw new Error("RENDER_REALTIME_WORKER_INVALID");
     }
     await worker.start();
+    if (stopped) {
+      await Promise.resolve(worker.stop()).catch(() => {});
+      return status();
+    }
     scanTimer = setIntervalImpl(() => {
       if (!stopped) enqueue(() => runCycle(), "SCHEDULED_SCAN").catch(() => {});
     }, scanIntervalMs);

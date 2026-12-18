@@ -325,3 +325,32 @@ test("Render runtime rejects stale and future-dated realtime signals", async () 
   assert.equal(runtime.status().realtimeHints.droppedStaleOrFuture, 2);
   await runtime.stop();
 });
+
+
+test("Render runtime does not start workers or timers after stop during ledger import", async () => {
+  let releaseImport;
+  const importGate = new Promise(resolve => { releaseImport = resolve; });
+  let workerCreated = false, intervalCount = 0;
+  const runtime = startRenderLiveRuntime({
+    env: baseEnv(),
+    riskManager: {}, executor: {}, mintSafetyChecker: {},
+    botRunner: async () => ({}),
+    realtimeWorkerFactory: () => {
+      workerCreated = true;
+      return { start: async () => {}, stop: async () => {}, status: () => ({ connected: true }) };
+    },
+    discover: async () => [], scan: async options => options.discover(),
+    ledgerSeeder: async () => { await importGate; return { status: "IMPORTED" }; },
+    setIntervalImpl: () => { intervalCount++; return {}; },
+    clearIntervalImpl: () => {}
+  });
+  const starting = runtime.start();
+  await new Promise(resolve => setImmediate(resolve));
+  await runtime.stop();
+  releaseImport();
+  await starting;
+  assert.equal(workerCreated, false);
+  assert.equal(intervalCount, 0);
+  assert.equal(runtime.status().stopped, true);
+  assert.equal(runtime.status().started, false);
+});
