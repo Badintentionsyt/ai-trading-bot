@@ -81,6 +81,7 @@ test("reconstructs finalized fill from wallet-owned USDC and token deltas", asyn
   const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, tx) });
   const result = await lookup(entry);
   assert.equal(result.status, "FILLED");
+  assert.equal(result.fill.mint, tokenMint);
   assert.equal(result.fill.costUsd, 20);
   assert.equal(result.fill.tokenAmount, "2000000000");
   assert.equal(result.fill.entryPrice, 10);
