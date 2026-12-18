@@ -220,8 +220,9 @@ class JupiterExecutor {
     if (!wallet && order.transaction != null) {
       throw new Error("Jupiter quote-only response unexpectedly included a transaction.");
     }
-    if (!order.requestId) {
-      throw new Error("Jupiter order is missing requestId.");
+    if (typeof order.requestId !== "string" || !order.requestId.trim() ||
+        order.requestId.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(order.requestId)) {
+      throw new Error("Jupiter order requestId is invalid or missing.");
     }
     // Bind the returned quote to the exact request before it can be considered
     // for signing. Jupiter documents these fields on the V2 /order response.
