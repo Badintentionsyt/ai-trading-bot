@@ -7,7 +7,7 @@ const { MarketMemory } = require("./market-memory");
 const { evaluateActivityQuality, evaluateLiquidityDurability } = require("./market-quality");
 const { evaluateLiquidityTrap } = require("./predator-gadgets");
 const { evaluateFakeVolume, evaluateMicrostructure, evaluateMomentumExhaustion } = require("./predator-elite-intelligence");
-const { evaluateEarlyEntry } = require("./early-entry");
+const { evaluateEarlyEntry, EARLY_ENTRY_LIMITS } = require("./early-entry");
 const { evaluateDipRunnerIntelligence } = require("./dip-runner-intelligence");
 
 /*
@@ -97,6 +97,8 @@ const SETTINGS = {
   minQualifiedSixHourTransactions: 100,
   minQualifiedSixHourBuyRatio: 0.60,
   minTransactions24h: 50,
+  useGeckoTerminalMarketMetrics: true,
+  geckoTerminalMaxMetricPools: 30,
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
   maxTokensToCheck: 2_000,
@@ -576,8 +578,6 @@ async function fetchDexPaprikaNewPoolFeed() {
     }
   );
 }
-
-const GECKOTERMINAL_API_BASE_URL = "https://api.geckoterminal.com/api/v2";
 
 function extractGeckoTerminalNewPoolTokens(payload, source = "GECKOTERMINAL_NEW_POOLS") {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
@@ -1351,6 +1351,169 @@ function selectBestPair(pairs) {
 }
 
 // =======================================================
+// 6A. BOUNDED GECKOTERMINAL MARKET-METRIC FALLBACK
+// =======================================================
+
+const GECKOTERMINAL_API_BASE_URL = "https://api.geckoterminal.com/api/v2";
+
+function isMissingMarketField(value) {
+  return value === null || value === undefined || value === "";
+}
+
+function hasMissingShortWindowMetrics(pair) {
+  const windows = ["m5", "h1", "h6", "h24"];
+  return windows.some(window =>
+    isMissingMarketField(pair.volume?.[window]) ||
+    isMissingMarketField(pair.txns?.[window]?.buys) ||
+    isMissingMarketField(pair.txns?.[window]?.sells) ||
+    isMissingMarketField(pair.priceChange?.[window])
+  ) || isMissingMarketField(pair.pairCreatedAt);
+}
+
+function assignMissingFinite(target, key, value, { allowNegative = false, integer = false } = {}) {
+  if (!target || typeof target !== "object" || !isMissingMarketField(target[key])) return false;
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  if (typeof value === "string" && !value.trim()) return false;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || (!allowNegative && parsed < 0) ||
+      (integer && !Number.isSafeInteger(parsed))) return false;
+  target[key] = parsed;
+  return true;
+}
+
+function mergeGeckoTerminalPoolMetrics(pair, resource) {
+  const attributes = resource?.attributes;
+  if (!attributes || typeof attributes !== "object" || Array.isArray(attributes)) return 0;
+  const returnedAddress = typeof attributes.address === "string"
+    ? attributes.address
+    : typeof resource.id === "string" && resource.id.startsWith("solana_")
+      ? resource.id.slice("solana_".length) : "";
+  if (!isValidSolanaAddress(returnedAddress) || returnedAddress !== pair.pairAddress) return 0;
+
+  let filled = 0;
+  pair.volume = pair.volume && typeof pair.volume === "object" ? pair.volume : {};
+  pair.txns = pair.txns && typeof pair.txns === "object" ? pair.txns : {};
+  pair.priceChange = pair.priceChange && typeof pair.priceChange === "object" ? pair.priceChange : {};
+  for (const window of ["m5", "h1", "h6", "h24"]) {
+    filled += Number(assignMissingFinite(pair.volume, window, attributes.volume_usd?.[window]));
+    const transactions = attributes.transactions?.[window];
+    pair.txns[window] = pair.txns[window] && typeof pair.txns[window] === "object"
+      ? pair.txns[window] : {};
+    filled += Number(assignMissingFinite(pair.txns[window], "buys", transactions?.buys, { integer: true }));
+    filled += Number(assignMissingFinite(pair.txns[window], "sells", transactions?.sells, { integer: true }));
+    filled += Number(assignMissingFinite(pair.priceChange, window, attributes.price_change_percentage?.[window], { allowNegative: true }));
+  }
+
+  if (isMissingMarketField(pair.liquidity?.usd)) {
+    const reserve = attributes.reserve_in_usd;
+    if (Number.isFinite(Number(reserve)) && Number(reserve) >= 0) {
+      pair.liquidity = pair.liquidity && typeof pair.liquidity === "object" ? pair.liquidity : {};
+      pair.liquidity.usd = Number(reserve);
+      filled++;
+    }
+  }
+  if (isMissingMarketField(pair.pairCreatedAt) && typeof attributes.pool_created_at === "string") {
+    const createdAt = Date.parse(attributes.pool_created_at);
+    if (Number.isFinite(createdAt) && createdAt > 0) {
+      pair.pairCreatedAt = createdAt;
+      filled++;
+    }
+  }
+  return filled;
+}
+
+async function fetchGeckoTerminalMarketMetrics(pairs) {
+  const summary = {
+    status: "SKIPPED_NO_CANDIDATES",
+    requestedPools: 0,
+    matchedPools: 0,
+    fieldsFilled: 0,
+    failed: false
+  };
+  if (!SETTINGS.useGeckoTerminalMarketMetrics) {
+    summary.status = "DISABLED";
+  } else if (!Array.isArray(pairs)) {
+    summary.status = "INVALID_PAIR_COLLECTION";
+    summary.failed = true;
+  } else {
+    const candidates = pairs.filter(pair => {
+      if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
+          pair.chainId !== "solana" || !isValidSolanaAddress(pair.pairAddress) ||
+          number(pair.liquidity?.usd) < SETTINGS.minQualifiedLiquidity ||
+          !hasMissingShortWindowMetrics(pair)) return false;
+      const age = getTokenAgeDetails(pair.pairCreatedAt);
+      return (age.status === "NEW_LAUNCH" && age.ageHours <= EARLY_ENTRY_LIMITS.maxPairAgeHours) ||
+        age.status === "UNKNOWN";
+    }).sort((a, b) =>
+      getPairQuality(b) - getPairQuality(a) ||
+      number(b.liquidity?.usd) - number(a.liquidity?.usd) ||
+      number(b.volume?.h24) - number(a.volume?.h24)
+    );
+    const maxPools = Number.isSafeInteger(SETTINGS.geckoTerminalMaxMetricPools)
+      ? Math.max(0, Math.min(30, SETTINGS.geckoTerminalMaxMetricPools)) : 30;
+    const selected = [];
+    const seen = new Set();
+    for (const pair of candidates) {
+      if (maxPools === 0) break;
+      if (seen.has(pair.pairAddress)) continue;
+      seen.add(pair.pairAddress);
+      selected.push(pair);
+      if (selected.length >= maxPools) break;
+    }
+    summary.requestedPools = selected.length;
+    if (!selected.length) {
+      summary.status = "SKIPPED_NO_CANDIDATES";
+    } else {
+      try {
+        const url = GECKOTERMINAL_API_BASE_URL +
+          "/networks/solana/pools/multi/" + selected.map(pair => pair.pairAddress).join(",");
+        const payload = await fetchJSON(url, {
+          accept: "application/json;version=20230203"
+        });
+        if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+            !Array.isArray(payload.data)) {
+          summary.status = "INVALID_RESPONSE";
+          summary.failed = true;
+        } else {
+          const byAddress = new Map(selected.map(pair => [pair.pairAddress, pair]));
+          for (const resource of payload.data) {
+            const attrs = resource?.attributes;
+            const address = typeof attrs?.address === "string"
+              ? attrs.address
+              : typeof resource?.id === "string" && resource.id.startsWith("solana_")
+                ? resource.id.slice("solana_".length) : "";
+            const pair = byAddress.get(address);
+            if (!pair) continue;
+            const filled = mergeGeckoTerminalPoolMetrics(pair, resource);
+            if (filled > 0) {
+              summary.matchedPools++;
+              summary.fieldsFilled += filled;
+            }
+          }
+          summary.status = summary.matchedPools === selected.length ? "COMPLETE" :
+            summary.matchedPools > 0 ? "PARTIAL" : "NO_MATCHES";
+        }
+      } catch (error) {
+        summary.status = "FAILED";
+        summary.failed = true;
+        summary.error = getErrorMessage(error);
+        console.error("GeckoTerminal market-metric fallback failed:", summary.error);
+      }
+    }
+  }
+  if (Array.isArray(pairs)) {
+    Object.defineProperty(pairs, "geckoTerminalMarketMetrics", {
+      value: Object.freeze({ ...summary }),
+      enumerable: false,
+      configurable: true
+    });
+  }
+  console.log("GECKOTERMINAL MARKET METRICS:", JSON.stringify(summary));
+  return summary;
+}
+
+
+// =======================================================
 // 7. MARKET METRICS
 // =======================================================
 
@@ -1800,7 +1963,7 @@ function emptyScanResult(discoveryCoverage = null, discoveryDiagnostics = []) {
   return empty;
 }
 
-async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs, marketMemory = new MarketMemory() } = {}) {
+async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchAllMarketPairs, enrichMarketPairs = fetchGeckoTerminalMarketMetrics, marketMemory = new MarketMemory() } = {}) {
   const scanStartedAt = Date.now();
   console.log("\n========================================");
   console.log("          PREDATOR X 10.0");
@@ -1885,6 +2048,10 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
   }
   console.log(`Received ${pairs.length} market pairs.`);
   console.log("MARKET DATA COVERAGE:", JSON.stringify(pairs.marketDataCoverage));
+
+  const geckoTerminalMarketMetrics = typeof enrichMarketPairs === "function"
+    ? await enrichMarketPairs(pairs)
+    : { status: "SKIPPED_NO_ENRICHER", requestedPools: 0, matchedPools: 0, fieldsFilled: 0 };
 
   // Validate provider rows before dereferencing them. A malformed row makes
   // market coverage incomplete even when the HTTP request itself succeeded;
@@ -2166,6 +2333,9 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
         providerCrossCheck
       }
     : null;
+  if (marketDataCoverage && geckoTerminalMarketMetrics) {
+    marketDataCoverage.geckoTerminalMarketMetrics = geckoTerminalMarketMetrics;
+  }
   Object.defineProperty(candidates, "marketDataCoverage", {
     value: marketDataCoverage,
     enumerable: false
@@ -2206,6 +2376,8 @@ module.exports = {
   extractSolanaMetaTokens,
   extractSolanaSearchTokens,
   fetchAllMarketPairs,
+  fetchGeckoTerminalMarketMetrics,
+  mergeGeckoTerminalPoolMetrics,
   crossCheckJupiterPrices,
   calculateScore,
   getSelectionBreakdown,
