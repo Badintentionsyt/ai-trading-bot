@@ -39,6 +39,26 @@ test("builds watchdog report and reconciles exact USDC delta from confirmed raw 
   assert.equal(report.usdcReconciliation.status, "MATCH");
 });
 
+test("watchdog flags retained sell reservations and blocked quote exits", () => {
+  const report = buildSellOperationsReport({
+    results: [
+      { mint: "residual", signal: "STOP_LOSS",
+        execution: "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION",
+        reconciliationRequired: true },
+      { mint: "floor", signal: "STOP_LOSS",
+        execution: "SELL_QUOTE_VALUE_BELOW_EXECUTION_FLOOR",
+        attention: true, reconciliationRequired: true },
+      { mint: "retry", signal: "STOP_LOSS",
+        execution: "SELL_PRE_SUBMISSION_FAILED", retryAt: "2026-12-18T12:00:00.000Z" }
+    ]
+  });
+  assert.equal(report.status, "ATTENTION_REQUIRED");
+  assert.equal(report.ambiguousLocked, 2);
+  assert.equal(report.retryBackoff, 1);
+  assert.equal(report.results[0].retry, "BLOCKED_PENDING_RECONCILIATION");
+  assert.equal(report.results[1].attention, true);
+});
+
 test("does not invent a USDC reconciliation result when snapshots are missing", () => {
   const report = buildSellOperationsReport({ results: [] });
   assert.equal(report.usdcReconciliation.status, "UNAVAILABLE");
