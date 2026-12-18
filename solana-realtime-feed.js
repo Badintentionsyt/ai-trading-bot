@@ -1,5 +1,7 @@
 "use strict";
 
+const { createRollingMetrics, safeErrorCode } = require("./runtime-hardening");
+
 const DEFAULT_PROGRAM_IDS = Object.freeze([
   "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
 ]);
@@ -12,7 +14,8 @@ const QUOTE_MINTS = new Set([
 function parseProgramIds(value = process.env.PREDATOR_X_STREAM_PROGRAM_IDS) {
   const ids = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : DEFAULT_PROGRAM_IDS;
   const normalized = [...new Set(ids.map(id => String(id).trim()).filter(Boolean))];
-  if (!normalized.length || normalized.some(id => id.length < 32 || id.length > 44)) {
+  if (!normalized.length || normalized.length > 20 ||
+      normalized.some(id => id.length < 32 || id.length > 44)) {
     throw new Error("REALTIME_STREAM_PROGRAM_IDS_INVALID");
   }
   return normalized;
@@ -93,6 +96,7 @@ function decodeSwapTransaction(transaction, { signature, observedAt = Date.now()
   return events;
 }
 
+
 function createSolanaRealtimeFeed({
   wsUrl = process.env.SOLANA_RPC_WS_URL,
   rpcUrl = process.env.SOLANA_RPC_URL,
@@ -104,92 +108,250 @@ function createSolanaRealtimeFeed({
   onPoolActivity = async () => {},
   onStatus = () => {},
   reconnectDelayMs = 1_000,
-  maxReconnectDelayMs = 30_000
+  maxReconnectDelayMs = 30_000,
+  requestTimeoutMs = 8_000,
+  maxConcurrentEvents = 4,
+  maxQueuedEvents = 500,
+  maxSeenSignatures = 20_000,
+  solUsdCacheMs = 15_000,
+  now = () => Date.now(),
+  random = Math.random,
+  setTimeoutImpl = setTimeout,
+  clearTimeoutImpl = clearTimeout
 } = {}) {
   if (typeof wsUrl !== "string" || !/^wss:\/\//i.test(wsUrl)) throw new Error("SOLANA_RPC_WS_URL_REQUIRED");
   if (typeof rpcUrl !== "string" || !/^https:\/\//i.test(rpcUrl)) throw new Error("SOLANA_RPC_URL_REQUIRED");
   if (typeof WebSocketImpl !== "function" || typeof fetchImpl !== "function") throw new Error("REALTIME_STREAM_RUNTIME_UNAVAILABLE");
-  if (typeof onTrade !== "function" || typeof onPoolActivity !== "function") throw new Error("REALTIME_STREAM_CALLBACK_REQUIRED");
-  let socket = null, stopped = false, reconnectTimer = null, reconnectDelay = reconnectDelayMs, rpcId = 0;
-  const subscriptions = new Map();
-  const pending = new Map();
-  let heartbeatAt = Date.now();
+  if (typeof onTrade !== "function" || typeof onPoolActivity !== "function" || typeof onStatus !== "function" ||
+      typeof solUsdProvider !== "function" || typeof now !== "function" || typeof random !== "function" ||
+      typeof setTimeoutImpl !== "function" || typeof clearTimeoutImpl !== "function") {
+    throw new Error("REALTIME_STREAM_CALLBACK_REQUIRED");
+  }
+  if (!Number.isInteger(reconnectDelayMs) || reconnectDelayMs < 100 || reconnectDelayMs > 60_000 ||
+      !Number.isInteger(maxReconnectDelayMs) || maxReconnectDelayMs < reconnectDelayMs || maxReconnectDelayMs > 300_000 ||
+      !Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > 60_000 ||
+      !Number.isInteger(maxConcurrentEvents) || maxConcurrentEvents < 1 || maxConcurrentEvents > 32 ||
+      !Number.isInteger(maxQueuedEvents) || maxQueuedEvents < 1 || maxQueuedEvents > 10_000 ||
+      !Number.isInteger(maxSeenSignatures) || maxSeenSignatures < 1 ||
+      !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0) {
+    throw new Error("REALTIME_STREAM_OPTIONS_INVALID");
+  }
+
+  const normalizedProgramIds = parseProgramIds(programIds);
+  let socket = null, stopped = false, started = false, reconnectTimer = null;
+  let reconnectDelay = reconnectDelayMs, reconnectCount = 0, rpcId = 0, heartbeatAt = now();
+  let cachedSolUsd = null, cachedSolUsdAt = 0;
+  const subscriptions = new Map(), pending = new Map(), seenSignatures = new Set();
+  const eventQueue = [];
+  let activeEvents = 0;
+  const metrics = createRollingMetrics({ now });
+
+  async function notifyStatus(status) {
+    try { await onStatus(status); }
+    catch { metrics.increment("status_callback_failures"); }
+  }
 
   async function fetchTransaction(signature) {
-    const response = await fetchImpl(rpcUrl, { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method: "getTransaction",
-        params: [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }] }) });
-    if (!response.ok) throw new Error("REALTIME_TRANSACTION_HTTP_" + response.status);
-    const payload = await response.json();
-    if (payload?.error) throw new Error("REALTIME_TRANSACTION_RPC_" + (payload.error.code || "ERROR"));
-    return payload.result;
+    const controller = new AbortController();
+    const timeout = setTimeoutImpl(() => controller.abort(), requestTimeoutMs);
+    const startedAt = now();
+    try {
+      const response = await fetchImpl(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method: "getTransaction",
+          params: [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }] }),
+        signal: controller.signal
+      });
+      if (!response || response.ok !== true || typeof response.json !== "function") {
+        throw new Error("REALTIME_TRANSACTION_HTTP_" + (response?.status || "INVALID"));
+      }
+      const payload = await response.json();
+      if (payload?.error) throw new Error("REALTIME_TRANSACTION_RPC_" + (payload.error.code || "ERROR"));
+      metrics.increment("transaction_fetches_succeeded");
+      metrics.observe("transaction_fetch_duration_ms", Math.max(0, now() - startedAt));
+      return payload?.result || null;
+    } catch (error) {
+      metrics.increment("transaction_fetches_failed");
+      throw new Error(safeErrorCode(error, "REALTIME_TRANSACTION_FETCH_FAILED"));
+    } finally {
+      clearTimeoutImpl(timeout);
+    }
+  }
+
+  async function getSolUsd() {
+    if (cachedSolUsd !== null && now() - cachedSolUsdAt < solUsdCacheMs) {
+      metrics.increment("sol_usd_cache_hits");
+      return cachedSolUsd;
+    }
+    try {
+      const value = await solUsdProvider();
+      cachedSolUsd = Number.isFinite(value) && value > 0 ? value : null;
+      cachedSolUsdAt = now();
+      return cachedSolUsd;
+    } catch {
+      metrics.increment("sol_usd_provider_failures");
+      return null;
+    }
   }
 
   async function handleNotification(message) {
     const result = message?.params?.result?.value;
     const signature = result?.signature;
-    if (!signature || result.err) return;
-    const logs = Array.isArray(result.logs) ? result.logs : [];
-    const poolLike = logs.some(line => /initialize|create.*pool|initialize.*pool/i.test(line));
+    if (typeof signature !== "string" || !signature || result.err) {
+      metrics.increment("notifications_without_successful_signature");
+      return;
+    }
+    const logs = Array.isArray(result.logs) ? result.logs.slice(0, 100) : [];
+    const poolLike = logs.some(line => typeof line === "string" && /initialize|create.*pool|initialize.*pool/i.test(line));
     const tx = await fetchTransaction(signature);
     if (poolLike) {
       const observedMints = [...new Set((tx?.meta?.postTokenBalances || [])
-        .map(item => item?.mint).filter(mint => typeof mint === "string" && !QUOTE_MINTS.has(mint)))];
-      await onPoolActivity({ signature, programId: subscriptions.get(message.params.subscription) || null,
-        tokenMints: observedMints, logs: logs.slice(0, 80), observedAt: Date.now(),
-        status: observedMints.length ? "POOL_ACTIVITY_MINTS_OBSERVED_UNVERIFIED" : "POOL_ACTIVITY_UNVERIFIED" });
+        .map(item => item?.mint).filter(mint => typeof mint === "string" && !QUOTE_MINTS.has(mint)))].slice(0, 32);
+      try {
+        await onPoolActivity({ signature, programId: subscriptions.get(message.params.subscription) || null,
+          tokenMints: observedMints, logs, observedAt: now(),
+          status: observedMints.length ? "POOL_ACTIVITY_MINTS_OBSERVED_UNVERIFIED" : "POOL_ACTIVITY_UNVERIFIED" });
+        metrics.increment("pool_activity_events");
+      } catch { metrics.increment("pool_activity_callback_failures"); }
     }
     if (!tx) return;
-    const solUsd = await solUsdProvider().catch(() => null);
-    for (const event of decodeSwapTransaction(tx, { signature, observedAt: Date.now(), solUsd })) {
-      await onTrade(event);
+    const solUsd = await getSolUsd();
+    for (const event of decodeSwapTransaction(tx, { signature, observedAt: now(), solUsd })) {
+      try {
+        await onTrade(event);
+        metrics.increment("decoded_trade_events");
+      } catch { metrics.increment("trade_callback_failures"); }
     }
+  }
+
+  function drainEvents() {
+    while (!stopped && activeEvents < maxConcurrentEvents && eventQueue.length) {
+      const message = eventQueue.shift();
+      activeEvents += 1;
+      handleNotification(message).catch(error => notifyStatus({
+        status: "EVENT_PROCESSING_FAILED", error: safeErrorCode(error, "EVENT_PROCESSING_FAILED")
+      })).finally(() => {
+        activeEvents -= 1;
+        metrics.increment("notifications_processed");
+        drainEvents();
+      });
+    }
+  }
+
+  function enqueueNotification(message) {
+    const signature = message?.params?.result?.value?.signature;
+    if (typeof signature !== "string" || !signature) return;
+    if (seenSignatures.has(signature)) {
+      metrics.increment("duplicate_notifications");
+      return;
+    }
+    seenSignatures.add(signature);
+    if (seenSignatures.size > maxSeenSignatures) seenSignatures.delete(seenSignatures.values().next().value);
+    if (eventQueue.length >= maxQueuedEvents) {
+      metrics.increment("notifications_dropped_backpressure");
+      notifyStatus({ status: "EVENT_QUEUE_FULL", signature, maxQueuedEvents });
+      return;
+    }
+    eventQueue.push(message);
+    metrics.increment("notifications_queued");
+    drainEvents();
+  }
+
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer !== null) return;
+    const jittered = Math.round(reconnectDelay * (0.75 + Math.max(0, Math.min(1, random())) * 0.5));
+    reconnectTimer = setTimeoutImpl(() => {
+      reconnectTimer = null;
+      connect();
+    }, jittered);
+    reconnectDelay = Math.min(maxReconnectDelayMs, reconnectDelay * 2);
+    reconnectCount += 1;
+    notifyStatus({ status: "RECONNECTING", delayMs: jittered, reconnectCount });
   }
 
   function connect() {
     if (stopped) return;
-    socket = new WebSocketImpl(wsUrl);
+    try {
+      socket = new WebSocketImpl(wsUrl);
+    } catch (error) {
+      notifyStatus({ status: "SOCKET_CREATE_FAILED", error: safeErrorCode(error) });
+      scheduleReconnect();
+      return;
+    }
     socket.addEventListener("open", () => {
       reconnectDelay = reconnectDelayMs;
-      onStatus({ status: "CONNECTED", programCount: programIds.length });
-      for (const programId of programIds) {
+      heartbeatAt = now();
+      notifyStatus({ status: "CONNECTED", programCount: normalizedProgramIds.length });
+      for (const programId of normalizedProgramIds) {
         const id = ++rpcId;
         pending.set(id, programId);
-        socket.send(JSON.stringify({ jsonrpc: "2.0", id, method: "logsSubscribe",
-          params: [{ mentions: [programId] }, { commitment: "confirmed" }] }));
+        try {
+          socket.send(JSON.stringify({ jsonrpc: "2.0", id, method: "logsSubscribe",
+            params: [{ mentions: [programId] }, { commitment: "confirmed" }] }));
+        } catch (error) {
+          pending.delete(id);
+          notifyStatus({ status: "SUBSCRIPTION_SEND_FAILED", programId, error: safeErrorCode(error) });
+        }
       }
     });
     socket.addEventListener("message", event => {
       let message;
       try { message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data)); }
-      catch { return; }
+      catch { metrics.increment("malformed_websocket_messages"); return; }
       if (Number.isInteger(message.id) && pending.has(message.id)) {
-        const programId = pending.get(message.id); pending.delete(message.id);
-        if (Number.isInteger(message.result)) subscriptions.set(message.result, programId);
-        else onStatus({ status: "SUBSCRIPTION_FAILED", programId, error: message.error?.message || "SUBSCRIPTION_FAILED" });
+        const programId = pending.get(message.id);
+        pending.delete(message.id);
+        if (Number.isInteger(message.result)) {
+          subscriptions.set(message.result, programId);
+          metrics.increment("subscriptions_established");
+        } else {
+          metrics.increment("subscription_failures");
+          notifyStatus({ status: "SUBSCRIPTION_FAILED", programId,
+            error: safeErrorCode(message.error, "SUBSCRIPTION_FAILED") });
+        }
         return;
       }
       if (message.method === "logsNotification") {
-        heartbeatAt = Date.now();
-        handleNotification(message).catch(error => onStatus({ status: "EVENT_PROCESSING_FAILED",
-          error: String(error?.message || error).slice(0, 160) }));
+        heartbeatAt = now();
+        enqueueNotification(message);
       }
     });
-    socket.addEventListener("error", () => onStatus({ status: "SOCKET_ERROR" }));
+    socket.addEventListener("error", () => {
+      metrics.increment("socket_errors");
+      notifyStatus({ status: "SOCKET_ERROR" });
+    });
     socket.addEventListener("close", () => {
-      subscriptions.clear(); pending.clear();
+      subscriptions.clear();
+      pending.clear();
       if (stopped) return;
-      onStatus({ status: "RECONNECTING", delayMs: reconnectDelay });
-      reconnectTimer = setTimeout(connect, reconnectDelay);
-      reconnectDelay = Math.min(maxReconnectDelayMs, reconnectDelay * 2);
+      scheduleReconnect();
     });
   }
 
   return {
-    start() { if (socket || stopped) return; connect(); },
-    stop() { stopped = true; if (reconnectTimer) clearTimeout(reconnectTimer); socket?.close(); },
-    status() { return { connected: socket?.readyState === 1, lastEventAt: heartbeatAt,
-      subscriptions: subscriptions.size, stopped }; }
+    start() {
+      if (started || stopped) return;
+      started = true;
+      connect();
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      if (reconnectTimer !== null) clearTimeoutImpl(reconnectTimer);
+      reconnectTimer = null;
+      eventQueue.length = 0;
+      subscriptions.clear();
+      pending.clear();
+      socket?.close();
+      socket = null;
+    },
+    status() {
+      return Object.freeze({ connected: socket?.readyState === 1, lastEventAt: heartbeatAt,
+        subscriptions: subscriptions.size, pendingSubscriptions: pending.size,
+        queuedEvents: eventQueue.length, activeEvents, reconnectCount, stopped,
+        metrics: metrics.snapshot() });
+    }
   };
 }
 
