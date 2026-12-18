@@ -663,10 +663,19 @@ class RiskManager {
       const index = (this.state.pendingEntries || []).findIndex(item => item.intentId === intentId);
       if (index < 0) throw new Error("PENDING_ENTRY_NOT_FOUND");
       const pending = this.state.pendingEntries[index];
-      if (pending.status === "SUBMITTED" &&
-          (reconciliationStatus !== "CONFIRMED_TERMINAL_REFUND" ||
-           !orderId || pending.orderId !== orderId)) {
-        throw new Error("SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION");
+      if (pending.status === "SUBMITTED") {
+        const evidence = reconciliationEvidence;
+        const finalizedFailedTransaction = reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" &&
+          Boolean(orderId) && pending.orderId === orderId &&
+          evidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
+          evidence.commitment === "finalized" &&
+          evidence.signature === pending.orderId &&
+          evidence.walletSignerVerified === true &&
+          evidence.transactionFailed === true &&
+          evidence.matchingFillCount === 0;
+        if (!finalizedFailedTransaction) {
+          throw new Error("SUBMITTED_ORDER_REQUIRES_FINALIZED_FAILED_TRANSACTION_PROOF");
+        }
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
           reconciliationStatus === "CONFIRMED_NO_SUBMISSION") {
