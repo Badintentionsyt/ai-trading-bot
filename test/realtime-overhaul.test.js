@@ -52,6 +52,48 @@ test("momentum rollover rejects invalid thresholds and negative trade counts", (
   ]).status, "INVALID_CANDLE_DATA");
 });
 
+test("momentum rollover rejects count-heavy sells when buyer dollar volume dominates", () => {
+  const candles = [
+    { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 900, sellVolumeUsd: 100 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3, buyVolumeUsd: 900, sellVolumeUsd: 100 }
+  ];
+  const result = evaluateMomentumRollover(candles);
+  assert.equal(result.sellRatio, 0.75);
+  assert.equal(result.volumeWeightedSellRatio, 0.1);
+  assert.equal(result.triggered, false);
+  assert.equal(result.volumeWeightedValidation, "APPLIED");
+});
+
+test("momentum rollover confirms distribution when sell dollars dominate", () => {
+  const candles = [
+    { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 100, sellVolumeUsd: 900 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3, buyVolumeUsd: 100, sellVolumeUsd: 900 }
+  ];
+  const result = evaluateMomentumRollover(candles);
+  assert.equal(result.triggered, true);
+  assert.equal(result.volumeWeightedSellRatio, 0.9);
+  assert.equal(result.volumeWeightedValidation, "APPLIED");
+});
+
+test("momentum rollover preserves count-based compatibility for legacy candles", () => {
+  const result = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: 1, sells: 3 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3 }
+  ]);
+  assert.equal(result.triggered, true);
+  assert.equal(result.volumeWeightedSellRatio, null);
+  assert.equal(result.volumeWeightedValidation, "LEGACY_COUNT_FALLBACK");
+});
+
+test("momentum rollover rejects malformed directional volume instead of trusting counts", () => {
+  const result = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 10, sellVolumeUsd: NaN },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3, buyVolumeUsd: 10, sellVolumeUsd: 20 }
+  ]);
+  assert.equal(result.triggered, false);
+  assert.equal(result.status, "INVALID_CANDLE_DATA");
+});
+
 
 test("realtime engine rejects invalid clocks without mutating market state", () => {
   const engine = createRealtimeMarketEngine({ now: () => NaN });
