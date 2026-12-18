@@ -516,8 +516,9 @@ class SwapV2PositionMonitor {
         solscanUrl: sold.solscanUrl
       };
     } catch (error) {
-      if (error && error.definitive === true && error.code === "JUPITER_EXECUTION_FAILED") {
-        const reason = safeErrorCode(error, "JUPITER_SELL_FAILED", 240);
+      if (error && error.definitive === true && error.executionSubmitted === false &&
+          error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED") {
+        const reason = safeErrorCode(error, "JUPITER_SELL_PRE_SUBMISSION_FAILED", 240);
         const retryState = typeof this.riskManager.recordExitFailure === "function"
           ? await this.riskManager.recordExitFailure({
               mint: position.mint, requestId: sellOrder.response.requestId,
@@ -528,7 +529,7 @@ class SwapV2PositionMonitor {
           mint: position.mint,
           symbol: position.symbol,
           signal,
-          execution: retryState?.exhausted ? "SELL_RETRY_EXHAUSTED" : "SELL_CONFIRMED_FAILED",
+          execution: retryState?.exhausted ? "SELL_RETRY_EXHAUSTED" : "SELL_PRE_SUBMISSION_FAILED",
           ...(retryState ? {
             retryAttemptCount: retryState.attemptCount,
             retryAt: retryState.nextAttemptAt,
