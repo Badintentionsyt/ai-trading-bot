@@ -133,11 +133,20 @@ async function quoteSwapCandidate({
   stopLossPercent = 15,
   takeProfitPercent = 30
 }) {
+  // Risk-on entry policy: timing and token-risk signals are recorded, not vetoes.
+  // A trade may lose; the bot should not reject solely because momentum is hot,
+  // mint authority remains active, or a third-party risk feed flags the token.
   const timing = evaluateEntryTiming(token);
-  if (!timing.safe) throw new Error(timing.reasons.join(","));
-  const mintSafety = await mintSafetyChecker.checkMint(token.address);
-  const rugRisk = evaluateRugRisk(mintSafety);
-  if (!rugRisk.safe) throw new Error(rugRisk.reason);
+  let mintSafety = null;
+  let mintAuditWarning = null;
+  try {
+    mintSafety = await mintSafetyChecker.checkMint(token.address);
+  } catch (error) {
+    mintAuditWarning = safeErrorCode(error, "TOKEN_AUDIT_UNAVAILABLE", 160);
+  }
+  const rugRisk = mintSafety
+    ? evaluateRugRisk(mintSafety)
+    : { safe: false, reason: mintAuditWarning || "TOKEN_AUDIT_UNAVAILABLE" };
   const risk = await riskManager.canOpen({
     mint: token.address,
     symbol: token.symbol || "UNKNOWN",
@@ -169,11 +178,9 @@ async function quoteSwapCandidate({
     amount: tokenOut
   });
 
-  const minimumUsdcBack =
-    (BigInt(USDC_AMOUNT_RAW) * BigInt(100 - MAX_ROUND_TRIP_LOSS_PERCENT)) / 100n;
-  if (BigInt(usdcOut) < minimumUsdcBack) {
-    throw new Error("ROUND_TRIP_QUOTE_COST_EXCEEDS_5_PERCENT");
-  }
+  // Round-trip proceeds are reported as a cost estimate, not a hard entry gate.
+  // We require a valid reverse route so the position has an executable exit path,
+  // but accept wider quote costs as part of the configured risk-on strategy.
   const tradeSizeUsd = Number(BigInt(USDC_AMOUNT_RAW)) / 1_000_000;
   const estimatedUsdcBack = Number(BigInt(usdcOut)) / 1_000_000;
   const roundTripLossPercent =
@@ -184,10 +191,6 @@ async function quoteSwapCandidate({
     stopLossPercent,
     takeProfitPercent
   });
-  if (!tradeEconomics.safe) {
-    throw new Error("TRADE_ECONOMICS_NET_REWARD_RISK_BELOW_1_TO_1");
-  }
-
   return {
     mint: token.address,
     symbol: token.symbol || "UNKNOWN",
@@ -196,8 +199,9 @@ async function quoteSwapCandidate({
     liveExecution: false,
     tradeSizeUsd: MAX_TRADE_USD,
     estimatedTokenOut: tokenOut,
-    entryTiming: timing,
-    rugRisk,
+    entryTiming: { ...timing, advisoryOnly: true },
+    rugRisk: { ...rugRisk, advisoryOnly: true },
+    mintAuditWarning,
     estimatedUsdcBack,
     roundTripLossPercent: Number(roundTripLossPercent.toFixed(2)),
     tradeEconomics,
@@ -250,25 +254,8 @@ async function runCandidatePreflight({
   }
 
   const selected = eligible.slice(0, maxAttempts);
-  if (typeof mintSafetyChecker.checkMints === "function") {
-    try {
-      await mintSafetyChecker.checkMints(selected.map(token => token.address));
-    } catch (error) {
-      return {
-        mode: "SWAP_V2_QUOTE_PREFLIGHT",
-        checked: selected.length,
-        skipped: duplicateEligibleCount + Math.max(0, eligible.length - selected.length),
-        results: selected.map(token => ({
-          mint: token.address,
-          symbol: token.symbol || "UNKNOWN",
-          mode: "REJECTED",
-          execution: "NOT_EXECUTED",
-          reason: safeErrorCode(error, "TOKEN_AUDIT_UNAVAILABLE", 160)
-        })),
-        warning: "Token audit batch failed; no candidate was quoted or executed."
-      };
-    }
-  }
+  // Per-token audit is advisory in risk-on mode; provider/audit outages must
+  // not turn into a blanket no-trade condition. Route validity is checked below.
 
   const pacedExecutor = createRateLimitedExecutor(executor, {
     minIntervalMs,
