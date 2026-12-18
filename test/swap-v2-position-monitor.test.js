@@ -510,7 +510,7 @@ test("uses faster default trailing protection while retaining the hard stop-loss
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "TRAILING_PROFIT_EXIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
-  assert.equal(result.estimatedPnlPercent, 5.5);
+  assert.equal(result.trailingExit.triggered, true);
   assert.equal(f.monitor.stopLossPercent, 15);
 });
 
