@@ -10,7 +10,7 @@ test("market data provider selects the deepest Solana pair and caches liquidity"
     now: () => now,
     fetchImpl: async url => {
       calls++;
-      assert.match(url, /TOKEN/);
+      assert.match(url, /So111/);
       return { ok: true, async json() { return { pairs: [
         { chainId: "ethereum", baseToken: { address: "So11111111111111111111111111111111111111112" }, liquidity: { usd: 1_000_000 } },
         { chainId: "solana", baseToken: { address: "So11111111111111111111111111111111111111112", symbol: "TKN" }, pairAddress: "pool-a", liquidity: { usd: 20_000 } },
