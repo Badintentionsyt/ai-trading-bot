@@ -46,16 +46,21 @@ function evaluateFalseBreakout(token = {}) {
 
 function evaluateEntryTiming(token = {}) {
   const changes = token.priceChanges || {};
-  const m5 = finite(changes.fiveMinutes);
-  const h1 = finite(changes.oneHour);
-  const h6 = finite(changes.sixHours);
+  const boundedPercent = value => Number.isFinite(value) && value >= -100 ? value : null;
+  const m5 = boundedPercent(changes.fiveMinutes);
+  const h1 = boundedPercent(changes.oneHour);
+  const h6 = boundedPercent(changes.sixHours);
   const acceleration = token.marketAcceleration || {};
-  const volumeGrowth = finite(acceleration.volumeGrowthPercent);
-  const transactionGrowth = finite(acceleration.transactionGrowthPercent);
-  const liquidityGrowth = finite(acceleration.liquidityGrowthPercent);
+  const volumeGrowth = boundedPercent(acceleration.volumeGrowthPercent);
+  const transactionGrowth = boundedPercent(acceleration.transactionGrowthPercent);
+  const liquidityGrowth = boundedPercent(acceleration.liquidityGrowthPercent);
   const oneHour = token.activity?.oneHour || {};
-  const buyRatio = finite(oneHour.buyRatio);
-  const transactions = finite(oneHour.transactions);
+  const rawBuyRatio = finite(oneHour.buyRatio);
+  const buyRatio = rawBuyRatio !== null && rawBuyRatio >= 0 && rawBuyRatio <= 1
+    ? rawBuyRatio : null;
+  const rawTransactions = oneHour.transactions;
+  const transactions = Number.isSafeInteger(rawTransactions) && rawTransactions >= 0
+    ? rawTransactions : null;
   const observedMoves = [m5, h1, h6].filter(value => value !== null && value > 0);
   const largestObservedMovePercent = observedMoves.length ? Math.max(...observedMoves) : null;
   const accelerationSignals = [
