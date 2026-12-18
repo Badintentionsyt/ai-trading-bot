@@ -55,7 +55,8 @@ async function fetchSolUsdPrice({
   }
 }use strict";
 
-const { SOL_MINT } = require("./trade-coordinator");\nconst { safeErrorCode } = require("./runtime-hardening");
+const { SOL_MINT } = require("./trade-coordinator");
+const { safeErrorCode } = require("./runtime-hardening");
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
 
