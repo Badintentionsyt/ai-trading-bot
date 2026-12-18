@@ -260,3 +260,15 @@ test("circuit breaker fails closed when its clock is invalid", () => {
   assert.throws(() => breaker.state(), /CLOCK_INVALID/);
   assert.throws(() => breaker.canRequest(), /CLOCK_INVALID/);
 });
+
+
+test("bounded cache refuses invalid clocks so token audit entries cannot become immortal", () => {
+  let now = 0;
+  const cache = createBoundedTtlCache({ ttlMs: 100, now: () => now });
+  cache.set("mint", "audit");
+  now = NaN;
+  assert.throws(() => cache.get("mint"), /CLOCK_INVALID/);
+  assert.throws(() => cache.set("other", "value"), /CLOCK_INVALID/);
+  now = 101;
+  assert.equal(cache.get("mint"), undefined);
+});
