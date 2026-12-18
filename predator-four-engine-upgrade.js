@@ -94,7 +94,9 @@ function assessExecutionHealth({ pendingReconciliation = null, positionMonitorin
   const results = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
   if (results.some(item => item?.signal === "MARK_UNAVAILABLE")) blockers.push("EXECUTABLE_POSITION_MARK_UNAVAILABLE");
   if (results.some(item => ["SELL_OUTCOME_UNKNOWN_HOLD", "HELD_NO_RETRY", "SELL_CONFIRMED_FAILED",
-      "SELL_RETRY_EXHAUSTED"].includes(item?.execution))) blockers.push("POSITION_EXIT_REQUIRES_RECONCILIATION");
+      "SELL_RETRY_EXHAUSTED", "SELL_QUOTE_VALUE_BELOW_EXECUTION_FLOOR"].includes(item?.execution))) {
+    blockers.push("POSITION_EXIT_REQUIRES_RECONCILIATION");
+  }
   return {
     status: blockers.length ? "BLOCKED" : "HEALTHY",
     allowNewEntries: blockers.length === 0,

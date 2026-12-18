@@ -357,6 +357,25 @@ class SwapV2PositionMonitor {
     const sellLiquidityWarning = sellPriceImpactPercent !== null && sellPriceImpactPercent > 2
       ? "SELL_QUOTE_PRICE_IMPACT_OVER_2_PERCENT" : null;
     const estimatedSellValueUsd = Number(BigInt(sellOrder.response.outAmount)) / Number(USDC_DECIMALS);
+    // Never dispose of a position for effectively zero USDC because a broken,
+    // stale, or collapsed route can still return a technically positive amount.
+    // Keep the position open and surface a recovery blocker instead.
+    const minimumAutomatedExitProceedsUsd = 0.01;
+    if (!Number.isFinite(estimatedSellValueUsd) ||
+        estimatedSellValueUsd < minimumAutomatedExitProceedsUsd) {
+      return {
+        mint: position.mint,
+        symbol: position.symbol,
+        signal,
+        execution: "SELL_QUOTE_VALUE_BELOW_EXECUTION_FLOOR",
+        attention: true,
+        reconciliationRequired: true,
+        estimatedSellValueUsd: Number.isFinite(estimatedSellValueUsd)
+          ? Number(estimatedSellValueUsd.toFixed(8)) : null,
+        minimumAutomatedExitProceedsUsd,
+        reason: "SELL_QUOTE_OUTPUT_BELOW_MINIMUM_EXECUTABLE_PROCEEDS; POSITION_RETAINED_FOR_RECOVERY"
+      };
+    }
     await this.riskManager.markExitPending(position.mint, sellOrder.response.requestId, {
       ...(Number.isSafeInteger(sellOrder.response.lastValidBlockHeight)
         ? { lastValidBlockHeight: sellOrder.response.lastValidBlockHeight } : {}),

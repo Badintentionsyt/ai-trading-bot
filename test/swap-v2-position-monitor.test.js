@@ -7,7 +7,7 @@ const { SwapV2PositionMonitor, quotePriceImpactPercent } = require("../swap-v2-p
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-function setup({ quoteValue = "17000000", executeError, forceExitAll = false, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
+function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeError, forceExitAll = false, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
   const state = { marks: [], pending: [], cleared: [], closed: [] };
   const position = {
@@ -38,7 +38,7 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
           inputMint: request.inputMint,
           outputMint: request.outputMint,
           inAmount: request.amount,
-          outAmount: quoteValue,
+          outAmount: request.taker ? sellQuoteValue : quoteValue,
           transaction: request.taker ? "signed-order-placeholder" : null,
           requestId: request.taker ? "sell-request-1" : "quote-only"
         }
@@ -80,6 +80,18 @@ test("automatically sells a position when the Swap V2 quote reaches the stop-los
   assert.equal(f.state.pending.length, 1);
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
   assert.equal(f.state.closed[0].orderId, "sell-signature");
+});
+
+test("blocks a confirmed-exit attempt when the signed sell quote returns effectively zero proceeds", async () => {
+  const f = setup({ quoteValue: "17000000", sellQuoteValue: "49" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "STOP_LOSS");
+  assert.equal(result.execution, "SELL_QUOTE_VALUE_BELOW_EXECUTION_FLOOR");
+  assert.equal(result.attention, true);
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(result.estimatedSellValueUsd, 0.000049);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
 });
 
 test("read-only wallet balance mismatch blocks quote and sell and reports raw amounts", async () => {
