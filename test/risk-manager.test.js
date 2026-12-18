@@ -910,6 +910,31 @@ test("exit reservation cannot be cleared from a stale position-balance snapshot"
   );
 });
 
+test("confirmed close cannot delete a position after its ledger token amount changes", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "stale-close-balance-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "stale-close-entry"
+  });
+  await manager.markExitPending("stale-close-balance-mint", "stale-close-request");
+  // Simulate a concurrent ledger update after the monitor's final wallet read.
+  manager.state.openPositions["stale-close-balance-mint"].tokenAmount = "101";
+  await manager.save();
+
+  await assert.rejects(
+    manager.recordClose({
+      mint: "stale-close-balance-mint", proceedsUsd: 22,
+      orderId: "stale-close-sell", exitRequestId: "stale-close-request",
+      expectedTokenAmount: "100"
+    }),
+    /EXIT_POSITION_BALANCE_CHANGED/
+  );
+  const [stillOpen] = await manager.getPositions();
+  assert.equal(stillOpen.tokenAmount, "101");
+  assert.equal(stillOpen.exitPending.requestId, "stale-close-request");
+  assert.equal(manager.state.processedOrderIds.includes("stale-close-sell"), false);
+});
+
 test("risk ledger rejects duplicate orders, invalid fills and mismatched exit state", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
