@@ -98,3 +98,10 @@ test("market data provider aborts requests at its configured timeout", async () 
   });
   await assert.rejects(provider(mint), /aborted/);
 });
+
+
+test("market data provider rejects short and non-base58 mint identifiers", async () => {
+  const provider = createDexScreenerMarketDataProvider();
+  await assert.rejects(provider("1234"), /MINT_INVALID/);
+  await assert.rejects(provider("I".repeat(32)), /MINT_INVALID/);
+});
