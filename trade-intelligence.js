@@ -573,14 +573,23 @@ function evaluateProfitVelocity({ previousValueUsd, currentValueUsd, previousAt,
       !Number.isFinite(previousMs) || !Number.isFinite(currentMs) || currentMs <= previousMs) {
     return { status: "INSUFFICIENT_MARK_HISTORY", dollarsPerHour: null, percentPerHour: null, elapsedMinutes: null };
   }
-  const elapsedHours = (currentMs - previousMs) / 3600000;
+  const elapsedMs = currentMs - previousMs;
+  const elapsedHours = elapsedMs / 3600000;
   const deltaUsd = currentValueUsd - previousValueUsd;
   const percentChange = deltaUsd / previousValueUsd * 100;
+  const dollarsPerHour = deltaUsd / elapsedHours;
+  const percentPerHour = percentChange / elapsedHours;
+  const elapsedMinutes = elapsedMs / 60000;
+  if (![elapsedMs, elapsedHours, deltaUsd, percentChange, dollarsPerHour, percentPerHour, elapsedMinutes]
+    .every(Number.isFinite) || elapsedHours <= 0) {
+    return { status: "INVALID_MARK_VELOCITY", dollarsPerHour: null,
+      percentPerHour: null, elapsedMinutes: null };
+  }
   return {
     status: deltaUsd > 0.000001 ? "GAINING" : deltaUsd < -0.000001 ? "LOSING" : "FLAT",
-    dollarsPerHour: Number((deltaUsd / elapsedHours).toFixed(6)),
-    percentPerHour: Number((percentChange / elapsedHours).toFixed(4)),
-    elapsedMinutes: Number((elapsedHours * 60).toFixed(2)),
+    dollarsPerHour: Number(dollarsPerHour.toFixed(6)),
+    percentPerHour: Number(percentPerHour.toFixed(4)),
+    elapsedMinutes: Number(elapsedMinutes.toFixed(2)),
     evidence: "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
   };
 }
