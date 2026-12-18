@@ -295,7 +295,7 @@ class RiskManager {
              (typeof p.exitPending.expectedInputAmount !== "string" ||
               !/^\d+$/.test(p.exitPending.expectedInputAmount) ||
               BigInt(p.exitPending.expectedInputAmount) <= 0n ||
-              BigInt(p.exitPending.expectedInputAmount) >= BigInt(p.tokenAmount))))) fail();
+              BigInt(p.exitPending.expectedInputAmount) > BigInt(p.tokenAmount))))) fail();
       if (p.exitRetry !== undefined &&
           (!p.exitRetry || typeof p.exitRetry !== "object" || Array.isArray(p.exitRetry) ||
            !Number.isInteger(p.exitRetry.attemptCount) || p.exitRetry.attemptCount < 1 ||
