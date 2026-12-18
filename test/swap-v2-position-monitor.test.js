@@ -759,9 +759,11 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
   error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   error.definitive = true;
   error.executionSubmitted = false;
+  error.signature = "provider-artifact-not-submitted";
   f.monitor.executor.executeOrder = async () => { throw error; };
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.execution, "SELL_PRE_SUBMISSION_FAILED");
+  assert.equal(f.state.signatures, undefined);
   assert.equal(recorded.mint, MINT);
   assert.equal(recorded.requestId, "sell-request-1");
   assert.equal(recorded.expectedTokenAmount, f.position.tokenAmount);
