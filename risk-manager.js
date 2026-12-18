@@ -92,7 +92,7 @@ class RiskManager {
           typeof event.symbol !== "string" ||
           typeof event.detectedAt !== "string" || !Number.isFinite(Date.parse(event.detectedAt)) ||
           typeof event.entryOrderId !== "string" || !event.entryOrderId ||
-          typeof event.tokenAmount !== "string" || !/^\\d+$/.test(event.tokenAmount) ||
+          typeof event.tokenAmount !== "string" || !/^\d+$/.test(event.tokenAmount) ||
           !Number.isFinite(event.costUsd) || event.costUsd <= 0)) fail();
 
     // External/manual sales are deliberate operator decisions. Preserve a
@@ -256,7 +256,8 @@ class RiskManager {
         parsed.trackedRealizedPnlUsd === undefined ||
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
-        parsed.closedTrades === undefined ||\n        parsed.externalClosureEvents === undefined ||
+        parsed.closedTrades === undefined ||
+        parsed.externalClosureEvents === undefined ||
         parsed.manualReentryBlocks === undefined ||
         parsed.symbolReentryBlocks === undefined ||
         (Array.isArray(parsed.manualReentryBlocks) && parsed.manualReentryBlocks.some(block =>
@@ -276,7 +277,8 @@ class RiskManager {
         trackedRealizedPnlBaselineAt: new Date().toISOString(),
         totalClosedTradeCount: 0,
         closedTrades: [],
-        partialCloseEvents: [],\n        externalClosureEvents: [],
+        partialCloseEvents: [],
+        externalClosureEvents: [],
         manualReentryBlocks: [],
         symbolReentryBlocks: [],
         openPositions: {},
