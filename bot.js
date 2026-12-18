@@ -503,9 +503,39 @@ async function runScanner({ scanner = scanTokens, riskManager,
     }))
   };
 
+  const rankedTokenAudit = rankedTokens.map(token => ({
+    mint: typeof token?.address === "string" ? token.address.trim() : null,
+    symbol: reportText(token?.symbol, "UNKNOWN", 48),
+    name: reportText(token?.name, null, 100),
+    pairAddress: reportText(token?.pairAddress, null, 80),
+    eligible: token?.eligible === true,
+    volumeTier: reportText(token?.volumeTier, "UNKNOWN", 32),
+    score: Number.isFinite(token?.score) ? token.score : null,
+    brainScore: Number.isFinite(token?.brainScore) ? token.brainScore : null,
+    qualityScore: Number.isFinite(token?.qualityScore?.score) ? token.qualityScore.score : null,
+    liquidityUsd: Number.isFinite(token?.liquidity) ? token.liquidity : null,
+    volume24hUsd: Number.isFinite(token?.volume24h) ? token.volume24h : null,
+    transactions24h: Number.isFinite(token?.transactions24h) ? token.transactions24h : null,
+    buyRatio24h: Number.isFinite(token?.buyRatio24h) ? token.buyRatio24h : null,
+    marketCapUsd: Number.isFinite(token?.marketCap) ? token.marketCap : null,
+    priceUsd: Number.isFinite(token?.priceUsd) ? token.priceUsd : null,
+    priceChanges: {
+      fiveMinutes: Number.isFinite(token?.priceChanges?.fiveMinutes) ? token.priceChanges.fiveMinutes : null,
+      oneHour: Number.isFinite(token?.priceChanges?.oneHour) ? token.priceChanges.oneHour : null,
+      sixHours: Number.isFinite(token?.priceChanges?.sixHours) ? token.priceChanges.sixHours : null,
+      twelveHours: Number.isFinite(token?.priceChanges?.twelveHours) ? token.priceChanges.twelveHours : null,
+      twentyFourHours: Number.isFinite(token?.priceChanges?.twentyFourHours) ? token.priceChanges.twentyFourHours : null
+    },
+    earlyEntry: isRecord(token?.earlyEntry) ? token.earlyEntry : null,
+    marketAcceleration: isRecord(token?.marketAcceleration) ? token.marketAcceleration : null,
+    predatorDecision: isRecord(token?.predatorDecision) ? token.predatorDecision : null,
+    portfolioDecision: isRecord(token?.portfolioDecision) ? token.portfolioDecision : null,
+    rejectionReasons: Array.isArray(token?.rejectionReasons) ? token.rejectionReasons : []
+  }));
   return {
     approved,
     rejected,
+    rankedTokenAudit,
     entryCandidates,
     earlyEntryQualifiedCandidates,
     earlyEntryNotQualified,
@@ -581,6 +611,102 @@ function reportText(value, fallback = null, maxLength = 180) {
 function reportScalar(value, maxLength = 180) {
   if (typeof value === "string") return reportText(value, null, maxLength);
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function buildFullTokenAudit({ scan = {}, preflight = {}, liveExecution = {}, tradeSizeUsd = CONFIG.tradeSizeUSD } = {}) {
+  const tokens = Array.isArray(scan.rankedTokenAudit) ? scan.rankedTokenAudit : [];
+  const rejected = Array.isArray(scan.rejected) ? scan.rejected : [];
+  const preflightResults = Array.isArray(preflight.results) ? preflight.results : [];
+  const liveResults = Array.isArray(liveExecution.results) ? liveExecution.results : [];
+  const rejectedByMint = new Map();
+  for (const item of rejected) {
+    if (typeof item?.mint === "string") {
+      const rows = rejectedByMint.get(item.mint) || [];
+      rows.push(item);
+      rejectedByMint.set(item.mint, rows);
+    }
+  }
+  const preflightByMint = new Map(preflightResults.filter(item => typeof item?.mint === "string")
+    .map(item => [item.mint, item]));
+  const liveByMint = new Map(liveResults.filter(item => typeof (item?.mint || item?.inputMint) === "string")
+    .map(item => [item.mint || item.inputMint, item]));
+  const rows = tokens.map(token => {
+    const mint = token.mint;
+    const rejectionRows = rejectedByMint.get(mint) || [];
+    const preflightResult = preflightByMint.get(mint) || null;
+    const liveResult = liveByMint.get(mint) || null;
+    const rejection = rejectionRows[rejectionRows.length - 1] || null;
+    const priceChanges = token.priceChanges || {};
+    const observedMove = value => Number.isFinite(value) ? {
+      marketMovePercent: value,
+      hypotheticalPnlUsdOnConfiguredSize: Number((tradeSizeUsd * value / 100).toFixed(4)),
+      basis: "OBSERVED_MARKET_PRICE_CHANGE_BEFORE_FEES_SLIPPAGE_AND_EXECUTION"
+    } : null;
+    const stage = liveResult ? "LIVE_EXECUTION_ATTEMPTED" :
+      preflightResult?.mode === "QUOTE_ONLY" ? "QUOTE_PREFLIGHT_PASSED" :
+      preflightResult?.mode === "REJECTED" ? "QUOTE_PREFLIGHT_REJECTED" :
+      rejection ? rejection.stage || "REJECTED" :
+      token.eligible ? "APPROVED_NOT_PREFLIGHTED" : "SCANNER_REJECTED";
+    return {
+      mint,
+      symbol: token.symbol,
+      name: token.name,
+      pairAddress: token.pairAddress,
+      stage,
+      eligible: token.eligible,
+      volumeTier: token.volumeTier,
+      scores: { scanner: token.score, brain: token.brainScore, quality: token.qualityScore },
+      market: {
+        priceUsd: token.priceUsd,
+        marketCapUsd: token.marketCapUsd,
+        liquidityUsd: token.liquidityUsd,
+        volume24hUsd: token.volume24hUsd,
+        transactions24h: token.transactions24h,
+        buyRatio24h: token.buyRatio24h,
+        priceChangesPercent: priceChanges
+      },
+      hypotheticalMarketPnlOnTradeSizeUsd: {
+        tradeSizeUsd,
+        fiveMinutes: observedMove(priceChanges.fiveMinutes),
+        oneHour: observedMove(priceChanges.oneHour),
+        sixHours: observedMove(priceChanges.sixHours),
+        twelveHours: observedMove(priceChanges.twelveHours),
+        twentyFourHours: observedMove(priceChanges.twentyFourHours),
+        warning: "Historical/current market movement is not an executable trade return or prediction."
+      },
+      quoteEconomics: preflightResult?.tradeEconomics || null,
+      estimatedRoundTripLossPercent: Number.isFinite(preflightResult?.roundTripLossPercent)
+        ? preflightResult.roundTripLossPercent : null,
+      estimatedExitValueUsd: Number.isFinite(preflightResult?.estimatedUsdcBack)
+        ? preflightResult.estimatedUsdcBack : null,
+      quoteStatus: preflightResult?.mode || (token.eligible ? "NOT_CHECKED" : "NOT_RUN_REJECTED_BEFORE_PREFLIGHT"),
+      quoteRejectionReason: preflightResult?.reason || null,
+      rejection: rejection ? {
+        stage: rejection.stage || null,
+        reason: rejection.reason || "UNKNOWN_REJECTION",
+        verifiedEvents: Array.isArray(rejection.verifiedEvents) ? rejection.verifiedEvents : []
+      } : null,
+      entryTiming: preflightResult?.entryTiming || token.earlyEntry || null,
+      predatorDecision: token.predatorDecision || null,
+      portfolioDecision: token.portfolioDecision || null,
+      execution: liveResult ? {
+        status: liveResult.status || liveResult.execution || "UNKNOWN",
+        signature: liveResult.signature || liveResult.txid || null,
+        reason: liveResult.reason || null
+      } : { status: "NOT_EXECUTED" }
+    };
+  });
+  return {
+    totalTokens: rows.length,
+    reportedTokens: rows.length,
+    complete: rows.length === tokens.length,
+    countsByStage: rows.reduce((counts, row) => {
+      counts[row.stage] = (counts[row.stage] || 0) + 1;
+      return counts;
+    }, {}),
+    rows,
+    economicsPolicy: "QUOTE_BASED_NET_SCENARIOS_ONLY_WHEN_PREFLIGHT_SUCCEEDED; REJECTED_TOKENS_SHOW_OBSERVED_MARKET_MOVES_AND HYPOTHETICAL_SIZE-BASED PNL, NOT EXECUTABLE PROFIT MARGINS"
+  };
 }
 
 function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, state, pendingReconciliation, runDurationMs = null, timestamp = new Date().toISOString() }) {
@@ -734,6 +860,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       counts[stage] = (counts[stage] || 0) + 1;
       return counts;
     }, {})).sort((a, b) => b[1] - a[1]),
+    fullTokenAudit: buildFullTokenAudit({ scan, preflight, liveExecution: liveExecution || {}, tradeSizeUsd: CONFIG.tradeSizeUSD }),
     conversionFunnel: buildConversionFunnel({ scan, preflight, liveExecution: liveExecution || {} }),
     candidateDecisionTrace: buildCandidateDecisionTrace({ scan, preflight, liveExecution: liveExecution || {} }),
     executionQuality: analyzeExecutionQuality(liveExecution || {}),
@@ -1328,6 +1455,7 @@ module.exports = {
   validateScanResult,
   applyPositionMonitorGate,
   buildRunReport,
+  buildFullTokenAudit,
   writeRunReport,
   startBot
 };
