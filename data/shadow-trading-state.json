@@ -272,13 +272,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01624,
-      "lastPriceUsd": 0.01665,
-      "peakPriceUsd": 0.01674,
+      "lastPriceUsd": 0.01677,
+      "peakPriceUsd": 0.01677,
       "troughPriceUsd": 0.01623,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-18T13:31:58.835Z",
+      "lastObservedAt": "2026-12-18T14:24:03.792Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -475,20 +475,6 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-18T10:41:52.762Z",
       "lastObservedAt": "2026-12-18T10:41:52.762Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
-      "shadowId": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18",
-      "mint": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK",
-      "symbol": "ASTRA 6.3",
-      "entryPriceUsd": 0.00009251,
-      "lastPriceUsd": 0.0001097,
-      "peakPriceUsd": 0.0001097,
-      "troughPriceUsd": 0.00009251,
-      "qualityScore": 66.9,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-18T13:31:58.835Z",
-      "lastObservedAt": "2026-12-18T14:03:04.597Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -758,6 +744,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 30.1552,
       "grossPnlUsd": 6.031042
+    },
+    {
+      "shadowId": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18",
+      "mint": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK",
+      "symbol": "ASTRA 6.3",
+      "entryPriceUsd": 0.00009251,
+      "lastPriceUsd": 0.0001227,
+      "peakPriceUsd": 0.0001227,
+      "troughPriceUsd": 0.00009251,
+      "qualityScore": 66.9,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T13:31:58.835Z",
+      "lastObservedAt": "2026-12-18T14:24:03.792Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.0001227,
+      "exitAt": "2026-12-18T14:24:03.792Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 32.6343,
+      "grossPnlUsd": 6.526862
     }
   ],
   "seenMintDays": [

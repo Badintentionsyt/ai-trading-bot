@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T14:01:04.123Z",
+  "timestamp": "2026-12-18T14:21:44.539Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -1196,13 +1196,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.4812,
-          "peakPriceUsd": 0.4812,
+          "lastPriceUsd": 0.4815,
+          "peakPriceUsd": 0.4815,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T13:52:31.316Z",
+          "lastObservedAt": "2026-12-18T14:03:04.597Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1280,13 +1280,13 @@
           "mint": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK",
           "symbol": "ASTRA 6.3",
           "entryPriceUsd": 0.00009251,
-          "lastPriceUsd": 0.0001027,
-          "peakPriceUsd": 0.0001027,
+          "lastPriceUsd": 0.0001097,
+          "peakPriceUsd": 0.0001097,
           "troughPriceUsd": 0.00009251,
           "qualityScore": 66.9,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T13:31:58.835Z",
-          "lastObservedAt": "2026-12-18T13:52:31.316Z",
+          "lastObservedAt": "2026-12-18T14:03:04.597Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2064,7 +2064,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T14:01:04.123Z",
+      "generatedAt": "2026-12-18T14:21:44.539Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2198,7 +2198,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797602464123,
+      "checkedAt": 1797603704539,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
