@@ -90,7 +90,7 @@ function rankCandidatesForLiveSelection(candidates = [], { strategySuccessProfil
           economics: opportunity.economics
         },
         executionQuality: execution,
-        strategySuccess: { ...strategySuccess, profileStatus: successProfile.status },
+        strategySuccess: { ...strategySuccess, overallProfileStatus: successProfile.status },
         decisionScore: Number((baseScore + momentumBonus).toFixed(2)),
         signals,
         status: signals.length ? "RANKED_WITH_LIVE_SELECTION_EVIDENCE" : "BASE_RANKING_ONLY"
