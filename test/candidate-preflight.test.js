@@ -335,3 +335,25 @@ test("candidate preflight redacts provider URLs from audit failure diagnostics",
   assert.doesNotMatch(result.results[0].reason, /provider\.example\.test/);
   assert.match(result.results[0].reason, /\[URL\]/);
 });
+
+
+test("rate-limited executor rejects backwards clocks instead of bypassing quote pacing", async () => {
+  let clock = 1_000, calls = 0;
+  const paced = createRateLimitedExecutor({ async getOrder() { calls++; return {}; } }, {
+    minIntervalMs: 100, now: () => clock, waitImpl: async ms => { clock += ms; }
+  });
+  await paced.getOrder({});
+  clock = 999;
+  await assert.rejects(paced.getOrder({}), /CLOCK_MOVED_BACKWARDS/);
+  assert.equal(calls, 1);
+});
+
+test("rate-limited executor fails closed when injected wait does not advance the clock", async () => {
+  let clock = 1_000, calls = 0;
+  const paced = createRateLimitedExecutor({ async getOrder() { calls++; return {}; } }, {
+    minIntervalMs: 100, now: () => clock, waitImpl: async () => {}
+  });
+  await paced.getOrder({});
+  await assert.rejects(paced.getOrder({}), /WAIT_INCOMPLETE/);
+  assert.equal(calls, 1);
+});

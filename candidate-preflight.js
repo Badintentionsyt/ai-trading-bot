@@ -26,15 +26,29 @@ function createRateLimitedExecutor(executor, {
   let lastRequestAt = null;
   let queue = Promise.resolve();
 
+  function readClock() {
+    const current = now();
+    if (!Number.isFinite(current)) throw new Error("JUPITER_RATE_LIMIT_CLOCK_INVALID");
+    if (lastRequestAt !== null && current < lastRequestAt) {
+      throw new Error("JUPITER_RATE_LIMIT_CLOCK_MOVED_BACKWARDS");
+    }
+    return current;
+  }
+
   return {
     async getOrder(request) {
       const operation = queue.then(async () => {
+        let requestedAt = readClock();
         if (lastRequestAt !== null) {
-          const remaining = minIntervalMs - (now() - lastRequestAt);
-          if (remaining > 0) await waitImpl(remaining);
+          const remaining = minIntervalMs - (requestedAt - lastRequestAt);
+          if (remaining > 0) {
+            await waitImpl(remaining);
+            requestedAt = readClock();
+            if (requestedAt - lastRequestAt < minIntervalMs) {
+              throw new Error("JUPITER_RATE_LIMIT_WAIT_INCOMPLETE");
+            }
+          }
         }
-        const requestedAt = now();
-        if (!Number.isFinite(requestedAt)) throw new Error("JUPITER_RATE_LIMIT_CLOCK_INVALID");
         lastRequestAt = requestedAt;
         return executor.getOrder(request);
       });
