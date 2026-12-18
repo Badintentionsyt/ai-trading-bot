@@ -431,6 +431,26 @@ test("position monitor fails closed on malformed quote bindings and invalid posi
 });
 
 
+test("rejects sell quotes whose response mints do not match the requested pair", async () => {
+  for (const field of ["inputMint", "outputMint"]) {
+    const f = setup({ quoteValue: "16000000" });
+    f.monitor.executor.getOrder = async request => ({
+      request,
+      response: {
+        inputMint: field === "inputMint" && request.taker ? "WrongMint" : request.inputMint,
+        outputMint: field === "outputMint" && request.taker ? "WrongMint" : request.outputMint,
+        inAmount: request.amount,
+        outAmount: "17000000",
+        transaction: request.taker ? "unsigned-placeholder" : null,
+        requestId: request.taker ? "sell-request-1" : "quote-only"
+      }
+    });
+    await assert.rejects(f.monitor.checkPosition(f.position), /SWAP_V2_SELL_ORDER_MISMATCH/);
+    assert.equal(f.state.pending.length, 0);
+    assert.equal(f.state.closed.length, 0);
+  }
+});
+
 test("does not submit a sell when the sell quote has a missing or malformed request ID", async () => {
   for (const requestId of [undefined, "", 7]) {
     const f = setup({ quoteValue: "16000000" });
