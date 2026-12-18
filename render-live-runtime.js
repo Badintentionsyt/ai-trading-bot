@@ -5,7 +5,7 @@ const { randomUUID } = require("node:crypto");
 const path = require("node:path");
 const { startBot } = require("./bot");
 const { RiskManager } = require("./risk-manager");
-const { JupiterExecutor } = require("./jupiter-executor");
+const { JupiterExecutor, createKeypairFromEnvironment } = require("./jupiter-executor");
 const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
 const { scanTokens, discoverTokens, isValidSolanaAddress } = require("./scanner");
 const { createRealtimeMarketEngine } = require("./realtime-market-engine");
@@ -259,6 +259,9 @@ function startRenderLiveRuntime({
   async function start() {
     if (started) return status();
     if (stopped) throw new Error("RENDER_RUNTIME_ALREADY_STOPPED");
+    // Validate the signing key against the configured wallet before allowing
+    // any live scan, buy, or sell path to start.
+    if (config.liveEnabled) createKeypairFromEnvironment(env);
     // Import the existing GitHub ledger before any monitoring or execution.
     // A changed import ID is an explicit one-time cutover refresh from the
     // repository snapshot; unchanged IDs never overwrite Render's live ledger.
