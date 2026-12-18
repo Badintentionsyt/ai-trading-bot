@@ -24,7 +24,7 @@ function requireString(value, name) {
 function validateRequestId(value) {
   if (typeof value !== "string" || !value.trim() || value.length > 256 ||
       /[\x00-\x1f\x7f]/.test(value)) {
-    throw new Error("Jupiter order requestId is invalid or missing.");
+    throw new Error("Jupiter order response is missing requestId or contains an invalid requestId.");
   }
   return value;
 }
