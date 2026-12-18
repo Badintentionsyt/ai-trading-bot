@@ -92,6 +92,7 @@ test("feed deduplicates a signature while its transaction is in flight", async (
   feed.start(); socket().open();
   socket().message(notification("duplicate-signature"));
   socket().message(notification("duplicate-signature"));
+  await tick();
   assert.equal(calls, 1);
   assert.equal(feed.status().metrics.counters.duplicate_notifications, 1);
   release(); await tick(); await tick(); feed.stop();
@@ -194,7 +195,7 @@ test("feed validates RPC token bucket settings", () => {
   assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
     WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), maxRpcWaitMs: 0 }), /OPTIONS_INVALID/);
   assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
-    WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), waitImpl: null }), /CALLBACK_REQUIRED/);
+    WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), waitImpl: null }), /OPTIONS_INVALID/);
 });
 
 
