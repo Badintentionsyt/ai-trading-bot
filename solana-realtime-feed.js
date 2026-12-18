@@ -52,7 +52,9 @@ function decodeSwapTransaction(transaction, { signature, observedAt = Date.now()
   const preBalances = Array.isArray(meta.preBalances) ? meta.preBalances : [];
   const postBalances = Array.isArray(meta.postBalances) ? meta.postBalances : [];
   const feePayer = keys[0] || null;
-  for (const [owner, rows] of byOwner) {
+  const ownerEntries = [...byOwner.entries()].sort(([left], [right]) =>
+    Number(right === feePayer) - Number(left === feePayer));
+  for (const [owner, rows] of ownerEntries) {
     const byMint = new Map();
     for (const row of rows) {
       const aggregate = byMint.get(row.mint) || { ...row, delta: 0 };
