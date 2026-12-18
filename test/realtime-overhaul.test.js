@@ -82,7 +82,7 @@ test("pre-breakout diagnostics distinguish transaction-count pressure from dolla
   engine.ingestTrade({ ...base, signature: "buy-1", side: "BUY", volumeUsd: 10 });
   engine.ingestTrade({ ...base, signature: "buy-2", side: "BUY", volumeUsd: 10 });
   const result = engine.ingestTrade({ ...base, signature: "sell-1", side: "SELL", volumeUsd: 180 });
-  assert.equal(result.signal.metrics.buyRatio, 2 / 3);
+  assert.equal(result.signal.metrics.buyRatio, 0.6667);
   assert.equal(result.signal.metrics.volumeWeightedBuyRatio, 20 / 200);
   assert.equal(result.signal.metrics.netFlowUsd, -160);
   assert.equal(result.signal.metrics.buyVolumeUsd, 20);
