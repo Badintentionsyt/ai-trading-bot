@@ -1,15 +1,42 @@
 services:
   - type: worker
-    name: predator-x-realtime-discovery
+    name: predator-x-live-trader
     runtime: node
     plan: starter
+    numInstances: 1
     buildCommand: npm install --no-audit --no-fund
-    startCommand: npm run realtime
+    startCommand: npm run render:live
     autoDeploy: false
+    disk:
+      name: predator-x-live-state
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: SOLANA_RPC_URL
         sync: false
       - key: SOLANA_RPC_WS_URL
         sync: false
+      - key: EXPECTED_WALLET
+        sync: false
+      - key: BS58_PRIVATE_KEY
+        sync: false
+      - key: JUPITER_API_KEY
+        sync: false
+      - key: HELIUS_API_KEY
+        sync: false
+      - key: DEXPAPRIKA_API_KEY
+        sync: false
       - key: PREDATOR_X_STREAM_PROGRAM_IDS
         value: 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P
+      - key: PREDATOR_X_RISK_STATE_PATH
+        value: /var/data/risk-state.json
+      - key: PREDATOR_X_RENDER_SCAN_INTERVAL_MS
+        value: "60000"
+      - key: PREDATOR_X_RENDER_MONITOR_INTERVAL_MS
+        value: "20000"
+      - key: PREDATOR_X_JUPITER_PRICE_CROSSCHECK_ENABLED
+        value: "true"
+      - key: PREDATOR_X_LIVE_CONFIRMATION
+        value: I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK
+      - key: PREDATOR_X_LIVE_TRADING_ENABLED
+        value: "false"
