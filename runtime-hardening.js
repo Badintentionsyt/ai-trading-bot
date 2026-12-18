@@ -164,9 +164,6 @@ function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = ()
   function increment(name, amount = 1) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("METRIC_INCREMENT_INVALID");
     registerMetricName(name, "METRIC_INCREMENT_INVALID");
-    if (!counters.has(name) && counters.size >= maxMetrics) {
-      throw new Error("METRIC_CARDINALITY_LIMIT");
-    }
     const next = (counters.get(name) || 0) + amount;
     if (!Number.isFinite(next)) throw new Error("METRIC_COUNTER_OVERFLOW");
     counters.set(name, next);
@@ -174,9 +171,6 @@ function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = ()
   function observe(name, durationMs) {
     if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error("METRIC_OBSERVATION_INVALID");
     registerMetricName(name, "METRIC_OBSERVATION_INVALID");
-    if (!durations.has(name) && durations.size >= maxMetrics) {
-      throw new Error("METRIC_CARDINALITY_LIMIT");
-    }
     const at = now();
     if (!Number.isFinite(at)) throw new Error("METRIC_CLOCK_INVALID");
     const samples = durations.get(name) || [];
