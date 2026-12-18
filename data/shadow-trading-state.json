@@ -518,6 +518,34 @@
       "openedAt": "2026-12-18T16:39:47.391Z",
       "lastObservedAt": "2026-12-18T16:39:47.391Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop:2026-12-18",
+      "mint": "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop",
+      "symbol": "梁杰财",
+      "entryPriceUsd": 0.00005696,
+      "lastPriceUsd": 0.00005696,
+      "peakPriceUsd": 0.00005696,
+      "troughPriceUsd": 0.00005696,
+      "qualityScore": 68.4,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T17:18:40.928Z",
+      "lastObservedAt": "2026-12-18T17:18:40.928Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-18",
+      "mint": "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX",
+      "symbol": "ASTRA 6.3",
+      "entryPriceUsd": 0.0001088,
+      "lastPriceUsd": 0.0001088,
+      "peakPriceUsd": 0.0001088,
+      "troughPriceUsd": 0.0001088,
+      "qualityScore": 67.9,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T17:18:40.928Z",
+      "lastObservedAt": "2026-12-18T17:18:40.928Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
   "closed": [
@@ -879,6 +907,8 @@
     "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S:2026-12-18",
     "FDzVCoigr5633pjLx3j35N1XbXuatnSaSothpTHJFhPw:2026-12-18",
     "hRvxGoTrH2TbU1atLh6kWBX2yKpTyFHkm9h1Chtpump:2026-12-18",
-    "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump:2026-12-18"
+    "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump:2026-12-18",
+    "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop:2026-12-18",
+    "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-18"
   ]
 }
