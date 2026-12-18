@@ -233,16 +233,37 @@ function evaluateMomentumRollover(candles, {
       (finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null &&
        c.buyVolumeUsd >= 0 && c.sellVolumeUsd >= 0)));
   if (!valid) return { triggered: false, status: "INVALID_CANDLE_DATA" };
-  const totalBuys = recent.reduce((sum, c) => sum + c.buys, 0);
-  const totalSells = recent.reduce((sum, c) => sum + c.sells, 0);
-  const sellRatio = totalSells / (totalBuys + totalSells);
+  let totalBuys = 0;
+  let totalSells = 0;
+  for (const candle of recent) {
+    totalBuys += candle.buys;
+    totalSells += candle.sells;
+    if (!Number.isFinite(totalBuys) || !Number.isFinite(totalSells) ||
+        !Number.isFinite(totalBuys + totalSells)) {
+      return { triggered: false, status: "AGGREGATE_OVERFLOW" };
+    }
+  }
+  const totalTrades = totalBuys + totalSells;
+  if (totalTrades <= 0) return { triggered: false, status: "INVALID_CANDLE_DATA" };
+  const sellRatio = totalSells / totalTrades;
   const hasDirectionalVolumes = recent.every(c =>
     finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null);
-  const buyVolumeUsd = hasDirectionalVolumes
-    ? recent.reduce((sum, c) => sum + c.buyVolumeUsd, 0) : null;
-  const sellVolumeUsd = hasDirectionalVolumes
-    ? recent.reduce((sum, c) => sum + c.sellVolumeUsd, 0) : null;
-  const totalVolumeUsd = hasDirectionalVolumes ? buyVolumeUsd + sellVolumeUsd : 0;
+  let buyVolumeUsd = null;
+  let sellVolumeUsd = null;
+  let totalVolumeUsd = 0;
+  if (hasDirectionalVolumes) {
+    buyVolumeUsd = 0;
+    sellVolumeUsd = 0;
+    for (const candle of recent) {
+      buyVolumeUsd += candle.buyVolumeUsd;
+      sellVolumeUsd += candle.sellVolumeUsd;
+      if (!Number.isFinite(buyVolumeUsd) || !Number.isFinite(sellVolumeUsd) ||
+          !Number.isFinite(buyVolumeUsd + sellVolumeUsd)) {
+        return { triggered: false, status: "AGGREGATE_OVERFLOW" };
+      }
+    }
+    totalVolumeUsd = buyVolumeUsd + sellVolumeUsd;
+  }
   const volumeWeightedSellRatio = totalVolumeUsd > 0
     ? sellVolumeUsd / totalVolumeUsd : null;
   const consecutiveRed = recent.every(c => c.close < c.open);
