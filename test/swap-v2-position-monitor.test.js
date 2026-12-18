@@ -7,7 +7,7 @@ const { SwapV2PositionMonitor, quotePriceImpactPercent } = require("../swap-v2-p
 const WALLET = "9jzaLcLWNDfpJMziQJW4SKwMU2E9tT3u2XNVDpPtxDwc";
 const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-function setup({ quoteValue = "17000000", executeError, forceExitAll = false, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
+function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeError, forceExitAll = false, earlyLossExitPercent = 8, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
   const state = { marks: [], pending: [], cleared: [], closed: [] };
   const position = {
@@ -38,7 +38,7 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
           inputMint: request.inputMint,
           outputMint: request.outputMint,
           inAmount: request.amount,
-          outAmount: quoteValue,
+          outAmount: request.taker ? sellQuoteValue : quoteValue,
           transaction: request.taker ? "signed-order-placeholder" : null,
           requestId: request.taker ? "sell-request-1" : "quote-only"
         }
@@ -54,6 +54,7 @@ function setup({ quoteValue = "17000000", executeError, forceExitAll = false, op
   const monitor = new SwapV2PositionMonitor({
     riskManager, executor, walletAddress: WALLET, autoSell: true,
     confirmation: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK",
+    earlyLossExitPercent,
     forceExitAll
   });
   return { monitor, position, calls, state };
@@ -69,8 +70,8 @@ test("parses Jupiter decimal price impact into percentage units defensively", ()
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "not-a-number" }), null);
 });
 
-test("automatically sells a position when the Swap V2 quote reaches the stop-loss threshold", async () => {
-  const f = setup();
+test("automatically sells a position when the Swap V2 quote reaches the hard stop-loss threshold", async () => {
+  const f = setup({ quoteValue: "16000000" });
   const result = await f.monitor.monitorAll();
   assert.equal(result.results[0].signal, "STOP_LOSS");
   assert.equal(result.results[0].execution, "SWAP_V2_SELL_CONFIRMED");
@@ -80,6 +81,26 @@ test("automatically sells a position when the Swap V2 quote reaches the stop-los
   assert.equal(f.state.pending.length, 1);
   assert.equal(f.state.closed[0].proceedsUsd, 16.8);
   assert.equal(f.state.closed[0].orderId, "sell-signature");
+});
+
+test("automatically exits at the earlier 8 percent loss threshold before the 15 percent hard stop", async () => {
+  const f = setup({ quoteValue: "18400000" });
+  const result = await f.monitor.monitorAll();
+  assert.equal(result.results[0].signal, "EARLY_LOSS_EXIT");
+  assert.equal(result.results[0].execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.state.closed.length, 1);
+});
+
+test("blocks a confirmed-exit attempt when the signed sell quote returns effectively zero proceeds", async () => {
+  const f = setup({ quoteValue: "17000000", sellQuoteValue: "49" });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "STOP_LOSS");
+  assert.equal(result.execution, "SELL_QUOTE_VALUE_BELOW_EXECUTION_FLOOR");
+  assert.equal(result.attention, true);
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(result.estimatedSellValueUsd, 0.000049);
+  assert.equal(f.state.pending.length, 0);
+  assert.equal(f.state.closed.length, 0);
 });
 
 test("read-only wallet balance mismatch blocks quote and sell and reports raw amounts", async () => {
@@ -667,7 +688,7 @@ test("stagnant-loss exit is explicitly surfaced as a capital-rotation review", a
 
 
 test("exits a losing position early when consecutive executable marks confirm momentum deterioration", async () => {
-  const f = setup({ quoteValue: "18400000" });
+  const f = setup({ quoteValue: "18400000", earlyLossExitPercent: 10 });
   f.position.lastExecutableSellValueUsd = 19.5;
   f.position.lastExecutableSellQuoteAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
   const result = await f.monitor.checkPosition(f.position);
@@ -679,7 +700,7 @@ test("exits a losing position early when consecutive executable marks confirm mo
 });
 
 test("does not trigger early momentum drawdown exit without consecutive executable mark history", async () => {
-  const f = setup({ quoteValue: "18400000" });
+  const f = setup({ quoteValue: "18400000", earlyLossExitPercent: 10 });
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.profitVelocity.status, "INSUFFICIENT_MARK_HISTORY");
   assert.equal(result.signal, "HOLD");
