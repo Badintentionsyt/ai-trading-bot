@@ -329,8 +329,9 @@ test("candidate preflight redacts provider URLs from audit failure diagnostics",
     },
     candidates: [{ address: TOKEN, symbol: "SAFE", eligible: true }]
   });
-  assert.doesNotMatch(result.results[0].reason, /provider\.example\.test/);
-  assert.match(result.results[0].reason, /\[URL\]/);
+  assert.equal(result.results[0].mode, "QUOTE_ONLY");
+  assert.match(result.results[0].mintAuditWarning, /\[URL\]/);
+  assert.doesNotMatch(result.results[0].mintAuditWarning, /provider\.example\.test/);
 });
 
 
