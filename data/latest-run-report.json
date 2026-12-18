@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T04:45:05.816Z",
+  "timestamp": "2026-12-18T04:51:32.463Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -259,6 +259,139 @@
     "note": "Raw discoveries are not counted as opportunities. Rates use only scanner-eligible, portfolio-approved, quote-passed, and confirmed-buy stages; short workflow runs are normalized to one hour."
   },
   "rejectionStageCounts": [],
+  "fullTokenAudit": {
+    "totalTokens": 2,
+    "reportedTokens": 2,
+    "complete": true,
+    "countsByStage": {
+      "QUOTE_PREFLIGHT_PASSED": 2
+    },
+    "rows": [
+      {
+        "mint": "mint-established",
+        "symbol": "EST",
+        "name": null,
+        "pairAddress": null,
+        "stage": "QUOTE_PREFLIGHT_PASSED",
+        "eligible": true,
+        "volumeTier": "UNKNOWN",
+        "scores": {
+          "scanner": 95,
+          "brain": 95,
+          "quality": null
+        },
+        "market": {
+          "priceUsd": null,
+          "marketCapUsd": null,
+          "liquidityUsd": null,
+          "volume24hUsd": null,
+          "transactions24h": null,
+          "buyRatio24h": null,
+          "priceChangesPercent": {
+            "fiveMinutes": null,
+            "oneHour": null,
+            "sixHours": null,
+            "twelveHours": null,
+            "twentyFourHours": null
+          }
+        },
+        "hypotheticalMarketPnlOnTradeSizeUsd": {
+          "tradeSizeUsd": 20,
+          "fiveMinutes": null,
+          "oneHour": null,
+          "sixHours": null,
+          "twelveHours": null,
+          "twentyFourHours": null,
+          "warning": "Historical/current market movement is not an executable trade return or prediction."
+        },
+        "quoteEconomics": null,
+        "estimatedRoundTripLossPercent": null,
+        "estimatedExitValueUsd": null,
+        "quoteStatus": "QUOTE_ONLY",
+        "quoteRejectionReason": null,
+        "rejection": null,
+        "entryTiming": {
+          "eligible": false,
+          "reasons": [
+            "EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"
+          ]
+        },
+        "predatorDecision": {
+          "baseScore": 95,
+          "qualityScore": null,
+          "momentumBonus": 0,
+          "decisionScore": 95,
+          "signals": [],
+          "status": "BASE_RANKING_ONLY"
+        },
+        "portfolioDecision": null,
+        "execution": {
+          "status": "NOT_EXECUTED"
+        }
+      },
+      {
+        "mint": "mint-early",
+        "symbol": "EARLY",
+        "name": null,
+        "pairAddress": null,
+        "stage": "QUOTE_PREFLIGHT_PASSED",
+        "eligible": true,
+        "volumeTier": "UNKNOWN",
+        "scores": {
+          "scanner": 80,
+          "brain": 80,
+          "quality": null
+        },
+        "market": {
+          "priceUsd": null,
+          "marketCapUsd": null,
+          "liquidityUsd": null,
+          "volume24hUsd": null,
+          "transactions24h": null,
+          "buyRatio24h": null,
+          "priceChangesPercent": {
+            "fiveMinutes": null,
+            "oneHour": null,
+            "sixHours": null,
+            "twelveHours": null,
+            "twentyFourHours": null
+          }
+        },
+        "hypotheticalMarketPnlOnTradeSizeUsd": {
+          "tradeSizeUsd": 20,
+          "fiveMinutes": null,
+          "oneHour": null,
+          "sixHours": null,
+          "twelveHours": null,
+          "twentyFourHours": null,
+          "warning": "Historical/current market movement is not an executable trade return or prediction."
+        },
+        "quoteEconomics": null,
+        "estimatedRoundTripLossPercent": null,
+        "estimatedExitValueUsd": null,
+        "quoteStatus": "QUOTE_ONLY",
+        "quoteRejectionReason": null,
+        "rejection": null,
+        "entryTiming": {
+          "eligible": true,
+          "reasons": []
+        },
+        "predatorDecision": {
+          "baseScore": 80,
+          "qualityScore": null,
+          "momentumBonus": 0,
+          "decisionScore": 80,
+          "signals": [],
+          "status": "BASE_RANKING_ONLY"
+        },
+        "portfolioDecision": null,
+        "execution": {
+          "status": "NOT_EXECUTED"
+        }
+      }
+    ],
+    "economicsPolicy": "QUOTE_BASED_NET_SCENARIOS_ONLY_WHEN_PREFLIGHT_SUCCEEDED; REJECTED_TOKENS_SHOW_OBSERVED_MARKET_MOVES_AND HYPOTHETICAL_SIZE-BASED PNL, NOT EXECUTABLE PROFIT MARGINS"
+  },
   "conversionFunnel": {
     "stages": [
       {
@@ -493,11 +626,11 @@
     "shadowTrading": {
       "status": "SHADOW_ONLY",
       "openPositions": 34,
-      "closedObservations": 8,
-      "wins": 6,
+      "closedObservations": 9,
+      "wins": 7,
       "losses": 2,
-      "winRate": 0.75,
-      "grossRealizedPnlUsd": 19.212731,
+      "winRate": 0.7778,
+      "grossRealizedPnlUsd": 34.556731,
       "open": [
         {
           "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
@@ -574,13 +707,13 @@
           "mint": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt",
           "symbol": "ANTFUN",
           "entryPriceUsd": 0.004494,
-          "lastPriceUsd": 0.004962,
-          "peakPriceUsd": 0.004962,
+          "lastPriceUsd": 0.004967,
+          "peakPriceUsd": 0.004967,
           "troughPriceUsd": 0.004472,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T07:51:13.533Z",
-          "lastObservedAt": "2026-12-18T04:11:50.172Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -770,13 +903,13 @@
           "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
           "symbol": "FODF",
           "entryPriceUsd": 0.01624,
-          "lastPriceUsd": 0.0164,
-          "peakPriceUsd": 0.01649,
+          "lastPriceUsd": 0.01651,
+          "peakPriceUsd": 0.01651,
           "troughPriceUsd": 0.01623,
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -854,27 +987,13 @@
           "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4216,
-          "lastPriceUsd": 0.4353,
-          "peakPriceUsd": 0.4353,
+          "lastPriceUsd": 0.4369,
+          "peakPriceUsd": 0.4369,
           "troughPriceUsd": 0.4216,
           "qualityScore": 76.2,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T23:37:10.031Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
-          "shadowId": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump:2026-12-17",
-          "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
-          "symbol": "USQR",
-          "entryPriceUsd": 0.25,
-          "lastPriceUsd": 0.2865,
-          "peakPriceUsd": 0.2865,
-          "troughPriceUsd": 0.25,
-          "qualityScore": 68.3,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-17T23:37:10.031Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -882,13 +1001,13 @@
           "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.1498,
-          "lastPriceUsd": 0.1884,
-          "peakPriceUsd": 0.1884,
+          "lastPriceUsd": 0.1895,
+          "peakPriceUsd": 0.1895,
           "troughPriceUsd": 0.1498,
           "qualityScore": 73.5,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T00:23:04.438Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -924,13 +1043,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.4046,
+          "lastPriceUsd": 0.4045,
           "peakPriceUsd": 0.4046,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -938,13 +1057,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7611,
-          "peakPriceUsd": 0.7611,
+          "lastPriceUsd": 0.7612,
+          "peakPriceUsd": 0.7612,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -966,13 +1085,27 @@
           "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
           "symbol": "DOOMSDAY",
           "entryPriceUsd": 0.00006809,
-          "lastPriceUsd": 0.00007131,
-          "peakPriceUsd": 0.00007131,
+          "lastPriceUsd": 0.00007207,
+          "peakPriceUsd": 0.00007207,
           "troughPriceUsd": 0.00006809,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:29:13.742Z",
-          "lastObservedAt": "2026-12-18T04:42:56.091Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump:2026-12-18",
+          "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
+          "symbol": "USQR",
+          "entryPriceUsd": 0.4418,
+          "lastPriceUsd": 0.4418,
+          "peakPriceUsd": 0.4418,
+          "troughPriceUsd": 0.4418,
+          "qualityScore": 75,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T04:47:07.902Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1128,6 +1261,25 @@
           "exitReason": "SHADOW_STOP_LOSS",
           "realizedReturnPercent": -87.6454,
           "grossPnlUsd": -17.529084
+        },
+        {
+          "shadowId": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump:2026-12-17",
+          "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
+          "symbol": "USQR",
+          "entryPriceUsd": 0.25,
+          "lastPriceUsd": 0.4418,
+          "peakPriceUsd": 0.4418,
+          "troughPriceUsd": 0.25,
+          "qualityScore": 68.3,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-17T23:37:10.031Z",
+          "lastObservedAt": "2026-12-18T04:47:07.902Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.4418,
+          "exitAt": "2026-12-18T04:47:07.902Z",
+          "exitReason": "SHADOW_TAKE_PROFIT",
+          "realizedReturnPercent": 76.72,
+          "grossPnlUsd": 15.344
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -1154,12 +1306,12 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 8,
-          "wins": 6,
+          "sampleCount": 9,
+          "wins": 7,
           "losses": 2,
-          "winRate": 0.75,
-          "netPnlUsd": 19.212731,
-          "expectancyPercent": 12.008,
+          "winRate": 0.7778,
+          "netPnlUsd": 34.556731,
+          "expectancyPercent": 19.1982,
           "maxDrawdownUsd": 17.529084,
           "validated": false
         },
@@ -1427,7 +1579,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T04:45:05.816Z",
+      "generatedAt": "2026-12-18T04:51:32.463Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1561,7 +1713,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797569105816,
+      "checkedAt": 1797569492463,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
