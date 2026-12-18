@@ -132,7 +132,7 @@ function createSolanaRealtimeFeed({
       !Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > 60_000 ||
       !Number.isInteger(maxConcurrentEvents) || maxConcurrentEvents < 1 || maxConcurrentEvents > 32 ||
       !Number.isInteger(maxQueuedEvents) || maxQueuedEvents < 1 || maxQueuedEvents > 10_000 ||
-      !Number.isInteger(maxSeenSignatures) || maxSeenSignatures < 1 ||
+      !Number.isInteger(maxSeenSignatures) || maxSeenSignatures < 1 || maxSeenSignatures > 1_000_000 ||
       !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0) {
     throw new Error("REALTIME_STREAM_OPTIONS_INVALID");
   }
@@ -142,6 +142,7 @@ function createSolanaRealtimeFeed({
   let reconnectDelay = reconnectDelayMs, reconnectCount = 0, rpcId = 0, heartbeatAt = now();
   let cachedSolUsd = null, cachedSolUsdAt = 0;
   const subscriptions = new Map(), pending = new Map(), seenSignatures = new Set();
+  const pendingSignatures = new Set(), activeControllers = new Set();
   const eventQueue = [];
   let activeEvents = 0;
   const metrics = createRollingMetrics({ now });
@@ -153,6 +154,7 @@ function createSolanaRealtimeFeed({
 
   async function fetchTransaction(signature) {
     const controller = new AbortController();
+    activeControllers.add(controller);
     const timeout = setTimeoutImpl(() => controller.abort(), requestTimeoutMs);
     const startedAt = now();
     try {
@@ -176,6 +178,7 @@ function createSolanaRealtimeFeed({
       throw new Error(safeErrorCode(error, "REALTIME_TRANSACTION_FETCH_FAILED"));
     } finally {
       clearTimeoutImpl(timeout);
+      activeControllers.delete(controller);
     }
   }
 
@@ -205,6 +208,7 @@ function createSolanaRealtimeFeed({
     const logs = Array.isArray(result.logs) ? result.logs.slice(0, 100) : [];
     const poolLike = logs.some(line => typeof line === "string" && /initialize|create.*pool|initialize.*pool/i.test(line));
     const tx = await fetchTransaction(signature);
+    if (stopped) return;
     if (poolLike) {
       const observedMints = [...new Set((tx?.meta?.postTokenBalances || [])
         .map(item => item?.mint).filter(mint => typeof mint === "string" && !QUOTE_MINTS.has(mint)))].slice(0, 32);
@@ -218,6 +222,7 @@ function createSolanaRealtimeFeed({
     if (!tx) return;
     const solUsd = await getSolUsd();
     for (const event of decodeSwapTransaction(tx, { signature, observedAt: now(), solUsd })) {
+      if (stopped) break;
       try {
         await onTrade(event);
         metrics.increment("decoded_trade_events");
@@ -229,9 +234,18 @@ function createSolanaRealtimeFeed({
     while (!stopped && activeEvents < maxConcurrentEvents && eventQueue.length) {
       const message = eventQueue.shift();
       activeEvents += 1;
-      handleNotification(message).catch(error => notifyStatus({
-        status: "EVENT_PROCESSING_FAILED", error: safeErrorCode(error, "EVENT_PROCESSING_FAILED")
-      })).finally(() => {
+      const signature = message?.params?.result?.value?.signature;
+      handleNotification(message).then(() => {
+        if (typeof signature === "string" && signature) {
+          pendingSignatures.delete(signature);
+          seenSignatures.add(signature);
+          if (seenSignatures.size > maxSeenSignatures) seenSignatures.delete(seenSignatures.values().next().value);
+        }
+      }).catch(error => {
+        if (typeof signature === "string" && signature) pendingSignatures.delete(signature);
+        notifyStatus({ status: "EVENT_PROCESSING_FAILED", signature,
+          error: safeErrorCode(error, "EVENT_PROCESSING_FAILED") });
+      }).finally(() => {
         activeEvents -= 1;
         metrics.increment("notifications_processed");
         drainEvents();
@@ -242,17 +256,16 @@ function createSolanaRealtimeFeed({
   function enqueueNotification(message) {
     const signature = message?.params?.result?.value?.signature;
     if (typeof signature !== "string" || !signature) return;
-    if (seenSignatures.has(signature)) {
+    if (seenSignatures.has(signature) || pendingSignatures.has(signature)) {
       metrics.increment("duplicate_notifications");
       return;
     }
-    seenSignatures.add(signature);
-    if (seenSignatures.size > maxSeenSignatures) seenSignatures.delete(seenSignatures.values().next().value);
     if (eventQueue.length >= maxQueuedEvents) {
       metrics.increment("notifications_dropped_backpressure");
       notifyStatus({ status: "EVENT_QUEUE_FULL", signature, maxQueuedEvents });
       return;
     }
+    pendingSignatures.add(signature);
     eventQueue.push(message);
     metrics.increment("notifications_queued");
     drainEvents();
@@ -341,6 +354,9 @@ function createSolanaRealtimeFeed({
       if (reconnectTimer !== null) clearTimeoutImpl(reconnectTimer);
       reconnectTimer = null;
       eventQueue.length = 0;
+      pendingSignatures.clear();
+      for (const controller of activeControllers) controller.abort();
+      activeControllers.clear();
       subscriptions.clear();
       pending.clear();
       socket?.close();
