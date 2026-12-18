@@ -21,6 +21,12 @@ async function fixture(t) {
         ? { expectedInputAmount: current } : {})
     });
   };
+  const recordClose = manager.recordClose.bind(manager);
+  manager.recordClose = async value => recordClose({
+    ...value,
+    ...(value.expectedTokenAmount === undefined
+      ? { expectedTokenAmount: manager.state?.openPositions?.[value.mint]?.tokenAmount } : {})
+  });
   return manager;
 }
 
