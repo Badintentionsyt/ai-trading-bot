@@ -22,13 +22,14 @@ function createDexScreenerMarketDataProvider({
     const payload = await response.json();
     const pairs = Array.isArray(payload?.pairs) ? payload.pairs : [];
     const matching = pairs.filter(pair => pair?.chainId === "solana" &&
-      pair?.baseToken?.address === mint &&
+      (pair?.baseToken?.address === mint || pair?.quoteToken?.address === mint) &&
       Number.isFinite(Number(pair?.liquidity?.usd)) && Number(pair.liquidity.usd) > 0);
     matching.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
     if (!matching.length) throw new Error("REALTIME_MARKET_LIQUIDITY_UNAVAILABLE");
     const pair = matching[0];
     const value = {
-      mint, symbol: typeof pair.baseToken.symbol === "string" ? pair.baseToken.symbol : "UNKNOWN",
+      mint, symbol: typeof (pair.baseToken?.address === mint ? pair.baseToken.symbol : pair.quoteToken?.symbol) === "string"
+        ? (pair.baseToken?.address === mint ? pair.baseToken.symbol : pair.quoteToken.symbol) : "UNKNOWN",
       liquidityUsd: Number(pair.liquidity.usd),
       pairAddress: typeof pair.pairAddress === "string" ? pair.pairAddress : null,
       source: "DEXSCREENER_LIQUIDITY_CROSSCHECK"
