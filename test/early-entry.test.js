@@ -208,7 +208,7 @@ test("smaller but active new launches qualify at the revised early-lane floor", 
     ageHours: 60,
     liquidity: 10_000,
     marketCap: 75_000,
-    buyRatio24h: 0.50,
+    buyRatio24h: 0.51,
     activity: {
       fiveMinutes: { volume: 100, transactions: 2, buyRatio: 0.51 },
       oneHour: { volume: 750, transactions: 5, buyRatio: 0.51 }
