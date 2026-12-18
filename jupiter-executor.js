@@ -295,6 +295,8 @@ class JupiterExecutor {
         order.inputMint !== inputMint || order.outputMint !== outputMint ||
         String(order.inAmount || "") !== amount ||
         !/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
+        (order.lastValidBlockHeight != null &&
+          (!Number.isSafeInteger(order.lastValidBlockHeight) || order.lastValidBlockHeight < 0)) ||
         !validateRequestIdForEnvelope(order.requestId) ||
         typeof order.transaction !== "string" || !order.transaction.trim()) {
       throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
