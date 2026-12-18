@@ -325,7 +325,7 @@ test("profit velocity uses consecutive executable marks and reports hourly pace"
 });
 
 
-test("exceptional runners receive wider peak pullback room as gains compound", () => {
+test("exceptional runners receive wider peak pullback room at exact gain-tier boundaries", () => {
   const cases = [
     [20, 21.2, 4],
     [20, 26, 10],
