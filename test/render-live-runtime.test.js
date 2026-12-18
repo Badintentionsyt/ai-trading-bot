@@ -283,11 +283,11 @@ test("signal queue recovers after queue overload instead of remaining permanentl
   timers[0]();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 2);
-  const rejected = await signalHandler({ eligible: true, mint: MINT });
+  const rejected = await signalHandler({ eligible: true, mint: MINT, observedAt: Date.now() });
   assert.equal(rejected, false);
   release();
   await new Promise(resolve => setImmediate(resolve));
-  await signalHandler({ eligible: true, mint: MINT });
+  await signalHandler({ eligible: true, mint: MINT, observedAt: Date.now() });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 3);
   assert.equal(runtime.status().realtimeHints.droppedQueueOverload, 1);
