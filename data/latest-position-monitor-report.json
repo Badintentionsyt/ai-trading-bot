@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T09:19:35.022Z",
+  "timestamp": "2026-12-18T09:19:57.999Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -72,7 +72,7 @@
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 1.9,
+    "durationSeconds": 0.5,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -375,10 +375,10 @@
         "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
         "symbol": "JIMMY",
         "costUsd": 19.936204,
-        "estimatedValueUsd": 21.9809,
-        "estimatedPnlUsd": 2.0447,
-        "estimatedPnlPercent": 10.26,
-        "markPriceImpactPercent": -0.358,
+        "estimatedValueUsd": 21.9046,
+        "estimatedPnlUsd": 1.9684,
+        "estimatedPnlPercent": 9.87,
+        "markPriceImpactPercent": -0.522,
         "walletBalanceDiagnostics": {
           "status": "EXACT_MATCH",
           "recordedTokenAmount": "142062628029",
@@ -392,7 +392,7 @@
         "trailingExit": {
           "activated": true,
           "peakGainPercent": 10.365,
-          "drawdownFromPeakPercent": 0.098,
+          "drawdownFromPeakPercent": 0.445,
           "triggered": false,
           "configuredDrawdownPercent": 4,
           "runnerMode": false,
@@ -415,8 +415,8 @@
           "lockRatio": 0.4,
           "lockedProfitUsd": 0.826523,
           "floorValueUsd": 20.762727,
-          "currentProfitUsd": 2.044694,
-          "executableGivebackPercent": 0.098,
+          "currentProfitUsd": 1.968378,
+          "executableGivebackPercent": 0.445,
           "basis": "CURRENT_AND_PEAK_CONFIRMED_EXECUTABLE_SELL_QUOTE_VALUES"
         },
         "profitRegime": {
@@ -427,9 +427,9 @@
         },
         "profitVelocity": {
           "status": "LOSING",
-          "dollarsPerHour": -0.891074,
-          "percentPerHour": -4.0499,
-          "elapsedMinutes": 1.46,
+          "dollarsPerHour": -11.817688,
+          "percentPerHour": -53.7634,
+          "elapsedMinutes": 0.39,
           "evidence": "CONSECUTIVE_EXECUTABLE_SWAP_V2_MARKS"
         },
         "capitalRotationReview": "KEEP_MONITORING",
@@ -593,8 +593,8 @@
           "health": {
             "status": "WATCH",
             "score": 100,
-            "pnlPercent": 10.26,
-            "sellQuoteImpactPercent": -0.358,
+            "pnlPercent": 9.87,
+            "sellQuoteImpactPercent": -0.522,
             "warnings": [
               "TRAILING_PROFIT_PROTECTION_ACTIVE"
             ]
@@ -834,10 +834,10 @@
     "recentClosedTradeWinRate": 0.176,
     "recentClosedTradeRealizedPnlUsd": -33.939329,
     "openCostUsd": 19.936204,
-    "unrealizedPnlUsd": 2.044694,
-    "dailyRealizedPlusUnrealizedPnlUsd": -31.146936,
+    "unrealizedPnlUsd": 1.968378,
+    "dailyRealizedPlusUnrealizedPnlUsd": -31.223252,
     "staleMarkCount": 0,
-    "oldestMarkAgeSeconds": 1,
+    "oldestMarkAgeSeconds": 0,
     "worstOpenPositionDrawdownPercent": 4.076
   },
   "pipelineFunnel": {
@@ -1388,14 +1388,14 @@
     "stalePendingEntryCount": 0,
     "oldestPendingEntryAgeSeconds": null,
     "openCostUsd": 19.936204,
-    "unrealizedPnlUsd": 2.044694,
-    "dailyRealizedPlusUnrealizedPnlUsd": -31.146936,
+    "unrealizedPnlUsd": 1.968378,
+    "dailyRealizedPlusUnrealizedPnlUsd": -31.223252,
     "staleMarkCount": 0,
-    "oldestMarkAgeSeconds": 1,
+    "oldestMarkAgeSeconds": 0,
     "worstOpenPositionDrawdownPercent": 4.076,
     "reservedExposureUsd": 0,
     "exposureUsd": 19.94,
-    "dailyLossUsd": 31.15,
+    "dailyLossUsd": 31.22,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
