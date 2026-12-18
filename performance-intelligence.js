@@ -1,6 +1,7 @@
 "use strict";
 
 const { evaluateStrategyEvidence, assessExecutionHealth } = require("./predator-four-engine-upgrade");
+const { buildPortfolioRiskSnapshot, analyzeMissedOpportunities, buildExecutionRecoveryDiagnostics } = require("./predator-nine-five-upgrade");
 
 const MIN_SIGNAL_SAMPLE = 5;
 
@@ -207,6 +208,109 @@ function buildStrategyResearch(trades, existingResearch = {}) {
   };
 }
 
+function evaluatePredictionCalibration(trades, { minimumSampleSize = 10 } = {}) {
+  if (!Array.isArray(trades) || !Number.isInteger(minimumSampleSize) || minimumSampleSize < 4) {
+    throw new Error("PREDICTION_CALIBRATION_INPUT_INVALID");
+  }
+  const rows = trades.filter(trade => trade && typeof trade.orderId === "string" && trade.orderId.trim() &&
+    finite(trade.costUsd) > 0 && finite(trade.realizedPnlUsd) !== null &&
+    Number.isFinite(Date.parse(trade.closedAt)) &&
+    Number.isFinite(trade.learningPrediction) && trade.learningPrediction >= -1 &&
+    trade.learningPrediction <= 1 &&
+    Number.isFinite(trade.learningConfidence) && trade.learningConfidence >= 0 &&
+    trade.learningConfidence <= 1)
+    .sort((a, b) => Date.parse(a.closedAt) - Date.parse(b.closedAt))
+    .filter(trade => Math.abs(trade.learningPrediction) >= 0.02 &&
+      Math.abs(trade.realizedPnlUsd) > 0.000001);
+  const summarize = samples => {
+    const wins = samples.filter(item => item.realizedPnlUsd > 0);
+    const losses = samples.filter(item => item.realizedPnlUsd < 0);
+    const correctWins = wins.filter(item => item.learningPrediction > 0).length;
+    const correctLosses = losses.filter(item => item.learningPrediction < 0).length;
+    const balanced = wins.length && losses.length
+      ? (correctWins / wins.length + correctLosses / losses.length) / 2 : null;
+    return {
+      samples: samples.length,
+      directionalAccuracy: samples.length
+        ? Number(((correctWins + correctLosses) / samples.length).toFixed(4)) : null,
+      balancedDirectionalAccuracy: balanced === null ? null : Number(balanced.toFixed(4)),
+      meanAbsolutePrediction: samples.length
+        ? Number((samples.reduce((sum, item) => sum + Math.abs(item.learningPrediction), 0) / samples.length).toFixed(4)) : null,
+      meanEntryConfidence: samples.length
+        ? Number((samples.reduce((sum, item) => sum + item.learningConfidence, 0) / samples.length).toFixed(4)) : null
+    };
+  };
+  const midpoint = Math.floor(rows.length / 2);
+  const early = summarize(rows.slice(0, midpoint));
+  const recent = summarize(rows.slice(midpoint));
+  const overall = summarize(rows);
+  const driftDetected = early.samples >= 5 && recent.samples >= 5 &&
+    early.balancedDirectionalAccuracy !== null && recent.balancedDirectionalAccuracy !== null &&
+    early.balancedDirectionalAccuracy - recent.balancedDirectionalAccuracy >= 0.2;
+  const ready = rows.length >= minimumSampleSize;
+  return {
+    status: !ready ? "COLLECTING_CALIBRATION_EVIDENCE" :
+      driftDetected ? "PREDICTION_QUALITY_DEGRADATION_REVIEW" : "PREDICTION_QUALITY_MEASURED",
+    confirmedPredictions: rows.length,
+    excludedMissingOrNeutralPredictions: trades.length - rows.length,
+    overall, chronologicalEarlyWindow: early, chronologicalRecentWindow: recent,
+    driftDetected,
+    automaticModelRollback: false,
+    policy: "ENTRY_TIME_PREDICTIONS_MATCHED_TO_CONFIRMED_CLOSED_TRADE_OUTCOMES; CONFIDENCE_IS_MODEL_READINESS_NOT_WIN_PROBABILITY; DRIFT_IS_REVIEW_ONLY"
+  };
+}
+
+function buildExecutionAssuranceReport({ liveExecution = {}, pendingReconciliation = null,
+  positionMonitoring = null } = {}) {
+  const results = Array.isArray(liveExecution?.results) ? liveExecution.results : [];
+  const statuses = results.map(item => typeof item?.status === "string" ? item.status : "UNKNOWN");
+  const confirmed = results.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED" ||
+    item?.status === "SWAP_V2_SELL_CONFIRMED" || item?.execution === "SWAP_V2_SELL_CONFIRMED").length;
+  const attempted = results.filter(item => item?.executionAttempted === true ||
+    /CONFIRMED|UNKNOWN_HOLD|FAILED/.test(String(item?.status || item?.execution || ""))).length;
+  const ambiguous = results.filter(item => /UNKNOWN|AMBIGUOUS/.test(
+    String(item?.status || item?.execution || ""))).length;
+  const signatures = results.map(item => item?.signature).filter(value =>
+    typeof value === "string" && value.trim());
+  const signatureCounts = new Map();
+  for (const signature of signatures) signatureCounts.set(signature, (signatureCounts.get(signature) || 0) + 1);
+  const duplicateSignatures = [...signatureCounts.entries()].filter(([, count]) => count > 1)
+    .map(([signature, count]) => ({ signature, occurrences: count }));
+  const slippage = results.map(item => item?.executionSlippagePercent)
+    .filter(value => Number.isFinite(value) && value >= 0);
+  const latency = results.map(item => item?.latencyMs ?? item?.executionDurationMs ?? item?.confirmationLatencyMs)
+    .filter(value => Number.isFinite(value) && value >= 0).sort((a, b) => a - b);
+  const percentile = (values, p) => values.length
+    ? Number(values[Math.min(values.length - 1, Math.ceil(values.length * p) - 1)].toFixed(2)) : null;
+  const monitorResults = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
+  const unresolved = Number.isInteger(pendingReconciliation?.unresolved)
+    ? pendingReconciliation.unresolved : null;
+  const failed = results.filter(item => /FAILED/.test(String(item?.status || item?.execution || ""))).length;
+  const blockers = [];
+  if (ambiguous || (unresolved || 0) > 0) blockers.push("AMBIGUOUS_OR_UNRESOLVED_ORDER_STATE");
+  if (duplicateSignatures.length) blockers.push("DUPLICATE_TRANSACTION_SIGNATURE_REPORTED");
+  if (monitorResults.some(item => ["SELL_OUTCOME_UNKNOWN_HOLD", "SELL_CONFIRMED_FAILED",
+    "SELL_RETRY_EXHAUSTED", "HELD_NO_RETRY"].includes(item?.execution))) {
+    blockers.push("POSITION_EXIT_REQUIRES_RECONCILIATION");
+  }
+  return {
+    status: blockers.length ? "RECONCILIATION_REQUIRED" :
+      attempted ? "EXECUTION_ACTIVITY_MEASURED" : "NO_EXECUTION_ACTIVITY",
+    resultCount: results.length, attempted, confirmed, failed, ambiguous,
+    unresolvedPendingOrders: unresolved, duplicateSignatures,
+    measuredSlippageSamples: slippage.length,
+    averageSlippagePercent: slippage.length
+      ? Number((slippage.reduce((sum, value) => sum + value, 0) / slippage.length).toFixed(4)) : null,
+    p95SlippagePercent: percentile([...slippage].sort((a, b) => a - b), 0.95),
+    measuredLatencySamples: latency.length,
+    medianLatencyMs: percentile(latency, 0.5),
+    p95LatencyMs: percentile(latency, 0.95),
+    blockers,
+    automaticResubmission: false,
+    policy: "OBSERVED_EXECUTION_RESULTS_ONLY; MISSING_TELEMETRY_IS_NOT_ZERO; UNCERTAIN_TRANSACTIONS_ARE_NEVER_AUTO_RESUBMITTED"
+  };
+}
+
 function buildPerformanceIntelligence({ scan = {}, preflight = {}, positionMonitoring = null,
   liveExecution = {}, state = null, pendingReconciliation = null } = {}) {
   const trades = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades :
@@ -218,7 +322,17 @@ function buildPerformanceIntelligence({ scan = {}, preflight = {}, positionMonit
     profitProtection: buildProfitProtectionReport(positionMonitoring),
     tradePerformance: analyzeClosedTradePerformance(trades),
     chronologicalHoldoutLearning: evaluateStrategyEvidence(trades),
+    predictionCalibration: evaluatePredictionCalibration(trades),
     executionReliability: assessExecutionHealth({ pendingReconciliation, positionMonitoring }),
+    executionRecoveryDiagnostics: buildExecutionRecoveryDiagnostics({ pendingReconciliation, positionMonitoring, liveExecution }),
+    executionAssurance: buildExecutionAssuranceReport({ liveExecution, pendingReconciliation, positionMonitoring }),
+    portfolioRiskSnapshot: buildPortfolioRiskSnapshot({
+      positions: state?.openPositions && typeof state.openPositions === "object"
+        ? Object.values(state.openPositions) : [],
+      correlationPairs: Array.isArray(scan.correlationPairs) ? scan.correlationPairs : []
+    }),
+    missedOpportunityReview: analyzeMissedOpportunities(
+      Array.isArray(scan.missedOpportunityObservations) ? scan.missedOpportunityObservations : []),
     strategyTestingLab: buildStrategyResearch(trades, existing),
     policy: "ALL_FIVE_UPGRADES_ARE_OBSERVATIONAL_OR_RESEARCH_ONLY; NO_NEW_ENTRY_PERMISSION; NO_BUDGET_OR_RISK_LIMIT_CHANGE"
   };
@@ -232,5 +346,7 @@ module.exports = {
   diagnoseEntryFailures,
   buildProfitProtectionReport,
   buildStrategyResearch,
+  evaluatePredictionCalibration,
+  buildExecutionAssuranceReport,
   buildPerformanceIntelligence
 };
