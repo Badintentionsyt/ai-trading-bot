@@ -287,6 +287,14 @@ class RiskManager {
            typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
            typeof p.exitPending.createdAt !== "string" ||
            !Number.isFinite(Date.parse(p.exitPending.createdAt)) ||
+           (p.exitPending.signature !== undefined &&
+             (typeof p.exitPending.signature !== "string" ||
+              !p.exitPending.signature.trim() || p.exitPending.signature.length > 128 ||
+              typeof p.exitPending.submittedAt !== "string" ||
+              !Number.isFinite(Date.parse(p.exitPending.submittedAt)))) ||
+           (p.exitPending.submittedAt !== undefined &&
+             (typeof p.exitPending.submittedAt !== "string" ||
+              !Number.isFinite(Date.parse(p.exitPending.submittedAt)))) ||
            (p.exitPending.lastValidBlockHeight !== undefined &&
              (!Number.isSafeInteger(p.exitPending.lastValidBlockHeight) || p.exitPending.lastValidBlockHeight < 0)) ||
            (p.exitPending.estimatedOutputUsd !== undefined &&
