@@ -9,7 +9,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  * a profit lock after a meaningful peak gain; hard stops and liquidity exits
  * remain independently authoritative.
  */
-function evaluateExecutableProfitLock({ costUsd, currentValueUsd, highWaterValueUsd } = {}) {
+function evaluateExecutableProfitLock({ costUsd, currentValueUsd, highWaterValueUsd, runnerMode = false } = {}) {
   if (![costUsd, currentValueUsd, highWaterValueUsd].every(value => finite(value) !== null) ||
       costUsd <= 0 || currentValueUsd < 0 || highWaterValueUsd < costUsd) {
     return { status: "INVALID_EXECUTABLE_VALUE_INPUT", active: false, triggered: false };
@@ -19,7 +19,11 @@ function evaluateExecutableProfitLock({ costUsd, currentValueUsd, highWaterValue
     return { status: "NOT_ACTIVE_BELOW_MINIMUM_PEAK_PROFIT", active: false, triggered: false,
       peakProfitPercent: Number(peakProfitPercent.toFixed(3)) };
   }
-  const lockRatio = peakProfitPercent >= 30 ? 0.65 : peakProfitPercent >= 15 ? 0.55 : 0.4;
+  const lockRatio = runnerMode
+    ? peakProfitPercent >= 200 ? 0.60 : peakProfitPercent >= 100 ? 0.55 :
+      peakProfitPercent >= 60 ? 0.50 : peakProfitPercent >= 30 ? 0.45 :
+      peakProfitPercent >= 15 ? 0.40 : 0.35
+    : peakProfitPercent >= 30 ? 0.65 : peakProfitPercent >= 15 ? 0.55 : 0.4;
   const peakProfitUsd = highWaterValueUsd - costUsd;
   const lockedProfitUsd = peakProfitUsd * lockRatio;
   const floorValueUsd = costUsd + lockedProfitUsd;
@@ -27,6 +31,7 @@ function evaluateExecutableProfitLock({ costUsd, currentValueUsd, highWaterValue
   return {
     status: currentValueUsd <= floorValueUsd ? "EXECUTABLE_PROFIT_FLOOR_BREACHED" : "EXECUTABLE_PROFIT_FLOOR_HOLDING",
     active: true,
+    runnerMode: runnerMode === true,
     triggered: currentValueUsd <= floorValueUsd,
     peakProfitPercent: Number(peakProfitPercent.toFixed(3)),
     lockRatio: Number(lockRatio.toFixed(3)),
