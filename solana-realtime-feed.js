@@ -122,6 +122,8 @@ function createSolanaRealtimeFeed({
   solUsdCacheMs = 15_000,
   rpcRateLimitPerSecond = 10,
   rpcBurstCapacity = 20,
+  maxRpcWaitMs = 60_000,
+  waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
   now = () => Date.now(),
   random = Math.random,
   setTimeoutImpl = setTimeout,
@@ -143,7 +145,9 @@ function createSolanaRealtimeFeed({
       !Number.isInteger(maxSeenSignatures) || maxSeenSignatures < 1 || maxSeenSignatures > 1_000_000 ||
       !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0 ||
       !Number.isFinite(rpcRateLimitPerSecond) || rpcRateLimitPerSecond <= 0 ||
-      !Number.isFinite(rpcBurstCapacity) || rpcBurstCapacity < 1) {
+      !Number.isFinite(rpcBurstCapacity) || rpcBurstCapacity < 1 ||
+      !Number.isFinite(maxRpcWaitMs) || maxRpcWaitMs < 1 || maxRpcWaitMs > 120_000 ||
+      typeof waitImpl !== "function") {
     throw new Error("REALTIME_STREAM_OPTIONS_INVALID");
   }
 
@@ -165,11 +169,24 @@ function createSolanaRealtimeFeed({
     catch { metrics.increment("status_callback_failures"); }
   }
 
-  async function fetchTransaction(signature) {
-    if (!rpcRateLimiter.tryTake()) {
-      metrics.increment("rpc_requests_rate_limited_locally");
-      throw new Error("REALTIME_RPC_RATE_LIMITED_LOCALLY");
+  async function acquireRpcToken() {
+    let waitedMs = 0;
+    while (!rpcRateLimiter.tryTake()) {
+      if (stopped) throw new Error("REALTIME_FEED_STOPPED");
+      const waitMs = rpcRateLimiter.timeUntilAvailable();
+      if (!Number.isFinite(waitMs) || waitMs < 0 || waitedMs + waitMs > maxRpcWaitMs) {
+        metrics.increment("rpc_requests_rate_limited_locally");
+        throw new Error("REALTIME_RPC_RATE_LIMIT_WAIT_EXCEEDED");
+      }
+      metrics.increment("rpc_rate_limit_waits");
+      const delay = Math.max(1, waitMs);
+      await waitImpl(delay);
+      waitedMs += delay;
     }
+  }
+
+  async function fetchTransaction(signature) {
+    await acquireRpcToken();
     const controller = new AbortController();
     activeControllers.add(controller);
     const timeout = setTimeoutImpl(() => controller.abort(), requestTimeoutMs);

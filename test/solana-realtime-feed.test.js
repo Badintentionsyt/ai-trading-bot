@@ -164,22 +164,26 @@ test("feed reconnect uses bounded jitter and does not reconnect after stop", () 
 
 
 
-test("feed applies a local RPC token bucket before external requests", async () => {
+test("feed paces RPC bursts through the local token bucket instead of dropping valid events", async () => {
   let now = 0, calls = 0;
-  const { feed, socket } = setup({ now: () => now, rpcRateLimitPerSecond: 1, rpcBurstCapacity: 1,
-    fetchImpl: async () => { calls++; return { ok: true, async json() { return { result: txFixture() }; } }; } });
-  feed.start(); socket().open();
+  const waits = [];
+  const { feed, socket } = setup({
+    now: () => now,
+    rpcRateLimitPerSecond: 1,
+    rpcBurstCapacity: 1,
+    waitImpl: async ms => { waits.push(ms); now += ms; },
+    fetchImpl: async () => { calls++; return { ok: true, async json() { return { result: txFixture() }; } }; }
+  });
+  await feed.start(); socket().open();
   socket().message(notification("rate-limit-one"));
   await tick(); await tick();
   socket().message(notification("rate-limit-two"));
   await tick(); await tick();
-  assert.equal(calls, 1);
-  assert.equal(feed.status().metrics.counters.rpc_requests_rate_limited_locally, 1);
-  now = 1000;
-  socket().message(notification("rate-limit-three"));
-  await tick(); await tick();
   assert.equal(calls, 2);
-  feed.stop();
+  assert.deepEqual(waits, [1000]);
+  assert.equal(feed.status().metrics.counters.rpc_requests_rate_limited_locally || 0, 0);
+  assert.equal(feed.status().metrics.counters.rpc_rate_limit_waits, 1);
+  await feed.stop();
 });
 
 test("feed validates RPC token bucket settings", () => {
@@ -187,6 +191,10 @@ test("feed validates RPC token bucket settings", () => {
     WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), rpcRateLimitPerSecond: 0 }), /OPTIONS_INVALID/);
   assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
     WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), rpcBurstCapacity: 0 }), /OPTIONS_INVALID/);
+  assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
+    WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), maxRpcWaitMs: 0 }), /OPTIONS_INVALID/);
+  assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
+    WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), waitImpl: null }), /CALLBACK_REQUIRED/);
 });
 
 
