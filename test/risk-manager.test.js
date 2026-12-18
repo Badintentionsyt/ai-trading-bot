@@ -1708,6 +1708,46 @@ test("confirmed partial close atomically realizes proportional PnL and preserves
 });
 
 
+test("sell accounting refuses reservations without an exact persisted input amount", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "missing-exit-amount", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "missing-exit-amount-buy"
+  });
+  await manager.markExitPending("missing-exit-amount", "missing-exit-amount-request");
+  delete manager.state.openPositions["missing-exit-amount"].exitPending.expectedInputAmount;
+  await manager.save();
+
+  await assert.rejects(manager.recordClose({
+    mint: "missing-exit-amount", proceedsUsd: 21,
+    orderId: "missing-exit-amount-sell",
+    exitRequestId: "missing-exit-amount-request",
+    expectedTokenAmount: "100"
+  }), /EXIT_POSITION_BALANCE_CHANGED/);
+  const [fullPosition] = await manager.getPositions();
+  assert.equal(fullPosition.tokenAmount, "100");
+  assert.equal(manager.state.processedOrderIds.includes("missing-exit-amount-sell"), false);
+
+  await manager.recordOpen({
+    mint: "missing-partial-amount", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "missing-partial-amount-buy"
+  });
+  await manager.markExitPending("missing-partial-amount", "missing-partial-request", {
+    expectedInputAmount: "40"
+  });
+  delete manager.state.openPositions["missing-partial-amount"].exitPending.expectedInputAmount;
+  await manager.save();
+
+  await assert.rejects(manager.recordPartialClose({
+    mint: "missing-partial-amount", proceedsUsd: 9, soldTokenAmount: "40",
+    orderId: "missing-partial-sell", exitRequestId: "missing-partial-request",
+    expectedTokenAmount: "100"
+  }), /PARTIAL_FILL_AMOUNT_MISMATCH/);
+  const partialPosition = (await manager.getPositions()).find(p => p.mint === "missing-partial-amount");
+  assert.equal(partialPosition.tokenAmount, "100");
+  assert.equal(manager.state.processedOrderIds.includes("missing-partial-sell"), false);
+});
+
 test("sell retry reservation cannot be released from a stale token-balance snapshot", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
