@@ -4,6 +4,7 @@ const { createSolanaRealtimeFeed } = require("./solana-realtime-feed");
 const { createRealtimeMarketEngine } = require("./realtime-market-engine");
 const { createDexScreenerMarketDataProvider } = require("./realtime-market-data");
 const { fetchSolUsdPrice } = require("./position-monitor");
+const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
 
 function startRealtimeWorker({
   feedFactory = createSolanaRealtimeFeed,
@@ -37,7 +38,8 @@ function startRealtimeWorker({
     },
     onPoolActivity: async event => onStatus({ ...event, note: "Pool activity is a discovery hint, not proof of a tradable pool." })
   });
-  return { start: () => feed.start(), stop: () => feed.stop(), status: () => feed.status(), engine };
+  return { start: () => feed.start(), stop: () => feed.stop(), status: () => feed.status(),
+    engine, marketMomentumProvider: createRealtimeMomentumProvider(engine) };
 }
 
 if (require.main === module) {
