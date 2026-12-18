@@ -127,6 +127,12 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
 
     if (outcome.status === "FILLED") {
       const fill = outcome.fill;
+      // A fill must identify the exact asset reserved by this intent.
+      // Never relabel another mint's token amount as the intended position.
+      if (fill?.mint !== entry.mint) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "CONFIRMED_FILL_MINT_MISMATCH" });
+        continue;
+      }
       const reportedOrderId = typeof fill?.orderId === "string" && fill.orderId.trim()
         ? fill.orderId : null;
       // If this intent already has a persisted provider order ID, a fill for
