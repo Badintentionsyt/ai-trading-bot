@@ -1,0 +1,142 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  createBoundedTtlCache, createCircuitBreaker, mapWithConcurrency,
+  safeErrorCode, createRollingMetrics
+} = require("../runtime-hardening");
+
+test("bounded cache expires values at the TTL boundary", () => {
+  let now = 100;
+  const cache = createBoundedTtlCache({ ttlMs: 10, now: () => now });
+  cache.set("mint", 7);
+  assert.equal(cache.get("mint"), 7);
+  now = 110;
+  assert.equal(cache.get("mint"), undefined);
+});
+test("bounded cache evicts least recently used entries", () => {
+  const cache = createBoundedTtlCache({ maxEntries: 2 });
+  cache.set("a", 1); cache.set("b", 2); cache.get("a"); cache.set("c", 3);
+  assert.equal(cache.get("b"), undefined);
+  assert.equal(cache.get("a"), 1);
+  assert.equal(cache.get("c"), 3);
+});
+test("bounded cache validates configuration and keys", () => {
+  assert.throws(() => createBoundedTtlCache({ maxEntries: 0 }), /OPTIONS_INVALID/);
+  const cache = createBoundedTtlCache();
+  assert.throws(() => cache.set("", 1), /KEY_INVALID/);
+});
+test("bounded cache supports delete, clear and snapshots", () => {
+  const cache = createBoundedTtlCache({ maxEntries: 3 });
+  cache.set("x", 1); assert.equal(cache.delete("x"), true);
+  cache.set("y", 2); cache.clear();
+  assert.deepEqual(cache.snapshot().size, 0);
+});
+test("cache TTL zero never serves a stored value", () => {
+  const cache = createBoundedTtlCache({ ttlMs: 0 });
+  cache.set("x", 1); assert.equal(cache.get("x"), undefined);
+});
+test("cache prunes expired records before reporting size", () => {
+  let now = 0; const cache = createBoundedTtlCache({ ttlMs: 2, now: () => now });
+  cache.set("a", 1); now = 3; assert.equal(cache.size, 0);
+});
+test("circuit breaker opens after configured failures", () => {
+  const breaker = createCircuitBreaker({ failureThreshold: 2 });
+  breaker.recordFailure(); assert.equal(breaker.state(), "CLOSED");
+  breaker.recordFailure(); assert.equal(breaker.state(), "OPEN");
+  assert.equal(breaker.canRequest(), false);
+});
+test("circuit breaker allows one half-open probe after cooldown", () => {
+  let now = 0; const breaker = createCircuitBreaker({ failureThreshold: 1, cooldownMs: 5, now: () => now });
+  breaker.recordFailure(); now = 5;
+  assert.equal(breaker.canRequest(), true);
+  assert.equal(breaker.state(), "HALF_OPEN_PROBE_IN_FLIGHT");
+  assert.equal(breaker.canRequest(), false);
+});
+test("circuit breaker success resets failure history", () => {
+  const breaker = createCircuitBreaker({ failureThreshold: 2 });
+  breaker.recordFailure(); breaker.recordSuccess();
+  assert.equal(breaker.snapshot().failures, 0);
+  assert.equal(breaker.state(), "CLOSED");
+});
+test("circuit breaker probe failure reopens the circuit", () => {
+  let now = 0; const breaker = createCircuitBreaker({ failureThreshold: 1, cooldownMs: 5, now: () => now });
+  breaker.recordFailure(); now = 5; breaker.canRequest(); breaker.recordFailure();
+  assert.equal(breaker.state(), "OPEN");
+});
+test("circuit breaker validates options", () => {
+  assert.throws(() => createCircuitBreaker({ failureThreshold: 0 }), /OPTIONS_INVALID/);
+});
+test("concurrent mapper preserves input order", async () => {
+  const values = await mapWithConcurrency([3, 2, 1], 3, async n => {
+    await new Promise(resolve => setTimeout(resolve, n));
+    return n * 2;
+  });
+  assert.deepEqual(values, [6, 4, 2]);
+});
+test("concurrent mapper never exceeds the concurrency limit", async () => {
+  let active = 0, maximum = 0;
+  await mapWithConcurrency(Array.from({ length: 20 }, (_, i) => i), 3, async () => {
+    active++; maximum = Math.max(maximum, active);
+    await Promise.resolve(); active--;
+  });
+  assert.equal(maximum, 3);
+});
+test("concurrent mapper handles empty input", async () => {
+  assert.deepEqual(await mapWithConcurrency([], 4, async x => x), []);
+});
+test("concurrent mapper validates arguments", async () => {
+  await assert.rejects(mapWithConcurrency({}, 2, async x => x), /INPUT_INVALID/);
+  await assert.rejects(mapWithConcurrency([1], 0, async x => x), /INPUT_INVALID/);
+});
+test("concurrent mapper propagates mapper failures", async () => {
+  await assert.rejects(mapWithConcurrency([1, 2], 1, async n => {
+    if (n === 2) throw new Error("EXPECTED_FAILURE");
+    return n;
+  }), /EXPECTED_FAILURE/);
+});
+test("safe error formatter redacts credentials and URLs", () => {
+  const value = safeErrorCode(new Error("https://host/path?api_key=abc token=xyz"));
+  assert.match(value, /\[URL\]/);
+  assert.doesNotMatch(value, /abc|xyz/);
+});
+test("safe error formatter bounds output and removes line breaks", () => {
+  const value = safeErrorCode(new Error("x\n".repeat(200)), "FAIL", 30);
+  assert.equal(value.length, 30);
+  assert.doesNotMatch(value, /\n/);
+});
+test("safe error formatter uses stable fallback", () => {
+  assert.equal(safeErrorCode(null), "UNEXPECTED_ERROR");
+});
+test("safe error formatter prefers explicit error codes", () => {
+  assert.equal(safeErrorCode({ code: "HTTP_429", message: "other" }), "HTTP_429");
+});
+test("rolling metrics accumulate named counters", () => {
+  const metrics = createRollingMetrics();
+  metrics.increment("accepted", 2); metrics.increment("accepted");
+  assert.equal(metrics.snapshot().counters.accepted, 3);
+});
+test("rolling metrics computes percentile timing summaries", () => {
+  const metrics = createRollingMetrics({ maxSamples: 10 });
+  [10, 20, 30, 40, 50].forEach(n => metrics.observe("request", n));
+  const timing = metrics.snapshot().timing.request;
+  assert.equal(timing.count, 5); assert.equal(timing.minMs, 10);
+  assert.equal(timing.p50Ms, 30); assert.equal(timing.p95Ms, 40);
+});
+test("rolling metrics caps retained timing samples", () => {
+  const metrics = createRollingMetrics({ maxSamples: 2 });
+  [1, 2, 3].forEach(n => metrics.observe("request", n));
+  assert.equal(metrics.snapshot().timing.request.count, 2);
+  assert.equal(metrics.snapshot().timing.request.minMs, 2);
+});
+test("rolling metrics validates samples", () => {
+  const metrics = createRollingMetrics();
+  assert.throws(() => metrics.increment("", 1), /INCREMENT_INVALID/);
+  assert.throws(() => metrics.observe("x", -1), /OBSERVATION_INVALID/);
+});
+test("rolling metrics supports deterministic clock timestamps", () => {
+  let now = 123; const metrics = createRollingMetrics({ now: () => now });
+  metrics.observe("x", 2); now = 456; metrics.observe("x", 3);
+  assert.equal(metrics.snapshot().timing.x.count, 2);
+});
