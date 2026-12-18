@@ -38,7 +38,12 @@ function pipeline({ deterioration = false, safetyFailsOnRefresh = false } = {}) 
     async checkMint() {
       safetyChecks++;
       if (safetyFailsOnRefresh && safetyChecks > 1) {
-        return { safeForPreflight: false, lpLockedPct: 20, decimals: 6 };
+        return {
+          safeForPreflight: false,
+          rejectionReason: "UNSUPPORTED_TOKEN_PROGRAM",
+          lpLockedPct: 20,
+          decimals: 6
+        };
       }
       return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
     }
@@ -137,7 +142,7 @@ test("integrated preflight-to-live pipeline rejects a deteriorated fresh quote b
   assert.equal(f.calls.filter(request => request.taker).length, 1);
 });
 
-test("integrated preflight-to-live pipeline rechecks mint safety and releases on a changed audit", async () => {
+test("integrated preflight-to-live pipeline hard-blocks an unsupported token program on refresh", async () => {
   const f = pipeline({ safetyFailsOnRefresh: true });
   const preflight = await runPreflight(f);
   assert.equal(preflight.results[0].mode, "QUOTE_ONLY");
@@ -145,7 +150,7 @@ test("integrated preflight-to-live pipeline rechecks mint safety and releases on
   const result = await executeLiveSwapCandidates(liveInput(f, preflight));
   assert.equal(result.submitted, 0);
   assert.equal(result.results[0].status, "BUY_NOT_SUBMITTED");
-  assert.match(result.results[0].reason, /TOKEN_SAFETY_RECHECK_FAILED/);
+  assert.match(result.results[0].reason, /UNSUPPORTED_TOKEN_PROGRAM/);
   assert.equal(f.state.reserved.length, 1);
   assert.equal(f.state.released.length, 1);
   assert.equal(f.state.opened.length, 0);
