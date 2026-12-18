@@ -201,7 +201,7 @@ async function runCandidatePreflight({
   takeProfitPercent = 30
 }) {
   if (!Array.isArray(candidates)) throw new Error("CANDIDATES_ARRAY_REQUIRED");
-  const eligible = candidates.filter(token => token && token.eligible === true && token.address);
+  const eligible = [];\n  const seenMints = new Set();\n  for (const token of candidates) {\n    if (!token || token.eligible !== true || !token.address) continue;\n    const mintKey = typeof token.address === "string" ? token.address.trim() : String(token.address);\n    if (!mintKey || seenMints.has(mintKey)) continue;\n    seenMints.add(mintKey);\n    eligible.push(token);\n  }
   if (!eligible.length) {
     return { mode: "SWAP_V2_QUOTE_PREFLIGHT", checked: 0, results: [], skipped: 0 };
   }
