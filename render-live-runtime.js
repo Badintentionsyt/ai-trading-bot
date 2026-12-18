@@ -219,6 +219,7 @@ function startRenderLiveRuntime({
   const queue = createSerialQueue({ maxPending: maxQueuedCycles });
   const lastSignalScanAt = createBoundedTtlCache({ maxEntries: 10_000, ttlMs: 60 * 60_000, now });
   const queuedSignalMints = new Set();
+  const activeSignalMints = new Set();
   const hintDiagnostics = { droppedCapacity: 0, droppedQueueOverload: 0, accepted: 0 };
   let signalDrainScheduled = false;
   let worker = null;
@@ -266,7 +267,8 @@ function startRenderLiveRuntime({
     if (!Number.isFinite(observedAt)) return false;
     const previous = lastSignalScanAt.get(signal.mint);
     if (previous !== undefined && observedAt - previous < 45_000) return false;
-    if (!queuedSignalMints.has(signal.mint) && queuedSignalMints.size >= maxQueuedSignalMints) {
+    if (!queuedSignalMints.has(signal.mint) && !activeSignalMints.has(signal.mint) &&
+        queuedSignalMints.size + activeSignalMints.size >= maxQueuedSignalMints) {
       hintDiagnostics.droppedCapacity += 1;
       return false;
     }
@@ -278,9 +280,17 @@ function startRenderLiveRuntime({
     return enqueue(async () => {
       const mints = [...queuedSignalMints];
       queuedSignalMints.clear();
+      for (const mint of mints) activeSignalMints.add(mint);
       signalDrainScheduled = false;
       console.log("PREDATOR X REALTIME DISCOVERY HINTS QUEUED FOR FULL SCANNER:", mints);
-      return runCycle({ signalMints: mints });
+      try {
+        return await runCycle({ signalMints: mints });
+      } catch (error) {
+        for (const mint of mints) lastSignalScanAt.delete(mint);
+        throw error;
+      } finally {
+        for (const mint of mints) activeSignalMints.delete(mint);
+      }
     }, "SIGNAL_SCAN").catch(error => {
       signalDrainScheduled = false;
       hintDiagnostics.droppedQueueOverload += queuedSignalMints.size;
@@ -352,7 +362,7 @@ function startRenderLiveRuntime({
       riskLedger: config.riskPath,
       feed: worker?.status?.() || null,
       queuedTasks: queue.pending,
-      realtimeHints: Object.freeze({ queued: queuedSignalMints.size, maxQueued: maxQueuedSignalMints,
+      realtimeHints: Object.freeze({ queued: queuedSignalMints.size + activeSignalMints.size, maxQueued: maxQueuedSignalMints,
         recentMintCacheSize: lastSignalScanAt.size, ...hintDiagnostics }),
       lastCycleAt,
       lastCycleError
