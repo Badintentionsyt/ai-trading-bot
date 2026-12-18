@@ -17,7 +17,7 @@ const CONFIG = Object.freeze({
 });
 
 class RiskManager {
-  constructor(filePath = path.join(process.cwd(), "data", "risk-state.json")) {
+  constructor(filePath = process.env.PREDATOR_X_RISK_STATE_PATH || path.join(process.cwd(), "data", "risk-state.json")) {
     this.filePath = filePath;
     this.state = null;
     this.lock = Promise.resolve();

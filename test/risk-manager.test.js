@@ -16,6 +16,22 @@ async function fixture(t) {
   return manager;
 }
 
+test("uses the configured persistent risk-state path when no constructor path is supplied", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-configured-ledger-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const previous = process.env.PREDATOR_X_RISK_STATE_PATH;
+  process.env.PREDATOR_X_RISK_STATE_PATH = path.join(dir, "persistent", "risk-state.json");
+  try {
+    const manager = new RiskManager();
+    assert.equal(manager.filePath, process.env.PREDATOR_X_RISK_STATE_PATH);
+    await manager.init();
+    assert.equal(JSON.parse(await fs.readFile(manager.filePath, "utf8")).version, 1);
+  } finally {
+    if (previous === undefined) delete process.env.PREDATOR_X_RISK_STATE_PATH;
+    else process.env.PREDATOR_X_RISK_STATE_PATH = previous;
+  }
+});
+
 test("initializes manual re-entry block state for a brand-new ledger", async t => {
   const manager = await fixture(t);
   assert.deepEqual(manager.state.manualReentryBlocks, []);
