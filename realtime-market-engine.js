@@ -94,6 +94,7 @@ function createRealtimeMarketEngine({
     }
     const existingCandle = market.current?.minute === minute ? market.current : null;
     if (existingCandle && (!Number.isFinite(existingCandle.volumeUsd + volumeUsd) ||
+        existingCandle.volumeUsd + volumeUsd > Number.MAX_SAFE_INTEGER ||
         !Number.isSafeInteger(existingCandle.trades + 1) ||
         !Number.isSafeInteger(existingCandle.buys + existingCandle.sells + 1))) {
       diagnostics.invalid += 1;
