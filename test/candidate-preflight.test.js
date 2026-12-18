@@ -100,6 +100,28 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
   assert.equal(deps.calls[1].outputMint, USDC_MINT);
 });
 
+test("accepts expensive round-trip quotes as trade cost instead of vetoing the entry", async () => {
+  const deps = dependencies();
+  deps.executor.getOrder = async request => ({
+    request,
+    response: {
+      inputMint: request.inputMint,
+      outputMint: request.outputMint,
+      inAmount: request.amount,
+      outAmount: request.inputMint === USDC_MINT ? "1000000" : "16000000",
+      transaction: null
+    }
+  });
+  const result = await runCandidatePreflight({
+    ...deps,
+    candidates: [{ address: TOKEN, symbol: "HIGH_COST", eligible: true }]
+  });
+  assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
+  assert.equal(result.results[0].roundTripLossPercent, 20);
+  assert.equal(result.results[0].tradeEconomics.safe, false);
+  assert.equal(deps.calls.length, 0);
+});
+
 test("does not request quotes when persistent risk controls reject a candidate", async () => {
   const deps = dependencies({ rejectRisk: true });
   const result = await runCandidatePreflight({
