@@ -37,4 +37,46 @@ function buildPredatorMonsterIntelligence({ candidates = [], positions = [], cor
     portfolioIntelligence: { exposure, rankedCandidates: portfolioRanking.slice(0,50), policy: "RANKING_ONLY; DOES_NOT_CHANGE_POSITION_LIMITS_OR_APPROVALS" }
   }, globalPolicy: "ALL_FIVE_PILLARS_ARE_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_SIZING_OR_RISK_LIMIT_CHANGES" };
 }
-module.exports = { buildPredatorMonsterIntelligence };
+
+/**
+ * Apply the evidence score to the actual live candidate ordering. Scanner
+ * eligibility and RiskManager.canOpen remain mandatory downstream gates.
+ */
+function rankCandidatesForLiveSelection(candidates = []) {
+  if (!Array.isArray(candidates)) throw new Error("LIVE_SELECTION_CANDIDATES_INVALID");
+  return candidates.map(token => {
+    const fiveMinute = finite(token?.priceChanges?.fiveMinutes);
+    const oneHour = finite(token?.priceChanges?.oneHour);
+    const earlyScore = finite(token?.earlyEntry?.score);
+    const quality = finite(token?.qualityScore?.score);
+    const signals = [];
+    let momentumBonus = 0;
+    if (fiveMinute !== null && oneHour !== null && fiveMinute >= 0 && fiveMinute <= 4 && oneHour > 0) {
+      momentumBonus += 8;
+      signals.push("CONTROLLED_EARLY_MOMENTUM");
+    }
+    if (earlyScore !== null && token?.earlyEntry?.eligible === true) {
+      momentumBonus += Math.min(8, Math.max(0, earlyScore) * 0.08);
+      signals.push("SCANNER_EARLY_ENTRY_QUALIFIED");
+    }
+    if (fiveMinute !== null && fiveMinute > 8) {
+      momentumBonus -= 12;
+      signals.push("LATE_CHASE_PENALTY");
+    }
+    const baseScore = finite(token?.brainScore) ?? finite(token?.score) ?? 0;
+    return { ...token,
+      predatorDecision: {
+        baseScore,
+        qualityScore: quality,
+        momentumBonus: Number(momentumBonus.toFixed(2)),
+        decisionScore: Number((baseScore + momentumBonus).toFixed(2)),
+        signals,
+        status: signals.length ? "RANKED_WITH_LIVE_SELECTION_EVIDENCE" : "BASE_RANKING_ONLY"
+      },
+      brainScore: Number((baseScore + momentumBonus).toFixed(2))
+    };
+  }).sort((a,b) => b.brainScore-a.brainScore ||
+    Number(b.liquidity || 0)-Number(a.liquidity || 0));
+}
+
+module.exports = { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection };
