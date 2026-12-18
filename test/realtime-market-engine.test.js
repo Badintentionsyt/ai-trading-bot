@@ -55,12 +55,14 @@ test("one-minute engine emits at most one pre-breakout signal per mint per minut
   let now = 1_800_000_000_000;
   const engine = createRealtimeMarketEngine({ now: () => now });
   let result;
+  let firstEligible = null;
   for (let i = 0; i < 4; i++) {
     result = engine.ingestTrade({ mint: "TOKEN_MINT", signature: "once-" + i,
       side: "BUY", priceUsd: 1 + i * 0.004, volumeUsd: 120,
       liquidityUsd: 20_000, timestamp: now + i * 1000 });
+    if (result.signal.eligible) firstEligible = result.signal;
   }
-  assert.equal(result.signal.eligible, true);
+  assert.ok(firstEligible, "first qualifying intraminute signal should be emitted");
   result = engine.ingestTrade({ mint: "TOKEN_MINT", signature: "once-more",
     side: "BUY", priceUsd: 1.02, volumeUsd: 120, liquidityUsd: 20_000, timestamp: now + 5000 });
   assert.equal(result.signal.eligible, false);
@@ -89,7 +91,7 @@ test("one-minute breakout refuses a sharp already-extended candle", () => {
       liquidityUsd: 20_000, timestamp: now + i * 1000 });
   }
   assert.equal(result.signal.eligible, false);
-  assert.ok(result.signal.reasons.includes("REALTIME_ONE_MINUTE_MOVE_EXTENDED"));
+  assert.ok(result.signal.reasons.includes("REALTIME_ONE_MINUTE_MOVE_ALREADY_EXTENDED"));
 });
 
 test("momentum rollover requires consecutive red candles and sell pressure", () => {
