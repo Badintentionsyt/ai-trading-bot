@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T19:22:15.631Z",
+  "timestamp": "2026-12-18T22:35:37.662Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -2168,7 +2168,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T19:22:15.631Z",
+      "generatedAt": "2026-12-18T22:35:37.662Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2302,7 +2302,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797621735631,
+      "checkedAt": 1797633337661,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900

@@ -86,20 +86,6 @@
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
-      "shadowId": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4:2026-12-17",
-      "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
-      "symbol": "JLP",
-      "entryPriceUsd": 3.18,
-      "lastPriceUsd": 3.2,
-      "peakPriceUsd": 3.21,
-      "troughPriceUsd": 3.17,
-      "qualityScore": 69.4,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-17T08:42:54.747Z",
-      "lastObservedAt": "2026-12-17T14:21:59.545Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
       "shadowId": "2GLjcE2i1KDHcYzse9HCAEGsdZapV1FK6dG5WNfZXJoc:2026-12-17",
       "mint": "2GLjcE2i1KDHcYzse9HCAEGsdZapV1FK6dG5WNfZXJoc",
       "symbol": "Christmas",
@@ -518,6 +504,48 @@
       "openedAt": "2026-12-18T16:39:47.391Z",
       "lastObservedAt": "2026-12-18T16:39:47.391Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs:2026-12-18",
+      "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+      "symbol": "WETH",
+      "entryPriceUsd": 1511.36,
+      "lastPriceUsd": 1511.36,
+      "peakPriceUsd": 1511.36,
+      "troughPriceUsd": 1511.36,
+      "qualityScore": 75.8,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T22:37:55.219Z",
+      "lastObservedAt": "2026-12-18T22:37:55.219Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4:2026-12-18",
+      "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
+      "symbol": "JLP",
+      "entryPriceUsd": 3.24,
+      "lastPriceUsd": 3.24,
+      "peakPriceUsd": 3.24,
+      "troughPriceUsd": 3.24,
+      "qualityScore": 71.6,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T22:37:55.219Z",
+      "lastObservedAt": "2026-12-18T22:37:55.219Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "EZNAUk1RD9U1L9dAAFLWyhT66xcXWgnPo9YHfDS9jzLq:2026-12-18",
+      "mint": "EZNAUk1RD9U1L9dAAFLWyhT66xcXWgnPo9YHfDS9jzLq",
+      "symbol": "梁杰财",
+      "entryPriceUsd": 0.00008188,
+      "lastPriceUsd": 0.00008188,
+      "peakPriceUsd": 0.00008188,
+      "troughPriceUsd": 0.00008188,
+      "qualityScore": 70.1,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T22:37:55.219Z",
+      "lastObservedAt": "2026-12-18T22:37:55.219Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
   "closed": [
@@ -862,6 +890,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 30.4228,
       "grossPnlUsd": 6.084559
+    },
+    {
+      "shadowId": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4:2026-12-17",
+      "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
+      "symbol": "JLP",
+      "entryPriceUsd": 3.18,
+      "lastPriceUsd": 3.24,
+      "peakPriceUsd": 3.24,
+      "troughPriceUsd": 3.17,
+      "qualityScore": 69.4,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-17T08:42:54.747Z",
+      "lastObservedAt": "2026-12-18T22:37:55.219Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 3.24,
+      "exitAt": "2026-12-18T22:37:55.219Z",
+      "exitReason": "SHADOW_24H_HORIZON",
+      "realizedReturnPercent": 1.8868,
+      "grossPnlUsd": 0.377358
     }
   ],
   "seenMintDays": [
@@ -919,6 +966,9 @@
     "hRvxGoTrH2TbU1atLh6kWBX2yKpTyFHkm9h1Chtpump:2026-12-18",
     "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump:2026-12-18",
     "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop:2026-12-18",
-    "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-18"
+    "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-18",
+    "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs:2026-12-18",
+    "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4:2026-12-18",
+    "EZNAUk1RD9U1L9dAAFLWyhT66xcXWgnPo9YHfDS9jzLq:2026-12-18"
   ]
 }
