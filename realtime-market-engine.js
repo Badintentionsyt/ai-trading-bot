@@ -14,6 +14,7 @@ function createRealtimeMarketEngine({
   minLiquidityUsd = 15_000,
   minTradesPerMinute = 3,
   minBuyRatio = 0.60,
+  minVolumeWeightedBuyRatio = 0.55,
   minAccumulationVolumeUsd = 300,
   minOneMinuteMovePercent = 0.35,
   maxOneMinuteMovePercent = 4,
@@ -26,7 +27,7 @@ function createRealtimeMarketEngine({
   now = () => Date.now()
 } = {}) {
   for (const [name, value] of Object.entries({
-    minLiquidityUsd, minTradesPerMinute, minBuyRatio, minAccumulationVolumeUsd,
+    minLiquidityUsd, minTradesPerMinute, minBuyRatio, minVolumeWeightedBuyRatio, minAccumulationVolumeUsd,
     minOneMinuteMovePercent, maxOneMinuteMovePercent, maxFiveMinuteMovePercent, candleRetention,
     maxMarkets, maxSeenEvents, maxEventAgeMs, maxFutureSkewMs
   })) {
@@ -35,6 +36,7 @@ function createRealtimeMarketEngine({
   if (minLiquidityUsd <= 0 ||
       !Number.isInteger(minTradesPerMinute) || minTradesPerMinute < 1 || minTradesPerMinute > 1_000 ||
       minBuyRatio <= 0.5 || minBuyRatio > 1 ||
+      minVolumeWeightedBuyRatio <= 0.5 || minVolumeWeightedBuyRatio > 1 ||
       minAccumulationVolumeUsd <= 0 ||
       minOneMinuteMovePercent <= 0 || maxOneMinuteMovePercent <= minOneMinuteMovePercent ||
       maxFiveMinuteMovePercent < maxOneMinuteMovePercent ||
@@ -138,7 +140,7 @@ function createRealtimeMarketEngine({
 
     diagnostics.accepted += 1;
     const signal = evaluatePreBreakoutAccumulation(market, {
-      minLiquidityUsd, minTradesPerMinute, minBuyRatio, minAccumulationVolumeUsd,
+      minLiquidityUsd, minTradesPerMinute, minBuyRatio, minVolumeWeightedBuyRatio, minAccumulationVolumeUsd,
       minOneMinuteMovePercent, maxOneMinuteMovePercent, maxFiveMinuteMovePercent
     });
     if (signal.eligible) {
@@ -188,6 +190,7 @@ function evaluatePreBreakoutAccumulation(market, limits = {}) {
   if (liquidityUsd === null || liquidityUsd < (limits.minLiquidityUsd ?? 15_000)) reasons.push("REALTIME_LIQUIDITY_BELOW_MINIMUM");
   if (!current || current.trades < (limits.minTradesPerMinute ?? 3)) reasons.push("REALTIME_ACCUMULATION_ACTIVITY_BELOW_MINIMUM");
   if (buyRatio === null || buyRatio < (limits.minBuyRatio ?? 0.60)) reasons.push("REALTIME_BUY_PRESSURE_BELOW_MINIMUM");
+  if (volumeWeightedBuyRatio === null || volumeWeightedBuyRatio < (limits.minVolumeWeightedBuyRatio ?? 0.55)) reasons.push("REALTIME_DOLLAR_WEIGHTED_BUY_PRESSURE_BELOW_MINIMUM");
   if (!current || current.volumeUsd < (limits.minAccumulationVolumeUsd ?? 300)) reasons.push("REALTIME_ACCUMULATION_VOLUME_BELOW_MINIMUM");
   if (oneMinuteMovePercent === null || oneMinuteMovePercent < (limits.minOneMinuteMovePercent ?? 0.35)) reasons.push("REALTIME_PRICE_NOT_LIFTING_YET");
   if (oneMinuteMovePercent !== null && oneMinuteMovePercent > (limits.maxOneMinuteMovePercent ?? 4)) reasons.push("REALTIME_ONE_MINUTE_MOVE_ALREADY_EXTENDED");
