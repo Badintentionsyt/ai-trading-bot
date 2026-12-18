@@ -886,7 +886,7 @@ class RiskManager {
             (!Number.isFinite(metadata.estimatedOutputUsd) || metadata.estimatedOutputUsd <= 0)) ||
           (metadata.expectedInputAmount !== undefined &&
             (typeof metadata.expectedInputAmount !== "string" ||
-             !/^\\d+$/.test(metadata.expectedInputAmount) ||
+             !/^\d+$/.test(metadata.expectedInputAmount) ||
              BigInt(metadata.expectedInputAmount) <= 0n ||
              BigInt(metadata.expectedInputAmount) > BigInt(position.tokenAmount)))) {
         throw new Error("EXIT_PENDING_METADATA_INVALID");
