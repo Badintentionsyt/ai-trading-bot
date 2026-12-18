@@ -23,7 +23,7 @@ function requireString(value, name) {
 
 function normalizeLastValidBlockHeight(value) {
   if (value == null) return null;
-  const parsed = typeof value === "string" && /^\\d+$/.test(value)
+  const parsed = typeof value === "string" && /^\d+$/.test(value)
     ? Number(value) : value;
   if (!Number.isSafeInteger(parsed) || parsed < 0) {
     throw new Error("JUPITER_LAST_VALID_BLOCK_HEIGHT_INVALID");
