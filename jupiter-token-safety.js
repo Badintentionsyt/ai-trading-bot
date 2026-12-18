@@ -78,7 +78,7 @@ class JupiterTokenSafetyChecker {
   }
 
   readNow() {
-    const current = this.readNow();
+    const current = this.now();
     if (!Number.isFinite(current)) throw new Error("TOKEN_AUDIT_CLOCK_INVALID");
     return current;
   }
