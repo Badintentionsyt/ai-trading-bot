@@ -834,8 +834,10 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck, rota
       const source = queues[index]?.source || queues[index]?.diagnostic?.source;
       const priority = sourcePriority(source);
       const isManualWatchlist = String(source || "").toUpperCase().includes("MANUAL_WATCHLIST");
+      // Advance by one slot per scan window so every provider row is
+      // eventually visited, regardless of the queue length's factors.
       const rotationOffset = isManualWatchlist || items.length < 2
-        ? 0 : (rotationWindow * (index + 1)) % items.length;
+        ? 0 : (rotationWindow + index) % items.length;
       return { items, index, priority, rotationOffset, visited: 0 };
     })
     .sort((a, b) => a.priority - b.priority || a.index - b.index);
