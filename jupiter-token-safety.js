@@ -113,7 +113,12 @@ class JupiterTokenSafetyChecker {
         const token = tokens.get(address);
         let result;
         if (duplicateAddresses.has(address)) {
-          result = { safeForPreflight: false, rejectionReason: "JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD" };
+          result = {
+            safeForPreflight: false,
+            tokenProgram: token?.tokenProgram || null,
+            decimals: token?.decimals,
+            rejectionReason: "JUPITER_TOKEN_API_DUPLICATE_MINT_RECORD"
+          };
         } else if (!token) {
           result = { safeForPreflight: false, rejectionReason: "TOKEN_NOT_FOUND_IN_JUPITER_TOKEN_API" };
         } else if (token.tokenProgram === SPL_TOKEN_PROGRAM_ID) {
@@ -124,7 +129,8 @@ class JupiterTokenSafetyChecker {
           result = {
             safeForPreflight: false,
             rejectionReason: "UNSUPPORTED_TOKEN_PROGRAM",
-            tokenProgram: typeof token.tokenProgram === "string" ? token.tokenProgram : null
+            tokenProgram: typeof token.tokenProgram === "string" ? token.tokenProgram : null,
+            decimals: token.decimals
           };
         }
         this.cache.set(address, result);
