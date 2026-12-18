@@ -5,6 +5,7 @@ const MIN_NO_SUBMISSION_GRACE_MS = 15 * 60 * 1000;
 // Predator X risk ledger. Durable risk state only; no transaction signing.
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const bs58 = require("bs58");
 const { randomUUID } = require("node:crypto");
 const { buildTradeAutopsy } = require("./trade-intelligence");
 const { normalizeEntryStrategy } = require("./strategy-success-engine");
@@ -16,6 +17,16 @@ const CONFIG = Object.freeze({
   maxDailyLossUsd: 50,
   reentryCooldownMs: 24 * 60 * 60 * 1000
 });
+
+function isValidSolanaSignature(value) {
+  if (typeof value !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{87,88}$/.test(value)) return false;
+  try {
+    const decoded = bs58.decode(value);
+    return decoded.length === 64 && bs58.encode(decoded) === value;
+  } catch {
+    return false;
+  }
+}
 
 class RiskManager {
   constructor(filePath = process.env.PREDATOR_X_RISK_STATE_PATH || path.join(process.cwd(), "data", "risk-state.json"),
@@ -289,8 +300,7 @@ class RiskManager {
            typeof p.exitPending.createdAt !== "string" ||
            !Number.isFinite(Date.parse(p.exitPending.createdAt)) ||
            (p.exitPending.signature !== undefined &&
-             (typeof p.exitPending.signature !== "string" ||
-              !p.exitPending.signature.trim() || p.exitPending.signature.length > 128 ||
+             (!isValidSolanaSignature(p.exitPending.signature) ||
               typeof p.exitPending.submittedAt !== "string" ||
               !Number.isFinite(Date.parse(p.exitPending.submittedAt)))) ||
            (p.exitPending.submittedAt !== undefined &&
@@ -931,7 +941,7 @@ class RiskManager {
       const position = this.state.openPositions[mint];
       if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
       if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
-      if (typeof signature !== "string" || !signature.trim() || signature.length > 128 || /[\u0000-\u001f\u007f]/.test(signature)) {
+      if (!isValidSolanaSignature(signature)) {
         throw new Error("EXIT_SIGNATURE_INVALID");
       }
       if (position.exitPending.signature !== undefined &&
