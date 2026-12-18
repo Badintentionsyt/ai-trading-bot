@@ -524,13 +524,13 @@
       "mint": "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop",
       "symbol": "梁杰财",
       "entryPriceUsd": 0.00005696,
-      "lastPriceUsd": 0.00005696,
-      "peakPriceUsd": 0.00005696,
+      "lastPriceUsd": 0.0000657,
+      "peakPriceUsd": 0.0000657,
       "troughPriceUsd": 0.00005696,
       "qualityScore": 68.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T17:18:40.928Z",
-      "lastObservedAt": "2026-12-18T17:18:40.928Z",
+      "lastObservedAt": "2026-12-18T17:53:55.663Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -538,13 +538,13 @@
       "mint": "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX",
       "symbol": "ASTRA 6.3",
       "entryPriceUsd": 0.0001088,
-      "lastPriceUsd": 0.0001088,
-      "peakPriceUsd": 0.0001088,
+      "lastPriceUsd": 0.0001242,
+      "peakPriceUsd": 0.0001242,
       "troughPriceUsd": 0.0001088,
       "qualityScore": 67.9,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T17:18:40.928Z",
-      "lastObservedAt": "2026-12-18T17:18:40.928Z",
+      "lastObservedAt": "2026-12-18T17:53:55.663Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],

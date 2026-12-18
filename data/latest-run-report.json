@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T17:16:25.726Z",
+  "timestamp": "2026-12-18T17:51:53.267Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 37,
+      "openPositions": 39,
       "closedObservations": 16,
       "wins": 14,
       "losses": 2,
@@ -1315,6 +1315,34 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-18T16:39:47.391Z",
           "lastObservedAt": "2026-12-18T16:39:47.391Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop:2026-12-18",
+          "mint": "Bha5mvXxDNQDV8TpmTdmRbA4uTWx6vfqZtT6iVe8veop",
+          "symbol": "梁杰财",
+          "entryPriceUsd": 0.00005696,
+          "lastPriceUsd": 0.00005696,
+          "peakPriceUsd": 0.00005696,
+          "troughPriceUsd": 0.00005696,
+          "qualityScore": 68.4,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T17:18:40.928Z",
+          "lastObservedAt": "2026-12-18T17:18:40.928Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-18",
+          "mint": "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX",
+          "symbol": "ASTRA 6.3",
+          "entryPriceUsd": 0.0001088,
+          "lastPriceUsd": 0.0001088,
+          "peakPriceUsd": 0.0001088,
+          "troughPriceUsd": 0.0001088,
+          "qualityScore": 67.9,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T17:18:40.928Z",
+          "lastObservedAt": "2026-12-18T17:18:40.928Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2130,7 +2158,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T17:16:25.725Z",
+      "generatedAt": "2026-12-18T17:51:53.267Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2264,7 +2292,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797614185725,
+      "checkedAt": 1797616313267,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
