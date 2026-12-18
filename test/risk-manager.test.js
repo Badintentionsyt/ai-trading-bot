@@ -856,7 +856,13 @@ test("allows an exact full-position exit reservation but rejects amounts above t
     expectedInputAmount: "100"
   });
   assert.equal(pending.expectedInputAmount, "100");
-  await manager.clearExitPending("full-exit-amount-mint", "full-exit-request");
+  // A full-balance reservation must remain valid after a process restart;
+  // persisted-state validation must enforce the same boundary as markExitPending.
+  const restarted = new RiskManager(manager.filePath);
+  await restarted.init();
+  const [reloaded] = await restarted.getPositions();
+  assert.equal(reloaded.exitPending.expectedInputAmount, "100");
+  await restarted.clearExitPending("full-exit-amount-mint", "full-exit-request");
   await assert.rejects(
     manager.markExitPending("full-exit-amount-mint", "oversized-exit-request", {
       expectedInputAmount: "101"
