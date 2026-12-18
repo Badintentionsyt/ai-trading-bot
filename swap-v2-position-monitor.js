@@ -138,6 +138,12 @@ class SwapV2PositionMonitor {
       position.exitPending = undefined;
     }
 
+    if (!Number.isFinite(nowMs) || nowMs <= 0) {
+      throw new Error("POSITION_MONITOR_CLOCK_INVALID");
+    }
+    if (!Number.isFinite(position.costUsd) || position.costUsd <= 0) {
+      throw new Error("POSITION_COST_BASIS_INVALID");
+    }
     const tokenAmount = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
     let walletBalanceDiagnostics = null;
     if (this.tokenBalanceProvider) {
