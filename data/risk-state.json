@@ -9,9 +9,9 @@
       "costUsd": 19.936204,
       "tokenAmount": "142062628029",
       "entryPrice": 0.00014033390960450424,
-      "unrealizedPnlUsd": -0.21832799999999963,
+      "unrealizedPnlUsd": -0.8125070000000001,
       "highWaterValueUsd": 19.936204,
-      "maxDrawdownPercent": 2.6790255557176366,
+      "maxDrawdownPercent": 4.075535141995939,
       "openedAt": "2026-12-18T07:34:50.843Z",
       "entryOrderId": "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE",
       "learningFeatures": {
@@ -37,10 +37,10 @@
       "learningPrediction": -0.048,
       "learningConfidence": 0,
       "entryStrategy": "DIP_RECOVERY",
-      "lastExecutableSellValueUsd": 19.717876,
-      "lastExecutableSellQuoteAt": "2026-12-18T07:41:25.612Z",
+      "lastExecutableSellValueUsd": 19.123697,
+      "lastExecutableSellQuoteAt": "2026-12-18T08:26:59.291Z",
       "highestExecutableSellValueUsd": 19.936204,
-      "lastMarkedAt": "2026-12-18T07:41:25.612Z",
+      "lastMarkedAt": "2026-12-18T08:26:59.291Z",
       "timeExitReferenceValueUsd": 19.402108,
       "timeExitReferenceAt": "2026-12-18T07:35:23.478Z"
     }

@@ -272,13 +272,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01624,
-      "lastPriceUsd": 0.01641,
-      "peakPriceUsd": 0.01652,
+      "lastPriceUsd": 0.01656,
+      "peakPriceUsd": 0.01656,
       "troughPriceUsd": 0.01623,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-18T06:11:38.240Z",
+      "lastObservedAt": "2026-12-18T08:27:58.549Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -440,13 +440,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4418,
-      "lastPriceUsd": 0.4672,
-      "peakPriceUsd": 0.4672,
+      "lastPriceUsd": 0.4716,
+      "peakPriceUsd": 0.4716,
       "troughPriceUsd": 0.4418,
       "qualityScore": 75,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:47:07.902Z",
-      "lastObservedAt": "2026-12-18T07:34:44.247Z",
+      "lastObservedAt": "2026-12-18T08:27:58.549Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -468,13 +468,27 @@
       "mint": "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ",
       "symbol": "Christmas",
       "entryPriceUsd": 0.00006453,
-      "lastPriceUsd": 0.00006453,
-      "peakPriceUsd": 0.00006453,
+      "lastPriceUsd": 0.00007796,
+      "peakPriceUsd": 0.00007796,
       "troughPriceUsd": 0.00006453,
       "qualityScore": 65.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T07:34:44.247Z",
-      "lastObservedAt": "2026-12-18T07:34:44.247Z",
+      "lastObservedAt": "2026-12-18T08:27:58.549Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18",
+      "mint": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg",
+      "symbol": "X Money",
+      "entryPriceUsd": 0.00028,
+      "lastPriceUsd": 0.00028,
+      "peakPriceUsd": 0.00028,
+      "troughPriceUsd": 0.00028,
+      "qualityScore": 65.7,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T08:27:58.549Z",
+      "lastObservedAt": "2026-12-18T08:27:58.549Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -734,6 +748,7 @@
     "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT:2026-12-18",
     "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump:2026-12-18",
     "7kmbkStkcxNRYfgWguwyYiAHtuM2mmcEXUJGUfCZcWMK:2026-12-18",
-    "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ:2026-12-18"
+    "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ:2026-12-18",
+    "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18"
   ]
 }
