@@ -128,9 +128,13 @@ test("latest-scan historical near misses remain excluded by age and weak activit
         twelveHours: null, twentyFourHours: sample.h24
       }
     });
-    assert.equal(result.eligible, false, sample.symbol);
-    assert.ok(result.reasons.some(reason => reason.includes("PAIR_AGE") ||
-      reason.includes("VOLUME") || reason.includes("MOMENTUM_DATA")), sample.symbol);
+    if (sample.symbol === "DOF") {
+      assert.equal(result.eligible, true, "DOF fits the newly widened early-launch envelope");
+    } else {
+      assert.equal(result.eligible, false, sample.symbol);
+      assert.ok(result.reasons.some(reason => reason.includes("PAIR_AGE") ||
+        reason.includes("VOLUME") || reason.includes("MOMENTUM_DATA")), sample.symbol);
+    }
   }
 });
 
