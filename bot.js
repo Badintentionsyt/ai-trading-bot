@@ -30,6 +30,7 @@ const { optimizeEntryTiming, runStrategyTournament, analyzeExecutionQuality } = 
 const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerformance } = require("./predator-evidence-lab");
 const { buildPerformanceIntelligence } = require("./performance-intelligence");
 const { buildSellOperationsReport } = require("./sell-exit-operations");
+const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -1028,7 +1029,9 @@ async function startBot({
   liveCandidateExecutor = executeLiveSwapCandidates,
   pendingOrderLookup = createSolanaPendingOrderLookup(),
   reportPath = path.join(process.cwd(), "data", "latest-run-report.json"),
-  positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true"
+  positionMonitorOnly = process.env.PREDATOR_X_POSITION_MONITOR_ONLY === "true",
+  marketMomentumProvider = null,
+  realtimeEngine = null
 } = {}) {
   const runStartedAtMs = Date.now();
   validateConfig();
@@ -1049,6 +1052,13 @@ async function startBot({
     throw new Error("EXPECTED_WALLET_REQUIRED");
   }
   const pacedExecutor = createRateLimitedExecutor(executor);
+  if (marketMomentumProvider !== null && typeof marketMomentumProvider !== "function") {
+    throw new Error("MARKET_MOMENTUM_PROVIDER_INVALID");
+  }
+  if (realtimeEngine !== null) {
+    if (marketMomentumProvider !== null) throw new Error("REALTIME_MOMENTUM_PROVIDER_CONFIG_CONFLICT");
+    marketMomentumProvider = createRealtimeMomentumProvider(realtimeEngine);
+  }
   const readOnlyBalanceChecker = new ReadOnlyBalanceChecker();
   let positionMonitoring = null;
   if (typeof riskManager.getPositions === "function") {
@@ -1061,6 +1071,7 @@ async function startBot({
       autoSell: CONFIG.liveTradingEnabled,
       forceExitAll: CONFIG.forceExitAllPositions,
       confirmation: process.env.PREDATOR_X_LIVE_CONFIRMATION,
+      ...(marketMomentumProvider ? { marketMomentumProvider } : {}),
       tokenBalanceProvider: ({ walletAddress: ownerAddress, mint }) =>
         readOnlyBalanceChecker.getTokenBalance(ownerAddress, mint),
       pendingExitReconciler: async ({ position, exitPending }) => {
