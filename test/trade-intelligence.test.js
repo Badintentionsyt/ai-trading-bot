@@ -302,6 +302,27 @@ test("portfolio correlation guard blocks only supplied high-correlation evidence
   assert.equal(evaluatePortfolioCorrelation({}, positions).status, "CORRELATION_DATA_UNAVAILABLE");
 });
 
+test("portfolio correlation guard fails closed on invalid thresholds and coefficients", () => {
+  const positions = [{ mint: "open-a" }];
+  for (const threshold of [0, -0.1, 1.01, NaN, Infinity]) {
+    const result = evaluatePortfolioCorrelation({
+      correlationSignals: [{ mint: "open-a", coefficient: 0.1 }]
+    }, positions, threshold);
+    assert.equal(result.blocked, true);
+    assert.equal(result.status, "INVALID_CORRELATION_THRESHOLD");
+  }
+  for (const coefficient of [1.01, -1.01, NaN, Infinity]) {
+    const result = evaluatePortfolioCorrelation({
+      correlationSignals: [{ mint: "open-a", coefficient }]
+    }, positions);
+    assert.equal(result.blocked, true);
+    assert.equal(result.status, "INVALID_CORRELATION_EVIDENCE");
+  }
+  assert.equal(evaluatePortfolioCorrelation({
+    correlationSignals: [{ mint: "unrelated", coefficient: 4 }]
+  }, positions).blocked, false);
+});
+
 test("liquidity shock requires both a sharp executable-value drop and elevated quote impact", () => {
   assert.equal(evaluateLiquidityShock({
     previousValueUsd: 20, currentValueUsd: 14, priceImpactPercent: 3
