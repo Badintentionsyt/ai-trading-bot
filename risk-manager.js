@@ -253,7 +253,7 @@ class RiskManager {
     const openEntryOrderIds = new Set();
     for (const entry of state.pendingEntries) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
-          typeof entry.intentId !== "string" || !entry.intentId ||
+          typeof entry.intentId !== "string" || !entry.intentId.trim() || entry.intentId.length > 256 || /[\u0000-\u001f\u007f]/.test(entry.intentId) ||
           typeof entry.mint !== "string" || !entry.mint ||
           !Number.isFinite(entry.costUsd) || entry.costUsd <= 0 || entry.costUsd > CONFIG.tradeSizeUsd ||
           !["RESERVED", "SUBMISSION_UNKNOWN", "SUBMITTED"].includes(entry.status) ||
@@ -262,7 +262,7 @@ class RiskManager {
             (!Number.isSafeInteger(entry.lastValidBlockHeight) || entry.lastValidBlockHeight < 0)) ||
           (entry.status === "SUBMITTED" && (typeof entry.orderId !== "string" || !entry.orderId.trim())) ||
           (entry.orderId !== undefined &&
-            (typeof entry.orderId !== "string" || !entry.orderId.trim() ||
+            (typeof entry.orderId !== "string" || !entry.orderId.trim() || entry.orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(entry.orderId) ||
              reservedOrderIds.has(entry.orderId) || state.processedOrderIds.includes(entry.orderId))) ||
           pendingIds.has(entry.intentId) || pendingMints.has(entry.mint) ||
           state.openPositions[entry.mint]) fail();
@@ -284,7 +284,7 @@ class RiskManager {
       openEntryOrderIds.add(p.entryOrderId);
       if (p.exitPending !== undefined &&
           (!p.exitPending || typeof p.exitPending !== "object" ||
-           typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId ||
+           typeof p.exitPending.requestId !== "string" || !p.exitPending.requestId.trim() || p.exitPending.requestId.length > 256 || /[\u0000-\u001f\u007f]/.test(p.exitPending.requestId) ||
            typeof p.exitPending.createdAt !== "string" ||
            !Number.isFinite(Date.parse(p.exitPending.createdAt)) ||
            (p.exitPending.signature !== undefined &&
@@ -568,7 +568,7 @@ class RiskManager {
   async reservePendingEntry({ mint, symbol, costUsd, intentId }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
-      if (typeof intentId !== "string" || !intentId.trim()) throw new Error("PENDING_INTENT_ID_REQUIRED");
+      if (typeof intentId !== "string" || !intentId.trim() || intentId.length > 256 || /[\u0000-\u001f\u007f]/.test(intentId)) throw new Error("PENDING_INTENT_ID_REQUIRED");
       const existing = (this.state.pendingEntries || []).find(entry => entry.intentId === intentId);
       if (existing) {
         if (existing.mint !== mint || existing.costUsd !== costUsd) throw new Error("PENDING_INTENT_ID_CONFLICT");
@@ -585,7 +585,7 @@ class RiskManager {
   }
 
   assertPendingOrderIdAvailable(intentId, orderId) {
-    if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+    if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId)) throw new Error("ORDER_ID_REQUIRED");
     if ((this.state.processedOrderIds || []).includes(orderId) ||
         (this.state.pendingEntries || []).some(entry =>
           entry.intentId !== intentId && entry.orderId === orderId
