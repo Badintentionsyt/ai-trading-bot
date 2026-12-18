@@ -117,7 +117,7 @@ test("provider-confirmed fill reconstructs a position from actual fill details",
     riskManager: rm,
     lookupOrder: async () => ({
       status: "FILLED",
-      fill: { orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+      fill: { mint: submitted.mint, orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
     })
   });
   assert.equal(result.results[0].status, "FILLED_RECONCILED");
@@ -126,13 +126,28 @@ test("provider-confirmed fill reconstructs a position from actual fill details",
   assert.equal(rm.state.length, 0);
 });
 
+test("does not relabel a fill for another mint as the reserved token position", async () => {
+  const rm = manager([submitted]);
+  const result = await reconcilePendingOrders({
+    riskManager: rm,
+    lookupOrder: async () => ({
+      status: "FILLED",
+      fill: { mint: "different-mint", orderId: "sig-1", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+    })
+  });
+  assert.equal(result.entryGateBlocked, true);
+  assert.equal(result.results[0].reason, "CONFIRMED_FILL_MINT_MISMATCH");
+  assert.equal(rm.opened.length, 0);
+  assert.equal(rm.state.length, 1);
+});
+
 test("does not consume a pending reservation with a fill for a different persisted order ID", async () => {
   const rm = manager([submitted]);
   const result = await reconcilePendingOrders({
     riskManager: rm,
     lookupOrder: async () => ({
       status: "FILLED",
-      fill: { orderId: "different-signature", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
+      fill: { mint: submitted.mint, orderId: "different-signature", costUsd: 19.5, tokenAmount: "12345", entryPrice: 0.00158 }
     })
   });
   assert.equal(result.entryGateBlocked, true);
@@ -196,7 +211,7 @@ test("provider errors, malformed responses and persistence failures remain unres
   third.recordOpen = async () => { throw new Error("disk full"); };
   const failedWrite = await reconcilePendingOrders({
     riskManager: third,
-    lookupOrder: async () => ({ status: "FILLED", fill: { orderId: "sig-1", costUsd: 19, tokenAmount: "2", entryPrice: 1 } })
+    lookupOrder: async () => ({ status: "FILLED", fill: { mint: submitted.mint, orderId: "sig-1", costUsd: 19, tokenAmount: "2", entryPrice: 1 } })
   });
   assert.match(failedWrite.results[0].reason, /disk full/);
   assert.equal(failedWrite.entryGateBlocked, true);
@@ -264,7 +279,7 @@ test("reconstructs fill using the reserved order id when provider omits one", as
     riskManager: rm,
     lookupOrder: async () => ({
       status: "FILLED",
-      fill: { costUsd: 19, tokenAmount: "2", entryPrice: 9.5 }
+      fill: { mint: submitted.mint, costUsd: 19, tokenAmount: "2", entryPrice: 9.5 }
     })
   });
   assert.equal(result.results[0].status, "FILLED_RECONCILED");
