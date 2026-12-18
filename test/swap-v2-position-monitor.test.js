@@ -25,6 +25,11 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
       }
     },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
+    async recordExitSubmissionSignature(mint, requestId, signature) {
+      state.signatures = state.signatures || [];
+      state.signatures.push({ mint, requestId, signature });
+      return { recorded: true };
+    },
     async clearExitPending(mint, requestId) { state.cleared.push({ mint, requestId }); },
     async recordClose(value) { state.closed.push(value); },
     async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
@@ -380,7 +385,8 @@ test("future-dated openedAt metadata fails closed without submitting a sell", as
 test("position monitor constructor rejects incomplete dependencies and unsafe threshold combinations", () => {
   const validRisk = {
     getPositions() {}, updateMark() {}, markExitPending() {},
-    clearExitPending() {}, recordClose() {}, recordPartialClose() {}
+    recordExitSubmissionSignature() {}, clearExitPending() {},
+    recordClose() {}, recordPartialClose() {}
   };
   const validExecutor = { getOrder() {}, executeOrder() {} };
   const base = { riskManager: validRisk, executor: validExecutor, walletAddress: WALLET };
