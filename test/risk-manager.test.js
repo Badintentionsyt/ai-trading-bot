@@ -1743,7 +1743,7 @@ test("persists submitted sell signatures on the exact exit reservation across re
   await restarted.init();
   const [position] = await restarted.getPositions();
   assert.equal(position.exitPending.signature, "submitted-signature");
-  assert.equal(position.exitPending.submittedAt, position.exitPending.submittedAt);
+  assert.equal(Number.isFinite(Date.parse(position.exitPending.submittedAt)), true);
   assert.equal(position.exitPending.expectedInputAmount, "100");
   assert.equal(position.exitPending.lastValidBlockHeight, 500);
 });
