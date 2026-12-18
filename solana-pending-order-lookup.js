@@ -56,7 +56,7 @@ function resolveSolanaRpcUrl(env = process.env) {
 }
 
 function isDefinitiveTransactionError(error) {
-  return Boolean(error) && typeof error === "object"" && !Array.isArray(error);
+  return Boolean(error) && typeof error === "object" && !Array.isArray(error);
 }
 
 function transactionIncludesOwnerSigner(transaction, owner) {
