@@ -721,8 +721,7 @@ class RiskManager {
         if (!validEvidence) throw new Error("UNKNOWN_SUBMISSION_REQUIRES_COMPLETE_EXPIRED_WALLET_HISTORY_PROOF");
       }
       if (pending.status === "SUBMISSION_UNKNOWN" &&
-          !((reconciliationStatus === "CONFIRMED_NO_ORDER" && !pending.orderId) ||
-            (reconciliationStatus === "CONFIRMED_NO_SUBMISSION" && reconciliationEvidence) ||
+          !(reconciliationStatus === "CONFIRMED_NO_SUBMISSION" && reconciliationEvidence ||
             (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" &&
               orderId && pending.orderId === orderId &&
               reconciliationEvidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
