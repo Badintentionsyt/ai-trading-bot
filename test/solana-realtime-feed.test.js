@@ -232,3 +232,31 @@ test("feed program ID parser rejects invalid base58 characters and short address
   assert.throws(() => parseProgramIds(["I".repeat(32)]), /PROGRAM_IDS_INVALID/);
   assert.throws(() => parseProgramIds(["1234"]), /PROGRAM_IDS_INVALID/);
 });
+
+
+test("stale websocket callbacks from an earlier connection cannot alter the active feed", () => {
+  const timers = [];
+  const { feed, socket } = setup({
+    setTimeoutImpl: (fn, delay) => { const timer = { fn, delay }; timers.push(timer); return timer; },
+    clearTimeoutImpl: () => {}
+  });
+  feed.start();
+  const oldSocket = socket();
+  oldSocket.open();
+  oldSocket.close();
+  assert.equal(timers.length, 1);
+  timers[0].fn();
+  const activeSocket = FakeWebSocket.instances[1];
+  assert.ok(activeSocket);
+  activeSocket.open();
+  const before = feed.status().lastEventAt;
+  oldSocket.open();
+  oldSocket.message(notification("stale-socket-signature"));
+  oldSocket.emit("error");
+  oldSocket.close();
+  assert.equal(feed.status().connected, true);
+  assert.equal(feed.status().lastEventAt, before);
+  assert.equal(feed.status().reconnectCount, 1);
+  assert.equal(feed.status().metrics.counters.socket_errors || 0, 0);
+  feed.stop();
+});
