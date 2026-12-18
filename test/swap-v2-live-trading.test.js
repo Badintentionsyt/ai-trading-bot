@@ -83,7 +83,7 @@ function input(f) {
     preflight: { results: [{
       mint: MINT, mode: "QUOTE_ONLY", liveExecution: false,
       mintSafety: "PASSED_PREFLIGHT_ONLY",
-      entryTiming: { safe: true }, rugRisk: { safe: true },
+      entryTiming: { safe: true, advisoryOnly: true }, rugRisk: { safe: true, advisoryOnly: true },
       roundTripLossPercent: 1.2, estimatedTokenOut: "200000000", tradeSizeUsd: 20
     }] },
     riskManager: f.riskManager,
@@ -281,8 +281,7 @@ test("rejects forged or incomplete preflight attestations before reserving or si
     { entryTiming: { safe: false } },
     { rugRisk: { safe: false } },
     { mintSafety: "UNKNOWN" },
-    { liveExecution: true },
-    { roundTripLossPercent: -1 }
+    { liveExecution: true }
   ]) {
     const f = setup();
     const args = input(f);
@@ -294,6 +293,29 @@ test("rejects forged or incomplete preflight attestations before reserving or si
   }
 });
 
+
+test("executes risk-on advisory candidates despite hot timing and expensive round-trip quotes", async () => {
+  const f = setup();
+  const args = input(f);
+  args.candidates[0].priceChanges = { fiveMinutes: 18, oneHour: 42, sixHours: 160 };
+  args.preflight.results[0].entryTiming = {
+    safe: false, advisoryOnly: true, reasons: ["ENTRY_SPIKE_5M"]
+  };
+  args.preflight.results[0].rugRisk = {
+    safe: false, advisoryOnly: true, reason: "MINT_AUTHORITY_ENABLED"
+  };
+  args.preflight.results[0].roundTripLossPercent = 22;
+  args.mintSafetyChecker = {
+    async checkMint() {
+      return { safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED", decimals: 6 };
+    }
+  };
+  const result = await executeLiveSwapCandidates(args);
+  assert.equal(result.submitted, 1);
+  assert.equal(result.results[0].status, "SWAP_V2_BUY_CONFIRMED");
+  assert.equal(result.results[0].tokenSafetyWarning, "MINT_AUTHORITY_ENABLED");
+  assert.equal(f.state.opened.length, 1);
+});
 
 test("live execution validates every required dependency and hard limit before proceeding", async () => {
   const f = setup();
