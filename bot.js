@@ -31,6 +31,7 @@ const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerforman
 const { buildPerformanceIntelligence } = require("./performance-intelligence");
 const { buildSellOperationsReport } = require("./sell-exit-operations");
 const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
+const { buildPredatorMonsterIntelligence } = require("./predator-monster-intelligence");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -378,6 +379,13 @@ async function runScanner({ scanner = scanTokens, riskManager,
       } } },
       state: ledger,
       liveExecution: {}
+    }),
+    monsterIntelligence: buildPredatorMonsterIntelligence({
+      candidates: rankedTokens,
+      positions: portfolioPositions,
+      correlationPairs: advancedFeeds.correlationPairs,
+      onChainEvents: advancedFeeds.onChainEvents,
+      closedTrades: learningTrades
     }),
     policy: "ALL_INTELLIGENCE_AND_OPTIMIZATION_RESEARCH_IS_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
   };
