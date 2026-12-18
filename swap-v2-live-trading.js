@@ -294,8 +294,15 @@ async function executeLiveSwapCandidates({
         error?.definitive === true &&
         error?.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED" &&
         error?.executionSubmitted === false;
+      // A provider's "Failed" response is releasable only when it includes
+      // the exact transaction signature for chain-backed terminal reconciliation.
+      // Sponsored orders may not expose a client-known signature before /execute.
+      const failedExecutionSignature = typeof error?.signature === "string" &&
+        error.signature.trim() ? error.signature.trim() : null;
+      if (failedExecutionSignature) executionSignature = failedExecutionSignature;
       const definitiveFailure = executionAttempted &&
-        error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED";
+        error?.definitive === true && error?.code === "JUPITER_EXECUTION_FAILED" &&
+        Boolean(failedExecutionSignature);
       let reservationCleanupError = null;
       if (reserved) {
         if (preSubmissionFailure || definitiveFailure) {
