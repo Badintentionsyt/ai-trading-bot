@@ -624,12 +624,6 @@
   ],
   "symbolReentryBlocks": [
     {
-      "symbol": "DOPE",
-      "closedAt": "2026-12-17T11:37:19.676Z",
-      "reason": "RECENT_CLOSED_SYMBOL_COOLDOWN",
-      "mint": "33jENUQnjoitkMFpvNJcSHyLAHFWJuHwT6E3E8CNpump"
-    },
-    {
       "symbol": "TETSUO",
       "closedAt": "2026-12-17T12:59:05.000Z",
       "reason": "USER_CONFIRMED_EXTERNAL_SALE",
@@ -676,6 +670,12 @@
       "closedAt": "2026-12-18T06:05:58.618Z",
       "reason": "EXTERNAL_SALE_RECONCILED",
       "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump"
+    },
+    {
+      "symbol": "JIMMY",
+      "closedAt": "2026-12-18T10:40:43.824Z",
+      "reason": "EXTERNAL_SALE_RECONCILED",
+      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump"
     }
   ],
   "partialCloseEvents": [

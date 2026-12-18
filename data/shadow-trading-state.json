@@ -398,13 +398,13 @@
       "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
       "symbol": "GTFS",
       "entryPriceUsd": 0.3826,
-      "lastPriceUsd": 0.452,
-      "peakPriceUsd": 0.4532,
+      "lastPriceUsd": 0.4595,
+      "peakPriceUsd": 0.4595,
       "troughPriceUsd": 0.3826,
       "qualityScore": 68.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T02:55:58.563Z",
-      "lastObservedAt": "2026-12-18T11:31:00.168Z",
+      "lastObservedAt": "2026-12-18T12:07:30.078Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -440,13 +440,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4418,
-      "lastPriceUsd": 0.4899,
-      "peakPriceUsd": 0.4899,
+      "lastPriceUsd": 0.4932,
+      "peakPriceUsd": 0.4932,
       "troughPriceUsd": 0.4418,
       "qualityScore": 75,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:47:07.902Z",
-      "lastObservedAt": "2026-12-18T11:31:00.168Z",
+      "lastObservedAt": "2026-12-18T12:07:30.078Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -475,6 +475,20 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-18T10:41:52.762Z",
       "lastObservedAt": "2026-12-18T10:41:52.762Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "4MaMD293n6Eoikho5eXMjLQSJKhuHjG5STwhxtkWVnpZ:2026-12-18",
+      "mint": "4MaMD293n6Eoikho5eXMjLQSJKhuHjG5STwhxtkWVnpZ",
+      "symbol": "BYTE",
+      "entryPriceUsd": 0.00007216,
+      "lastPriceUsd": 0.00007216,
+      "peakPriceUsd": 0.00007216,
+      "troughPriceUsd": 0.00007216,
+      "qualityScore": 67,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T12:07:30.078Z",
+      "lastObservedAt": "2026-12-18T12:07:30.078Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -774,6 +788,7 @@
     "7kmbkStkcxNRYfgWguwyYiAHtuM2mmcEXUJGUfCZcWMK:2026-12-18",
     "GFZyznV81vevcPR4pV6vSaNCN2eTd6AKt4nZUis8NSNJ:2026-12-18",
     "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18",
-    "HoqyuNRTkJxQhZFb7ThzWaEC81rkjTysWap9zW9kxae1:2026-12-18"
+    "HoqyuNRTkJxQhZFb7ThzWaEC81rkjTysWap9zW9kxae1:2026-12-18",
+    "4MaMD293n6Eoikho5eXMjLQSJKhuHjG5STwhxtkWVnpZ:2026-12-18"
   ]
 }
