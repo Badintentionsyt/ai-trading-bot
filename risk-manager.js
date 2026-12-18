@@ -878,10 +878,6 @@ class RiskManager {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
       if (!position) throw new Error("POSITION_NOT_FOUND");
-      if (position.exitPending) {
-        if (position.exitPending.requestId !== requestId) throw new Error("EXIT_ALREADY_PENDING");
-        return { ...position.exitPending, idempotent: true };
-      }
       if (typeof requestId !== "string" || !requestId.trim()) throw new Error("EXIT_REQUEST_ID_REQUIRED");
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
           (metadata.lastValidBlockHeight !== undefined &&
@@ -890,10 +886,19 @@ class RiskManager {
             (!Number.isFinite(metadata.estimatedOutputUsd) || metadata.estimatedOutputUsd <= 0)) ||
           (metadata.expectedInputAmount !== undefined &&
             (typeof metadata.expectedInputAmount !== "string" ||
-             !/^\d+$/.test(metadata.expectedInputAmount) ||
+             !/^\\d+$/.test(metadata.expectedInputAmount) ||
              BigInt(metadata.expectedInputAmount) <= 0n ||
              BigInt(metadata.expectedInputAmount) > BigInt(position.tokenAmount)))) {
         throw new Error("EXIT_PENDING_METADATA_INVALID");
+      }
+      if (position.exitPending) {
+        if (position.exitPending.requestId !== requestId) throw new Error("EXIT_ALREADY_PENDING");
+        for (const key of ["lastValidBlockHeight", "estimatedOutputUsd", "expectedInputAmount"]) {
+          if (metadata[key] !== undefined && position.exitPending[key] !== metadata[key]) {
+            throw new Error("EXIT_PENDING_METADATA_CONFLICT");
+          }
+        }
+        return { ...position.exitPending, idempotent: true };
       }
       return this.persistMutation(() => {
         position.exitPending = {
