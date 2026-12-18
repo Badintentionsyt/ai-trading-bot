@@ -445,7 +445,7 @@ test("reports reconciliation when a definitive failed buy cannot release its res
   definitive.definitive = true;
   definitive.signature = "1".repeat(64);
   const f = setup({ executeError: definitive });
-  f.riskManager.releasePendingEntry = async () => {
+  f.riskManager.markPendingEntryUnknown = async () => {
     throw new Error("risk ledger write unavailable");
   };
   const result = await executeLiveSwapCandidates(input(f));
@@ -587,10 +587,10 @@ test("records a stable fallback when reservation cleanup rejects with a primitiv
   definitive.definitive = true;
   definitive.signature = "1".repeat(64);
   const f = setup({ executeError: definitive });
-  f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
+  f.riskManager.markPendingEntryUnknown = async () => { throw "disk unavailable"; };
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.results[0].status, "BUY_FAILED_RECONCILIATION_REQUIRED");
-  assert.equal(result.results[0].reservationCleanupError, "RESERVATION_RELEASE_FAILED");
+  assert.equal(result.results[0].reservationCleanupError, "UNKNOWN_RESERVATION_PERSIST_FAILED");
   assert.equal(f.state.opened.length, 0);
 });
 
