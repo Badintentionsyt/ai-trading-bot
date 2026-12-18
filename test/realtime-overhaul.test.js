@@ -92,7 +92,7 @@ test("momentum rollover rejects fractional and unsafe trade counters", () => {
   ]);
   assert.equal(fractional.status, "INVALID_CANDLE_DATA");
   const unsafe = evaluateMomentumRollover([
-    { open: 2, close: 1.9, buys: Number.MAX_SAFE_INTEGER, sells: 1 },
+    { open: 2, close: 1.9, buys: Number.MAX_SAFE_INTEGER + 1, sells: 1 },
     { open: 1.9, close: 1.8, buys: 1, sells: 3 }
   ]);
   assert.equal(unsafe.status, "INVALID_CANDLE_DATA");
