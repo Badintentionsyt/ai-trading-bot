@@ -152,14 +152,17 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   assert.equal(f.calls.length, before);
 });
 
-test("clears an exit lock only when Jupiter explicitly confirms the sell failed", async () => {
-  const error = new Error("Jupiter confirmed failure");
+test("keeps a submitted Jupiter sell failure locked until chain reconciliation", async () => {
+  const error = new Error("Jupiter reported a failed execution");
   error.code = "JUPITER_EXECUTION_FAILED";
   error.definitive = true;
+  error.signature = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
   const f = setup({ executeError: error });
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SELL_CONFIRMED_FAILED");
-  assert.equal(f.state.cleared.length, 1);
+  assert.equal(result.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(result.requestId, "sell-request-1");
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
   assert.equal(f.state.closed.length, 0);
 });
 
@@ -502,9 +505,10 @@ test("continues monitoring other positions when one position mark is stale or un
 });
 
 test("does not clear an exit lock when clearing a definitive failure itself fails", async () => {
-  const error = new Error("definitive failure");
-  error.code = "JUPITER_EXECUTION_FAILED";
+  const error = new Error("pre-submission validation failure");
+  error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   error.definitive = true;
+  error.executionSubmitted = false;
   const f = setup({ executeError: error });
   f.monitor.riskManager.clearExitPending = async () => {
     throw new Error("exit lock clear persistence failed");
@@ -676,12 +680,13 @@ test("persists a retry schedule after a definitive Jupiter sell failure", async 
     recorded = value;
     return { attemptCount: 1, nextAttemptAt: new Date(Date.now() + 300000).toISOString(), exhausted: false };
   };
-  const error = new Error("Jupiter confirmed failure");
-  error.code = "JUPITER_EXECUTION_FAILED";
+  const error = new Error("pre-submission validation failure");
+  error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
   error.definitive = true;
+  error.executionSubmitted = false;
   f.monitor.executor.executeOrder = async () => { throw error; };
   const result = await f.monitor.checkPosition(f.position);
-  assert.equal(result.execution, "SELL_CONFIRMED_FAILED");
+  assert.equal(result.execution, "SELL_PRE_SUBMISSION_FAILED");
   assert.equal(recorded.mint, MINT);
   assert.equal(recorded.requestId, "sell-request-1");
   assert.equal(result.retryAttemptCount, 1);
