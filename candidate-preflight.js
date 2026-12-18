@@ -18,6 +18,10 @@ function createRateLimitedExecutor(executor, {
   if (!executor || typeof executor.getOrder !== "function") {
     throw new Error("JUPITER_QUOTE_EXECUTOR_REQUIRED");
   }
+  if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0 || minIntervalMs > 60_000 ||
+      typeof waitImpl !== "function" || typeof now !== "function") {
+    throw new Error("JUPITER_RATE_LIMIT_OPTIONS_INVALID");
+  }
   let lastRequestAt = null;
   let queue = Promise.resolve();
 
@@ -28,7 +32,9 @@ function createRateLimitedExecutor(executor, {
           const remaining = minIntervalMs - (now() - lastRequestAt);
           if (remaining > 0) await waitImpl(remaining);
         }
-        lastRequestAt = now();
+        const requestedAt = now();
+        if (!Number.isFinite(requestedAt)) throw new Error("JUPITER_RATE_LIMIT_CLOCK_INVALID");
+        lastRequestAt = requestedAt;
         return executor.getOrder(request);
       });
       queue = operation.then(() => undefined, () => undefined);
