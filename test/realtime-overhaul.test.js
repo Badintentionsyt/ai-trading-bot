@@ -109,3 +109,19 @@ test("realtime engine rejects permissive, contradictory and unbounded settings",
     assert.throws(() => createRealtimeMarketEngine(options), /REALTIME_ENGINE_SETTINGS_INVALID/);
   }
 });
+
+
+test("realtime engine deduplicates signatures after trimming provider whitespace", () => {
+  const now = 1_800_000_000_000;
+  const engine = createRealtimeMarketEngine({ now: () => now });
+  const base = { mint: " MINT ", side: "BUY", priceUsd: 1, volumeUsd: 10,
+    liquidityUsd: 20_000, timestamp: now };
+  const first = engine.ingestTrade({ ...base, signature: " signature-1 " });
+  const duplicate = engine.ingestTrade({ ...base, mint: "MINT", signature: "signature-1" });
+  assert.equal(first.accepted, true);
+  assert.equal(duplicate.accepted, false);
+  assert.equal(duplicate.reason, "DUPLICATE_TRADE");
+  assert.equal(engine.health().accepted, 1);
+  assert.equal(engine.health().duplicate, 1);
+  assert.equal(engine.snapshot("MINT").candles.at(-1).trades, 1);
+});
