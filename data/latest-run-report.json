@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T10:48:54.491Z",
+  "timestamp": "2026-12-18T11:13:47.707Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -1238,13 +1238,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4814,
-          "peakPriceUsd": 0.4814,
+          "lastPriceUsd": 0.4847,
+          "peakPriceUsd": 0.4847,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T10:41:52.762Z",
+          "lastObservedAt": "2026-12-18T10:50:59.142Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -2031,7 +2031,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T10:48:54.491Z",
+      "generatedAt": "2026-12-18T11:13:47.706Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2165,7 +2165,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797590934491,
+      "checkedAt": 1797592427706,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
