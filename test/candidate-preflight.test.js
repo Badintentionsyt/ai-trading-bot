@@ -54,6 +54,23 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
   assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
   assert.equal(result.results[0].execution, "NOT_EXECUTED");
   assert.equal(result.results[0].roundTripLossPercent, 5);
+  assert.deepEqual(result.results[0].tradeEconomics, {
+    status: "QUOTE_BASED_SCENARIO_ESTIMATE",
+    tradeSizeUsd: 20,
+    estimatedImmediateExitValueUsd: 19,
+    estimatedImmediateRoundTripPnlUsd: -1,
+    estimatedImmediateRoundTripPnlPercent: -5,
+    breakEvenPriceMovePercent: 5.2632,
+    configuredStopLossPercent: 15,
+    configuredTakeProfitPercent: 30,
+    estimatedNetAtHardStopUsd: -3.85,
+    estimatedLossAtHardStopUsd: 3.85,
+    estimatedNetAtTakeProfitUsd: 4.7,
+    estimatedProfitAtTakeProfitUsd: 4.7,
+    netRewardRiskRatio: 1.2208,
+    safe: true,
+    assumptions: "Scenario values scale the current executable reverse-quote proceeds by the configured stop/target price move. Current route fees and price impact are reflected in the reverse quote; future fees, liquidity, slippage and price movement can differ."
+  });
   assert.equal(deps.calls.length, 2);
   assert.equal(deps.calls[0].inputMint, USDC_MINT);
   assert.equal(deps.calls[1].outputMint, USDC_MINT);
