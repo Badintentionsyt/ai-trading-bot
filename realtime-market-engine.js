@@ -32,10 +32,17 @@ function createRealtimeMarketEngine({
   })) {
     if (!Number.isFinite(value) || value < 0) throw new Error("REALTIME_ENGINE_" + name.toUpperCase() + "_INVALID");
   }
-  if (minBuyRatio > 1 || candleRetention < 5 || !Number.isInteger(candleRetention) ||
-      !Number.isInteger(maxMarkets) || maxMarkets < 1 ||
-      !Number.isInteger(maxSeenEvents) || maxSeenEvents < 1 ||
-      maxEventAgeMs < 1 || maxFutureSkewMs < 0 || typeof now !== "function") {
+  if (minLiquidityUsd <= 0 ||
+      !Number.isInteger(minTradesPerMinute) || minTradesPerMinute < 1 || minTradesPerMinute > 1_000 ||
+      minBuyRatio <= 0.5 || minBuyRatio > 1 ||
+      minAccumulationVolumeUsd <= 0 ||
+      minOneMinuteMovePercent <= 0 || maxOneMinuteMovePercent <= minOneMinuteMovePercent ||
+      maxFiveMinuteMovePercent < maxOneMinuteMovePercent ||
+      candleRetention < 5 || candleRetention > 10_000 || !Number.isInteger(candleRetention) ||
+      !Number.isInteger(maxMarkets) || maxMarkets < 1 || maxMarkets > 10_000 ||
+      !Number.isInteger(maxSeenEvents) || maxSeenEvents < 1 || maxSeenEvents > 100_000 ||
+      maxEventAgeMs < 1 || maxEventAgeMs > 60 * 60_000 ||
+      maxFutureSkewMs < 0 || maxFutureSkewMs > 5 * 60_000 || typeof now !== "function") {
     throw new Error("REALTIME_ENGINE_SETTINGS_INVALID");
   }
 

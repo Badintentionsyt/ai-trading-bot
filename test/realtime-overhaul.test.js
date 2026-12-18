@@ -88,3 +88,25 @@ test("pre-breakout diagnostics distinguish transaction-count pressure from dolla
   assert.equal(result.signal.metrics.buyVolumeUsd, 20);
   assert.equal(result.signal.metrics.sellVolumeUsd, 180);
 });
+
+
+test("realtime engine rejects permissive, contradictory and unbounded settings", () => {
+  for (const options of [
+    { minLiquidityUsd: 0 },
+    { minTradesPerMinute: 0 },
+    { minTradesPerMinute: 1.5 },
+    { minBuyRatio: 0.5 },
+    { minAccumulationVolumeUsd: 0 },
+    { minOneMinuteMovePercent: 0 },
+    { minOneMinuteMovePercent: 5 },
+    { maxOneMinuteMovePercent: 13 },
+    { maxFiveMinuteMovePercent: 3 },
+    { candleRetention: 10_001 },
+    { maxMarkets: 10_001 },
+    { maxSeenEvents: 100_001 },
+    { maxEventAgeMs: 60 * 60_000 + 1 },
+    { maxFutureSkewMs: 5 * 60_000 + 1 }
+  ]) {
+    assert.throws(() => createRealtimeMarketEngine(options), /REALTIME_ENGINE_SETTINGS_INVALID/);
+  }
+});
