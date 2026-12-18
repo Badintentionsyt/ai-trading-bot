@@ -272,13 +272,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01624,
-      "lastPriceUsd": 0.01678,
-      "peakPriceUsd": 0.01678,
+      "lastPriceUsd": 0.0168,
+      "peakPriceUsd": 0.0168,
       "troughPriceUsd": 0.01623,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-18T14:47:51.395Z",
+      "lastObservedAt": "2026-12-18T15:22:58.388Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -482,13 +482,27 @@
       "mint": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
       "symbol": "TSLA",
       "entryPriceUsd": 385.83,
-      "lastPriceUsd": 385.83,
-      "peakPriceUsd": 385.83,
+      "lastPriceUsd": 387.36,
+      "peakPriceUsd": 387.36,
       "troughPriceUsd": 385.83,
       "qualityScore": 72.4,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T14:43:43.389Z",
-      "lastObservedAt": "2026-12-18T14:43:43.389Z",
+      "lastObservedAt": "2026-12-18T15:22:58.388Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "FDzVCoigr5633pjLx3j35N1XbXuatnSaSothpTHJFhPw:2026-12-18",
+      "mint": "FDzVCoigr5633pjLx3j35N1XbXuatnSaSothpTHJFhPw",
+      "symbol": "BYTE",
+      "entryPriceUsd": 0.00005264,
+      "lastPriceUsd": 0.00005264,
+      "peakPriceUsd": 0.00005264,
+      "troughPriceUsd": 0.00005264,
+      "qualityScore": 67.6,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T15:22:58.388Z",
+      "lastObservedAt": "2026-12-18T15:22:58.388Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -829,6 +843,7 @@
     "HoqyuNRTkJxQhZFb7ThzWaEC81rkjTysWap9zW9kxae1:2026-12-18",
     "4MaMD293n6Eoikho5eXMjLQSJKhuHjG5STwhxtkWVnpZ:2026-12-18",
     "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18",
-    "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S:2026-12-18"
+    "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S:2026-12-18",
+    "FDzVCoigr5633pjLx3j35N1XbXuatnSaSothpTHJFhPw:2026-12-18"
   ]
 }
