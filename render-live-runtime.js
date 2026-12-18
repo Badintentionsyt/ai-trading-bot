@@ -224,7 +224,7 @@ function startRenderLiveRuntime({
   const lastSignalScanAt = createBoundedTtlCache({ maxEntries: 10_000, ttlMs: 60 * 60_000, now });
   const queuedSignalMints = new Set();
   const activeSignalMints = new Set();
-  const hintDiagnostics = { droppedCapacity: 0, droppedQueueOverload: 0, accepted: 0 };
+  const hintDiagnostics = { droppedCapacity: 0, droppedQueueOverload: 0, droppedStaleOrFuture: 0, accepted: 0 };
   let signalDrainScheduled = false;
   let worker = null;
   let scanTimer = null;
