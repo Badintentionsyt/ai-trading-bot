@@ -205,6 +205,7 @@ test("retries an ambiguous exit only after finalized expiry and unchanged wallet
   f.position.exitPending = {
     requestId: "old-request",
     createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "1000000",
     lastValidBlockHeight: 100
   };
   f.monitor.pendingExitReconciler = async ({ position, exitPending }) => {
@@ -224,11 +225,29 @@ test("retries an ambiguous exit only after finalized expiry and unchanged wallet
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
 });
 
+test("does not retry an expired exit when its persisted reserved amount is missing or stale", async () => {
+  const f = setup();
+  f.position.exitPending = {
+    requestId: "old-request",
+    createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "999999",
+    lastValidBlockHeight: 100
+  };
+  f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
+  f.monitor.tokenBalanceProvider = async () => ({ raw: "1000000", decimals: 6 });
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.execution, "HELD_NO_RETRY");
+  assert.equal(result.reconciliationStatus, "EXIT_RESERVED_INPUT_AMOUNT_MISMATCH");
+  assert.equal(f.state.cleared.length, 0);
+  assert.equal(f.calls.length, 0);
+});
+
 test("does not release an expired sell reservation without an independent wallet balance provider", async () => {
   const f = setup();
   f.position.exitPending = {
     requestId: "old-request",
     createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "1000000",
     lastValidBlockHeight: 100
   };
   f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
@@ -244,6 +263,7 @@ test("does not release an expired sell reservation when wallet balance differs f
   f.position.exitPending = {
     requestId: "old-request",
     createdAt: new Date(Date.now() - 60000).toISOString(),
+    expectedInputAmount: "1000000",
     lastValidBlockHeight: 100
   };
   f.monitor.pendingExitReconciler = async () => ({ status: "CONFIRMED_EXPIRED_NO_FILL" });
@@ -260,6 +280,7 @@ test("keeps ambiguous exits locked when chain expiry cannot be proven", async ()
   f.position.exitPending = {
     requestId: "old-request",
     createdAt: new Date().toISOString(),
+    expectedInputAmount: "1000000",
     lastValidBlockHeight: 100
   };
   f.monitor.pendingExitReconciler = async () => ({ status: "STILL_VALID_OR_UNFINALIZED" });
