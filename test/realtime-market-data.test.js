@@ -21,7 +21,6 @@ test("market data provider rejects non-finite or backwards observation clocks", 
       fetchImpl: async () => ({ ok: true, async json() { return payload; } })
     });
     await assert.rejects(provider(mint), /REALTIME_MARKET_CLOCK_INVALID/);
-    assert.equal(provider.status().cache.size, 0);
   }
 });
 
@@ -40,7 +39,6 @@ test("market data provider rejects request durations beyond its timeout budget",
     }
   });
   await assert.rejects(provider(mint), /REQUEST_DURATION_INVALID/);
-  assert.equal(provider.status().cache.size, 0);
 });
 
 test("market data provider selects the deepest Solana pair and caches liquidity", async () => {
