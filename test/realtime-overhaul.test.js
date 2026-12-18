@@ -118,6 +118,25 @@ test("momentum rollover fails closed when dollar-volume aggregates overflow", ()
   assert.equal(result.status, "AGGREGATE_OVERFLOW");
 });
 
+test("momentum rollover fails closed when directional volume is present but empty", () => {
+  const result = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 0, sellVolumeUsd: 0 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3, buyVolumeUsd: 0, sellVolumeUsd: 0 }
+  ]);
+  assert.equal(result.triggered, false);
+  assert.equal(result.volumeWeightedSellRatio, null);
+  assert.equal(result.volumeWeightedValidation, "APPLIED");
+});
+
+test("momentum rollover does not mix partial directional volume with legacy fallback", () => {
+  const result = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 10, sellVolumeUsd: 20 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3 }
+  ]);
+  assert.equal(result.triggered, false);
+  assert.equal(result.status, "INVALID_CANDLE_DATA");
+});
+
 test("momentum rollover rejects malformed directional volume instead of trusting counts", () => {
   const result = evaluateMomentumRollover([
     { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 10, sellVolumeUsd: NaN },
