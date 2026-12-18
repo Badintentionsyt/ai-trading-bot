@@ -862,6 +862,16 @@ test("allows an exact full-position exit reservation but rejects amounts above t
   await restarted.init();
   const [reloaded] = await restarted.getPositions();
   assert.equal(reloaded.exitPending.expectedInputAmount, "100");
+  const repeated = await restarted.markExitPending("full-exit-amount-mint", "full-exit-request", {
+    expectedInputAmount: "100"
+  });
+  assert.equal(repeated.idempotent, true);
+  await assert.rejects(
+    restarted.markExitPending("full-exit-amount-mint", "full-exit-request", {
+      expectedInputAmount: "99"
+    }),
+    /EXIT_PENDING_METADATA_CONFLICT/
+  );
   await restarted.clearExitPending("full-exit-amount-mint", "full-exit-request");
   await assert.rejects(
     manager.markExitPending("full-exit-amount-mint", "oversized-exit-request", {
