@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T07:23:32.824Z",
+  "timestamp": "2026-12-18T07:28:42.843Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -364,6 +364,14 @@
             "failureRate": null,
             "scoreAdjustment": 0
           },
+          "strategySuccess": {
+            "strategy": "STANDARD_SELECTION",
+            "scoreAdjustment": 0,
+            "profileStatus": "COLLECTING_CONFIRMED_OUTCOMES",
+            "sampleSize": 0,
+            "confidence": 0,
+            "overallProfileStatus": "COLLECTING_CONFIRMED_STRATEGY_OUTCOMES"
+          },
           "decisionScore": 95,
           "signals": [],
           "status": "BASE_RANKING_ONLY"
@@ -467,6 +475,14 @@
             "averageDelayMs": null,
             "failureRate": null,
             "scoreAdjustment": 0
+          },
+          "strategySuccess": {
+            "strategy": "EARLY_ENTRY",
+            "scoreAdjustment": 0,
+            "profileStatus": "COLLECTING_CONFIRMED_OUTCOMES",
+            "sampleSize": 0,
+            "confidence": 0,
+            "overallProfileStatus": "COLLECTING_CONFIRMED_STRATEGY_OUTCOMES"
           },
           "decisionScore": 80,
           "signals": [],
@@ -694,6 +710,69 @@
     "policy": "ONLY_CONFIRMED_CLOSED_TRADES_TRAIN_THE_MODEL; RANKING_ONLY_AFTER_MINIMUM_SAMPLE"
   },
   "nextLevelIntelligence": {
+    "strategySuccessFeedback": {
+      "status": "COLLECTING_CONFIRMED_STRATEGY_OUTCOMES",
+      "confirmedClosedTradeSamples": 0,
+      "excludedUnverifiedOrUnattributedSamples": 0,
+      "minimumSamples": 20,
+      "priorSampleWeight": 30,
+      "maxRankingAdjustment": 4,
+      "strategies": [
+        {
+          "strategy": "DIP_RECOVERY",
+          "sampleSize": 0,
+          "wins": 0,
+          "losses": 0,
+          "flats": 0,
+          "winRate": null,
+          "averageReturnPercent": null,
+          "expectancyUsdPerTrade": null,
+          "confidence": 0,
+          "scoreAdjustment": 0,
+          "status": "COLLECTING_CONFIRMED_OUTCOMES"
+        },
+        {
+          "strategy": "EARLY_ENTRY",
+          "sampleSize": 0,
+          "wins": 0,
+          "losses": 0,
+          "flats": 0,
+          "winRate": null,
+          "averageReturnPercent": null,
+          "expectancyUsdPerTrade": null,
+          "confidence": 0,
+          "scoreAdjustment": 0,
+          "status": "COLLECTING_CONFIRMED_OUTCOMES"
+        },
+        {
+          "strategy": "CONTROLLED_MOMENTUM",
+          "sampleSize": 0,
+          "wins": 0,
+          "losses": 0,
+          "flats": 0,
+          "winRate": null,
+          "averageReturnPercent": null,
+          "expectancyUsdPerTrade": null,
+          "confidence": 0,
+          "scoreAdjustment": 0,
+          "status": "COLLECTING_CONFIRMED_OUTCOMES"
+        },
+        {
+          "strategy": "STANDARD_SELECTION",
+          "sampleSize": 0,
+          "wins": 0,
+          "losses": 0,
+          "flats": 0,
+          "winRate": null,
+          "averageReturnPercent": null,
+          "expectancyUsdPerTrade": null,
+          "confidence": 0,
+          "scoreAdjustment": 0,
+          "status": "COLLECTING_CONFIRMED_OUTCOMES"
+        }
+      ],
+      "policy": "CONFIRMED_REALIZED_CLOSED_TRADES_ONLY; MINIMUM_SAMPLE_AND_WIN_LOSS_DIVERSITY_REQUIRED; SHRUNK_BOUNDED_RANKING_ADJUSTMENT; NEVER_CHANGES_ELIGIBILITY_OR_RISK_LIMITS"
+    },
     "tradeQuality": {
       "scoredCandidates": 0,
       "insufficientEvidence": 2,
@@ -713,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 32,
+      "openPositions": 33,
       "closedObservations": 11,
       "wins": 9,
       "losses": 2,
@@ -1159,13 +1238,27 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4604,
-          "peakPriceUsd": 0.4604,
+          "lastPriceUsd": 0.4638,
+          "peakPriceUsd": 0.4638,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T06:21:07.025Z",
+          "lastObservedAt": "2026-12-18T07:25:49.733Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "7kmbkStkcxNRYfgWguwyYiAHtuM2mmcEXUJGUfCZcWMK:2026-12-18",
+          "mint": "7kmbkStkcxNRYfgWguwyYiAHtuM2mmcEXUJGUfCZcWMK",
+          "symbol": "LENS",
+          "entryPriceUsd": 0.00008432,
+          "lastPriceUsd": 0.00008432,
+          "peakPriceUsd": 0.00008432,
+          "troughPriceUsd": 0.00008432,
+          "qualityScore": 65.9,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T07:25:49.733Z",
+          "lastObservedAt": "2026-12-18T07:25:49.733Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1706,6 +1799,7 @@
             "policy": "ADVISORY_ONLY_NO_ENTRY_GATE_OR_POSITION_SIZE_EFFECT"
           },
           "regimeRankingPenalty": 0,
+          "entryStrategy": "STANDARD_SELECTION",
           "predatorDecision": {
             "baseScore": 95,
             "qualityScore": null,
@@ -1753,6 +1847,14 @@
               "averageDelayMs": null,
               "failureRate": null,
               "scoreAdjustment": 0
+            },
+            "strategySuccess": {
+              "strategy": "STANDARD_SELECTION",
+              "scoreAdjustment": 0,
+              "profileStatus": "COLLECTING_CONFIRMED_OUTCOMES",
+              "sampleSize": 0,
+              "confidence": 0,
+              "overallProfileStatus": "COLLECTING_CONFIRMED_STRATEGY_OUTCOMES"
             },
             "decisionScore": 95,
             "signals": [],
@@ -1808,6 +1910,7 @@
             "policy": "ADVISORY_ONLY_NO_ENTRY_GATE_OR_POSITION_SIZE_EFFECT"
           },
           "regimeRankingPenalty": 0,
+          "entryStrategy": "EARLY_ENTRY",
           "predatorDecision": {
             "baseScore": 80,
             "qualityScore": null,
@@ -1856,6 +1959,14 @@
               "failureRate": null,
               "scoreAdjustment": 0
             },
+            "strategySuccess": {
+              "strategy": "EARLY_ENTRY",
+              "scoreAdjustment": 0,
+              "profileStatus": "COLLECTING_CONFIRMED_OUTCOMES",
+              "sampleSize": 0,
+              "confidence": 0,
+              "overallProfileStatus": "COLLECTING_CONFIRMED_STRATEGY_OUTCOMES"
+            },
             "decisionScore": 80,
             "signals": [],
             "status": "BASE_RANKING_ONLY"
@@ -1868,7 +1979,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T07:23:32.824Z",
+      "generatedAt": "2026-12-18T07:28:42.843Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2002,7 +2113,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797578612823,
+      "checkedAt": 1797578922843,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
