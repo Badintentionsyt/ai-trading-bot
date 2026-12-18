@@ -23,12 +23,13 @@ function calculateEntryPrice(inputAmountRaw, outputAmountRaw, outputDecimals) {
   }
   // Keep raw token quantities exact; Number(rawAmount) loses precision for
   // high-supply SPL tokens and can distort persisted cost basis.
-  const scale = 10n ** 18n;
+  const scale = 10n ** 30n;
   const numerator = input * (10n ** BigInt(outputDecimals)) * scale;
   const denominator = output * 1_000_000n;
   const scaledPrice = numerator / denominator;
   if (scaledPrice <= 0n) throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
-  const price = Number(scaledPrice) / Number(scale);
+  const digits = scaledPrice.toString().padStart(31, "0");
+  const price = Number(digits.slice(0, -30) + "." + digits.slice(-30));
   if (!Number.isFinite(price) || price <= 0) throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
   return price;
 }
