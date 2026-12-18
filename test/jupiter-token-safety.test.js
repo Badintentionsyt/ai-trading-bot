@@ -951,3 +951,52 @@ test("serializes Jupiter Token API requests and retries HTTP 429 using Retry-Aft
   assert.equal(result[MINT_A].safeForPreflight, false);
   assert.equal(result[MINT_A].rejectionReason, "UNSUPPORTED_TOKEN_PROGRAM");
 });
+
+
+test("token safety cache expires entries and enforces a strict size bound", () => {
+  let now = 0;
+  const checker = new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([]),
+    now: () => now,
+    cacheTtlMs: 100,
+    maxCacheEntries: 1
+  });
+  checker.cache.set(MINT_A, { safeForPreflight: true });
+  assert.equal(checker.cache.has(MINT_A), true);
+  checker.cache.set(MINT_B, { safeForPreflight: true });
+  assert.equal(checker.cache.has(MINT_A), false);
+  assert.equal(checker.cache.has(MINT_B), true);
+  now = 100;
+  assert.equal(checker.cache.has(MINT_B), false);
+  assert.equal(checker.cache.size, 0);
+});
+
+test("token safety checker coalesces concurrent audits for the same mint", async () => {
+  let calls = 0, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  checker.checkMints = async mints => {
+    calls++;
+    await gate;
+    checker.cache.set(mints[0], { safeForPreflight: true, tokenProgram: SPL_TOKEN_PROGRAM_ID });
+  };
+  const first = checker.checkMint(MINT_A);
+  const second = checker.checkMint(MINT_A);
+  assert.equal(calls, 1);
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a.safeForPreflight, true);
+  assert.equal(b.safeForPreflight, true);
+  assert.equal(calls, 1);
+});
+
+test("token safety refresh flag and HTTPS provider endpoints are validated", async () => {
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([]), baseUrl: "http://unsafe.example.test"
+  }), /TOKEN_API_BASE_URL_INVALID/);
+  assert.throws(() => new JupiterTokenSafetyChecker({
+    fetchImpl: async () => response([]), rugCheckBaseUrl: "https://rug.example.test?key=secret"
+  }), /RUGCHECK_BASE_URL_INVALID/);
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  await assert.rejects(checker.checkMint(MINT_A, { refresh: "yes" }), /REFRESH_FLAG_INVALID/);
+});
