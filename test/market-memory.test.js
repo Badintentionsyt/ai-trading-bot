@@ -95,3 +95,55 @@ test("twelve-hour price movement uses a real stored price observation and stays 
   await memory.observe([second], { now: now + 12 * 60 * 60 * 1000 });
   assert.equal(second.priceChanges.twelveHours, 50);
 });
+
+
+test("market-cap journey records observed low-to-high growth and first conservative rollover signal", async t => {
+  const { memory } = await tempMemory(t);
+  const now = 1_800_000_000_000;
+  const low = candidate({
+    marketCap: 45_000,
+    price: 0.000045,
+    priceChanges: { fiveMinutes: 2 },
+    activity: { oneHour: { volume: 10_000, transactions: 100 } }
+  });
+  await memory.observe([low], { now });
+  assert.equal(low.marketCapJourney.observedLowUsd, 45_000);
+  assert.equal(low.marketCapJourney.observedHighUsd, 45_000);
+  assert.equal(low.marketCapJourney.gainFromObservedLowPercent, 0);
+  assert.equal(low.marketCapJourney.potentialRolloverObserved, false);
+
+  const peak = candidate({
+    marketCap: 260_000,
+    price: 0.00026,
+    priceChanges: { fiveMinutes: 1 },
+    activity: { oneHour: { volume: 12_000, transactions: 110 } }
+  });
+  await memory.observe([peak], { now: now + 60_000 });
+  assert.equal(peak.marketCapJourney.observedLowUsd, 45_000);
+  assert.equal(peak.marketCapJourney.observedHighUsd, 260_000);
+  assert.equal(peak.marketCapJourney.gainFromObservedLowPercent, 477.778);
+
+  const rollover = candidate({
+    marketCap: 230_000,
+    price: 0.00023,
+    priceChanges: { fiveMinutes: -2 },
+    activity: { oneHour: { volume: 9_000, transactions: 90 } }
+  });
+  await memory.observe([rollover], { now: now + 120_000 });
+  assert.equal(rollover.marketCapJourney.potentialRolloverObserved, true);
+  assert.equal(rollover.marketCapJourney.firstRolloverAt, now + 120_000);
+  assert.equal(rollover.marketCapJourney.firstRolloverMarketCapUsd, 230_000);
+  assert.equal(rollover.marketCapJourney.signalLagFromObservedHighSeconds, 60);
+  assert.equal(rollover.marketCapJourney.peakToFirstSignalDropPercent, -11.538);
+  assert.equal(rollover.marketCapJourney.policy, "OBSERVATIONAL_ONLY_NOT_A_BUY_OR_SELL_TRIGGER");
+});
+
+test("market-cap history stays bounded and missing market cap remains unknown", async t => {
+  const { memory } = await tempMemory(t);
+  const now = 1_800_000_000_000;
+  const token = candidate({ marketCap: null, fdv: null });
+  await memory.observe([token], { now });
+  assert.equal(token.marketCapJourney.observedLowUsd, null);
+  assert.equal(token.marketCapJourney.observedHighUsd, null);
+  assert.equal(token.marketCapJourney.gainFromObservedLowPercent, null);
+});
