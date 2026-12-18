@@ -67,6 +67,40 @@ jobs:
           PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK"
         run: npm start
 
+      - name: Publish full scan report
+        if: always() && hashFiles('data/latest-scan-report.json') != ''
+        run: |
+          report="data/latest-scan-report.json"
+          size="$(wc -c < "$report")"
+          {
+            echo "# Predator X — Full Scan Report"
+            echo
+            echo "- Generated: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            echo "- Report size: ${size} bytes"
+            echo
+            if [ "$size" -le 900000 ]; then
+              echo "<details>"
+              echo "<summary>Expand the complete JSON report</summary>"
+              echo
+              echo '```json'
+              cat "$report"
+              echo
+              echo '```'
+              echo "</details>"
+            else
+              echo "The complete report is attached as the workflow artifact because it exceeds the summary display limit."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload full scan report
+        if: always() && hashFiles('data/latest-scan-report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: predator-x-full-scan-report-${{ github.run_id }}
+          path: data/latest-scan-report.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Save trading data
         run: |
           set -e
