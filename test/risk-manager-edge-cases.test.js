@@ -412,7 +412,15 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
 
   const released = await manager.releasePendingEntry({
     intentId: "lifecycle-intent", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "signature-a"
+    orderId: "signature-a",
+    reconciliationEvidence: {
+      type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+      commitment: "finalized",
+      signature: "signature-a",
+      walletSignerVerified: true,
+      transactionFailed: true,
+      matchingFillCount: 0
+    }
   });
   assert.equal(released.released, true);
   assert.equal((await manager.getPendingEntries()).length, 0);
@@ -425,9 +433,10 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
     intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
     orderId: "unattached-signature"
   }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN/);
-  assert.equal((await manager.releasePendingEntry({
+  await assert.rejects(manager.releasePendingEntry({
     intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_NO_ORDER"
-  })).released, true);
+  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/);
+  assert.equal((await manager.getPendingEntries()).length, 1);
 
   await manager.reservePendingEntry({
     mint: "reserved-no-order", costUsd: 20, intentId: "reserved-no-order"
