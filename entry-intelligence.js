@@ -56,8 +56,8 @@ function evaluateRugRisk(safety) {
   }
   const walletIntelligence = evaluateWalletIntelligence(safety);
   const lpLockedPct = finite(safety.lpLockedPct);
-  if (lpLockedPct === null || lpLockedPct < 80 || lpLockedPct > 100) {
-    return { safe: false, reason: "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_80_PERCENT" };
+  if (lpLockedPct === null || lpLockedPct < 70 || lpLockedPct > 100) {
+    return { safe: false, reason: "LP_LOCK_NOT_CONFIRMED_AT_OR_ABOVE_70_PERCENT" };
   }
   const concentrations = [
     finite(safety.topHoldersPercentage),
