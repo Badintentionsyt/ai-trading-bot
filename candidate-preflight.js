@@ -209,10 +209,15 @@ async function runCandidatePreflight({
   if (!Array.isArray(candidates)) throw new Error("CANDIDATES_ARRAY_REQUIRED");
   const eligible = [];
   const seenMints = new Set();
+  let duplicateEligibleCount = 0;
   for (const token of candidates) {
     if (!token || token.eligible !== true || !token.address) continue;
     const mintKey = typeof token.address === "string" ? token.address.trim() : String(token.address);
-    if (!mintKey || seenMints.has(mintKey)) continue;
+    if (!mintKey) continue;
+    if (seenMints.has(mintKey)) {
+      duplicateEligibleCount += 1;
+      continue;
+    }
     seenMints.add(mintKey);
     eligible.push(token);
   }
@@ -237,7 +242,7 @@ async function runCandidatePreflight({
       return {
         mode: "SWAP_V2_QUOTE_PREFLIGHT",
         checked: selected.length,
-        skipped: Math.max(0, eligible.length - selected.length),
+        skipped: duplicateEligibleCount + Math.max(0, eligible.length - selected.length),
         results: selected.map(token => ({
           mint: token.address,
           symbol: token.symbol || "UNKNOWN",
@@ -284,7 +289,7 @@ async function runCandidatePreflight({
   return {
     mode: "SWAP_V2_QUOTE_PREFLIGHT",
     checked: results.length,
-    skipped: Math.max(0, eligible.length - results.length),
+    skipped: duplicateEligibleCount + Math.max(0, eligible.length - results.length),
     results,
     warning: "Quotes use no wallet taker and do not require funds. They are read-only and expire. No signing, order execution, buy, or sell occurs."
   };
