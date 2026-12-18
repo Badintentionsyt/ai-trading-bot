@@ -39,7 +39,8 @@ function startRealtimeWorker({
     onPoolActivity: async event => onStatus({ ...event, note: "Pool activity is a discovery hint, not proof of a tradable pool." })
   });
   return { start: () => feed.start(), stop: () => feed.stop(), status: () => feed.status(),
-    engine, marketMomentumProvider: createRealtimeMomentumProvider(engine) };
+    engine, marketMomentumProvider: typeof engine.snapshot === "function"
+      ? createRealtimeMomentumProvider(engine) : null };
 }
 
 if (require.main === module) {
