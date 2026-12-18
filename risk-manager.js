@@ -591,11 +591,19 @@ class RiskManager {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
-      if (orderId !== null && orderId !== undefined) this.assertPendingOrderIdAvailable(intentId, orderId);
+      if (orderId !== null && orderId !== undefined) {
+        this.assertPendingOrderIdAvailable(intentId, orderId);
+        if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+      }
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
           (metadata.lastValidBlockHeight !== undefined &&
             (!Number.isSafeInteger(metadata.lastValidBlockHeight) || metadata.lastValidBlockHeight < 0))) {
         throw new Error("PENDING_ENTRY_METADATA_INVALID");
+      }
+      if (entry.lastValidBlockHeight !== undefined &&
+          metadata.lastValidBlockHeight !== undefined &&
+          entry.lastValidBlockHeight !== metadata.lastValidBlockHeight) {
+        throw new Error("PENDING_BLOCK_HEIGHT_CONFLICT");
       }
       return this.persistMutation(() => {
         entry.status = "SUBMISSION_UNKNOWN";
