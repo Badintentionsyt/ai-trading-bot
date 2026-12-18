@@ -2789,6 +2789,37 @@ test("early-entry qualification admits only young liquid pairs with confirmed sh
   assert.ok(scoreCandidate(token).earlyEntryScore > 0);
 });
 
+test("early-entry-qualified launches bypass established ACTIVE-tier depth and pressure floors", () => {
+  const token = {
+    marketMetricsValid: true,
+    liquidityMetricsValid: true,
+    address: "peerswap-mint",
+    pairAddress: "peerswap-pair",
+    pairAgeStatus: "NEW_LAUNCH",
+    ageHours: 3.2,
+    price: 0.00001,
+    liquidity: 15_240.76,
+    volume24h: 314_767.12,
+    transactions24h: 2_000,
+    buyRatio24h: 0.5782,
+    priceChanges: {
+      fiveMinutes: 6.64,
+      oneHour: 8.17,
+      sixHours: -20.05,
+      twentyFourHours: -20.05
+    },
+    activity: {
+      fiveMinutes: { volume: 593.71, transactions: 21, buyRatio: 0.8571 },
+      oneHour: { volume: 20_249.57, transactions: 569, buyRatio: 0.6309 },
+      sixHours: { volume: 100_000, transactions: 1_000, buyRatio: 0.55 }
+    }
+  };
+
+  const earlyEntry = evaluateEarlyEntry(token);
+  assert.equal(earlyEntry.eligible, true);
+  assert.deepEqual(getRejectionReasons(token), []);
+});
+
 test("early-entry qualification rejects stale, thin, weakly bought, or extended pairs", () => {
   const base = {
     marketMetricsValid: true, ageHours: 2, liquidity: 180_000, buyRatio24h: 0.62,
