@@ -2247,6 +2247,8 @@ async function scanTokens({ discover = discoverTokens, fetchMarketPairs = fetchA
         potentialRolloverObserved: token.marketCapJourney.potentialRolloverObserved === true,
         firstRolloverAt: token.marketCapJourney.firstRolloverAt ?? null,
         firstRolloverMarketCapUsd: token.marketCapJourney.firstRolloverMarketCapUsd ?? null,
+        firstRolloverPeakAt: token.marketCapJourney.firstRolloverPeakAt ?? null,
+        firstRolloverPeakMarketCapUsd: token.marketCapJourney.firstRolloverPeakMarketCapUsd ?? null,
         signalLagFromObservedHighSeconds: token.marketCapJourney.signalLagFromObservedHighSeconds ?? null,
         peakToFirstSignalDropPercent: token.marketCapJourney.peakToFirstSignalDropPercent ?? null,
         policy: token.marketCapJourney.policy || "OBSERVATIONAL_ONLY_NOT_A_BUY_OR_SELL_TRIGGER"
