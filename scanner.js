@@ -1439,8 +1439,13 @@ async function fetchGeckoTerminalMarketMetrics(pairs) {
     const candidates = pairs.filter(pair => {
       if (!pair || typeof pair !== "object" || Array.isArray(pair) ||
           pair.chainId !== "solana" || !isValidSolanaAddress(pair.pairAddress) ||
-          number(pair.liquidity?.usd) < SETTINGS.minQualifiedLiquidity ||
-          !hasMissingShortWindowMetrics(pair)) return false;
+          // Missing liquidity is precisely what this fallback can recover from
+          // GeckoTerminal reserve data. Preserve explicit low/zero liquidity as
+          // a hard exclusion; only unknown liquidity enters the enrichment lane.
+          (!isMissingMarketField(pair.liquidity?.usd) &&
+            number(pair.liquidity.usd) < SETTINGS.minQualifiedLiquidity) ||
+          (!hasMissingShortWindowMetrics(pair) &&
+            !isMissingMarketField(pair.liquidity?.usd))) return false;
       const age = getTokenAgeDetails(pair.pairCreatedAt);
       return (age.status === "NEW_LAUNCH" && age.ageHours <= EARLY_ENTRY_LIMITS.maxPairAgeHours) ||
         age.status === "UNKNOWN";
