@@ -10,7 +10,7 @@ function launch(overrides = {}) {
   return {
     ageHours: 3,
     liquidity: 85_000,
-    marketMetricsValid: true,
+    marketMetricsValid: true,\n    liquidityMetricsValid: true,
     buyRatio24h: 0.61,
     activity: {
       fiveMinutes: { volume: 4_200, transactions: 18, buyRatio: 0.64 },
