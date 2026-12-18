@@ -10,7 +10,8 @@ function launch(overrides = {}) {
   return {
     ageHours: 3,
     liquidity: 85_000,
-    marketMetricsValid: true,\n    liquidityMetricsValid: true,
+    marketMetricsValid: true,
+    liquidityMetricsValid: true,
     buyRatio24h: 0.61,
     activity: {
       fiveMinutes: { volume: 4_200, transactions: 18, buyRatio: 0.64 },
@@ -89,10 +90,10 @@ test("all supplied momentum windows are checked for dump or chase conditions", (
   }
 });
 
-test("bad market-metric integrity still fails closed", () => {
-  const result = evaluateEarlyEntry(launch({ marketMetricsValid: false }));
+test("invalid liquidity-metric integrity still fails closed", () => {
+  const result = evaluateEarlyEntry(launch({ liquidityMetricsValid: false }));
   assert.equal(result.eligible, false);
-  assert.ok(result.reasons.includes("EARLY_ENTRY_MARKET_METRICS_UNVERIFIED"));
+  assert.ok(result.reasons.includes("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED"));
 });
 
 test("scanner preserves twelve-hour data when a provider supplies it and leaves it unknown otherwise", () => {
