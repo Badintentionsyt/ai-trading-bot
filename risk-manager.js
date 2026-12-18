@@ -917,6 +917,29 @@ class RiskManager {
     });
   }
 
+  async recordExitSubmissionSignature(mint, requestId, signature) {
+    return this.withLock(async () => {
+      const position = this.state.openPositions[mint];
+      if (!position || !position.exitPending) throw new Error("EXIT_NOT_PENDING");
+      if (position.exitPending.requestId !== requestId) throw new Error("EXIT_REQUEST_ID_MISMATCH");
+      if (typeof signature !== "string" || !signature.trim() || signature.length > 128) {
+        throw new Error("EXIT_SIGNATURE_INVALID");
+      }
+      if (position.exitPending.signature !== undefined &&
+          position.exitPending.signature !== signature) {
+        throw new Error("EXIT_SIGNATURE_CONFLICT");
+      }
+      if (position.exitPending.signature === signature) {
+        return { recorded: true, idempotent: true };
+      }
+      return this.persistMutation(() => {
+        position.exitPending.signature = signature;
+        position.exitPending.submittedAt = new Date().toISOString();
+        return { recorded: true, idempotent: false };
+      });
+    });
+  }
+
   async clearExitPending(mint, requestId, expectedTokenAmount) {
     return this.withLock(async () => {
       const position = this.state.openPositions[mint];
