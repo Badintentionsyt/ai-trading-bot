@@ -162,3 +162,29 @@ test("feed reconnect uses bounded jitter and does not reconnect after stop", () 
   assert.equal(feed.status().stopped, true);
 });
 
+
+
+test("feed applies a local RPC token bucket before external requests", async () => {
+  let now = 0, calls = 0;
+  const { feed, socket } = setup({ now: () => now, rpcRateLimitPerSecond: 1, rpcBurstCapacity: 1,
+    fetchImpl: async () => { calls++; return { ok: true, async json() { return { result: txFixture() }; } }; } });
+  feed.start(); socket().open();
+  socket().message(notification("rate-limit-one"));
+  await tick(); await tick();
+  socket().message(notification("rate-limit-two"));
+  await tick(); await tick();
+  assert.equal(calls, 1);
+  assert.equal(feed.status().metrics.counters.rpc_requests_rate_limited_locally, 1);
+  now = 1000;
+  socket().message(notification("rate-limit-three"));
+  await tick(); await tick();
+  assert.equal(calls, 2);
+  feed.stop();
+});
+
+test("feed validates RPC token bucket settings", () => {
+  assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
+    WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), rpcRateLimitPerSecond: 0 }), /OPTIONS_INVALID/);
+  assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
+    WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), rpcBurstCapacity: 0 }), /OPTIONS_INVALID/);
+});
