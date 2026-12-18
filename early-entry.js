@@ -59,29 +59,29 @@ function evaluateEarlyEntry(token = {}) {
 
   if (token.marketMetricsValid !== true) reasons.push("EARLY_ENTRY_MARKET_METRICS_UNVERIFIED");
   if (ageHours === null || ageHours < 0 || ageHours > EARLY_ENTRY_LIMITS.maxPairAgeHours) {
-    reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN");
+    reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN");
   }
   if (liquidity === null || liquidity < EARLY_ENTRY_LIMITS.minLiquidityUsd) {
-    reasons.push("EARLY_ENTRY_LIQUIDITY_BELOW_15000");
+    reasons.push("EARLY_ENTRY_LIQUIDITY_BELOW_10000");
   }
   if (volume5m === null || volume5m < EARLY_ENTRY_LIMITS.minVolume5mUsd) {
-    reasons.push("EARLY_ENTRY_5M_VOLUME_BELOW_200");
+    reasons.push("EARLY_ENTRY_5M_VOLUME_BELOW_100");
   }
   if (transactions5m === null || transactions5m < EARLY_ENTRY_LIMITS.minTransactions5m) {
-    reasons.push("EARLY_ENTRY_5M_TRANSACTIONS_BELOW_3");
+    reasons.push("EARLY_ENTRY_5M_TRANSACTIONS_BELOW_2");
   }
   if (buyRatio5m === null || buyRatio5m < EARLY_ENTRY_LIMITS.minBuyRatio5m ||
       buyRatio5m > EARLY_ENTRY_LIMITS.maxBuyRatio5m) {
     reasons.push("EARLY_ENTRY_5M_BUY_RATIO_OUTSIDE_RANGE");
   }
   if (volume1h === null || volume1h < EARLY_ENTRY_LIMITS.minVolume1hUsd) {
-    reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_1500");
+    reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_750");
   }
   if (accelerationRatio !== null && accelerationRatio < 0.15) {
     reasons.push("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK");
   }
   if (transactions1h === null || transactions1h < EARLY_ENTRY_LIMITS.minTransactions1h) {
-    reasons.push("EARLY_ENTRY_1H_TRANSACTIONS_BELOW_8");
+    reasons.push("EARLY_ENTRY_1H_TRANSACTIONS_BELOW_5");
   }
   if (buyRatio1h === null || buyRatio1h < EARLY_ENTRY_LIMITS.minBuyRatio1h ||
       buyRatio1h > EARLY_ENTRY_LIMITS.maxBuyRatio1h) {
