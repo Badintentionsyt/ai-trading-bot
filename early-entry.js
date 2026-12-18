@@ -59,7 +59,12 @@ function evaluateEarlyEntry(token = {}) {
     .filter(([, value]) => value === null)
     .map(([name]) => name);
 
-  // Early launches are evaluated on verified 5m and 1h activity plus valid\n  // liquidity. Requiring every 6h/24h activity bucket here excluded new pairs\n  // simply because those windows had not accumulated yet.\n  if (fiveMinutes.valid === false || oneHour.valid === false ||\n      token.liquidityMetricsValid === false) {\n    reasons.push("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED");\n  }
+  // Fresh launches must have verified short-window activity and liquidity.
+  // Missing historical activity buckets are unknown, not automatic failures.
+  if (fiveMinutes.valid === false || oneHour.valid === false ||
+      token.liquidityMetricsValid === false) {
+    reasons.push("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED");
+  }
   if (ageHours === null || ageHours < 0 || ageHours > EARLY_ENTRY_LIMITS.maxPairAgeHours) {
     reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN");
   }
