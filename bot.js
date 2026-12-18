@@ -1564,6 +1564,8 @@ module.exports = {
   runScanner,
   validateScanResult,
   applyPositionMonitorGate,
+  hasVerifiedCandidateMarketData,
+  assessCandidateMarketData,
   buildRunReport,
   buildFullTokenAudit,
   writeRunReport,
