@@ -965,6 +965,8 @@ test("sells into strength when one-minute momentum rolls over while position rem
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "MOMENTUM_ROLLOVER_EXIT");
   assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(result.momentumRollover.triggered, true);
+  assert.equal(result.momentumRollover.lowerCloseSequence, true);
   assert.equal(f.state.closed.length, 1);
 });
 
