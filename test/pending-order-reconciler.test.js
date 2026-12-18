@@ -301,7 +301,8 @@ test("terminal refund release persistence failures remain unresolved", async () 
   const result = await reconcilePendingOrders({
     riskManager: rm,
     lookupOrder: async () => ({
-      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true
+      status: "FAILED_NO_FILL", orderId: "sig-1", refundConfirmed: true, final: true,
+      reconciliationEvidence: failedRefundEvidence
     })
   });
   assert.equal(result.entryGateBlocked, true);
