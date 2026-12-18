@@ -723,7 +723,14 @@ class RiskManager {
       if (pending.status === "SUBMISSION_UNKNOWN" &&
           !((reconciliationStatus === "CONFIRMED_NO_ORDER" && !pending.orderId) ||
             (reconciliationStatus === "CONFIRMED_NO_SUBMISSION" && reconciliationEvidence) ||
-            (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" && orderId && pending.orderId === orderId))) {
+            (reconciliationStatus === "CONFIRMED_TERMINAL_REFUND" &&
+              orderId && pending.orderId === orderId &&
+              reconciliationEvidence?.type === "FINALIZED_FAILED_TRANSACTION_NO_FILL" &&
+              reconciliationEvidence.commitment === "finalized" &&
+              reconciliationEvidence.signature === pending.orderId &&
+              reconciliationEvidence.walletSignerVerified === true &&
+              reconciliationEvidence.transactionFailed === true &&
+              reconciliationEvidence.matchingFillCount === 0))) {
         throw new Error("UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND");
       }
       return this.persistMutation(() => {
