@@ -304,7 +304,7 @@ test("runtime hardening primitives cap configured resource ceilings", () => {
 });
 
 test("rolling metrics enforce bounded counter and timing-name cardinality", () => {
-  const metrics = createRollingMetrics({ maxMetricNames: 2 });
+  const metrics = createRollingMetrics({ maxMetricNames: 4 });
   metrics.increment("one");
   metrics.observe("timing-one", 1);
   metrics.increment("two");
