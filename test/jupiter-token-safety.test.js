@@ -46,6 +46,24 @@ function splRugCheckReport(mint, overrides = {}) {
   };
 }
 
+test("allows live execution to read verified decimals when the token audit is advisory", async () => {
+  const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  checker.checkMints = async mints => {
+    checker.cache.set(mints[0], {
+      safeForPreflight: false,
+      tokenProgram: SPL_TOKEN_PROGRAM_ID,
+      decimals: 6,
+      rejectionReason: "MINT_AUTHORITY_NOT_REVOKED"
+    });
+    return { [mints[0]]: checker.cache.get(mints[0]) };
+  };
+  const audit = await checker.checkMint(MINT_A, { refresh: true, allowUnsafe: true });
+  assert.equal(audit.safeForPreflight, false);
+  assert.equal(audit.decimals, 6);
+  assert.equal(audit.rejectionReason, "MINT_AUTHORITY_NOT_REVOKED");
+  await assert.rejects(checker.checkMint(MINT_A), /MINT_AUTHORITY_NOT_REVOKED/);
+});
+
 test("aggregates repeated owner wallets to detect concentration across token accounts", () => {
   const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
   const report = {
