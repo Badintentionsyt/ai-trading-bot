@@ -1274,6 +1274,7 @@ test("external-sale re-entry cooldown is mint-specific and expires after 24 hour
     mint: soldMint, symbol: "SOLD", costUsd: 20, proceedsUsd: 18,
     realizedPnlUsd: -2, orderId: "sold-order", closedAt, externalClose: true
   }];
+  manager.state.totalClosedTradeCount = 1;
   await manager.save();
 
   assert.deepEqual(await manager.canOpen({ mint: soldMint, costUsd: 20 }), {
