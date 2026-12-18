@@ -591,9 +591,11 @@ class RiskManager {
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") throw new Error("PENDING_ENTRY_ALREADY_SUBMITTED");
-      if (orderId !== null && orderId !== undefined) {
+      if (orderId !== null && orderId !== undefined && String(orderId).trim()) {
         this.assertPendingOrderIdAvailable(intentId, orderId);
         if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
+      } else if (orderId !== null && orderId !== undefined && typeof orderId !== "string") {
+        throw new Error("ORDER_ID_REQUIRED");
       }
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) ||
           (metadata.lastValidBlockHeight !== undefined &&
@@ -636,10 +638,13 @@ class RiskManager {
       if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
-      if (entry.status === "SUBMISSION_UNKNOWN") throw new Error("UNKNOWN_SUBMISSION_REQUIRES_RECONCILIATION");
       if (entry.status === "SUBMITTED") {
         if (entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
         return { ...entry, idempotent: true };
+      }
+      if (entry.status === "SUBMISSION_UNKNOWN") {
+        this.assertPendingOrderIdAvailable(intentId, orderId);
+        throw new Error("UNKNOWN_SUBMISSION_REQUIRES_RECONCILIATION");
       }
       this.assertPendingOrderIdAvailable(intentId, orderId);
       return this.persistMutation(() => {
