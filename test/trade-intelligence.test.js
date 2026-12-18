@@ -70,6 +70,26 @@ test("false-breakout intelligence remains neutral when confirmation data is abse
   assert.deepEqual(result.flags, []);
 });
 
+test("false-breakout intelligence ignores impossible buyer ratios, counts and percentage changes", () => {
+  const invalidSellingEvidence = evaluateFalseBreakout({
+    priceChanges: { fiveMinutes: 2, oneHour: 5 },
+    marketAcceleration: { volumeGrowthPercent: -120, transactionGrowthPercent: -140 },
+    activity: { oneHour: { buyRatio: -0.2, transactions: 80 } }
+  });
+  assert.equal(invalidSellingEvidence.status, "NO_STRONG_FALSE_BREAKOUT_SIGNAL");
+  assert.deepEqual(invalidSellingEvidence.flags, []);
+
+  const fractionalCount = evaluateFalseBreakout({
+    activity: { oneHour: { buyRatio: 0.2, transactions: 20.5 } }
+  });
+  assert.equal(fractionalCount.flags.includes("ACTIVE_SELL_PRESSURE"), false);
+
+  const validSellingEvidence = evaluateFalseBreakout({
+    activity: { oneHour: { buyRatio: 0.2, transactions: 20 } }
+  });
+  assert.equal(validSellingEvidence.flags.includes("ACTIVE_SELL_PRESSURE"), true);
+});
+
 test("entry timing flags late or extended moves without changing eligibility", () => {
   const late = evaluateEntryTiming({
     priceChanges: { fiveMinutes: 22, oneHour: 30, sixHours: 50 }
