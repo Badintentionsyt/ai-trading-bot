@@ -78,3 +78,18 @@ test("portfolio penalty requires positive verified correlation to a held mint", 
   assert.equal(calculatePortfolioConcentrationPenalty({ candidateMint: "new", positions: [{ mint: "held" }],
     correlationPairs: [{ assetA: "new", assetB: "held", correlation: -0.8 }] }).penalty, 0);
 });
+
+
+test("exceptional runner profit locks graduate without choking a long winner", () => {
+  const result = evaluateExecutableProfitLock({
+    costUsd: 20, currentValueUsd: 26, highWaterValueUsd: 26, runnerMode: true
+  });
+  assert.equal(result.active, true);
+  assert.equal(result.runnerMode, true);
+  assert.equal(result.lockRatio, 0.45);
+  assert.equal(result.floorValueUsd, 22.7);
+  const largeRunner = evaluateExecutableProfitLock({
+    costUsd: 20, currentValueUsd: 60, highWaterValueUsd: 60, runnerMode: true
+  });
+  assert.equal(largeRunner.lockRatio, 0.60);
+});
