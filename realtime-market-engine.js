@@ -228,27 +228,35 @@ function evaluateMomentumRollover(candles, {
   const recent = candles.slice(-minRedCandles);
   const valid = recent.every(c => finite(c.open) > 0 && finite(c.close) > 0 &&
     Number.isSafeInteger(c.buys) && Number.isSafeInteger(c.sells) &&
-    c.buys >= 0 && c.sells >= 0 && Number.isSafeInteger(c.buys + c.sells) &&
-    c.buys + c.sells > 0 &&
+    c.buys >= 0 && c.sells >= 0 && c.buys + c.sells > 0 &&
     ((c.buyVolumeUsd === undefined && c.sellVolumeUsd === undefined) ||
       (finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null &&
        c.buyVolumeUsd >= 0 && c.sellVolumeUsd >= 0)));
   if (!valid) return { triggered: false, status: "INVALID_CANDLE_DATA" };
+  const hasAnyDirectionalVolumes = recent.some(c =>
+    c.buyVolumeUsd !== undefined || c.sellVolumeUsd !== undefined);
+  const hasDirectionalVolumes = recent.every(c =>
+    finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null);
+  if (hasAnyDirectionalVolumes && !hasDirectionalVolumes) {
+    return { triggered: false, status: "INVALID_CANDLE_DATA" };
+  }
   let totalBuys = 0;
   let totalSells = 0;
   for (const candle of recent) {
+    const candleTrades = candle.buys + candle.sells;
+    if (!Number.isSafeInteger(candleTrades)) {
+      return { triggered: false, status: "AGGREGATE_OVERFLOW" };
+    }
     totalBuys += candle.buys;
     totalSells += candle.sells;
-    if (!Number.isFinite(totalBuys) || !Number.isFinite(totalSells) ||
-        !Number.isFinite(totalBuys + totalSells)) {
+    if (!Number.isSafeInteger(totalBuys) || !Number.isSafeInteger(totalSells) ||
+        !Number.isSafeInteger(totalBuys + totalSells)) {
       return { triggered: false, status: "AGGREGATE_OVERFLOW" };
     }
   }
   const totalTrades = totalBuys + totalSells;
   if (totalTrades <= 0) return { triggered: false, status: "INVALID_CANDLE_DATA" };
   const sellRatio = totalSells / totalTrades;
-  const hasDirectionalVolumes = recent.every(c =>
-    finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null);
   let buyVolumeUsd = null;
   let sellVolumeUsd = null;
   let totalVolumeUsd = 0;

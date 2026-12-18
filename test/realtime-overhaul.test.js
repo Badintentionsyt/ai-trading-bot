@@ -100,8 +100,8 @@ test("momentum rollover rejects fractional and unsafe trade counters", () => {
 
 test("momentum rollover fails closed when trade-count aggregates overflow", () => {
   const result = evaluateMomentumRollover([
-    { open: 2, close: 1.9, buys: Number.MAX_VALUE, sells: Number.MAX_VALUE },
-    { open: 1.9, close: 1.8, buys: Number.MAX_VALUE, sells: Number.MAX_VALUE }
+    { open: 2, close: 1.9, buys: Number.MAX_SAFE_INTEGER, sells: 1 },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3 }
   ]);
   assert.equal(result.triggered, false);
   assert.equal(result.status, "AGGREGATE_OVERFLOW");
