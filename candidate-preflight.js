@@ -250,7 +250,9 @@ async function runCandidatePreflight({
         mintSafetyChecker,
         walletAddress,
         env,
-        now
+        now,
+        stopLossPercent,
+        takeProfitPercent
       }));
     } catch (error) {
       results.push({
