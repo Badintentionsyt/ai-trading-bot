@@ -1,17 +1,17 @@
 {
   "version": 1,
   "day": "2026-12-18",
-  "dailyRealizedPnlUsd": -37.641545,
+  "dailyRealizedPnlUsd": -34.615534,
   "openPositions": {
     "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump": {
       "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
       "symbol": "GTFS",
-      "costUsd": 19.936204,
-      "tokenAmount": "117390876",
+      "costUsd": 9.968102,
+      "tokenAmount": "58695438",
       "entryPrice": 0.16982754264479633,
-      "unrealizedPnlUsd": 5.856382,
-      "highWaterValueUsd": 25.792586,
-      "maxDrawdownPercent": 1.063241527825462,
+      "unrealizedPnlUsd": 0,
+      "highWaterValueUsd": 9.968102,
+      "maxDrawdownPercent": 0,
       "openedAt": "2026-12-18T02:21:58.553Z",
       "entryOrderId": "5eMe7ihCRzMFoRfuPBdfwAad3hxRYwSdzQ6oLEdUh8c54u2ZFWY1PDdXAvVctVnHkpDiqsCuPFYydLUz2g7kbsuz",
       "learningFeatures": {
@@ -36,12 +36,7 @@
       },
       "learningPrediction": -0.0142,
       "learningConfidence": 0,
-      "lastExecutableSellValueUsd": 25.792586,
-      "lastExecutableSellQuoteAt": "2026-12-18T05:40:28.970Z",
-      "highestExecutableSellValueUsd": 25.792586,
-      "lastMarkedAt": "2026-12-18T05:40:28.970Z",
-      "timeExitReferenceValueUsd": 22.049994,
-      "timeExitReferenceAt": "2026-12-18T04:41:57.178Z"
+      "highestExecutableSellValueUsd": 9.968102
     },
     "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump": {
       "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
@@ -49,8 +44,8 @@
       "costUsd": 19.922303,
       "tokenAmount": "52243665",
       "entryPrice": 0.381334330200609,
-      "unrealizedPnlUsd": 1.479147000000001,
-      "highWaterValueUsd": 21.40145,
+      "unrealizedPnlUsd": 1.5190909999999995,
+      "highWaterValueUsd": 21.441394,
       "maxDrawdownPercent": 1.2635486971561467,
       "openedAt": "2026-12-18T02:22:03.046Z",
       "entryOrderId": "4vzDiWUGHJyCUG1qETx3isXYnE8FqqAzmU1ocdyRkFxzkrhJfsQXwR9smZbk6oNLBFNJbhVk83Ynwj9Y31xHZ2Lp",
@@ -76,12 +71,12 @@
       },
       "learningPrediction": -0.0308,
       "learningConfidence": 0,
-      "lastExecutableSellValueUsd": 21.40145,
-      "lastExecutableSellQuoteAt": "2026-12-18T05:40:29.940Z",
-      "highestExecutableSellValueUsd": 21.40145,
-      "lastMarkedAt": "2026-12-18T05:40:29.940Z",
-      "timeExitReferenceValueUsd": 20.98551,
-      "timeExitReferenceAt": "2026-12-18T04:41:58.222Z"
+      "lastExecutableSellValueUsd": 21.441394,
+      "lastExecutableSellQuoteAt": "2026-12-18T05:42:48.166Z",
+      "highestExecutableSellValueUsd": 21.441394,
+      "lastMarkedAt": "2026-12-18T05:42:48.166Z",
+      "timeExitReferenceValueUsd": 21.441394,
+      "timeExitReferenceAt": "2026-12-18T05:42:47.612Z"
     },
     "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump": {
       "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
@@ -89,7 +84,7 @@
       "costUsd": 19.978024,
       "tokenAmount": "26116952455",
       "entryPrice": 0.0007649446861927138,
-      "unrealizedPnlUsd": -0.06219300000000061,
+      "unrealizedPnlUsd": -0.04004899999999978,
       "highWaterValueUsd": 20.244639,
       "maxDrawdownPercent": 6.618102698694707,
       "openedAt": "2026-12-18T02:32:40.695Z",
@@ -116,12 +111,12 @@
       },
       "learningPrediction": -0.0308,
       "learningConfidence": 0,
-      "lastExecutableSellValueUsd": 19.915831,
-      "lastExecutableSellQuoteAt": "2026-12-18T05:40:31.040Z",
+      "lastExecutableSellValueUsd": 19.937975,
+      "lastExecutableSellQuoteAt": "2026-12-18T05:42:49.265Z",
       "highestExecutableSellValueUsd": 20.244639,
-      "lastMarkedAt": "2026-12-18T05:40:31.040Z",
-      "timeExitReferenceValueUsd": 20.055696,
-      "timeExitReferenceAt": "2026-12-18T04:41:59.318Z"
+      "lastMarkedAt": "2026-12-18T05:42:49.265Z",
+      "timeExitReferenceValueUsd": 19.937975,
+      "timeExitReferenceAt": "2026-12-18T05:42:48.167Z"
     },
     "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump": {
       "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
@@ -129,8 +124,8 @@
       "costUsd": 19.81375,
       "tokenAmount": "25848344",
       "entryPrice": 0.7665384676093756,
-      "unrealizedPnlUsd": 0.06315700000000035,
-      "highWaterValueUsd": 19.876907,
+      "unrealizedPnlUsd": 0.09297100000000214,
+      "highWaterValueUsd": 19.906721,
       "maxDrawdownPercent": 1.0379458709229583,
       "openedAt": "2026-12-18T05:06:09.203Z",
       "entryOrderId": "V6ASTP22a4iwtr8kog2Sus75a5VFVFd47oELMjS4XPvDszzfS3rtuR1nmRbhVjE2zKUpGmsTahfv5MzrBvrEdjv",
@@ -156,10 +151,10 @@
       },
       "learningPrediction": -0.0273,
       "learningConfidence": 0,
-      "lastExecutableSellValueUsd": 19.876907,
-      "lastExecutableSellQuoteAt": "2026-12-18T05:40:32.139Z",
-      "highestExecutableSellValueUsd": 19.876907,
-      "lastMarkedAt": "2026-12-18T05:40:32.139Z",
+      "lastExecutableSellValueUsd": 19.906721,
+      "lastExecutableSellQuoteAt": "2026-12-18T05:42:50.366Z",
+      "highestExecutableSellValueUsd": 19.906721,
+      "lastMarkedAt": "2026-12-18T05:42:50.366Z",
       "timeExitReferenceValueUsd": 19.608094,
       "timeExitReferenceAt": "2026-12-18T05:06:41.385Z"
     }
@@ -209,10 +204,11 @@
     "54aYmsKugLe9ASZpmWvNt88kFpd35NRrsSu6Q5sP13dsqkY7Frvpfx5Y3Jbb8RaGKeKUS557QYtYnEUuLyW6V5zx",
     "5ZHVTqYgtGWJhiHvRS967FxfUBh9WrhSnBFV1wn1VQyuxEGeZFU8V3vRBTEcFBwKDqhPBpnikeNgjbHCCRP57XQp",
     "V6ASTP22a4iwtr8kog2Sus75a5VFVFd47oELMjS4XPvDszzfS3rtuR1nmRbhVjE2zKUpGmsTahfv5MzrBvrEdjv",
-    "3VCpHXvUN3FbCTHtqrpQ1ZVV5KkygXNLJ7zxyPCLMJjDRihbtF2gg4y8bfoETDUinicj7n7Qf8rMgKrmEe1eiX2X"
+    "3VCpHXvUN3FbCTHtqrpQ1ZVV5KkygXNLJ7zxyPCLMJjDRihbtF2gg4y8bfoETDUinicj7n7Qf8rMgKrmEe1eiX2X",
+    "49RL7XGAJugsgQAsdbDNMDdm6WppsReeUVNSsARGWBrqJn5bZEGXmnRnvnxtGJRQptKK8enQXaYjXriwbEhATFUH"
   ],
   "pendingEntries": [],
-  "trackedRealizedPnlUsd": -40.499106,
+  "trackedRealizedPnlUsd": -37.473095,
   "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
   "totalClosedTradeCount": 17,
   "closedTrades": [
@@ -812,5 +808,30 @@
       "mint": "HGmNoPpaWm1TGp42FoAUaPRk6ARJ4qG8zf7qCSmZpump"
     }
   ],
-  "partialCloseEvents": []
+  "partialCloseEvents": [
+    {
+      "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
+      "symbol": "GTFS",
+      "costUsd": 9.968102,
+      "proceedsUsd": 12.994113,
+      "realizedPnlUsd": 3.0260110000000005,
+      "soldTokenAmount": "58695438",
+      "remainingTokenAmount": "58695438",
+      "entryOrderId": "5eMe7ihCRzMFoRfuPBdfwAad3hxRYwSdzQ6oLEdUh8c54u2ZFWY1PDdXAvVctVnHkpDiqsCuPFYydLUz2g7kbsuz",
+      "orderId": "49RL7XGAJugsgQAsdbDNMDdm6WppsReeUVNSsARGWBrqJn5bZEGXmnRnvnxtGJRQptKK8enQXaYjXriwbEhATFUH",
+      "openedAt": "2026-12-18T02:21:58.553Z",
+      "closedAt": "2026-12-18T05:42:47.603Z",
+      "autopsy": {
+        "outcome": "WIN",
+        "realizedPnlUsd": 3.026011,
+        "realizedReturnPercent": 30.3569,
+        "heldMinutes": 201,
+        "partial": true,
+        "predictionAvailable": true,
+        "predictionDirectionCorrect": null,
+        "confidenceAtEntry": 0,
+        "evidence": "CONFIRMED_FILL_ONLY"
+      }
+    }
+  ]
 }

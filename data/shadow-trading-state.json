@@ -278,7 +278,7 @@
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-17T15:48:44.723Z",
-      "lastObservedAt": "2026-12-18T05:39:52.796Z",
+      "lastObservedAt": "2026-12-18T05:43:57.316Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -398,13 +398,13 @@
       "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
       "symbol": "GTFS",
       "entryPriceUsd": 0.3826,
-      "lastPriceUsd": 0.4098,
-      "peakPriceUsd": 0.4098,
+      "lastPriceUsd": 0.4125,
+      "peakPriceUsd": 0.4125,
       "troughPriceUsd": 0.3826,
       "qualityScore": 68.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T02:55:58.563Z",
-      "lastObservedAt": "2026-12-18T05:39:52.796Z",
+      "lastObservedAt": "2026-12-18T05:43:57.316Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -412,13 +412,13 @@
       "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
       "symbol": "NBC",
       "entryPriceUsd": 0.7459,
-      "lastPriceUsd": 0.7732,
-      "peakPriceUsd": 0.7732,
+      "lastPriceUsd": 0.774,
+      "peakPriceUsd": 0.774,
       "troughPriceUsd": 0.7459,
       "qualityScore": 69.7,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T03:21:04.711Z",
-      "lastObservedAt": "2026-12-18T05:39:52.796Z",
+      "lastObservedAt": "2026-12-18T05:43:57.316Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -440,13 +440,13 @@
       "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
       "symbol": "DOOMSDAY",
       "entryPriceUsd": 0.00006809,
-      "lastPriceUsd": 0.0000859,
-      "peakPriceUsd": 0.0000859,
+      "lastPriceUsd": 0.0000873,
+      "peakPriceUsd": 0.0000873,
       "troughPriceUsd": 0.00006809,
       "qualityScore": 66.1,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:29:13.742Z",
-      "lastObservedAt": "2026-12-18T05:39:52.796Z",
+      "lastObservedAt": "2026-12-18T05:43:57.316Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -454,13 +454,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4418,
-      "lastPriceUsd": 0.4556,
-      "peakPriceUsd": 0.4556,
+      "lastPriceUsd": 0.4561,
+      "peakPriceUsd": 0.4561,
       "troughPriceUsd": 0.4418,
       "qualityScore": 75,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:47:07.902Z",
-      "lastObservedAt": "2026-12-18T05:39:52.796Z",
+      "lastObservedAt": "2026-12-18T05:43:57.316Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
