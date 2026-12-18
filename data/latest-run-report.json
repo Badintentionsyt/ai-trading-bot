@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T05:25:23.423Z",
+  "timestamp": "2026-12-18T05:37:53.180Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -98,7 +98,7 @@
             "twentyFourHours": null
           },
           "selectionBreakdown": null,
-          "learningPrediction": 0.0099,
+          "learningPrediction": 0.0181,
           "learningConfidence": 0,
           "rejectionReasons": []
         },
@@ -124,7 +124,7 @@
             "twentyFourHours": null
           },
           "selectionBreakdown": null,
-          "learningPrediction": 0.0099,
+          "learningPrediction": 0.0181,
           "learningConfidence": 0,
           "rejectionReasons": []
         }
@@ -155,7 +155,7 @@
     "intelligence": {
       "version": 4,
       "model": "BOUNDED_ONLINE_LINEAR_V4_QUALITY_GATED",
-      "examples": 10,
+      "examples": 11,
       "legacyExamples": 0,
       "trained": false,
       "confidence": 0,
@@ -164,13 +164,13 @@
       "maxRankingBonus": 6,
       "outcomeStats": {
         "wins": 2,
-        "losses": 8,
+        "losses": 9,
         "breakeven": 0,
-        "cumulativeReturnPct": -68.53887842137192
+        "cumulativeReturnPct": -168.5386326373701
       },
-      "outcomeSamples": 10,
-      "recentOutcomeSamples": 10,
-      "recentWinRate": 0.2,
+      "outcomeSamples": 11,
+      "recentOutcomeSamples": 11,
+      "recentWinRate": 0.182,
       "validation": {
         "evaluatedPredictions": 2,
         "correctPredictions": 2,
@@ -179,26 +179,26 @@
         "validationFactor": 0.25
       },
       "learningRateQualityFactor": 1,
-      "lastTrainedAt": "2026-12-18T04:29:13.716Z",
+      "lastTrainedAt": "2026-12-18T05:27:47.587Z",
       "weights": {
-        "liquidity": 0.00402530760386741,
-        "volumeLiquidityRatio": -0.010064164651127347,
-        "buyRatio24h": -0.007860545184658674,
-        "fiveMinuteMomentum": 0.009165314136846552,
-        "oneHourMomentum": 0.0161935963161643,
-        "oneHourBuyRatio": -0.012041529842064462,
-        "transactions24h": -0.035281701688766834,
-        "pairQuality": -0.020434082991354213,
-        "sixHourMomentum": 0.02155061031047177,
-        "sixHourBuyRatio": -0.007246313516969469,
-        "oneHourTransactions": -0.032819746404370354,
-        "sixHourTransactions": -0.035657445528919585,
-        "trendAlignment": 0.038911232759232334,
-        "downsideRisk": -0.005856529005180715,
-        "buyPressureConsistency": -0.030176018406524396,
-        "volumeAcceleration": -0.0057284235786773255,
-        "transactionAcceleration": -0.006072775951046248,
-        "liquidityAcceleration": 0.0010030759920378958
+        "liquidity": 0.0036968104380592608,
+        "volumeLiquidityRatio": -0.01664564021709166,
+        "buyRatio24h": -0.014600950580526066,
+        "fiveMinuteMomentum": 0.009165217869035291,
+        "oneHourMomentum": 0.015952538138382783,
+        "oneHourBuyRatio": -0.02666150039721124,
+        "transactions24h": -0.05099911392995031,
+        "pairQuality": -0.033037682246985514,
+        "sixHourMomentum": 0.019498892257334616,
+        "sixHourBuyRatio": -0.013988235091575181,
+        "oneHourTransactions": -0.04854142287719237,
+        "sixHourTransactions": -0.05137420696268129,
+        "trendAlignment": 0.038843836527108204,
+        "downsideRisk": -0.0058516447067014365,
+        "buyPressureConsistency": -0.03012911257457898,
+        "volumeAcceleration": -0.005490502015943089,
+        "transactionAcceleration": -0.006189116910962384,
+        "liquidityAcceleration": 0.0010336845834350598
       }
     },
     "marketRegime": {
@@ -589,11 +589,11 @@
   },
   "learningReadiness": {
     "status": "WAITING_FOR_CONFIRMED_CLOSED_TRADES",
-    "examples": 10,
+    "examples": 11,
     "minTrainingExamples": 20,
-    "outcomeSamples": 10,
+    "outcomeSamples": 11,
     "closedTradesWithLearningFeatures": 0,
-    "trainingExamplesRemaining": 10,
+    "trainingExamplesRemaining": 9,
     "modelConfidence": 0,
     "learningRateQualityFactor": 1,
     "validation": {
@@ -909,7 +909,7 @@
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T05:23:48.109Z",
+          "lastObservedAt": "2026-12-18T05:27:47.613Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1029,13 +1029,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.408,
+          "lastPriceUsd": 0.4078,
           "peakPriceUsd": 0.408,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T05:23:48.109Z",
+          "lastObservedAt": "2026-12-18T05:27:47.613Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1043,13 +1043,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7669,
+          "lastPriceUsd": 0.7665,
           "peakPriceUsd": 0.7669,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T05:23:48.109Z",
+          "lastObservedAt": "2026-12-18T05:27:47.613Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1071,13 +1071,13 @@
           "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
           "symbol": "DOOMSDAY",
           "entryPriceUsd": 0.00006809,
-          "lastPriceUsd": 0.0000812,
-          "peakPriceUsd": 0.0000812,
+          "lastPriceUsd": 0.00008215,
+          "peakPriceUsd": 0.00008215,
           "troughPriceUsd": 0.00006809,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:29:13.742Z",
-          "lastObservedAt": "2026-12-18T05:23:48.109Z",
+          "lastObservedAt": "2026-12-18T05:27:47.613Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1085,13 +1085,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4521,
+          "lastPriceUsd": 0.4518,
           "peakPriceUsd": 0.4521,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T05:23:48.109Z",
+          "lastObservedAt": "2026-12-18T05:27:47.613Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1595,7 +1595,7 @@
             "transactionAcceleration": 0,
             "liquidityAcceleration": 0
           },
-          "learningPrediction": 0.0099,
+          "learningPrediction": 0.0181,
           "learningConfidence": 0,
           "brainBonus": 0,
           "brainScore": 95,
@@ -1606,7 +1606,7 @@
             "components": [
               {
                 "name": "modelSignal",
-                "score": 3.03,
+                "score": 3.05,
                 "weight": 10
               }
             ],
@@ -1653,7 +1653,7 @@
             "transactionAcceleration": 0,
             "liquidityAcceleration": 0
           },
-          "learningPrediction": 0.0099,
+          "learningPrediction": 0.0181,
           "learningConfidence": 0,
           "brainBonus": 0,
           "brainScore": 80,
@@ -1664,7 +1664,7 @@
             "components": [
               {
                 "name": "modelSignal",
-                "score": 3.03,
+                "score": 3.05,
                 "weight": 10
               }
             ],
@@ -1687,7 +1687,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T05:25:23.422Z",
+      "generatedAt": "2026-12-18T05:37:53.179Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1821,7 +1821,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797571523422,
+      "checkedAt": 1797572273179,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
