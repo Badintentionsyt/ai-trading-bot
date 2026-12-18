@@ -5,6 +5,7 @@ const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock, evaluateProfitVelo
 const { evaluateMomentumRollover } = require("./realtime-market-engine");
 const { chooseExitSignal } = require("./sell-exit-operations");
 const { classifyProfitRegime } = require("./predator-six-engine");
+const { evaluateExecutableProfitLock } = require("./predator-four-engine-upgrade");
 
 const USDC_DECIMALS = 1_000_000n;
 
@@ -231,6 +232,7 @@ class SwapV2PositionMonitor {
       activationPercent: profitRegime.trailingActivationPercent,
       baseDrawdownPercent: profitRegime.trailingDrawdownPercent
     });
+    const profitLock = evaluateExecutableProfitLock({ costUsd: position.costUsd, currentValueUsd: valueUsd, highWaterValueUsd });
     const momentumRollover = Array.isArray(momentumCandles)
       ? evaluateMomentumRollover(momentumCandles) : { triggered: false, status: "NOT_CONFIGURED" };
 
@@ -250,7 +252,7 @@ class SwapV2PositionMonitor {
       momentumDrawdown: pnlPercent <= -this.momentumDrawdownExitPercent &&
         profitVelocity.status === "LOSING" && profitVelocity.elapsedMinutes >= 4,
       momentumRollover: momentumRollover.triggered && valueUsd > position.costUsd,
-      trailingProfit: trailingExit.triggered,
+      trailingProfit: profitLock.triggered || trailingExit.triggered,
       maxHold: heldMs >= this.maxHoldMs,
       stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
         Math.abs(steadyDriftUsd) <= this.steadyBandUsd,
@@ -305,6 +307,7 @@ class SwapV2PositionMonitor {
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
         trailingExit,
+        profitLock,
         profitRegime,
         profitVelocity,
         capitalRotationReview: signal === "STAGNANT_LOSS_EXIT" ? "ROTATE_CAPITAL_AFTER_CONFIRMED_EXIT" : "KEEP_MONITORING",

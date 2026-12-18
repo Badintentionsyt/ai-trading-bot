@@ -1,5 +1,7 @@
 "use strict";
 
+const { evaluateStrategyEvidence, assessExecutionHealth } = require("./predator-four-engine-upgrade");
+
 const MIN_SIGNAL_SAMPLE = 5;
 
 function finite(value) {
@@ -206,7 +208,7 @@ function buildStrategyResearch(trades, existingResearch = {}) {
 }
 
 function buildPerformanceIntelligence({ scan = {}, preflight = {}, positionMonitoring = null,
-  liveExecution = {}, state = null } = {}) {
+  liveExecution = {}, state = null, pendingReconciliation = null } = {}) {
   const trades = Array.isArray(state?.recentClosedTrades) ? state.recentClosedTrades :
     Array.isArray(state?.closedTrades) ? state.closedTrades : [];
   const existing = scan.nextLevelIntelligence?.optimizationResearch || {};
@@ -215,6 +217,8 @@ function buildPerformanceIntelligence({ scan = {}, preflight = {}, positionMonit
     positionHealth: buildPositionHealthReport(positionMonitoring),
     profitProtection: buildProfitProtectionReport(positionMonitoring),
     tradePerformance: analyzeClosedTradePerformance(trades),
+    chronologicalHoldoutLearning: evaluateStrategyEvidence(trades),
+    executionReliability: assessExecutionHealth({ pendingReconciliation, positionMonitoring }),
     strategyTestingLab: buildStrategyResearch(trades, existing),
     policy: "ALL_FIVE_UPGRADES_ARE_OBSERVATIONAL_OR_RESEARCH_ONLY; NO_NEW_ENTRY_PERMISSION; NO_BUDGET_OR_RISK_LIMIT_CHANGE"
   };

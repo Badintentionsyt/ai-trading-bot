@@ -33,6 +33,7 @@ const { buildSellOperationsReport } = require("./sell-exit-operations");
 const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
 const { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection } = require("./predator-monster-intelligence");
 const { evaluateFreshEntryThreats, rankPortfolioCandidates, buildSixEngineOperationalReport } = require("./predator-six-engine");
+const { assessExecutionHealth } = require("./predator-four-engine-upgrade");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -568,9 +569,10 @@ async function runScanner({ scanner = scanTokens, riskManager,
   };
 }
 
-function applyPositionMonitorGate(emergencyShield, positionMonitoring) {
+function applyPositionMonitorGate(emergencyShield, positionMonitoring, pendingReconciliation = null) {
   const results = Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : [];
-  const unhealthy = results.some(result =>
+  const executionHealth = assessExecutionHealth({ pendingReconciliation, positionMonitoring });
+  const unhealthy = !executionHealth.allowNewEntries || results.some(result =>
     result?.signal === "MARK_UNAVAILABLE" ||
     result?.execution === "SELL_OUTCOME_UNKNOWN_HOLD" ||
     result?.execution === "HELD_NO_RETRY" ||
@@ -1007,7 +1009,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
       results: Array.isArray(positionMonitoring?.results) ? positionMonitoring.results : []
     }),
     performanceIntelligence: buildPerformanceIntelligence({
-      scan, preflight, positionMonitoring, liveExecution: liveExecution || {}, state
+      scan, preflight, positionMonitoring, liveExecution: liveExecution || {}, state, pendingReconciliation
     }),
     executionQuality: (() => {
       const confirmed = liveResults.filter(item => item?.status === "SWAP_V2_BUY_CONFIRMED");
@@ -1361,7 +1363,7 @@ async function startBot({
     marketDataCoverage: scan.marketDataCoverage,
     riskState: state,
     pendingReconciliation
-  }), positionMonitoring);
+  }), positionMonitoring, pendingReconciliation);
   scan.emergencyShield = emergencyShield;
   console.log("PREDATOR EMERGENCY SHIELD:", JSON.stringify(emergencyShield));
   const preflightNow = Date.now();
