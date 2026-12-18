@@ -313,7 +313,7 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
     waitImpl: async () => {}
   });
   await missingLp.checkMints([MINT_A]);
-  await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_70_PERCENT/);
+  await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_59_PERCENT/);
 
   const noLpData = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
