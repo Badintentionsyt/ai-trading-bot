@@ -139,4 +139,50 @@ function createRollingMetrics({ maxSamples = 500, now = () => Date.now() } = {})
   return Object.freeze({ increment, observe, snapshot });
 }
 
-module.exports = { createBoundedTtlCache, createCircuitBreaker, mapWithConcurrency, safeErrorCode, createRollingMetrics };
+function createTokenBucketRateLimiter({ capacity = 20, refillPerSecond = 10, now = () => Date.now() } = {}) {
+  if (!Number.isFinite(capacity) || capacity <= 0 ||
+      !Number.isFinite(refillPerSecond) || refillPerSecond <= 0 || typeof now !== "function") {
+    throw new Error("TOKEN_BUCKET_OPTIONS_INVALID");
+  }
+  let tokens = capacity;
+  let lastRefillAt = now();
+  function refill() {
+    const current = now();
+    if (!Number.isFinite(current)) throw new Error("TOKEN_BUCKET_CLOCK_INVALID");
+    const elapsedMs = Math.max(0, current - lastRefillAt);
+    if (current > lastRefillAt) lastRefillAt = current;
+    tokens = Math.min(capacity, tokens + elapsedMs * refillPerSecond / 1000);
+  }
+  function tryTake(cost = 1) {
+    if (!Number.isFinite(cost) || cost <= 0 || cost > capacity) {
+      throw new Error("TOKEN_BUCKET_COST_INVALID");
+    }
+    refill();
+    if (tokens + Number.EPSILON < cost) return false;
+    tokens = Math.max(0, tokens - cost);
+    return true;
+  }
+  function timeUntilAvailable(cost = 1) {
+    if (!Number.isFinite(cost) || cost <= 0 || cost > capacity) {
+      throw new Error("TOKEN_BUCKET_COST_INVALID");
+    }
+    refill();
+    return tokens >= cost ? 0 : Math.ceil((cost - tokens) * 1000 / refillPerSecond);
+  }
+  function reset() {
+    tokens = capacity;
+    lastRefillAt = now();
+  }
+  return Object.freeze({
+    tryTake,
+    timeUntilAvailable,
+    reset,
+    snapshot() {
+      refill();
+      return Object.freeze({ capacity, refillPerSecond, availableTokens: Number(tokens.toFixed(6)),
+        lastRefillAt });
+    }
+  });
+}
+
+module.exports = { createBoundedTtlCache, createCircuitBreaker, mapWithConcurrency, safeErrorCode, createRollingMetrics, createTokenBucketRateLimiter };
