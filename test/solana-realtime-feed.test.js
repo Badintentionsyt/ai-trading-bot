@@ -268,3 +268,27 @@ test("stale websocket callbacks from an earlier connection cannot alter the acti
   assert.equal(feed.status().metrics.counters.socket_errors || 0, 0);
   feed.stop();
 });
+
+
+test("feed cancels a queued local RPC pacing wait when stopped", async () => {
+  let now = 0, calls = 0, releaseWait, signalWaitStarted;
+  const waitGate = new Promise(resolve => { releaseWait = resolve; });
+  const waitStarted = new Promise(resolve => { signalWaitStarted = resolve; });
+  const { feed, socket } = setup({
+    now: () => now,
+    rpcRateLimitPerSecond: 1,
+    rpcBurstCapacity: 1,
+    waitImpl: async ms => { signalWaitStarted(); await waitGate; now += ms; },
+    fetchImpl: async () => { calls++; return { ok: true, async json() { return { result: txFixture() }; } }; }
+  });
+  await feed.start(); socket().open();
+  socket().message(notification("stop-rate-limit-one"));
+  await tick(); await tick();
+  socket().message(notification("stop-rate-limit-two"));
+  await waitStarted;
+  feed.stop();
+  releaseWait();
+  await tick(); await tick();
+  assert.equal(calls, 1);
+  assert.equal(feed.status().stopped, true);
+});

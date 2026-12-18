@@ -123,7 +123,12 @@ function createSolanaRealtimeFeed({
   rpcRateLimitPerSecond = 10,
   rpcBurstCapacity = 20,
   maxRpcWaitMs = 60_000,
-  waitImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  waitImpl = (ms, signal) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, ms);
+    const abort = () => { clearTimeout(timer); reject(new Error("REALTIME_FEED_STOPPED")); };
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+  }),
   now = () => Date.now(),
   random = Math.random,
   setTimeoutImpl = setTimeout,
@@ -156,7 +161,7 @@ function createSolanaRealtimeFeed({
   let reconnectDelay = reconnectDelayMs, reconnectCount = 0, rpcId = 0, heartbeatAt = now(), connectionGeneration = 0;
   let cachedSolUsd = null, cachedSolUsdAt = 0;
   const subscriptions = new Map(), pending = new Map(), seenSignatures = new Set();
-  const pendingSignatures = new Set(), activeControllers = new Set();
+  const pendingSignatures = new Set(), activeControllers = new Set(), rpcWaitControllers = new Set();
   const eventQueue = [];
   let activeEvents = 0;
   const metrics = createRollingMetrics({ now });
@@ -180,7 +185,18 @@ function createSolanaRealtimeFeed({
       }
       metrics.increment("rpc_rate_limit_waits");
       const delay = Math.max(1, waitMs);
-      await waitImpl(delay);
+      const waitController = new AbortController();
+      rpcWaitControllers.add(waitController);
+      try {
+        await Promise.race([
+          waitImpl(delay, waitController.signal),
+          new Promise((resolve, reject) => waitController.signal.addEventListener(
+            "abort", () => reject(new Error("REALTIME_FEED_STOPPED")), { once: true }
+          ))
+        ]);
+      } finally {
+        rpcWaitControllers.delete(waitController);
+      }
       waitedMs += delay;
     }
   }
@@ -400,6 +416,8 @@ function createSolanaRealtimeFeed({
       pendingSignatures.clear();
       for (const controller of activeControllers) controller.abort();
       activeControllers.clear();
+      for (const controller of rpcWaitControllers) controller.abort();
+      rpcWaitControllers.clear();
       subscriptions.clear();
       pending.clear();
       socket?.close();
