@@ -42,7 +42,7 @@ test("momentum provider rejects invalid mint and incomplete candle fields", asyn
     { minute: now - 120_000, open: 0, close: 0.8, buys: 1, sells: 4 },
     { minute: now - 60_000, open: 0.8, close: 0.7, buys: 1, sells: 4 }
   ] }) };
-  const provider = createRealtimeMomentumProvider(engine, { now: () => now });
+  const provider = createRealtimeMomentumProvider(engine, { now: () => now, requiredCandles: 3 });
   assert.equal(await provider(""), null);
   assert.equal(await provider("TOKEN"), null);
 });
