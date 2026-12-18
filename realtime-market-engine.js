@@ -19,49 +19,83 @@ function createRealtimeMarketEngine({
   maxOneMinuteMovePercent = 4,
   maxFiveMinuteMovePercent = 12,
   candleRetention = 60,
+  maxMarkets = 2_000,
+  maxSeenEvents = 20_000,
+  maxEventAgeMs = 120_000,
+  maxFutureSkewMs = 30_000,
   now = () => Date.now()
 } = {}) {
   for (const [name, value] of Object.entries({
     minLiquidityUsd, minTradesPerMinute, minBuyRatio, minAccumulationVolumeUsd,
-    minOneMinuteMovePercent, maxOneMinuteMovePercent, maxFiveMinuteMovePercent, candleRetention
+    minOneMinuteMovePercent, maxOneMinuteMovePercent, maxFiveMinuteMovePercent, candleRetention,
+    maxMarkets, maxSeenEvents, maxEventAgeMs, maxFutureSkewMs
   })) {
     if (!Number.isFinite(value) || value < 0) throw new Error("REALTIME_ENGINE_" + name.toUpperCase() + "_INVALID");
   }
-  if (minBuyRatio > 1 || candleRetention < 5 || !Number.isInteger(candleRetention)) {
+  if (minBuyRatio > 1 || candleRetention < 5 || !Number.isInteger(candleRetention) ||
+      !Number.isInteger(maxMarkets) || maxMarkets < 1 ||
+      !Number.isInteger(maxSeenEvents) || maxSeenEvents < 1 ||
+      maxEventAgeMs < 1 || maxFutureSkewMs < 0 || typeof now !== "function") {
     throw new Error("REALTIME_ENGINE_SETTINGS_INVALID");
   }
 
   const markets = new Map();
   const seenEvents = new Set();
+  const diagnostics = { accepted: 0, invalid: 0, duplicate: 0, stale: 0, outOfOrder: 0, evictedMarkets: 0 };
 
   function ingestTrade(event) {
-    if (!event || typeof event.mint !== "string" || !event.mint.trim() ||
-        typeof event.signature !== "string" || !event.signature.trim()) {
+    if (!event || typeof event.mint !== "string" || !event.mint.trim() || event.mint.length > 64 ||
+        typeof event.signature !== "string" || !event.signature.trim() || event.signature.length > 128) {
+      diagnostics.invalid += 1;
       return { accepted: false, reason: "TRADE_IDENTITY_INVALID" };
     }
-    if (event.side !== "BUY" && event.side !== "SELL") return { accepted: false, reason: "TRADE_SIDE_UNKNOWN" };
+    if (event.side !== "BUY" && event.side !== "SELL") {
+      diagnostics.invalid += 1;
+      return { accepted: false, reason: "TRADE_SIDE_UNKNOWN" };
+    }
     const priceUsd = finite(event.priceUsd);
     const volumeUsd = finite(event.volumeUsd);
     const liquidityUsd = finite(event.liquidityUsd);
     const timestamp = finite(event.timestamp);
+    const currentTime = now();
     if (!(priceUsd > 0) || !(volumeUsd > 0) || !(liquidityUsd >= 0) ||
-        timestamp === null || timestamp > now() + 30_000) {
+        timestamp === null || timestamp > currentTime + maxFutureSkewMs) {
+      diagnostics.invalid += 1;
       return { accepted: false, reason: "TRADE_MARKET_DATA_INVALID" };
     }
-    const eventKey = event.signature + ":" + event.mint;
-    if (seenEvents.has(eventKey)) return { accepted: false, reason: "DUPLICATE_TRADE" };
-    seenEvents.add(eventKey);
-    if (seenEvents.size > 20_000) seenEvents.delete(seenEvents.values().next().value);
-
-    const minute = Math.floor(timestamp / 60_000) * 60_000;
-    let market = markets.get(event.mint);
-    if (!market) {
-      market = { mint: event.mint, symbol: event.symbol || "UNKNOWN", liquidityUsd,
-        candles: [], current: null, lastSignalMinute: null };
-      markets.set(event.mint, market);
+    if (currentTime - timestamp > maxEventAgeMs) {
+      diagnostics.stale += 1;
+      return { accepted: false, reason: "TRADE_EVENT_STALE" };
     }
+    const mint = event.mint.trim();
+    const eventKey = event.signature + ":" + mint;
+    if (seenEvents.has(eventKey)) {
+      diagnostics.duplicate += 1;
+      return { accepted: false, reason: "DUPLICATE_TRADE" };
+    }
+    const minute = Math.floor(timestamp / 60_000) * 60_000;
+    let market = markets.get(mint);
+    if (market && timestamp < market.lastEventAt) {
+      diagnostics.outOfOrder += 1;
+      return { accepted: false, reason: "TRADE_EVENT_OUT_OF_ORDER" };
+    }
+    if (!market) {
+      if (markets.size >= maxMarkets) {
+        let oldestMint = null, oldestAt = Infinity;
+        for (const [candidateMint, candidate] of markets) {
+          if (candidate.lastEventAt < oldestAt) { oldestAt = candidate.lastEventAt; oldestMint = candidateMint; }
+        }
+        if (oldestMint !== null) { markets.delete(oldestMint); diagnostics.evictedMarkets += 1; }
+      }
+      market = { mint, symbol: typeof event.symbol === "string" ? event.symbol.slice(0, 32) : "UNKNOWN",
+        liquidityUsd, candles: [], current: null, lastSignalMinute: null, lastEventAt: timestamp };
+      markets.set(mint, market);
+    }
+    seenEvents.add(eventKey);
+    if (seenEvents.size > maxSeenEvents) seenEvents.delete(seenEvents.values().next().value);
+    market.lastEventAt = timestamp;
     market.liquidityUsd = liquidityUsd;
-    if (event.symbol) market.symbol = event.symbol;
+    if (event.symbol) market.symbol = String(event.symbol).slice(0, 32);
     if (!market.current || market.current.minute !== minute) {
       if (market.current) {
         market.candles.push(market.current);
@@ -79,6 +113,7 @@ function createRealtimeMarketEngine({
     if (event.side === "BUY") candle.buys += 1;
     else candle.sells += 1;
 
+    diagnostics.accepted += 1;
     const signal = evaluatePreBreakoutAccumulation(market, {
       minLiquidityUsd, minTradesPerMinute, minBuyRatio, minAccumulationVolumeUsd,
       minOneMinuteMovePercent, maxOneMinuteMovePercent, maxFiveMinuteMovePercent
@@ -100,11 +135,15 @@ function createRealtimeMarketEngine({
     if (!market) return null;
     return {
       mint: market.mint, symbol: market.symbol, liquidityUsd: market.liquidityUsd,
+      lastEventAt: market.lastEventAt,
       candles: [...market.candles, ...(market.current ? [market.current] : [])].map(c => ({ ...c }))
     };
   }
-
-  return { ingestTrade, snapshot, markets };
+  function health() {
+    return Object.freeze({ marketCount: markets.size, maxMarkets, seenEventCount: seenEvents.size,
+      maxSeenEvents, ...diagnostics });
+  }
+  return { ingestTrade, snapshot, health, markets };
 }
 
 function evaluatePreBreakoutAccumulation(market, limits = {}) {
@@ -141,12 +180,14 @@ function evaluatePreBreakoutAccumulation(market, limits = {}) {
 }
 
 function evaluateMomentumRollover(candles, { minRedCandles = 2, minimumSellRatio = 0.55 } = {}) {
-  if (!Array.isArray(candles) || candles.length < minRedCandles) {
+  if (!Array.isArray(candles) || !Number.isInteger(minRedCandles) || minRedCandles < 1 ||
+      !Number.isFinite(minimumSellRatio) || minimumSellRatio < 0 || minimumSellRatio > 1 ||
+      candles.length < minRedCandles) {
     return { triggered: false, status: "INSUFFICIENT_CANDLE_HISTORY" };
   }
   const recent = candles.slice(-minRedCandles);
   const valid = recent.every(c => finite(c.open) > 0 && finite(c.close) > 0 &&
-    Number.isFinite(c.buys) && Number.isFinite(c.sells) && c.buys + c.sells > 0);
+    Number.isFinite(c.buys) && Number.isFinite(c.sells) && c.buys >= 0 && c.sells >= 0 && c.buys + c.sells > 0);
   if (!valid) return { triggered: false, status: "INVALID_CANDLE_DATA" };
   const sellRatio = recent.reduce((sum, c) => sum + c.sells, 0) /
     recent.reduce((sum, c) => sum + c.buys + c.sells, 0);
