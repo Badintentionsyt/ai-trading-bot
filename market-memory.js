@@ -229,7 +229,9 @@ class MarketMemory {
           policy: "OBSERVATIONAL_ONLY_NOT_A_BUY_OR_SELL_TRIGGER"
         };
         current.firstRolloverAt = firstRolloverAt;
-        current.firstRolloverMarketCapUsd = firstRolloverMarketCapUsd;\n        current.firstRolloverPeakAt = firstRolloverPeakAt;\n        current.firstRolloverPeakMarketCapUsd = firstRolloverPeakMarketCapUsd;
+        current.firstRolloverMarketCapUsd = firstRolloverMarketCapUsd;
+current.firstRolloverPeakAt = firstRolloverPeakAt;
+current.firstRolloverPeakMarketCapUsd = firstRolloverPeakMarketCapUsd;
         const targetAt = now - TWELVE_HOUR_TARGET_MS;
         const historicalPrice = current.priceHistory
           .filter(point => Math.abs(point.at - targetAt) <= TWELVE_HOUR_TOLERANCE_MS)
