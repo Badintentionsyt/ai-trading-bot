@@ -1,6 +1,7 @@
 "use strict";
 const { analyzeOnChainEvents, assessPortfolioExposure } = require("./advanced-intelligence");
 const { optimizeEntryTiming, runStrategyTournament } = require("./predator-optimization-lab");
+const { evaluateOpportunityIntelligence, evaluateExecutionQuality } = require("./opportunity-intelligence");
 const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 function buildPredatorMonsterIntelligence({ candidates = [], positions = [], correlationPairs = [], onChainEvents = [], closedTrades = [], now = Date.now(), minimumSamples = 20 } = {}) {
@@ -63,12 +64,27 @@ function rankCandidatesForLiveSelection(candidates = []) {
       momentumBonus -= 12;
       signals.push("LATE_CHASE_PENALTY");
     }
+    const opportunity = evaluateOpportunityIntelligence(token);
+    const execution = evaluateExecutionQuality(token?.executionSamples || []);
+    const opportunityBonus = opportunity.scoreAdjustment;
+    momentumBonus += opportunityBonus + execution.scoreAdjustment;
+    signals.push(...opportunity.accumulation.signals, ...opportunity.walletFlow.signals);
+    if (opportunity.status !== "INSUFFICIENT_EDGE") signals.push(opportunity.status);
+    if (execution.status !== "NO_CONFIRMED_EXECUTION_DATA") signals.push(execution.status);
     const baseScore = finite(token?.brainScore) ?? finite(token?.score) ?? 0;
     return { ...token,
       predatorDecision: {
         baseScore,
         qualityScore: quality,
         momentumBonus: Number(momentumBonus.toFixed(2)),
+        opportunityIntelligence: {
+          status: opportunity.status,
+          scoreAdjustment: opportunity.scoreAdjustment,
+          accumulation: opportunity.accumulation,
+          walletFlow: opportunity.walletFlow,
+          economics: opportunity.economics
+        },
+        executionQuality: execution,
         decisionScore: Number((baseScore + momentumBonus).toFixed(2)),
         signals,
         status: signals.length ? "RANKED_WITH_LIVE_SELECTION_EVIDENCE" : "BASE_RANKING_ONLY"
