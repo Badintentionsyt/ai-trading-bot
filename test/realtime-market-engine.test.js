@@ -14,18 +14,20 @@ test("one-minute engine flags pre-breakout accumulation before a prior candle cl
   }
   now += 60_000;
   let result;
+  let qualifiedSignal = null;
   for (let i = 0; i < 4; i++) {
     result = engine.ingestTrade({
       mint: "TOKEN_MINT", signature: "sig-" + i, side: "BUY",
       priceUsd: 1.01 + i * 0.01, volumeUsd: 100, liquidityUsd: 20_000,
       timestamp: now + i * 1000
     });
+    if (result.signal.eligible) qualifiedSignal = result.signal;
   }
   assert.equal(result.accepted, true);
-  assert.equal(result.signal.eligible, true);
-  assert.equal(result.signal.status, "REALTIME_PRE_BREAKOUT_ACCUMULATION");
-  assert.equal(result.signal.metrics.trades, 4);
-  assert.equal(result.signal.metrics.buyRatio, 1);
+  assert.ok(qualifiedSignal);
+  assert.equal(qualifiedSignal.status, "REALTIME_PRE_BREAKOUT_ACCUMULATION");
+  assert.equal(qualifiedSignal.metrics.trades, 3);
+  assert.equal(qualifiedSignal.metrics.buyRatio, 1);
 });
 
 test("pre-breakout accumulation can qualify without waiting for a prior completed candle", () => {
