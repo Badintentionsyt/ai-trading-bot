@@ -13,18 +13,22 @@ function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () =>
     while (entries.size > maxEntries) entries.delete(entries.keys().next().value);
   }
   return Object.freeze({
-    get(key) {
-      if (typeof key !== "string" || !key) return undefined;
+    has(key) {
+      if (typeof key !== "string" || !key) return false;
       const entry = entries.get(key);
-      if (!entry) return undefined;
+      if (!entry) return false;
       const at = now();
       if (at - entry.at >= ttlMs) {
         entries.delete(key);
-        return undefined;
+        return false;
       }
       entries.delete(key);
       entries.set(key, entry);
-      return entry.value;
+      return true;
+    },
+    get(key) {
+      if (!this.has(key)) return undefined;
+      return entries.get(key).value;
     },
     set(key, value) {
       if (typeof key !== "string" || !key) throw new Error("BOUNDED_CACHE_KEY_INVALID");
