@@ -445,6 +445,16 @@ class SwapV2PositionMonitor {
         ...(this.keypair ? { keypair: this.keypair } : {}),
         confirmation: this.confirmation
       });
+      if (typeof sold?.signature === "string") {
+        try {
+          await this.riskManager.recordExitSubmissionSignature(
+            position.mint, sellOrder.response.requestId, sold.signature
+          );
+        } catch (signatureError) {
+          signatureError.signature = sold.signature;
+          throw signatureError;
+        }
+      }
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
       if (BigInt(soldInputRaw) !== BigInt(sellAmount)) {
@@ -518,6 +528,25 @@ class SwapV2PositionMonitor {
         solscanUrl: sold.solscanUrl
       };
     } catch (error) {
+      if (typeof error?.signature === "string") {
+        try {
+          await this.riskManager.recordExitSubmissionSignature(
+            position.mint, sellOrder.response.requestId, error.signature
+          );
+        } catch (signaturePersistenceError) {
+          return {
+            mint: position.mint,
+            symbol: position.symbol,
+            signal,
+            execution: "SELL_OUTCOME_UNKNOWN_HOLD",
+            requestId: sellOrder.response.requestId,
+            signature: error.signature,
+            signaturePersistenceFailed: true,
+            reconciliationRequired: true,
+            reason: safeErrorCode(signaturePersistenceError, "SELL_SIGNATURE_PERSISTENCE_FAILED", 240)
+          };
+        }
+      }
       if (error && error.definitive === true && error.executionSubmitted === false &&
           error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED") {
         const reason = safeErrorCode(error, "JUPITER_SELL_PRE_SUBMISSION_FAILED", 240);
