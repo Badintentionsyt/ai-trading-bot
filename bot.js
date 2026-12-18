@@ -835,6 +835,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         estimatedTokenOut: reportScalar(result?.estimatedTokenOut, 120),
         estimatedUsdcBack: Number.isFinite(result?.estimatedUsdcBack) ? result.estimatedUsdcBack : null,
         roundTripLossPercent: Number.isFinite(result?.roundTripLossPercent) ? result.roundTripLossPercent : null,
+        tradeEconomics: isRecord(result?.tradeEconomics) ? result.tradeEconomics : null,
         entryTiming: isRecord(result?.entryTiming) ? result.entryTiming : null,
         rugRisk: isRecord(result?.rugRisk) ? result.rugRisk : null,
         execution: reportText(result?.execution, "NOT_EXECUTED", 80)
@@ -1237,7 +1238,9 @@ async function startBot({
         executor,
         mintSafetyChecker,
         walletAddress: process.env.EXPECTED_WALLET,
-        now: preflightNow
+        now: preflightNow,
+        stopLossPercent: CONFIG.stopLossPercent,
+        takeProfitPercent: CONFIG.takeProfitPercent
       });
   if (!isRecord(preflight)) throw new Error("BOT_PREFLIGHT_RESULT_INVALID");
   console.log("QUOTE-ONLY CANDIDATE PREFLIGHT:", JSON.stringify(preflight, null, 2));
