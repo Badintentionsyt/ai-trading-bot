@@ -223,3 +223,78 @@ test("serial queue validates queue capacity and task keys", async () => {
   const queue = createSerialQueue();
   await assert.rejects(queue.run(async () => {}, { key: " " }), /QUEUE_TASK_KEY_INVALID/);
 });
+
+
+test("realtime hint deduplication and queued-mint memory remain bounded", async () => {
+  const calls = [];
+  let signalHandler;
+  const runtime = startRenderLiveRuntime({
+    env: baseEnv(), maxQueuedSignalMints: 2,
+    riskManager: {}, executor: {}, mintSafetyChecker: {},
+    botRunner: async options => { calls.push(options); return {}; },
+    realtimeWorkerFactory: options => {
+      signalHandler = options.onSignal;
+      return { start: async () => {}, stop: async () => {}, status: () => ({ connected: true }) };
+    },
+    discover: async () => [], scan: async options => options.discover(),
+    ledgerSeeder: async () => ({ status: "IMPORTED" }),
+    setIntervalImpl: () => ({}), clearIntervalImpl: () => {}
+  });
+  await runtime.start();
+  const second = "11111111111111111111111111111111";
+  const third = "Vote111111111111111111111111111111111111111";
+  await signalHandler({ eligible: true, mint: MINT });
+  await signalHandler({ eligible: true, mint: second });
+  const rejected = await signalHandler({ eligible: true, mint: third });
+  assert.equal(rejected, false);
+  assert.equal(runtime.status().realtimeHints.queued, 2);
+  assert.equal(runtime.status().realtimeHints.droppedCapacity, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 2);
+  await runtime.stop();
+});
+
+test("signal queue recovers after queue overload instead of remaining permanently scheduled", async () => {
+  const calls = [];
+  const timers = [];
+  let signalHandler;
+  let release;
+  let blocked = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const runtime = startRenderLiveRuntime({
+    env: baseEnv(), maxQueuedCycles: 1,
+    riskManager: {}, executor: {}, mintSafetyChecker: {},
+    botRunner: async options => {
+      calls.push(options);
+      if (blocked) await gate;
+      return {};
+    },
+    realtimeWorkerFactory: options => {
+      signalHandler = options.onSignal;
+      return { start: async () => {}, stop: async () => {}, status: () => ({ connected: true }) };
+    },
+    discover: async () => [], scan: async options => options.discover(),
+    ledgerSeeder: async () => ({ status: "IMPORTED" }),
+    setIntervalImpl: callback => { timers.push(callback); return callback; },
+    clearIntervalImpl: () => {}
+  });
+  await runtime.start();
+  blocked = true;
+  timers[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 2);
+  const rejected = await signalHandler({ eligible: true, mint: MINT });
+  assert.equal(rejected, false);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  await signalHandler({ eligible: true, mint: MINT });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 3);
+  assert.equal(runtime.status().realtimeHints.droppedQueueOverload, 1);
+  await runtime.stop();
+});
+
+test("Render runtime validates realtime hint capacity and injected clock", () => {
+  assert.throws(() => startRenderLiveRuntime({ env: baseEnv(), maxQueuedSignalMints: 0 }), /DEPENDENCIES_INVALID/);
+  assert.throws(() => startRenderLiveRuntime({ env: baseEnv(), now: null }), /DEPENDENCIES_INVALID/);
+});
