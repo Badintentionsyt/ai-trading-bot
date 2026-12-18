@@ -466,10 +466,10 @@ test("pending-order lifecycle rejects conflicting transitions and preserves idem
   await assert.rejects(manager.releasePendingEntry({
     intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
     orderId: "unattached-signature"
-  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN/);
+  }), /PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND/);
   await assert.rejects(manager.releasePendingEntry({
     intentId: "unknown-no-signature", reconciliationStatus: "CONFIRMED_NO_ORDER"
-  }), /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/);
+  }), /PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND/);
   assert.equal((await manager.getPendingEntries()).length, 1);
 
   await manager.reservePendingEntry({
