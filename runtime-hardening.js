@@ -1,0 +1,142 @@
+"use strict";
+
+function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () => Date.now() } = {}) {
+  if (!Number.isInteger(maxEntries) || maxEntries < 1 ||
+      !Number.isFinite(ttlMs) || ttlMs < 0 || typeof now !== "function") {
+    throw new Error("BOUNDED_CACHE_OPTIONS_INVALID");
+  }
+  const entries = new Map();
+  function prune(at = now()) {
+    for (const [key, entry] of entries) {
+      if (at - entry.at >= ttlMs) entries.delete(key);
+    }
+    while (entries.size > maxEntries) entries.delete(entries.keys().next().value);
+  }
+  return Object.freeze({
+    get(key) {
+      if (typeof key !== "string" || !key) return undefined;
+      const entry = entries.get(key);
+      if (!entry) return undefined;
+      const at = now();
+      if (at - entry.at >= ttlMs) {
+        entries.delete(key);
+        return undefined;
+      }
+      entries.delete(key);
+      entries.set(key, entry);
+      return entry.value;
+    },
+    set(key, value) {
+      if (typeof key !== "string" || !key) throw new Error("BOUNDED_CACHE_KEY_INVALID");
+      const at = now();
+      entries.delete(key);
+      entries.set(key, { at, value });
+      prune(at);
+      return value;
+    },
+    delete(key) { return entries.delete(key); },
+    clear() { entries.clear(); },
+    prune,
+    get size() { prune(); return entries.size; },
+    snapshot() {
+      prune();
+      return Object.freeze({ size: entries.size, maxEntries, ttlMs });
+    }
+  });
+}
+
+function createCircuitBreaker({ failureThreshold = 5, cooldownMs = 30_000, now = () => Date.now() } = {}) {
+  if (!Number.isInteger(failureThreshold) || failureThreshold < 1 ||
+      !Number.isFinite(cooldownMs) || cooldownMs < 1 || typeof now !== "function") {
+    throw new Error("CIRCUIT_BREAKER_OPTIONS_INVALID");
+  }
+  let failures = 0;
+  let openedAt = null;
+  let probeInFlight = false;
+  function state() {
+    if (openedAt === null) return "CLOSED";
+    if (now() - openedAt < cooldownMs) return "OPEN";
+    return probeInFlight ? "HALF_OPEN_PROBE_IN_FLIGHT" : "HALF_OPEN";
+  }
+  return Object.freeze({
+    state,
+    canRequest() {
+      const current = state();
+      if (current === "OPEN" || current === "HALF_OPEN_PROBE_IN_FLIGHT") return false;
+      if (current === "HALF_OPEN") {
+        probeInFlight = true;
+        return true;
+      }
+      return true;
+    },
+    recordSuccess() { failures = 0; openedAt = null; probeInFlight = false; },
+    recordFailure() {
+      failures += 1;
+      probeInFlight = false;
+      if (failures >= failureThreshold) openedAt = now();
+      return state();
+    },
+    snapshot() { return Object.freeze({ state: state(), failures, openedAt, failureThreshold, cooldownMs }); }
+  });
+}
+
+async function mapWithConcurrency(items, concurrency, mapper) {
+  if (!Array.isArray(items) || !Number.isInteger(concurrency) || concurrency < 1 ||
+      typeof mapper !== "function") throw new Error("CONCURRENT_MAP_INPUT_INVALID");
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
+function safeErrorCode(error, fallback = "UNEXPECTED_ERROR", maxLength = 120) {
+  const raw = typeof error?.code === "string" && error.code.trim()
+    ? error.code : typeof error?.message === "string" && error.message.trim()
+      ? error.message : fallback;
+  return raw.replace(/[\r\n\t]+/g, " ").replace(/https?:\/\/\S+/gi, "[URL]")
+    .replace(/(api[-_]?key|token|secret|password)=([^&\s]+)/gi, "$1=[REDACTED]")
+    .slice(0, maxLength);
+}
+
+function createRollingMetrics({ maxSamples = 500, now = () => Date.now() } = {}) {
+  if (!Number.isInteger(maxSamples) || maxSamples < 1 || typeof now !== "function") {
+    throw new Error("ROLLING_METRICS_OPTIONS_INVALID");
+  }
+  const counters = new Map();
+  const durations = new Map();
+  function increment(name, amount = 1) {
+    if (typeof name !== "string" || !name.trim() || !Number.isFinite(amount) || amount < 0) {
+      throw new Error("METRIC_INCREMENT_INVALID");
+    }
+    counters.set(name, (counters.get(name) || 0) + amount);
+  }
+  function observe(name, durationMs) {
+    if (typeof name !== "string" || !name.trim() || !Number.isFinite(durationMs) || durationMs < 0) {
+      throw new Error("METRIC_OBSERVATION_INVALID");
+    }
+    const samples = durations.get(name) || [];
+    samples.push({ at: now(), value: durationMs });
+    if (samples.length > maxSamples) samples.splice(0, samples.length - maxSamples);
+    durations.set(name, samples);
+  }
+  function snapshot() {
+    const timing = {};
+    for (const [name, samples] of durations) {
+      const values = samples.map(sample => sample.value).sort((a, b) => a - b);
+      const at = p => values.length ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))] : null;
+      timing[name] = { count: values.length, minMs: values[0] ?? null,
+        p50Ms: at(0.5), p95Ms: at(0.95), maxMs: values.at(-1) ?? null };
+    }
+    return Object.freeze({ counters: Object.fromEntries(counters), timing });
+  }
+  return Object.freeze({ increment, observe, snapshot });
+}
+
+module.exports = { createBoundedTtlCache, createCircuitBreaker, mapWithConcurrency, safeErrorCode, createRollingMetrics };
