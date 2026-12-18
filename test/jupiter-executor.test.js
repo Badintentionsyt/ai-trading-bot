@@ -741,6 +741,31 @@ test("forwards optional block-height and actual amount-result metadata on confir
   assert.equal(result.outputAmountResult, "123456");
 });
 
+test("classifies an invalid signed-intent callback as a definitive pre-submission failure", async () => {
+  const keypair = Keypair.generate();
+  let executeCalled = false;
+  const executor = new JupiterExecutor({
+    fetchImpl: async () => { executeCalled = true; throw new Error("must not submit"); }
+  });
+  const envelope = {
+    request: {
+      inputMint: SOL, outputMint: USDC, amount: "20000000",
+      taker: keypair.publicKey.toBase58()
+    },
+    response: {
+      inputMint: SOL, outputMint: USDC, inAmount: "20000000",
+      outAmount: "123456", transaction: makeOrderTransaction(keypair),
+      requestId: "invalid-signed-intent-callback"
+    }
+  };
+  await assert.rejects(executor.executeOrder(envelope, {
+    keypair, confirmation: LIVE_CONFIRMATION, onSigned: 42
+  }), error => error.code === "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED" &&
+    error.definitive === true && error.executionSubmitted === false &&
+    error.message === "JUPITER_ON_SIGNED_CALLBACK_INVALID");
+  assert.equal(executeCalled, false);
+});
+
 test("requires a durable signed-intent callback before live submission when requested", async () => {
   const keypair = Keypair.generate();
   let executeCalled = false;
