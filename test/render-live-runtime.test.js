@@ -127,6 +127,7 @@ test("serial queue never runs two trading tasks concurrently", async () => {
   ]);
   assert.deepEqual(results, ["a", "b", "c"]);
   assert.equal(maximum, 1);
+  await queue.idle();
   assert.equal(queue.pending, 0);
 });
 
@@ -153,6 +154,7 @@ test("Render runtime starts with reconciliation, serializes a signal scan, and s
     },
     scan: async options => options.discover(),
     discover: async () => [],
+    ledgerSeeder: async () => ({ status: "IMPORTED", openPositions: 0 }),
     setIntervalImpl: () => ({ timer: true }),
     clearIntervalImpl: () => {}
   });
