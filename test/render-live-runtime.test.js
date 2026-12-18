@@ -1,9 +1,13 @@
 "use strict";
 
 const test = require("node:test");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 const assert = require("node:assert/strict");
 const {
   DEFAULT_RISK_PATH,
+  seedPersistentRiskLedger,
   createSerialQueue,
   validateRenderRuntimeEnvironment,
   createRealtimeHintScanner,
@@ -22,6 +26,38 @@ function baseEnv(overrides = {}) {
     ...overrides
   };
 }
+
+test("persistent Render ledger imports once and only refreshes when the import ID changes", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "predator-render-ledger-"));
+  const riskPath = path.join(directory, "risk-state.json");
+  const sourcePath = path.join(directory, "source-risk-state.json");
+  const markerPath = path.join(directory, ".risk-state-import.json");
+  try {
+    const first = { version: 1, openPositions: { A: { mint: "A" } }, pendingEntries: [] };
+    await fs.writeFile(sourcePath, JSON.stringify(first));
+    const imported = await seedPersistentRiskLedger({
+      riskPath, sourcePath, markerPath, importId: "staging-snapshot"
+    });
+    assert.equal(imported.status, "IMPORTED");
+    assert.equal(imported.openPositions, 1);
+
+    const changedSource = { version: 1, openPositions: { B: { mint: "B" } }, pendingEntries: [] };
+    await fs.writeFile(sourcePath, JSON.stringify(changedSource));
+    const skipped = await seedPersistentRiskLedger({
+      riskPath, sourcePath, markerPath, importId: "staging-snapshot"
+    });
+    assert.equal(skipped.status, "ALREADY_IMPORTED");
+    assert.deepEqual(JSON.parse(await fs.readFile(riskPath, "utf8")).openPositions, first.openPositions);
+
+    const refreshed = await seedPersistentRiskLedger({
+      riskPath, sourcePath, markerPath, importId: "final-cutover-snapshot"
+    });
+    assert.equal(refreshed.status, "IMPORTED");
+    assert.deepEqual(JSON.parse(await fs.readFile(riskPath, "utf8")).openPositions, changedSource.openPositions);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("Render runtime environment requires explicit live mode and persistent disk path", () => {
   const config = validateRenderRuntimeEnvironment(baseEnv());
