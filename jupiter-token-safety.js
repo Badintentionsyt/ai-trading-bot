@@ -59,8 +59,8 @@ class JupiterTokenSafetyChecker {
     }
     this.apiKey = apiKey || "";
     this.fetchImpl = fetchImpl;
-    this.baseUrl = String(baseUrl).replace(/\/+$/, "");
-    this.rugCheckBaseUrl = String(rugCheckBaseUrl).replace(/\/+$/, "");
+    this.baseUrl = normalizeHttpsBaseUrl(baseUrl, "TOKEN_API_BASE_URL_INVALID");
+    this.rugCheckBaseUrl = normalizeHttpsBaseUrl(rugCheckBaseUrl, "RUGCHECK_BASE_URL_INVALID");
     this.timeoutMs = timeoutMs;
     this.rugCheckMinIntervalMs = rugCheckMinIntervalMs;
     this.waitImpl = waitImpl;
