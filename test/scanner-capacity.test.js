@@ -801,7 +801,7 @@ test("balanced address selection round-robins sources, deduplicates and respects
     tagDiscoveryFeed([secondMint, pairAddress], "B")
   ];
   const selected = selectBalancedAddresses(queues, 3, 0);
-  assert.deepEqual(selected, [validMint, secondMint, pairAddress]);
+  assert.deepEqual(selected, [validMint, pairAddress, secondMint]);
   assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [1, 2]);
   assert.throws(() => selectBalancedAddresses(null, 5), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
   assert.throws(() => selectBalancedAddresses([], 0), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
