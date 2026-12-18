@@ -496,13 +496,13 @@
       "mint": "FDzVCoigr5633pjLx3j35N1XbXuatnSaSothpTHJFhPw",
       "symbol": "BYTE",
       "entryPriceUsd": 0.00005264,
-      "lastPriceUsd": 0.00005264,
-      "peakPriceUsd": 0.00005264,
+      "lastPriceUsd": 0.00006321,
+      "peakPriceUsd": 0.00006321,
       "troughPriceUsd": 0.00005264,
       "qualityScore": 67.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T15:22:58.388Z",
-      "lastObservedAt": "2026-12-18T15:22:58.388Z",
+      "lastObservedAt": "2026-12-18T16:01:00.083Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
