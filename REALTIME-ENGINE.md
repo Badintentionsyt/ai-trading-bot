@@ -27,7 +27,7 @@ The worker is intentionally **paper-signal-only** by default. It logs qualified 
 
 The realtime worker's in-memory candles reset when the process restarts. Do not treat a process restart as a continuous chart history. The listener uses standard Solana `logsSubscribe` and transaction RPC, not a guaranteed complete firehose; provider limits, dropped events, unsupported transaction formats and DEX program coverage can cause gaps. Missing or ambiguous swap data is discarded, not guessed.
 
-The optional `marketMomentumProvider` on `SwapV2PositionMonitor` must return recent one-minute candles in the engine's shape. The existing bot runner does not automatically share the worker's in-memory engine with the position monitor yet. Do not claim real-time rollover selling is active until that shared-state integration is deployed and verified.
+The worker now exposes `marketMomentumProvider`, which returns only completed, fresh one-minute candles from its in-memory engine. `startBot` accepts either this provider or a `realtimeEngine` and passes the resulting provider to `SwapV2PositionMonitor`; the monitor evaluates rollover only after a fresh executable Jupiter sell quote and only when the quoted value is above cost. This is an explicit same-process integration seam, not an automatic deployment: the standalone `npm run realtime` worker and GitHub Actions bot are separate processes and do not share memory. A persistent production runtime still needs a shared, durable risk-ledger/data deployment and must be verified before enabling live rollover sells.
 
 ## Signal conditions
 
