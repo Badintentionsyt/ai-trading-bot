@@ -261,3 +261,13 @@ test("rolling metrics permit reuse of registered names at the cardinality limit"
   assert.equal(metrics.snapshot().counters["scan.accepted"], 3);
   assert.equal(metrics.snapshot().timing["scan.accepted"].count, 1);
 });
+
+
+test("rolling metrics count and observe normally while enforcing configured name cap", () => {
+  const metrics = createRollingMetrics({ maxMetricNames: 2 });
+  metrics.increment("trade.accepted");
+  metrics.observe("provider.latency", 25);
+  assert.equal(metrics.snapshot().counters["trade.accepted"], 1);
+  assert.equal(metrics.snapshot().timing["provider.latency"].count, 1);
+  assert.throws(() => metrics.increment("unbounded.mint.label"), /METRIC_CARDINALITY_LIMIT/);
+});
