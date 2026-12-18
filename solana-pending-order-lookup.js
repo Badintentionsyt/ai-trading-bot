@@ -150,6 +150,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           if (!transaction || !transaction.meta || typeof transaction.meta !== "object" ||
               !Object.prototype.hasOwnProperty.call(transaction.meta, "err")) return { status: "UNRESOLVED" };
           if (transaction.meta.err !== null) {
+            if (!transactionIncludesOwnerSigner(transaction, owner)) return { status: "UNRESOLVED" };
             return { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true };
           }
           return reconstructFinalizedFill(transaction, signature, entry, owner, mint) || { status: "UNRESOLVED" };
@@ -286,6 +287,18 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
       if (expiredSignatureEvidence?.signature) {
         const exactHistoryItem = signatures.find(item => item.signature === entry.orderId);
         if (exactHistoryItem?.err != null) {
+          // A failed status alone is not enough to release a reservation:
+          // prove the exact failed transaction was signed by this wallet.
+          const failedTransaction = await withRateLimitRetry(
+            () => connection.getTransaction(entry.orderId, {
+              commitment: "confirmed", maxSupportedTransactionVersion: 0
+            }),
+            retryOptions
+          );
+          if (!failedTransaction || failedTransaction.meta?.err == null ||
+              !transactionIncludesOwnerSigner(failedTransaction, owner)) {
+            return { status: "UNRESOLVED", reason: "FAILED_TRANSACTION_WALLET_OWNERSHIP_UNPROVEN" };
+          }
           return { status: "FAILED_NO_FILL", orderId: entry.orderId, refundConfirmed: true, final: true };
         }
         if (exactHistoryItem) {
