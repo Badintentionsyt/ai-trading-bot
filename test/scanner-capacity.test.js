@@ -578,6 +578,21 @@ test("fresh independent pool feeds receive priority without breaking round-robin
   assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [0, 1, 1]);
 });
 
+test("broad discovery feeds rotate across scan windows while fresh-pool feeds retain priority", () => {
+  const broad = tagDiscoveryFeed([validMint, secondMint, pairAddress], "PAIR_SEARCH:rotation");
+  const fresh = tagDiscoveryFeed([pairAddress], "GECKOTERMINAL_NEW_POOLS");
+  assert.deepEqual(selectBalancedAddresses([broad], 1, 0), [validMint]);
+  assert.deepEqual(selectBalancedAddresses([broad], 1, 1), [secondMint]);
+  assert.deepEqual(selectBalancedAddresses([broad], 1, 2), [pairAddress]);
+  assert.deepEqual(selectBalancedAddresses([broad, fresh], 1, 2), [pairAddress]);
+});
+
+test("discovery rotation rejects invalid time windows", () => {
+  const broad = tagDiscoveryFeed([validMint, secondMint], "PAIR_SEARCH:rotation");
+  assert.throws(() => selectBalancedAddresses([broad], 1, -1), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
+  assert.throws(() => selectBalancedAddresses([broad], 1, 1.5), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);
+});
+
 test("Jupiter discovery reports disabled and missing-key states without network calls", async () => {
   const previousKey = process.env.JUPITER_API_KEY;
   delete process.env.JUPITER_API_KEY;
@@ -781,7 +796,7 @@ test("balanced address selection round-robins sources, deduplicates and respects
     tagDiscoveryFeed([validMint, secondMint], "A"),
     tagDiscoveryFeed([secondMint, pairAddress], "B")
   ];
-  const selected = selectBalancedAddresses(queues, 3);
+  const selected = selectBalancedAddresses(queues, 3, 0);
   assert.deepEqual(selected, [validMint, secondMint, pairAddress]);
   assert.deepEqual(selected.sourceCounts.map(item => item.selectedCount), [1, 2]);
   assert.throws(() => selectBalancedAddresses(null, 5), /DISCOVERY_QUEUE_OR_LIMIT_INVALID/);

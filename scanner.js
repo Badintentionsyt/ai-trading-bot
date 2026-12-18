@@ -102,6 +102,9 @@ const SETTINGS = {
 
   // Broad discovery pool; only the highest-volume qualified candidates advance.
   maxTokensToCheck: 2_000,
+  // Rotate broad discovery feeds every scan window so capped scans do not
+  // repeatedly inspect only the first page of the same search results.
+  discoveryRotationIntervalMs: 5 * 60 * 1000,
   maxCandidatesToReturn: 100,
   batchSize: 30,
   // Bounded per-token fallback recovers pools omitted by the 30-mint batch endpoint.
@@ -805,14 +808,16 @@ function buildDiscoveryCoverage(queues, limit = SETTINGS.maxTokensToCheck) {
   };
 }
 
-function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
-  if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1) {
+function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck, rotationWindow = Math.floor(Date.now() / SETTINGS.discoveryRotationIntervalMs)) {
+  if (!Array.isArray(queues) || !Number.isInteger(limit) || limit < 1 ||
+      !Number.isSafeInteger(rotationWindow) || rotationWindow < 0) {
     throw new Error("DISCOVERY_QUEUE_OR_LIMIT_INVALID");
   }
   // Treat malformed individual provider queues as empty. A null or string
   // feed must never crash selection or be interpreted as a list of addresses.
   const sourcePriority = source => {
     const name = String(source || "").toUpperCase();
+    if (name.includes("MANUAL_WATCHLIST")) return 0;
     if (name.includes("JUPITER_RECENT") || name.includes("GECKOTERMINAL_NEW_POOLS")) return 0;
     if (name.includes("LATEST_PROFILES")) return 1;
     if (name.includes("DEXPAPRIKA_NEW_POOLS")) return 2;
@@ -821,22 +826,31 @@ function selectBalancedAddresses(queues, limit = SETTINGS.maxTokensToCheck) {
     if (name.includes("LATEST_BOOSTS")) return 5;
     return 5;
   };
-  // Give feeds most likely to contain fresh launches first access to the
-  // bounded discovery budget, while preserving round-robin fairness.
+  // Keep newest-launch feeds in provider order. Rotate broad/trending feeds
+  // through their full result sets on each time window so a capped scan does
+  // not repeatedly select only their first entries.
   const normalizedQueues = queues.map(queue => Array.isArray(queue) ? queue : [])
-    .map((items, index) => ({ items, index,
-      priority: sourcePriority(queues[index]?.source || queues[index]?.diagnostic?.source) }))
+    .map((items, index) => {
+      const source = queues[index]?.source || queues[index]?.diagnostic?.source;
+      const priority = sourcePriority(source);
+      const rotationOffset = priority <= 2 || items.length < 2
+        ? 0 : (rotationWindow * (index + 1)) % items.length;
+      return { items, index, priority, rotationOffset, visited: 0 };
+    })
     .sort((a, b) => a.priority - b.priority || a.index - b.index);
-  const cursors = normalizedQueues.map(() => 0);
   const seen = new Set();
   const addresses = [];
   const selectedByQueue = normalizedQueues.map(() => 0);
+  const cursors = normalizedQueues.map(entry => entry.rotationOffset);
   while (addresses.length < limit) {
     let addedThisRound = false;
     for (let feedIndex = 0; feedIndex < normalizedQueues.length; feedIndex++) {
-      const queue = normalizedQueues[feedIndex].items;
-      while (cursors[feedIndex] < queue.length) {
-        const item = queue[cursors[feedIndex]++];
+      const entry = normalizedQueues[feedIndex];
+      const queue = entry.items;
+      while (entry.visited < queue.length) {
+        const item = queue[cursors[feedIndex]];
+        cursors[feedIndex] = (cursors[feedIndex] + 1) % queue.length;
+        entry.visited++;
         const rawAddress = typeof item === "string" ? item : item?.address;
         const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
         if (!address || seen.has(address)) continue;
