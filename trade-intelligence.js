@@ -298,20 +298,35 @@ function evaluateTrailingExit({
 
 function evaluateAdaptiveTrailingExit({
   costUsd, currentValueUsd, highWaterValueUsd, activationPercent = 12,
-  baseDrawdownPercent = 8
+  baseDrawdownPercent = 8, runnerMode = false
 } = {}) {
   if (!Number.isFinite(baseDrawdownPercent) || baseDrawdownPercent <= 0 || baseDrawdownPercent >= 100) {
     throw new Error("ADAPTIVE_TRAILING_INPUT_INVALID");
   }
   const peakGainPercent = costUsd > 0 && Number.isFinite(highWaterValueUsd)
     ? ((highWaterValueUsd - costUsd) / costUsd) * 100 : null;
-  const drawdownPercent = peakGainPercent !== null && peakGainPercent >= 100 ? Math.min(baseDrawdownPercent, 4) :
-    peakGainPercent !== null && peakGainPercent >= 60 ? Math.min(baseDrawdownPercent, 5) :
-    peakGainPercent !== null && peakGainPercent >= 30 ? Math.min(baseDrawdownPercent, 6) : baseDrawdownPercent;
+  const runnerAllowance = peakGainPercent !== null && peakGainPercent >= 200 ? 25 :
+    peakGainPercent !== null && peakGainPercent >= 100 ? 20 :
+    peakGainPercent !== null && peakGainPercent >= 60 ? 15 :
+    peakGainPercent !== null && peakGainPercent >= 30 ? 10 :
+    peakGainPercent !== null && peakGainPercent >= 6 ? 4 : baseDrawdownPercent;
+  // A confirmed exceptional runner gets room to breathe as gains compound.
+  // If the candle adapter detects weakening momentum (<=3% base allowance),
+  // retain that tighter protection rather than widening into a rollover.
+  const drawdownPercent = runnerMode
+    ? (baseDrawdownPercent <= 3 ? baseDrawdownPercent : runnerAllowance)
+    : peakGainPercent !== null && peakGainPercent >= 100 ? Math.min(baseDrawdownPercent, 4) :
+      peakGainPercent !== null && peakGainPercent >= 60 ? Math.min(baseDrawdownPercent, 5) :
+      peakGainPercent !== null && peakGainPercent >= 30 ? Math.min(baseDrawdownPercent, 6) : baseDrawdownPercent;
   const result = evaluateTrailingExit({ costUsd, currentValueUsd, highWaterValueUsd, activationPercent, drawdownPercent });
-  return { ...result, configuredDrawdownPercent: drawdownPercent, protectionTier:
-    drawdownPercent <= 4 ? "PEAK_GAIN_100_PERCENT" : drawdownPercent <= 5 ? "PEAK_GAIN_60_PERCENT" :
-    drawdownPercent <= 6 ? "PEAK_GAIN_30_PERCENT" : "BASE_TRAILING_PROTECTION" };
+  const protectionTier = runnerMode
+    ? peakGainPercent >= 200 ? "RUNNER_PEAK_GAIN_200_PERCENT" :
+      peakGainPercent >= 100 ? "RUNNER_PEAK_GAIN_100_PERCENT" :
+      peakGainPercent >= 60 ? "RUNNER_PEAK_GAIN_60_PERCENT" :
+      peakGainPercent >= 30 ? "RUNNER_PEAK_GAIN_30_PERCENT" : "RUNNER_BASE_PROTECTION"
+    : drawdownPercent <= 4 ? "PEAK_GAIN_100_PERCENT" : drawdownPercent <= 5 ? "PEAK_GAIN_60_PERCENT" :
+      drawdownPercent <= 6 ? "PEAK_GAIN_30_PERCENT" : "BASE_TRAILING_PROTECTION";
+  return { ...result, configuredDrawdownPercent: drawdownPercent, runnerMode: runnerMode === true, protectionTier };
 }
 function analyzeMarketDataCoverage(coverage = {}) {
   if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) {
