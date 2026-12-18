@@ -156,14 +156,14 @@ class SwapV2PositionMonitor {
         retryBalance = null;
       }
       const retryRaw = String(retryBalance?.raw ?? "");
-      if (!/^\\d+$/.test(retryRaw) || retryRaw !== expectedRetryRaw) {
+      if (!/^\d+$/.test(retryRaw) || retryRaw !== expectedRetryRaw) {
         return {
           mint: position.mint,
           symbol: position.symbol,
           signal: "EXIT_SUBMISSION_UNKNOWN",
           execution: "HELD_NO_RETRY",
           requestId: position.exitPending.requestId,
-          reconciliationStatus: retryRaw && /^\\d+$/.test(retryRaw)
+          reconciliationStatus: retryRaw && /^\d+$/.test(retryRaw)
             ? "WALLET_BALANCE_MISMATCH" : "WALLET_BALANCE_UNAVAILABLE",
           retryBlocked: true,
           reconciliationRequired: true
