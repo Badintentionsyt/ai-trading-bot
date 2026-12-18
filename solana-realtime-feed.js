@@ -135,7 +135,9 @@ function createSolanaRealtimeFeed({
       !Number.isInteger(maxConcurrentEvents) || maxConcurrentEvents < 1 || maxConcurrentEvents > 32 ||
       !Number.isInteger(maxQueuedEvents) || maxQueuedEvents < 1 || maxQueuedEvents > 10_000 ||
       !Number.isInteger(maxSeenSignatures) || maxSeenSignatures < 1 || maxSeenSignatures > 1_000_000 ||
-      !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0 ||\n      !Number.isFinite(rpcRateLimitPerSecond) || rpcRateLimitPerSecond <= 0 ||\n      !Number.isFinite(rpcBurstCapacity) || rpcBurstCapacity < 1) {
+      !Number.isFinite(solUsdCacheMs) || solUsdCacheMs < 0 ||
+      !Number.isFinite(rpcRateLimitPerSecond) || rpcRateLimitPerSecond <= 0 ||
+      !Number.isFinite(rpcBurstCapacity) || rpcBurstCapacity < 1) {
     throw new Error("REALTIME_STREAM_OPTIONS_INVALID");
   }
 
@@ -147,7 +149,10 @@ function createSolanaRealtimeFeed({
   const pendingSignatures = new Set(), activeControllers = new Set();
   const eventQueue = [];
   let activeEvents = 0;
-  const metrics = createRollingMetrics({ now });\n  const rpcRateLimiter = createTokenBucketRateLimiter({\n    capacity: rpcBurstCapacity, refillPerSecond: rpcRateLimitPerSecond, now\n  });
+  const metrics = createRollingMetrics({ now });
+  const rpcRateLimiter = createTokenBucketRateLimiter({
+    capacity: rpcBurstCapacity, refillPerSecond: rpcRateLimitPerSecond, now
+  });
 
   async function notifyStatus(status) {
     try { await onStatus(status); }
