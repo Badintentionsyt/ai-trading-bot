@@ -417,7 +417,6 @@ test("Jupiter order requests abort after the configured network timeout", async 
   const executor = new JupiterExecutor({
     timeoutMs: 5,
     rateLimitRetries: 0,
-    rateLimitRetries: 0,
     fetchImpl: async (url, options) => new Promise((resolve, reject) => {
       options.signal.addEventListener("abort", () => {
         const error = new Error("request aborted");
@@ -441,6 +440,7 @@ test("Jupiter order requests abort after the configured network timeout", async 
 test("Jupiter HTTP timeout remains active while the response body is being parsed", async () => {
   const executor = new JupiterExecutor({
     timeoutMs: 5,
+    rateLimitRetries: 0,
     fetchImpl: async (url, options) => ({
       ok: true,
       json: async () => new Promise((resolve, reject) => {
@@ -1137,6 +1137,7 @@ test("executor rejects insecure or malformed Jupiter base URLs", () => {
 test("executor HTTP timeout bounds a fetch implementation that ignores abort", async () => {
   const executor = new JupiterExecutor({
     timeoutMs: 5,
+    rateLimitRetries: 0,
     fetchImpl: async () => new Promise(() => {})
   });
   await assert.rejects(executor.fetchJsonWithTimeout("https://api.jup.ag/test"), /JUPITER_HTTP_TIMEOUT/);
