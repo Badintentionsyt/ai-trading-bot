@@ -345,6 +345,35 @@ test("momentum acceleration rewards aligned early volume, transaction and buyer 
   assert.equal(weak.score, 0);
 });
 
+test("profit velocity rejects arithmetic overflow from extreme executable marks", () => {
+  const { evaluateProfitVelocity } = require("../trade-intelligence");
+  const result = evaluateProfitVelocity({
+    previousValueUsd: Number.MIN_VALUE,
+    currentValueUsd: Number.MAX_VALUE,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T10:00:00.001Z"
+  });
+  assert.equal(result.status, "INVALID_MARK_VELOCITY");
+  assert.equal(result.dollarsPerHour, null);
+  assert.equal(result.percentPerHour, null);
+});
+
+test("profit velocity keeps valid losses and rejects non-finite mark values", () => {
+  const { evaluateProfitVelocity } = require("../trade-intelligence");
+  const loss = evaluateProfitVelocity({
+    previousValueUsd: 20, currentValueUsd: 19,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T11:00:00.000Z"
+  });
+  assert.equal(loss.status, "LOSING");
+  assert.equal(loss.dollarsPerHour, -1);
+  assert.equal(evaluateProfitVelocity({
+    previousValueUsd: Number.POSITIVE_INFINITY, currentValueUsd: 19,
+    previousAt: "2026-12-17T10:00:00.000Z",
+    currentAt: "2026-12-17T11:00:00.000Z"
+  }).status, "INSUFFICIENT_MARK_HISTORY");
+});
+
 test("profit velocity uses consecutive executable marks and reports hourly pace", () => {
   const { evaluateProfitVelocity } = require("../trade-intelligence");
   const result = evaluateProfitVelocity({
