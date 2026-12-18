@@ -472,16 +472,17 @@ class SwapV2PositionMonitor {
           );
         }
       });
-      if (typeof sold?.signature === "string") {
-        if (submittedSignature && submittedSignature !== sold.signature) {
-          throw new Error("SWAP_V2_SELL_SIGNATURE_MISMATCH");
-        }
-        if (!submittedSignature) {
-          submittedSignature = sold.signature;
-          await this.riskManager.recordExitSubmissionSignature(
-            position.mint, sellOrder.response.requestId, submittedSignature
-          );
-        }
+      if (typeof sold?.signature !== "string" || !sold.signature.trim()) {
+        throw new Error("SWAP_V2_SELL_SIGNATURE_MISSING");
+      }
+      if (submittedSignature && submittedSignature !== sold.signature) {
+        throw new Error("SWAP_V2_SELL_SIGNATURE_MISMATCH");
+      }
+      if (!submittedSignature) {
+        submittedSignature = sold.signature;
+        await this.riskManager.recordExitSubmissionSignature(
+          position.mint, sellOrder.response.requestId, submittedSignature
+        );
       }
       const soldInputRaw = positiveRaw(sold.totalInputAmount, "SWAP_V2_SELL_INPUT");
       const proceedsRaw = positiveRaw(sold.totalOutputAmount, "SWAP_V2_SELL_PROCEEDS");
