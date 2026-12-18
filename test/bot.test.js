@@ -34,6 +34,7 @@ function fakeRiskManager({ rejectMint } = {}) {
     async recordExitFailure() { return { attemptCount: 0 }; },
     async clearExitPending() {},
     async recordClose() {},
+    async recordPartialClose() {},
     snapshot() {
       return {
         openPositions: 1,
