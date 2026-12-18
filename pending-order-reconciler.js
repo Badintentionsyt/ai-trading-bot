@@ -127,8 +127,15 @@ async function reconcilePendingOrders({ riskManager, lookupOrder, walletAddress,
 
     if (outcome.status === "FILLED") {
       const fill = outcome.fill;
-      const orderId = typeof fill?.orderId === "string" && fill.orderId.trim()
-        ? fill.orderId : entry.orderId;
+      const reportedOrderId = typeof fill?.orderId === "string" && fill.orderId.trim()
+        ? fill.orderId : null;
+      // If this intent already has a persisted provider order ID, a fill for
+      // any other order must never be allowed to consume its reservation.
+      if (entry.orderId && reportedOrderId && reportedOrderId !== entry.orderId) {
+        results.push({ intentId: entry.intentId, status: "UNRESOLVED", reason: "CONFIRMED_FILL_ORDER_ID_MISMATCH" });
+        continue;
+      }
+      const orderId = reportedOrderId || entry.orderId;
       if (!orderId || !Number.isFinite(fill?.costUsd) || fill.costUsd <= 0 ||
           fill.costUsd > entry.costUsd + 0.000001 ||
           typeof fill.tokenAmount !== "string" || !/^\d+$/.test(fill.tokenAmount) ||
