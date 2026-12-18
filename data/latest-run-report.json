@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T05:21:27.295Z",
+  "timestamp": "2026-12-18T05:25:23.423Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -909,7 +909,7 @@
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T05:05:59.178Z",
+          "lastObservedAt": "2026-12-18T05:23:48.109Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1029,13 +1029,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.4059,
-          "peakPriceUsd": 0.4079,
+          "lastPriceUsd": 0.408,
+          "peakPriceUsd": 0.408,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T05:05:59.178Z",
+          "lastObservedAt": "2026-12-18T05:23:48.109Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1043,13 +1043,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7631,
-          "peakPriceUsd": 0.7631,
+          "lastPriceUsd": 0.7669,
+          "peakPriceUsd": 0.7669,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T05:05:59.178Z",
+          "lastObservedAt": "2026-12-18T05:23:48.109Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1071,13 +1071,13 @@
           "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
           "symbol": "DOOMSDAY",
           "entryPriceUsd": 0.00006809,
-          "lastPriceUsd": 0.00007685,
-          "peakPriceUsd": 0.00007685,
+          "lastPriceUsd": 0.0000812,
+          "peakPriceUsd": 0.0000812,
           "troughPriceUsd": 0.00006809,
           "qualityScore": 66.1,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:29:13.742Z",
-          "lastObservedAt": "2026-12-18T05:05:59.178Z",
+          "lastObservedAt": "2026-12-18T05:23:48.109Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1085,13 +1085,13 @@
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4502,
-          "peakPriceUsd": 0.4502,
+          "lastPriceUsd": 0.4521,
+          "peakPriceUsd": 0.4521,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T05:05:59.178Z",
+          "lastObservedAt": "2026-12-18T05:23:48.109Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1687,7 +1687,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T05:21:27.295Z",
+      "generatedAt": "2026-12-18T05:25:23.422Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1821,7 +1821,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797571287294,
+      "checkedAt": 1797571523422,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
