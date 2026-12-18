@@ -636,7 +636,7 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
   Object.defineProperty(tokens, "marketDataCoverage", {
     value: {
       requestedTokens: 100, totalBatches: 4, completedBatches: 3,
-      failedBatchCount: 1, receivedPairs: 75, complete: false
+      failedBatchCount: 1, fallbackFailedCount: 0, receivedPairs: 75, complete: false
     }
   });
   let preflightCalled = false;
