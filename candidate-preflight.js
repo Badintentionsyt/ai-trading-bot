@@ -153,11 +153,19 @@ async function quoteSwapCandidate({
   if (BigInt(usdcOut) < minimumUsdcBack) {
     throw new Error("ROUND_TRIP_QUOTE_COST_EXCEEDS_5_PERCENT");
   }
+  const tradeSizeUsd = Number(BigInt(USDC_AMOUNT_RAW)) / 1_000_000;
+  const estimatedUsdcBack = Number(BigInt(usdcOut)) / 1_000_000;
   const roundTripLossPercent =
-    (Number(BigInt(USDC_AMOUNT_RAW) - BigInt(usdcOut)) /
-      Number(BigInt(USDC_AMOUNT_RAW))) * 100;
-
-
+    ((tradeSizeUsd - estimatedUsdcBack) / tradeSizeUsd) * 100;
+  const tradeEconomics = buildTradeEconomics({
+    tradeSizeUsd,
+    estimatedExitValueUsd: estimatedUsdcBack,
+    stopLossPercent,
+    takeProfitPercent
+  });
+  if (!tradeEconomics.safe) {
+    throw new Error("TRADE_ECONOMICS_NET_REWARD_RISK_BELOW_1_TO_1");
+  }
 
   return {
     mint: token.address,
