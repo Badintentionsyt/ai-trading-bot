@@ -399,6 +399,9 @@ test("position monitor constructor rejects incomplete dependencies and unsafe th
   const base = { riskManager: validRisk, executor: validExecutor, walletAddress: WALLET };
   assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: null }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: { ...validRisk, recordClose: null } }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({
+    ...base, riskManager: { ...validRisk, recordExitSubmissionSignature: null }
+  }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({ ...base, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({
     ...base, executor: { getOrder() {} }, autoSell: true
