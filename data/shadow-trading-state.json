@@ -398,13 +398,13 @@
       "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
       "symbol": "GTFS",
       "entryPriceUsd": 0.3826,
-      "lastPriceUsd": 0.4377,
-      "peakPriceUsd": 0.4377,
+      "lastPriceUsd": 0.4532,
+      "peakPriceUsd": 0.4532,
       "troughPriceUsd": 0.3826,
       "qualityScore": 68.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T02:55:58.563Z",
-      "lastObservedAt": "2026-12-18T11:15:59.576Z",
+      "lastObservedAt": "2026-12-18T11:26:11.083Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -440,13 +440,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4418,
-      "lastPriceUsd": 0.4884,
-      "peakPriceUsd": 0.4884,
+      "lastPriceUsd": 0.4893,
+      "peakPriceUsd": 0.4893,
       "troughPriceUsd": 0.4418,
       "qualityScore": 75,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:47:07.902Z",
-      "lastObservedAt": "2026-12-18T11:15:59.576Z",
+      "lastObservedAt": "2026-12-18T11:26:11.083Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
