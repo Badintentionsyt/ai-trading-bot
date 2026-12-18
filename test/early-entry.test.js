@@ -56,7 +56,7 @@ test("early-launch lane retains minimum liquidity and real activity guardrails",
 
 test("new-launch age and buying pressure remain bounded", () => {
   assert.ok(evaluateEarlyEntry(launch({ ageHours: 48.01 })).reasons.includes(
-    "EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN"));
+    "EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN"));
   assert.ok(evaluateEarlyEntry(launch({ buyRatio24h: 0.96 })).reasons.includes(
     "EARLY_ENTRY_24H_BUY_PRESSURE_UNSAFE"));
   assert.ok(evaluateEarlyEntry(launch({ activity: {
