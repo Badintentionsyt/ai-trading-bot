@@ -203,12 +203,16 @@ function startRenderLiveRuntime({
   clearIntervalImpl = clearInterval,
   maxQueuedCycles = 25,
   maxQueuedSignalMints = 250,
+  maxSignalAgeMs = 120_000,
+  maxSignalFutureSkewMs = 30_000,
   now = () => Date.now()
 } = {}) {
   if (typeof botRunner !== "function" || typeof realtimeWorkerFactory !== "function" ||
       typeof ledgerSeeder !== "function" || typeof setIntervalImpl !== "function" ||
       typeof clearIntervalImpl !== "function" || typeof now !== "function" ||
-      !Number.isInteger(maxQueuedSignalMints) || maxQueuedSignalMints < 1 || maxQueuedSignalMints > 5_000) {
+      !Number.isInteger(maxQueuedSignalMints) || maxQueuedSignalMints < 1 || maxQueuedSignalMints > 5_000 ||
+      !Number.isFinite(maxSignalAgeMs) || maxSignalAgeMs < 1 || maxSignalAgeMs > 10 * 60_000 ||
+      !Number.isFinite(maxSignalFutureSkewMs) || maxSignalFutureSkewMs < 0 || maxSignalFutureSkewMs > 5 * 60_000) {
     throw new Error("RENDER_RUNTIME_DEPENDENCIES_INVALID");
   }
   const config = validateRenderRuntimeEnvironment(env);
@@ -262,9 +266,15 @@ function startRenderLiveRuntime({
 
   async function onSignal(signal) {
     if (stopped || !signal || signal.eligible !== true ||
-        typeof signal.mint !== "string" || !isValidSolanaAddress(signal.mint)) return;
+        typeof signal.mint !== "string" || !isValidSolanaAddress(signal.mint)) return false;
     const observedAt = now();
-    if (!Number.isFinite(observedAt)) return false;
+    const sourceObservedAt = signal.observedAt;
+    if (!Number.isFinite(observedAt) || !Number.isFinite(sourceObservedAt) || sourceObservedAt <= 0) return false;
+    const signalAgeMs = observedAt - sourceObservedAt;
+    if (signalAgeMs > maxSignalAgeMs || signalAgeMs < -maxSignalFutureSkewMs) {
+      hintDiagnostics.droppedStaleOrFuture += 1;
+      return false;
+    }
     const previous = lastSignalScanAt.get(signal.mint);
     if (previous !== undefined && observedAt - previous < 45_000) return false;
     if (!queuedSignalMints.has(signal.mint) && !activeSignalMints.has(signal.mint) &&

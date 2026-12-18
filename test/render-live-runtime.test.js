@@ -181,7 +181,7 @@ test("Render runtime starts with reconciliation, serializes a signal scan, and s
   await runtime.start();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].positionMonitorOnly, false);
-  await signalHandler({ eligible: true, mint: MINT, sourceSignature: "test-signature" });
+  await signalHandler({ eligible: true, mint: MINT, sourceSignature: "test-signature", observedAt: Date.now() });
   assert.equal(calls.length, 2);
   const hinted = await calls[1].scanner();
   assert.equal(hinted[0].address, MINT);
@@ -243,9 +243,9 @@ test("realtime hint deduplication and queued-mint memory remain bounded", async 
   await runtime.start();
   const second = "11111111111111111111111111111111";
   const third = "Vote111111111111111111111111111111111111111";
-  const firstHint = signalHandler({ eligible: true, mint: MINT });
-  const secondHint = signalHandler({ eligible: true, mint: second });
-  const rejected = await signalHandler({ eligible: true, mint: third });
+  const firstHint = signalHandler({ eligible: true, mint: MINT, observedAt: Date.now() });
+  const secondHint = signalHandler({ eligible: true, mint: second, observedAt: Date.now() });
+  const rejected = await signalHandler({ eligible: true, mint: third, observedAt: Date.now() });
   assert.equal(rejected, false);
   assert.equal(runtime.status().realtimeHints.queued, 2);
   assert.equal(runtime.status().realtimeHints.droppedCapacity, 1);
@@ -297,4 +297,31 @@ test("signal queue recovers after queue overload instead of remaining permanentl
 test("Render runtime validates realtime hint capacity and injected clock", () => {
   assert.throws(() => startRenderLiveRuntime({ env: baseEnv(), maxQueuedSignalMints: 0 }), /DEPENDENCIES_INVALID/);
   assert.throws(() => startRenderLiveRuntime({ env: baseEnv(), now: null }), /DEPENDENCIES_INVALID/);
+});
+
+
+test("Render runtime rejects stale and future-dated realtime signals", async () => {
+  let signalHandler;
+  const runtime = startRenderLiveRuntime({
+    env: baseEnv(), maxSignalAgeMs: 1_000, maxSignalFutureSkewMs: 100,
+    riskManager: {}, executor: {}, mintSafetyChecker: {},
+    botRunner: async () => ({}),
+    realtimeWorkerFactory: options => {
+      signalHandler = options.onSignal;
+      return { start: async () => {}, stop: async () => {}, status: () => ({ connected: true }) };
+    },
+    scan: async options => options.discover(), discover: async () => [],
+    ledgerSeeder: async () => ({ status: "IMPORTED" }),
+    setIntervalImpl: () => ({}), clearIntervalImpl: () => {}
+  });
+  await runtime.start();
+  const stale = await signalHandler({ eligible: true, mint: MINT, observedAt: Date.now() - 2_000 });
+  const future = await signalHandler({ eligible: true, mint: MINT, observedAt: Date.now() + 2_000 });
+  const missingTimestamp = await signalHandler({ eligible: true, mint: MINT });
+  assert.equal(stale, false);
+  assert.equal(future, false);
+  assert.equal(missingTimestamp, false);
+  assert.equal(runtime.status().realtimeHints.queued, 0);
+  assert.equal(runtime.status().realtimeHints.droppedStaleOrFuture, 2);
+  await runtime.stop();
 });
