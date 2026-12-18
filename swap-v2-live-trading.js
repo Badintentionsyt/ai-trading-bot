@@ -231,6 +231,7 @@ async function executeLiveSwapCandidates({
       const executed = await executor.executeOrder(order, {
         keypair,
         confirmation: env.PREDATOR_X_LIVE_CONFIRMATION,
+        requireOnSigned: true,
         onSigned: async ({ signature, lastValidBlockHeight }) => {
           await riskManager.markPendingEntryUnknown(intentId, signature, {
             ...(lastValidBlockHeight !== null ? { lastValidBlockHeight } : {})
