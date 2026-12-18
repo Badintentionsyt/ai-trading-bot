@@ -74,7 +74,20 @@ test("classifies finalized failed transaction as definitive no-fill", async () =
     transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
     meta: { err: { InstructionError: [1, "Custom"] } }
   }) });
-  assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
+  assert.deepEqual(await lookup(entry), {
+    status: "FAILED_NO_FILL",
+    orderId: signature,
+    refundConfirmed: true,
+    final: true,
+    reconciliationEvidence: {
+      type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+      commitment: "finalized",
+      signature,
+      walletSignerVerified: true,
+      transactionFailed: true,
+      matchingFillCount: 0
+    }
+  });
 });
 test("reconstructs finalized fill from wallet-owned USDC and token deltas", async () => {
   const tx = { transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } }, meta: { err: null,
