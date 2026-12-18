@@ -118,8 +118,8 @@ class RiskManager {
     if (manualBlocks.size > 1000) fail();
     state.manualReentryBlocks = [...manualBlocks.values()];
 
-    // Ticker-level cooldown prevents a reissued mint with the same symbol
-    // from bypassing a recent close or operator-confirmed sale.
+    // Keep ticker-level close history for diagnostics and migration compatibility.
+    // Symbols are not unique on Solana, so this history must never gate a mint.
     if (state.symbolReentryBlocks === undefined) state.symbolReentryBlocks = [];
     if (!Array.isArray(state.symbolReentryBlocks)) fail();
     const symbolBlocks = new Map();
@@ -572,11 +572,8 @@ class RiskManager {
     )) {
       return { ok: false, reason: "MANUAL_SALE_REENTRY_BLOCKED" };
     }
-    const normalizedSymbol = typeof symbol === "string" ? symbol.trim().toUpperCase() : "";
-    if (normalizedSymbol && (this.state.symbolReentryBlocks || []).some(block =>
-      block.symbol === normalizedSymbol && now - Date.parse(block.closedAt) >= 0 &&
-      now - Date.parse(block.closedAt) < CONFIG.reentryCooldownMs
-    )) return { ok: false, reason: "RECENTLY_CLOSED_SYMBOL_COOLDOWN" };
+    // A ticker is not a token identity. Re-entry cooldowns are scoped to the
+    // exact mint below; a different mint may legitimately reuse the same symbol.
     const recentClose = (this.state.closedTrades || []).find(trade => {
       const ageMs = now - Date.parse(trade.closedAt);
       return trade.mint === mint && trade.reentryAllowed !== true &&
