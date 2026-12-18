@@ -31,6 +31,7 @@ const { compareLiveAndShadow, detectFalsePositiveSignals, analyzeRegimePerforman
 const { buildPerformanceIntelligence } = require("./performance-intelligence");
 const { buildSellOperationsReport } = require("./sell-exit-operations");
 const { createRealtimeMomentumProvider } = require("./realtime-momentum-provider");
+const { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection } = require("./predator-monster-intelligence");
 
 const EARLY_ENTRY_DIAGNOSTICS_LIMIT = 1_000;
 
@@ -156,12 +157,14 @@ async function runScanner({ scanner = scanTokens, riskManager,
     ...token,
     qualityScore: scoreTradeQuality(token, { marketRegime })
   }));
-  const rankedTokens = qualityScoredTokens.map(token => {
+  const regimeRankedTokens = qualityScoredTokens.map(token => {
     const regimeRankingPenalty = getRegimeRankingPenalty(token, marketRegime);
     return { ...token, regimeRankingPenalty,
       brainScore: Number((Number(token.brainScore || 0) - regimeRankingPenalty).toFixed(2)) };
-  }).sort((a, b) => b.brainScore - a.brainScore ||
-    Number(b.liquidity || 0) - Number(a.liquidity || 0));
+  });
+  // Predator's early-momentum evidence now changes the real candidate order
+  // used by the approval/preflight pipeline; scanner and risk gates remain mandatory.
+  const rankedTokens = rankCandidatesForLiveSelection(regimeRankedTokens);
   let shadowTrading = { status: "UNAVAILABLE", reason: "SHADOW_LAB_NOT_RUN",
     policy: "SHADOW_ONLY_NO_WALLET_ACCESS_NO_ORDER_SUBMISSION" };
   try {
@@ -378,6 +381,13 @@ async function runScanner({ scanner = scanTokens, riskManager,
       } } },
       state: ledger,
       liveExecution: {}
+    }),
+    monsterIntelligence: buildPredatorMonsterIntelligence({
+      candidates: rankedTokens,
+      positions: portfolioPositions,
+      correlationPairs: advancedFeeds.correlationPairs,
+      onChainEvents: advancedFeeds.onChainEvents,
+      closedTrades: learningTrades
     }),
     policy: "ALL_INTELLIGENCE_AND_OPTIMIZATION_RESEARCH_IS_ADVISORY_ONLY; NO_LIVE_ENTRY_EXIT_OR_SIZING_EFFECT"
   };
