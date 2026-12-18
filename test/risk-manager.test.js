@@ -278,6 +278,27 @@ test("fails closed on structurally invalid persisted risk state", async t => {
 });
 
 
+test("fails closed on oversized or control-character persisted processed order IDs", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-invalid-processed-id-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "risk.json");
+  const base = {
+    version: 1,
+    day: new Date().toISOString().slice(0, 10),
+    dailyRealizedPnlUsd: 0,
+    openPositions: {},
+    pendingEntries: [],
+    processedOrderIds: []
+  };
+  for (const invalidId of ["   ", "x".repeat(257), "bad\\u0000id"]) {
+    const invalid = { ...base, processedOrderIds: [invalidId] };
+    await fs.writeFile(file, JSON.stringify(invalid));
+    const manager = new RiskManager(file);
+    await assert.rejects(manager.init(), /RISK_STATE_CORRUPT/);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), invalid);
+  }
+});
+
 test("retains entry IDs for still-open positions when pruning old duplicate history", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-id-retention-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
