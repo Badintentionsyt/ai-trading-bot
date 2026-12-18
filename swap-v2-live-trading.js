@@ -15,6 +15,24 @@ function amountString(value, name) {
   }
   return result;
 }
+function calculateEntryPrice(inputAmountRaw, outputAmountRaw, outputDecimals) {
+  const input = BigInt(amountString(inputAmountRaw, "SWAP_V2_BUY_INPUT"));
+  const output = BigInt(amountString(outputAmountRaw, "SWAP_V2_BUY_OUTPUT"));
+  if (!Number.isInteger(outputDecimals) || outputDecimals < 0 || outputDecimals > 18) {
+    throw new Error("SWAP_V2_TOKEN_DECIMALS_INVALID");
+  }
+  // Keep raw token quantities exact; Number(rawAmount) loses precision for
+  // high-supply SPL tokens and can distort persisted cost basis.
+  const scale = 10n ** 18n;
+  const numerator = input * (10n ** BigInt(outputDecimals)) * scale;
+  const denominator = output * 1_000_000n;
+  const scaledPrice = numerator / denominator;
+  if (scaledPrice <= 0n) throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
+  const price = Number(scaledPrice) / Number(scale);
+  if (!Number.isFinite(price) || price <= 0) throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
+  return price;
+}
+
 
 
 async function getBudgetSafeBuyOrder(executor, { walletAddress, tokenMint }) {
@@ -238,11 +256,7 @@ async function executeLiveSwapCandidates({
           BigInt(actualInputRaw) > BigInt(USDC_RAW)) {
         throw new Error("SWAP_V2_ACTUAL_INPUT_EXCEEDED_20_USD_OR_UNVERIFIED");
       }
-      const tokenUnits = Number(tokenAmount) / (10 ** safety.decimals);
-      const entryPrice = actualCostUsd / tokenUnits;
-      if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
-        throw new Error("SWAP_V2_ENTRY_PRICE_INVALID");
-      }
+      const entryPrice = calculateEntryPrice(actualInputRaw, tokenAmount, safety.decimals);
 
       executionPhase = "RECORD_CONFIRMED_FILL";
       await riskManager.recordOpen({
@@ -343,4 +357,4 @@ async function executeLiveSwapCandidates({
   });
 }
 
-module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString, getBudgetSafeBuyOrder };
+module.exports = { executeLiveSwapCandidates, USDC_RAW, amountString, calculateEntryPrice, getBudgetSafeBuyOrder };
