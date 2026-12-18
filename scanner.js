@@ -1747,7 +1747,7 @@ function getRejectionReasons(token) {
   // Active tier ($150K-$1M): admit established, liquid markets with current
   // hourly turnover and sustained activity. Quote, mint, LP, rug, timing and
   // portfolio-risk checks remain mandatory downstream.
-  if (volumeTier === "ACTIVE" && !dipRunner.buyPermission) {
+  if (volumeTier === "ACTIVE" && !alternateEntryQualified) {
     if (number(token.liquidity) < SETTINGS.minActiveLiquidity) {
       reasons.push("ACTIVE_TIER_LIQUIDITY_BELOW_75000");
     }
