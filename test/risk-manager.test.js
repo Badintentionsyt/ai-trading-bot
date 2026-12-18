@@ -425,6 +425,24 @@ test("submitted pending entries are idempotent and cannot be released as no-orde
   assert.equal((await manager.getPendingEntries())[0].orderId, "jupiter-order-1");
 });
 
+test("ambiguous entry identity cannot be overwritten by a later signature or block height", async t => {
+  const manager = await fixture(t);
+  await manager.reservePendingEntry({ mint: "ambiguous-mint", costUsd: 20, intentId: "ambiguous-intent" });
+  await manager.markPendingEntryUnknown("ambiguous-intent", "first-signature", { lastValidBlockHeight: 700 });
+  await assert.rejects(
+    manager.markPendingEntryUnknown("ambiguous-intent", "different-signature"),
+    /PENDING_ORDER_ID_CONFLICT/
+  );
+  await assert.rejects(
+    manager.markPendingEntryUnknown("ambiguous-intent", "first-signature", { lastValidBlockHeight: 701 }),
+    /PENDING_BLOCK_HEIGHT_CONFLICT/
+  );
+  const [entry] = await manager.getPendingEntries();
+  assert.equal(entry.orderId, "first-signature");
+  assert.equal(entry.lastValidBlockHeight, 700);
+  assert.equal(entry.status, "SUBMISSION_UNKNOWN");
+});
+
 test("pending entry order IDs cannot collide across intents or with processed orders", async t => {
   const manager = await fixture(t);
   await manager.reservePendingEntry({ mint: "first-mint", costUsd: 20, intentId: "first-intent" });
