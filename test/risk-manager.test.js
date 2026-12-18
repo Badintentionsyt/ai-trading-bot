@@ -1696,6 +1696,28 @@ test("confirmed partial close atomically realizes proportional PnL and preserves
 });
 
 
+test("sell retry reservation cannot be released from a stale token-balance snapshot", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "stale-retry-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "stale-retry-entry"
+  });
+  await manager.markExitPending("stale-retry-mint", "stale-retry-request", {
+    expectedInputAmount: "100"
+  });
+  manager.state.openPositions["stale-retry-mint"].tokenAmount = "101";
+  await manager.save();
+
+  await assert.rejects(manager.recordExitFailure({
+    mint: "stale-retry-mint", requestId: "stale-retry-request",
+    reason: "pre-submission failure", expectedTokenAmount: "100"
+  }), /EXIT_POSITION_BALANCE_CHANGED/);
+  const [position] = await manager.getPositions();
+  assert.equal(position.tokenAmount, "101");
+  assert.equal(position.exitPending.requestId, "stale-retry-request");
+  assert.equal(position.exitRetry, undefined);
+});
+
 test("persists bounded backoff and exhausts after three definitive sell failures", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-sell-retry-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -1707,7 +1729,7 @@ test("persists bounded backoff and exhausts after three definitive sell failures
     entryPrice: 0.2, orderId: "retry-buy"
   });
   const base = Date.parse("2026-12-17T00:00:00.000Z");
-  await manager.markExitPending("retry-mint", "exit-1");
+  await manager.markExitPending("retry-mint", "exit-1", { expectedInputAmount: "100" });
   const first = await manager.recordExitFailure({
     mint: "retry-mint", requestId: "exit-1", reason: "confirmed failure", nowMs: base, expectedTokenAmount: "100"
   });
@@ -1720,13 +1742,13 @@ test("persists bounded backoff and exhausts after three definitive sell failures
   assert.equal(position.exitRetry.attemptCount, 1);
   assert.equal(position.exitPending, undefined);
 
-  await restarted.markExitPending("retry-mint", "exit-2");
+  await restarted.markExitPending("retry-mint", "exit-2", { expectedInputAmount: "100" });
   const second = await restarted.recordExitFailure({
     mint: "retry-mint", requestId: "exit-2", reason: "confirmed failure", nowMs: base + 5 * 60 * 1000, expectedTokenAmount: "100"
   });
   assert.equal(Date.parse(second.nextAttemptAt), base + 20 * 60 * 1000);
 
-  await restarted.markExitPending("retry-mint", "exit-3");
+  await restarted.markExitPending("retry-mint", "exit-3", { expectedInputAmount: "100" });
   const third = await restarted.recordExitFailure({
     mint: "retry-mint", requestId: "exit-3", reason: "confirmed failure", nowMs: base + 20 * 60 * 1000, expectedTokenAmount: "100"
   });
