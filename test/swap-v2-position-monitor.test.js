@@ -60,6 +60,18 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
   return { monitor, position, calls, state };
 }
 
+test("rejects invalid cost basis and monitor clock before requesting executable quotes", async () => {
+  const badCost = setup();
+  badCost.position.costUsd = 0;
+  await assert.rejects(badCost.monitor.checkPosition(badCost.position), /POSITION_COST_BASIS_INVALID/);
+  assert.equal(badCost.calls.length, 0);
+
+  const badClock = setup();
+  await assert.rejects(badClock.monitor.checkPosition(badClock.position, Infinity),
+    /POSITION_MONITOR_CLOCK_INVALID/);
+  assert.equal(badClock.calls.length, 0);
+});
+
 test("parses Jupiter decimal price impact into percentage units defensively", () => {
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "0.025" }), 2.5);
   assert.equal(quotePriceImpactPercent({ priceImpactPct: "0" }), 0);
