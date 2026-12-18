@@ -378,14 +378,14 @@ test("keeps a signed failed execution reserved until chain reconciliation confir
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
-  definitive.signature = "failed-swap-signature";
+  definitive.signature = "1".repeat(64);
   const f = setup({ executeError: definitive });
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
   assert.equal(result.results[0].status, "BUY_FAILED_RECONCILIATION_REQUIRED");
   assert.equal(f.state.released.length, 0);
   assert.equal(f.state.unknown.length, 1);
-  assert.equal(f.state.unknown[0].orderId, "failed-swap-signature");
+  assert.equal(f.state.unknown[0].orderId, "1".repeat(64));
   assert.equal(f.state.opened.length, 0);
 });
 
@@ -443,7 +443,7 @@ test("reports reconciliation when a definitive failed buy cannot release its res
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
-  definitive.signature = "failed-swap-signature";
+  definitive.signature = "1".repeat(64);
   const f = setup({ executeError: definitive });
   f.riskManager.releasePendingEntry = async () => {
     throw new Error("risk ledger write unavailable");
@@ -585,7 +585,7 @@ test("records a stable fallback when reservation cleanup rejects with a primitiv
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
-  definitive.signature = "failed-swap-signature";
+  definitive.signature = "1".repeat(64);
   const f = setup({ executeError: definitive });
   f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
   const result = await executeLiveSwapCandidates(input(f));
