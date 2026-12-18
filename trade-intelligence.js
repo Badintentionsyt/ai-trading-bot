@@ -109,7 +109,8 @@ function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution 
       mint: key, symbol: seed.symbol || "UNKNOWN",
       scannerEligible: seed.eligible === true,
       scannerScore: finite(seed.score),
-      scannerRejectionReasons: Array.isArray(seed.rejectionReasons) ? seed.rejectionReasons.slice(0, 12) : [],
+      scannerRejectionReasons: [],
+      marketEvidence: {},
       portfolioStatus: "NOT_REACHED",
       portfolioReason: null,
       rejectionStage: null,
@@ -121,6 +122,34 @@ function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution 
     });
     const item = byMint.get(key);
     if (item.symbol === "UNKNOWN" && typeof seed.symbol === "string") item.symbol = seed.symbol;
+    if (typeof seed.eligible === "boolean") item.scannerEligible = seed.eligible;
+    if (Number.isFinite(seed.score)) item.scannerScore = finite(seed.score);
+    if (Array.isArray(seed.rejectionReasons)) {
+      item.scannerRejectionReasons = [...new Set([
+        ...item.scannerRejectionReasons,
+        ...seed.rejectionReasons.filter(reason => typeof reason === "string").map(reason => reason.slice(0, 160))
+      ])];
+    }
+    const numericEvidence = {
+      liquidityUsd: seed.liquidity,
+      volume24hUsd: seed.volume24h,
+      transactions24h: seed.transactions24h,
+      buyRatio24h: seed.buyRatio24h,
+      priceChange5mPercent: seed.priceChanges?.fiveMinutes,
+      priceChange1hPercent: seed.priceChanges?.oneHour,
+      priceChange6hPercent: seed.priceChanges?.sixHours,
+      ageHours: seed.ageHours
+    };
+    for (const [name, value] of Object.entries(numericEvidence)) {
+      if (Number.isFinite(value)) item.marketEvidence[name] = value;
+    }
+    for (const name of ["marketAcceleration", "activity", "selectionBreakdown", "earlyEntry",
+      "activityQuality", "fakeVolumeIntelligence", "microstructureIntelligence", "momentumExhaustion"]) {
+      const value = seed[name];
+      if (value && typeof value === "object" && !Array.isArray(value)) item.marketEvidence[name] = value;
+    }
+    if (typeof seed.volumeTier === "string") item.marketEvidence.volumeTier = seed.volumeTier;
+    if (typeof seed.pairAgeStatus === "string") item.marketEvidence.pairAgeStatus = seed.pairAgeStatus;
     return item;
   };
   const approved = Array.isArray(scan.approved) ? scan.approved : [];
@@ -140,10 +169,21 @@ function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution 
     if (item) item.portfolioStatus = "APPROVED";
   }
   for (const result of Array.isArray(scan.rejected) ? scan.rejected : []) {
-    const item = ensure(result?.mint || result?.address, { symbol: result?.symbol });
+    const item = ensure(result?.mint || result?.address, {
+      ...result,
+      symbol: result?.symbol,
+      eligible: result?.eligible,
+      score: result?.score,
+      rejectionReasons: Array.isArray(result?.rejectionReasons) ? result.rejectionReasons :
+        (result?.stage === "SCANNER_FILTER" && typeof result?.reason === "string" ? [result.reason] : [])
+    });
     if (!item) continue;
     item.rejectionStage = typeof result.stage === "string" ? result.stage : "UNSPECIFIED";
-    if (item.rejectionStage !== "SCANNER_FILTER") {
+    if (item.rejectionStage === "SCANNER_FILTER") {
+      if (typeof result.reason === "string" && !item.scannerRejectionReasons.includes(result.reason)) {
+        item.scannerRejectionReasons.push(result.reason.slice(0, 160));
+      }
+    } else {
       item.portfolioStatus = item.rejectionStage === "MARKET_REGIME" ? "BLOCKED_MARKET_REGIME" : "REJECTED";
       item.portfolioReason = typeof result.reason === "string" ? result.reason.slice(0, 240) : "PORTFOLIO_REJECTED";
     }
@@ -169,8 +209,9 @@ function buildCandidateDecisionTrace({ scan = {}, preflight = {}, liveExecution 
     quotePreflightPassed: rows.filter(row => row.preflightStatus === "QUOTE_ONLY").length,
     executionAttemptedOrReported: reachedExecution.length,
     confirmedBuys: rows.filter(row => row.executionStatus === "SWAP_V2_BUY_CONFIRMED").length,
-    candidates: rows.slice(0, 100),
-    truncated: rows.length > 100,
+    candidates: rows,
+    truncated: false,
+    completeness: "ALL_CANDIDATES_PRESENT_IN_SCAN_REPORT",
     note: "Per-mint diagnostics are observational only. A quote pass is not a fill; only SWAP_V2_BUY_CONFIRMED with a transaction signature is reported as a confirmed buy."
   };
 }
