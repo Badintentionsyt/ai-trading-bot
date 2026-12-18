@@ -53,8 +53,15 @@ function decodeSwapTransaction(transaction, { signature, observedAt = Date.now()
   const postBalances = Array.isArray(meta.postBalances) ? meta.postBalances : [];
   const feePayer = keys[0] || null;
   for (const [owner, rows] of byOwner) {
-    const quoteRows = rows.filter(row => QUOTE_MINTS.has(row.mint));
-    const tokenRows = rows.filter(row => !QUOTE_MINTS.has(row.mint));
+    const byMint = new Map();
+    for (const row of rows) {
+      const aggregate = byMint.get(row.mint) || { ...row, delta: 0 };
+      aggregate.delta += row.delta;
+      byMint.set(row.mint, aggregate);
+    }
+    const ownerRows = [...byMint.values()].filter(row => row.delta !== 0);
+    const quoteRows = ownerRows.filter(row => QUOTE_MINTS.has(row.mint));
+    const tokenRows = ownerRows.filter(row => !QUOTE_MINTS.has(row.mint));
     if (tokenRows.length !== 1 || quoteRows.length > 1) continue;
     const token = tokenRows[0];
     let quoteUsd = 0;
