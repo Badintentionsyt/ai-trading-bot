@@ -146,6 +146,7 @@ class SwapV2PositionMonitor {
           retryBlocked: true
         };
       }
+      const expectedRetryRaw = positiveRaw(position.tokenAmount, "POSITION_TOKEN_AMOUNT");
       let retryBalance;
       try {
         retryBalance = await this.tokenBalanceProvider({
@@ -155,7 +156,7 @@ class SwapV2PositionMonitor {
         retryBalance = null;
       }
       const retryRaw = String(retryBalance?.raw ?? "");
-      if (!/^\\d+$/.test(retryRaw) || retryRaw !== tokenAmount) {
+      if (!/^\\d+$/.test(retryRaw) || retryRaw !== expectedRetryRaw) {
         return {
           mint: position.mint,
           symbol: position.symbol,
