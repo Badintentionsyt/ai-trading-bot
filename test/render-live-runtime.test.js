@@ -1,0 +1,135 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  DEFAULT_RISK_PATH,
+  createSerialQueue,
+  validateRenderRuntimeEnvironment,
+  createRealtimeHintScanner,
+  startRenderLiveRuntime
+} = require("../render-live-runtime");
+
+const MINT = "So11111111111111111111111111111111111111112";
+
+function baseEnv(overrides = {}) {
+  return {
+    SOLANA_RPC_URL: "https://rpc.example.test",
+    SOLANA_RPC_WS_URL: "wss://rpc.example.test",
+    EXPECTED_WALLET: "11111111111111111111111111111111",
+    PREDATOR_X_RISK_STATE_PATH: DEFAULT_RISK_PATH,
+    PREDATOR_X_LIVE_TRADING_ENABLED: "false",
+    ...overrides
+  };
+}
+
+test("Render runtime environment requires explicit live mode and persistent disk path", () => {
+  const config = validateRenderRuntimeEnvironment(baseEnv());
+  assert.equal(config.liveEnabled, false);
+  assert.equal(config.riskPath, DEFAULT_RISK_PATH);
+  assert.throws(() => validateRenderRuntimeEnvironment(baseEnv({
+    PREDATOR_X_RISK_STATE_PATH: "/tmp/risk-state.json"
+  })), /RENDER_PERSISTENT_RISK_PATH_REQUIRED/);
+  assert.throws(() => validateRenderRuntimeEnvironment(baseEnv({
+    PREDATOR_X_LIVE_TRADING_ENABLED: "yes"
+  })), /MUST_BE_EXPLICIT/);
+});
+
+test("live Render mode requires the explicit confirmation and signing credentials", () => {
+  assert.throws(() => validateRenderRuntimeEnvironment(baseEnv({
+    PREDATOR_X_LIVE_TRADING_ENABLED: "true"
+  })), /LIVE_AUTOMATION_CONFIRMATION_REQUIRED/);
+  assert.throws(() => validateRenderRuntimeEnvironment(baseEnv({
+    PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+    PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK",
+    BS58_PRIVATE_KEY: "configured"
+  })), /JUPITER_API_KEY_REQUIRED/);
+  const config = validateRenderRuntimeEnvironment(baseEnv({
+    PREDATOR_X_LIVE_TRADING_ENABLED: "true",
+    PREDATOR_X_LIVE_CONFIRMATION: "I_UNDERSTAND_REAL_FUNDS_ARE_AT_RISK",
+    BS58_PRIVATE_KEY: "configured",
+    JUPITER_API_KEY: "configured"
+  }));
+  assert.equal(config.liveEnabled, true);
+});
+
+test("realtime discovery hints enter the standard scanner discovery list without bypassing it", async () => {
+  const original = [{ address: "11111111111111111111111111111111", discoverySources: ["BASE_FEED"] }];
+  Object.defineProperty(original, "discoveryCoverage", { value: { complete: true } });
+  let scannerOptions;
+  const scanner = createRealtimeHintScanner({
+    mints: [MINT, MINT, "not-a-mint"],
+    discover: async () => original,
+    scan: async options => {
+      scannerOptions = options;
+      return options.discover();
+    }
+  });
+  const result = await scanner();
+  assert.equal(result.length, 2);
+  assert.equal(result[1].address, MINT);
+  assert.deepEqual(result[1].discoverySources, ["REALTIME_ONE_MINUTE_SIGNAL"]);
+  assert.deepEqual(result.discoveryCoverage, { complete: true });
+  assert.equal(typeof scannerOptions.discover, "function");
+});
+
+test("serial queue never runs two trading tasks concurrently", async () => {
+  const queue = createSerialQueue();
+  let active = 0;
+  let maximum = 0;
+  const task = async value => {
+    active += 1;
+    maximum = Math.max(maximum, active);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    active -= 1;
+    return value;
+  };
+  const results = await Promise.all([
+    queue.run(() => task("a")),
+    queue.run(() => task("b")),
+    queue.run(() => task("c"))
+  ]);
+  assert.deepEqual(results, ["a", "b", "c"]);
+  assert.equal(maximum, 1);
+  assert.equal(queue.pending, 0);
+});
+
+test("Render runtime starts with reconciliation, serializes a signal scan, and stops cleanly", async () => {
+  const calls = [];
+  let signalHandler;
+  let stoppedWorker = false;
+  const runtime = startRenderLiveRuntime({
+    env: baseEnv(),
+    riskManager: {},
+    executor: {},
+    mintSafetyChecker: {},
+    botRunner: async options => {
+      calls.push(options);
+      return { liveExecution: { submitted: 0 } };
+    },
+    realtimeWorkerFactory: options => {
+      signalHandler = options.onSignal;
+      return {
+        start: async () => {},
+        stop: async () => { stoppedWorker = true; },
+        status: () => ({ connected: true })
+      };
+    },
+    scan: async options => options.discover(),
+    discover: async () => [],
+    setIntervalImpl: () => ({ timer: true }),
+    clearIntervalImpl: () => {}
+  });
+
+  await runtime.start();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].positionMonitorOnly, false);
+  await signalHandler({ eligible: true, mint: MINT, sourceSignature: "test-signature" });
+  assert.equal(calls.length, 2);
+  const hinted = await calls[1].scanner();
+  assert.equal(hinted[0].address, MINT);
+  assert.equal(runtime.status().started, true);
+  await runtime.stop();
+  assert.equal(stoppedWorker, true);
+  assert.equal(runtime.status().stopped, true);
+});
