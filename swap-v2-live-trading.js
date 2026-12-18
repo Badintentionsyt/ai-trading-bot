@@ -1,6 +1,7 @@
 "use strict";
 
 const { randomUUID } = require("node:crypto");
+const { safeErrorCode } = require("./runtime-hardening");
 const { USDC_MINT, MAX_TRADE_USD } = require("./trading-constants");
 const { evaluateExecutionQuote, evaluateEntryTiming } = require("./entry-intelligence");
 const { evaluatePortfolioCorrelation } = require("./trade-intelligence");
@@ -328,7 +329,7 @@ async function executeLiveSwapCandidates({
         ...(executionQuote ? { executionQuote } : {}),
         executionAttempted,
         retryPolicy: executionAttempted ? "NO_AUTOMATIC_RETRY_AMBIGUOUS_SUBMISSION_REQUIRES_RECONCILIATION" : "NOT_RETRIED",
-        reason: String(error.message || "SWAP_V2_BUY_FAILED").slice(0, 300),
+        reason: safeErrorCode(error, "SWAP_V2_BUY_FAILED", 300),
         ...(reservationCleanupError ? { reservationCleanupError } : {})
       });
     }
