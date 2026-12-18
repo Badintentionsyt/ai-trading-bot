@@ -134,14 +134,18 @@ function createRollingMetrics({ maxSamples = 500, now = () => Date.now() } = {})
     if (typeof name !== "string" || !name.trim() || !Number.isFinite(amount) || amount < 0) {
       throw new Error("METRIC_INCREMENT_INVALID");
     }
-    counters.set(name, (counters.get(name) || 0) + amount);
+    const next = (counters.get(name) || 0) + amount;
+    if (!Number.isFinite(next)) throw new Error("METRIC_COUNTER_OVERFLOW");
+    counters.set(name, next);
   }
   function observe(name, durationMs) {
     if (typeof name !== "string" || !name.trim() || !Number.isFinite(durationMs) || durationMs < 0) {
       throw new Error("METRIC_OBSERVATION_INVALID");
     }
+    const at = now();
+    if (!Number.isFinite(at)) throw new Error("METRIC_CLOCK_INVALID");
     const samples = durations.get(name) || [];
-    samples.push({ at: now(), value: durationMs });
+    samples.push({ at, value: durationMs });
     if (samples.length > maxSamples) samples.splice(0, samples.length - maxSamples);
     durations.set(name, samples);
   }
