@@ -935,6 +935,29 @@ test("confirmed close cannot delete a position after its ledger token amount cha
   assert.equal(manager.state.processedOrderIds.includes("stale-close-sell"), false);
 });
 
+test("partial close rejects a stale ledger balance without consuming the sell order", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "stale-partial-mint", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "stale-partial-entry"
+  });
+  await manager.markExitPending("stale-partial-mint", "stale-partial-request", {
+    expectedInputAmount: "50"
+  });
+  manager.state.openPositions["stale-partial-mint"].tokenAmount = "101";
+  await manager.save();
+
+  await assert.rejects(manager.recordPartialClose({
+    mint: "stale-partial-mint", proceedsUsd: 12, soldTokenAmount: "50",
+    orderId: "stale-partial-sell", exitRequestId: "stale-partial-request",
+    expectedTokenAmount: "100"
+  }), /EXIT_POSITION_BALANCE_CHANGED/);
+  const [position] = await manager.getPositions();
+  assert.equal(position.tokenAmount, "101");
+  assert.equal(position.exitPending.requestId, "stale-partial-request");
+  assert.equal(manager.state.processedOrderIds.includes("stale-partial-sell"), false);
+});
+
 test("risk ledger rejects duplicate orders, invalid fills and mismatched exit state", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
@@ -1654,7 +1677,8 @@ test("confirmed partial close atomically realizes proportional PnL and preserves
   });
   const result = await manager.recordPartialClose({
     mint: "partial-close-mint", proceedsUsd: 12, soldTokenAmount: "50",
-    orderId: "partial-close-sell", exitRequestId: "partial-close-request"
+    orderId: "partial-close-sell", exitRequestId: "partial-close-request",
+    expectedTokenAmount: "100"
   });
   const positions = await manager.getPositions();
   assert.equal(positions.length, 1);
