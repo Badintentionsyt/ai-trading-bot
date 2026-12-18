@@ -70,7 +70,7 @@ test("does not release a finalized failed transaction without wallet signer proo
 });
 
 test("rejects malformed transaction error metadata as failed proof", async () => {
-  for (const err of [undefined, "InstructionError", false, [], {}, { NotARealError: true }, { InstructionError: [1, "Custom"], BlockhashNotFound: null }]) {
+  for (const err of [undefined, "InstructionError", false, [], {}, { NotARealError: true }, { InstructionError: [1, "Custom"], BlockhashNotFound: null }, { InstructionError: "bad" }, { InstructionError: [-1, "Custom"] }, { InstructionError: [1] }, { InstructionError: [1, []] }, { InstructionError: [1, {}] }]) {
     const tx = {
       transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
       meta: { err }
