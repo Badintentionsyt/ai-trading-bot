@@ -600,7 +600,7 @@ test("reconciles a sponsored signature-less swap immediately after its blockhash
     now: () => now,
     connection: {
       async getSignatureStatuses() { throw new Error("no transaction signature for sponsored order"); },
-      async getBlockHeight() { return 701; },
+      async getBlockHeight(commitment) { assert.equal(commitment, "finalized"); return 701; },
       async getSignaturesForAddress() { return []; },
       async getTransaction() { throw new Error("no history entries"); }
     }
