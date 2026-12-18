@@ -544,6 +544,8 @@ class SwapV2PositionMonitor {
         signal,
         execution: "SELL_OUTCOME_UNKNOWN_HOLD",
         requestId: sellOrder.response.requestId,
+        ...(typeof error?.signature === "string" ? { signature: error.signature } : {}),
+        reconciliationRequired: true,
         reason: safeErrorCode(error, "JUPITER_SELL_OUTCOME_UNKNOWN", 240)
       };
     }
