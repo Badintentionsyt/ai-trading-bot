@@ -304,7 +304,7 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           // prove the exact failed transaction was signed by this wallet.
           const failedTransaction = await withRateLimitRetry(
             () => connection.getTransaction(entry.orderId, {
-              commitment: "confirmed", maxSupportedTransactionVersion: 0
+              commitment: "finalized", maxSupportedTransactionVersion: 0
             }),
             retryOptions
           );
@@ -312,7 +312,20 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
               !transactionIncludesOwnerSigner(failedTransaction, owner)) {
             return { status: "UNRESOLVED", reason: "FAILED_TRANSACTION_WALLET_OWNERSHIP_UNPROVEN" };
           }
-          return { status: "FAILED_NO_FILL", orderId: entry.orderId, refundConfirmed: true, final: true };
+          return {
+            status: "FAILED_NO_FILL",
+            orderId: entry.orderId,
+            refundConfirmed: true,
+            final: true,
+            reconciliationEvidence: {
+              type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+              commitment: "finalized",
+              signature: entry.orderId,
+              walletSignerVerified: true,
+              transactionFailed: true,
+              matchingFillCount: 0
+            }
+          };
         }
         if (exactHistoryItem) {
           return { status: "UNRESOLVED", reason: "EXACT_SIGNATURE_PRESENT_BUT_FILL_NOT_RECONSTRUCTED" };
