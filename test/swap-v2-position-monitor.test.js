@@ -152,6 +152,16 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   assert.equal(f.calls.length, before);
 });
 
+test("monitor report counts ambiguous submitted sells as unresolved exits", async () => {
+  const f = setup({ executeError: new Error("network timeout") });
+  const report = await f.monitor.monitorAll();
+  assert.equal(report.results[0].execution, "SELL_OUTCOME_UNKNOWN_HOLD");
+  assert.equal(report.results[0].reconciliationRequired, true);
+  assert.equal(report.unresolvedExits, 1);
+  assert.equal(f.state.pending.length, 1);
+  assert.equal(f.state.cleared.length, 0);
+});
+
 test("keeps a submitted Jupiter sell failure locked until chain reconciliation", async () => {
   const error = new Error("Jupiter reported a failed execution");
   error.code = "JUPITER_EXECUTION_FAILED";
