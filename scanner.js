@@ -579,8 +579,6 @@ async function fetchDexPaprikaNewPoolFeed() {
   );
 }
 
-const GECKOTERMINAL_API_BASE_URL = "https://api.geckoterminal.com/api/v2";
-
 function extractGeckoTerminalNewPoolTokens(payload, source = "GECKOTERMINAL_NEW_POOLS") {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
       !Array.isArray(payload.data)) return [];
@@ -2380,7 +2378,6 @@ module.exports = {
   fetchAllMarketPairs,
   fetchGeckoTerminalMarketMetrics,
   mergeGeckoTerminalPoolMetrics,
-  GECKOTERMINAL_API_BASE_URL,
   crossCheckJupiterPrices,
   calculateScore,
   getSelectionBreakdown,
