@@ -160,6 +160,9 @@ test("locks an ambiguous sell and does not automatically retry it", async () => 
   const first = await f.monitor.checkPosition(f.position);
   assert.equal(first.execution, "SELL_OUTCOME_UNKNOWN_HOLD");
   assert.equal(f.state.pending.length, 1);
+  assert.deepEqual(f.state.signatures, [{
+    mint: MINT, requestId: "sell-request-1", signature: "sell-signature"
+  }]);
   const before = f.calls.length;
   const second = await f.monitor.checkPosition({
     ...f.position,
