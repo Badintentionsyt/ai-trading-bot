@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T14:21:44.539Z",
+  "timestamp": "2026-12-18T14:33:55.873Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,12 +792,12 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 35,
-      "closedObservations": 14,
-      "wins": 12,
+      "openPositions": 34,
+      "closedObservations": 15,
+      "wins": 13,
       "losses": 2,
-      "winRate": 0.8571,
-      "grossRealizedPnlUsd": 71.349055,
+      "winRate": 0.8667,
+      "grossRealizedPnlUsd": 77.875917,
       "open": [
         {
           "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
@@ -1070,13 +1070,13 @@
           "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
           "symbol": "FODF",
           "entryPriceUsd": 0.01624,
-          "lastPriceUsd": 0.01665,
-          "peakPriceUsd": 0.01674,
+          "lastPriceUsd": 0.01677,
+          "peakPriceUsd": 0.01677,
           "troughPriceUsd": 0.01623,
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T13:31:58.835Z",
+          "lastObservedAt": "2026-12-18T14:24:03.792Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1273,20 +1273,6 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-18T10:41:52.762Z",
           "lastObservedAt": "2026-12-18T10:41:52.762Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
-          "shadowId": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18",
-          "mint": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK",
-          "symbol": "ASTRA 6.3",
-          "entryPriceUsd": 0.00009251,
-          "lastPriceUsd": 0.0001097,
-          "peakPriceUsd": 0.0001097,
-          "troughPriceUsd": 0.00009251,
-          "qualityScore": 66.9,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-18T13:31:58.835Z",
-          "lastObservedAt": "2026-12-18T14:03:04.597Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1556,6 +1542,25 @@
           "exitReason": "SHADOW_TAKE_PROFIT",
           "realizedReturnPercent": 30.1552,
           "grossPnlUsd": 6.031042
+        },
+        {
+          "shadowId": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18",
+          "mint": "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK",
+          "symbol": "ASTRA 6.3",
+          "entryPriceUsd": 0.00009251,
+          "lastPriceUsd": 0.0001227,
+          "peakPriceUsd": 0.0001227,
+          "troughPriceUsd": 0.00009251,
+          "qualityScore": 66.9,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T13:31:58.835Z",
+          "lastObservedAt": "2026-12-18T14:24:03.792Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.0001227,
+          "exitAt": "2026-12-18T14:24:03.792Z",
+          "exitReason": "SHADOW_TAKE_PROFIT",
+          "realizedReturnPercent": 32.6343,
+          "grossPnlUsd": 6.526862
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -1582,12 +1587,12 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 14,
-          "wins": 12,
+          "sampleCount": 15,
+          "wins": 13,
           "losses": 2,
-          "winRate": 0.8571,
-          "netPnlUsd": 71.349055,
-          "expectancyPercent": 25.4818,
+          "winRate": 0.8667,
+          "netPnlUsd": 77.875917,
+          "expectancyPercent": 25.9586,
           "maxDrawdownUsd": 17.529084,
           "validated": false
         },
@@ -2064,7 +2069,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T14:21:44.539Z",
+      "generatedAt": "2026-12-18T14:33:55.873Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2198,7 +2203,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797603704539,
+      "checkedAt": 1797604435873,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
