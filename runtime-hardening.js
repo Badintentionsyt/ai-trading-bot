@@ -105,7 +105,8 @@ function safeErrorCode(error, fallback = "UNEXPECTED_ERROR", maxLength = 120) {
     ? error.code : typeof error?.message === "string" && error.message.trim()
       ? error.message : fallback;
   return raw.replace(/[\r\n\t]+/g, " ").replace(/https?:\/\/\S+/gi, "[URL]")
-    .replace(/(api[-_]?key|token|secret|password)=([^&\s]+)/gi, "$1=[REDACTED]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/(["']?(?:authorization|x-api-key|api[-_]?key|access[-_]?token|refresh[-_]?token|token|secret|password)["']?\s*[:=]\s*["']?)[^"'&,\s}]+/gi, "$1[REDACTED]")
     .slice(0, maxLength);
 }
 
