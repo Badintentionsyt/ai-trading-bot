@@ -440,6 +440,21 @@ test("reports reconciliation when a definitive failed buy cannot release its res
 });
 
 
+test("entry-price accounting preserves precision for raw SPL amounts above Number.MAX_SAFE_INTEGER", () => {
+  const { calculateEntryPrice } = require("../swap-v2-live-trading");
+  const inputRaw = "20000000";
+  const outputRaw = "900719925474099300000";
+  const decimals = 9;
+  const scale = 10n ** 18n;
+  const expectedScaled = (BigInt(inputRaw) * (10n ** BigInt(decimals)) * scale) /
+    (BigInt(outputRaw) * 1_000_000n);
+  const actual = calculateEntryPrice(inputRaw, outputRaw, decimals);
+  assert.equal(actual, Number(expectedScaled) / Number(scale));
+  assert.ok(actual > 0);
+  assert.throws(() => calculateEntryPrice(inputRaw, outputRaw, 19),
+    /SWAP_V2_TOKEN_DECIMALS_INVALID/);
+});
+
 test("amountString rejects missing, nonnumeric, and zero execution amounts", () => {
   const { amountString } = require("../swap-v2-live-trading");
   assert.equal(amountString("42", "TOKEN"), "42");
