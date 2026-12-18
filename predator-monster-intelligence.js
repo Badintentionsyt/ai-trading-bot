@@ -75,8 +75,8 @@ function rankCandidatesForLiveSelection(candidates = []) {
       },
       brainScore: Number((baseScore + momentumBonus).toFixed(2))
     };
-  }).sort((a,b) => b.brainScore-a.brainScore ||
-    Number(b.liquidity || 0)-Number(a.liquidity || 0));
+  }).sort((a,b) => Number(b.eligible === true)-Number(a.eligible === true) ||
+    b.brainScore-a.brainScore || Number(b.liquidity || 0)-Number(a.liquidity || 0));
 }
 
 module.exports = { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection };
