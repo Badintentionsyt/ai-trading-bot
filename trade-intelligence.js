@@ -303,8 +303,10 @@ function evaluateAdaptiveTrailingExit({
   if (!Number.isFinite(baseDrawdownPercent) || baseDrawdownPercent <= 0 || baseDrawdownPercent >= 100) {
     throw new Error("ADAPTIVE_TRAILING_INPUT_INVALID");
   }
+  // Round tiny binary floating-point errors so exact configured tier boundaries
+  // (for example exactly +6%) are not accidentally treated as below-threshold.
   const peakGainPercent = costUsd > 0 && Number.isFinite(highWaterValueUsd)
-    ? ((highWaterValueUsd - costUsd) / costUsd) * 100 : null;
+    ? Number((((highWaterValueUsd - costUsd) / costUsd) * 100).toFixed(6)) : null;
   const runnerAllowance = peakGainPercent !== null && peakGainPercent >= 200 ? 25 :
     peakGainPercent !== null && peakGainPercent >= 100 ? 20 :
     peakGainPercent !== null && peakGainPercent >= 60 ? 15 :
