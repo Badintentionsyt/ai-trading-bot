@@ -360,10 +360,26 @@ test("releases a pending reservation when order creation fails before submission
   assert.equal(f.calls.some(call => call.method === "execute"), false);
 });
 
+test("keeps failed execution reserved when Jupiter provides no transaction signature", async () => {
+  const definitive = new Error("Jupiter reported failure without transaction identity");
+  definitive.code = "JUPITER_EXECUTION_FAILED";
+  definitive.definitive = true;
+  const f = setup({ executeError: definitive });
+  const result = await executeLiveSwapCandidates(input(f));
+  assert.equal(result.submitted, 0);
+  assert.equal(result.results[0].status, "BUY_SUBMISSION_UNKNOWN_HOLD");
+  assert.equal(result.state, undefined);
+  assert.equal(f.state.released.length, 0);
+  assert.equal(f.state.unknown.length, 1);
+  assert.equal(f.state.unknown[0].orderId, null);
+  assert.equal(f.state.opened.length, 0);
+});
+
 test("releases a reservation only for a definitive Jupiter execution failure", async () => {
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
+  definitive.signature = "failed-swap-signature";
   const f = setup({ executeError: definitive });
   const result = await executeLiveSwapCandidates(input(f));
   assert.equal(result.submitted, 0);
@@ -427,6 +443,7 @@ test("reports reconciliation when a definitive failed buy cannot release its res
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
+  definitive.signature = "failed-swap-signature";
   const f = setup({ executeError: definitive });
   f.riskManager.releasePendingEntry = async () => {
     throw new Error("risk ledger write unavailable");
@@ -570,6 +587,7 @@ test("records a stable fallback when reservation cleanup rejects with a primitiv
   const definitive = new Error("Jupiter confirmed failed transaction");
   definitive.code = "JUPITER_EXECUTION_FAILED";
   definitive.definitive = true;
+  definitive.signature = "failed-swap-signature";
   const f = setup({ executeError: definitive });
   f.riskManager.releasePendingEntry = async () => { throw "disk unavailable"; };
   const result = await executeLiveSwapCandidates(input(f));
