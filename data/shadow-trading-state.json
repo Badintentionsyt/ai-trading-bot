@@ -476,6 +476,20 @@
       "openedAt": "2026-12-18T10:41:52.762Z",
       "lastObservedAt": "2026-12-18T10:41:52.762Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S:2026-12-18",
+      "mint": "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S",
+      "symbol": "TSLA",
+      "entryPriceUsd": 385.83,
+      "lastPriceUsd": 385.83,
+      "peakPriceUsd": 385.83,
+      "troughPriceUsd": 385.83,
+      "qualityScore": 72.4,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T14:43:43.389Z",
+      "lastObservedAt": "2026-12-18T14:43:43.389Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
   "closed": [
@@ -814,6 +828,7 @@
     "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18",
     "HoqyuNRTkJxQhZFb7ThzWaEC81rkjTysWap9zW9kxae1:2026-12-18",
     "4MaMD293n6Eoikho5eXMjLQSJKhuHjG5STwhxtkWVnpZ:2026-12-18",
-    "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18"
+    "F3ioRrB2GcZ1JBxwuQ3UdUYkCfgoCDCbGmVkXJUWbpuK:2026-12-18",
+    "TSLAqBbv4CNCnzWFeB7LmydAyEiNMJtve7DYKLpdK4S:2026-12-18"
   ]
 }
