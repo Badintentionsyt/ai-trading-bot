@@ -331,17 +331,9 @@ class SwapV2PositionMonitor {
       };
     }
 
-    const partialTakeProfit = signal === "TAKE_PROFIT";
-    const sellAmount = partialTakeProfit ? (BigInt(tokenAmount) / 2n).toString() : tokenAmount;
-    if (partialTakeProfit && BigInt(sellAmount) <= 0n) {
-      return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_SKIPPED",
-        execution: "NOT_EXECUTED", reason: "POSITION_TOO_SMALL_TO_SPLIT" };
-    }
-    if (partialTakeProfit && typeof this.riskManager.recordPartialClose !== "function") {
-      return { mint: position.mint, symbol: position.symbol, signal: "TAKE_PROFIT_PARTIAL_BLOCKED",
-        execution: "NOT_EXECUTED", reason: "PARTIAL_EXIT_LEDGER_UNAVAILABLE" };
-    }
-    if (partialTakeProfit) signal = "TAKE_PROFIT_PARTIAL";
+    // Every automated exit sells the complete remaining recorded token amount.
+    // Partial take-profit sales are intentionally disabled.
+    const sellAmount = tokenAmount;
     const sellOrder = await this.executor.getOrder({
       inputMint: position.mint,
       outputMint: USDC_MINT,
@@ -386,7 +378,7 @@ class SwapV2PositionMonitor {
         ? { lastValidBlockHeight: sellOrder.response.lastValidBlockHeight } : {}),
       ...(Number.isFinite(estimatedSellValueUsd) && estimatedSellValueUsd > 0
         ? { estimatedOutputUsd: estimatedSellValueUsd } : {}),
-      ...(partialTakeProfit ? { expectedInputAmount: sellAmount } : {})
+      expectedInputAmount: sellAmount
     });
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
@@ -402,50 +394,39 @@ class SwapV2PositionMonitor {
         throw new Error("SWAP_V2_SELL_PARTIAL_INPUT_REQUIRES_RECONCILIATION");
       }
       const proceedsUsd = Number(BigInt(proceedsRaw)) / Number(USDC_DECIMALS);
-      const partialClose = BigInt(sellAmount) < BigInt(tokenAmount);
-      const ledgerResult = partialClose
-        ? await this.riskManager.recordPartialClose({
-            mint: position.mint, proceedsUsd, soldTokenAmount: soldInputRaw,
-            orderId: sold.signature, exitRequestId: sellOrder.response.requestId
-          })
-        : await this.riskManager.recordClose({
-            mint: position.mint, proceedsUsd, orderId: sold.signature,
-            exitRequestId: sellOrder.response.requestId
+      if (this.tokenBalanceProvider) {
+        let remainingRaw = null;
+        try {
+          const remainingBalance = await this.tokenBalanceProvider({
+            walletAddress: this.walletAddress, mint: position.mint
           });
-      let partialSaleVerification = null;
-      if (partialClose) {
-        const expectedRemainingRaw = (BigInt(tokenAmount) - BigInt(soldInputRaw)).toString();
-        const ledgerMatches = ledgerResult?.remainingTokenAmount === expectedRemainingRaw &&
-          Number.isFinite(ledgerResult?.remainingCostUsd) && ledgerResult.remainingCostUsd > 0;
-        let walletVerification = { status: "NOT_CONFIGURED" };
-        if (this.tokenBalanceProvider) {
-          try {
-            const remainingBalance = await this.tokenBalanceProvider({
-              walletAddress: this.walletAddress, mint: position.mint
-            });
-            const actualRaw = String(remainingBalance?.raw ?? "");
-            walletVerification = /^\d+$/.test(actualRaw)
-              ? { status: actualRaw === expectedRemainingRaw ? "MATCH" : "MISMATCH",
-                  expectedRaw: expectedRemainingRaw, actualRaw,
-                  tokenDecimals: Number.isInteger(remainingBalance?.decimals) ? remainingBalance.decimals : null }
-              : { status: "UNAVAILABLE", expectedRaw: expectedRemainingRaw };
-          } catch (verificationError) {
-            walletVerification = { status: "UNAVAILABLE", expectedRaw: expectedRemainingRaw,
-              reason: String(verificationError.message || "POST_SELL_BALANCE_READ_FAILED").slice(0, 180) };
-          }
+          remainingRaw = String(remainingBalance?.raw ?? "");
+        } catch {
+          remainingRaw = null;
         }
-        partialSaleVerification = {
-          status: !ledgerMatches ? "LEDGER_MISMATCH" :
-            walletVerification.status === "MATCH" ? "MATCH" :
-            walletVerification.status === "MISMATCH" ? "WALLET_MISMATCH" :
-            walletVerification.status === "UNAVAILABLE" ? "UNAVAILABLE" : "NOT_CONFIGURED",
-          expectedRemainingTokenAmount: expectedRemainingRaw,
-          ledgerRemainingTokenAmount: ledgerResult?.remainingTokenAmount || null,
-          ledgerRemainingCostUsd: Number.isFinite(ledgerResult?.remainingCostUsd)
-            ? Number(ledgerResult.remainingCostUsd.toFixed(6)) : null,
-          wallet: walletVerification
-        };
+        if (remainingRaw !== "0") {
+          await this.riskManager.clearExitPending(position.mint, sellOrder.response.requestId);
+          return {
+            mint: position.mint,
+            symbol: position.symbol,
+            signal,
+            execution: "SWAP_V2_SELL_CONFIRMED_RESIDUAL_BALANCE_REQUIRES_RECONCILIATION",
+            attention: true,
+            reconciliationRequired: true,
+            soldTokenAmount: soldInputRaw,
+            remainingTokenAmount: /^\\d+$/.test(remainingRaw || "") ? remainingRaw : null,
+            signature: sold.signature,
+            solscanUrl: sold.solscanUrl,
+            reason: remainingRaw === null
+              ? "POST_SELL_WALLET_BALANCE_UNAVAILABLE"
+              : "NONZERO_TOKEN_BALANCE_REMAINS_AFTER_FULL_POSITION_EXIT"
+          };
+        }
       }
+      const ledgerResult = await this.riskManager.recordClose({
+        mint: position.mint, proceedsUsd, orderId: sold.signature,
+        exitRequestId: sellOrder.response.requestId
+      });
       return {
         mint: position.mint,
         symbol: position.symbol,
@@ -461,14 +442,10 @@ class SwapV2PositionMonitor {
         ).toFixed(4)),
         heldHours: Number((heldMs / 3600000).toFixed(2)),
         steadyDriftUsd: steadyDriftUsd === null ? null : Number(steadyDriftUsd.toFixed(4)),
-        execution: partialClose ? "SWAP_V2_PARTIAL_SELL_CONFIRMED" : "SWAP_V2_SELL_CONFIRMED",
-        ...(partialClose ? {
-          remainingTokenAmount: ledgerResult.remainingTokenAmount,
-          remainingCostUsd: Number(ledgerResult.remainingCostUsd.toFixed(6)),
-          realizedPnlUsd: Number(ledgerResult.realizedPnlUsd.toFixed(6)),
-          tradeAutopsy: ledgerResult.autopsy
-        } : {}),
-        ...(partialClose ? { partialSaleVerification } : {}),
+        execution: "SWAP_V2_SELL_CONFIRMED",
+        realizedPnlUsd: Number.isFinite(ledgerResult?.realizedPnlUsd)
+          ? Number(ledgerResult.realizedPnlUsd.toFixed(6)) : null,
+        tradeAutopsy: ledgerResult?.autopsy || null,
         ...(walletBalanceDiagnostics ? { walletBalanceDiagnostics } : {}),
         markPriceImpactPercent,
         sellPriceImpactPercent,
