@@ -1823,6 +1823,30 @@ test("persists submitted sell signatures on the exact exit reservation across re
   assert.equal(position.exitPending.lastValidBlockHeight, 500);
 });
 
+test("fails closed when a persisted sell reservation contains a noncanonical signature", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "invalid-persisted-signature", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "invalid-persisted-signature-buy"
+  });
+  await manager.markExitPending("invalid-persisted-signature", "invalid-persisted-signature-request", {
+    expectedInputAmount: "100"
+  });
+  await manager.recordExitSubmissionSignature(
+    "invalid-persisted-signature", "invalid-persisted-signature-request", VALID_SELL_SIGNATURE
+  );
+  const persisted = JSON.parse(await fs.readFile(manager.filePath, "utf8"));
+  persisted.openPositions["invalid-persisted-signature"].exitPending.signature = "malformed-signature";
+  await fs.writeFile(manager.filePath, JSON.stringify(persisted));
+  const restarted = new RiskManager(manager.filePath);
+  await assert.rejects(restarted.init(), /RISK_STATE_CORRUPT/);
+  assert.equal(
+    JSON.parse(await fs.readFile(manager.filePath, "utf8"))
+      .openPositions["invalid-persisted-signature"].exitPending.signature,
+    "malformed-signature"
+  );
+});
+
 test("sell accounting refuses reservations without an exact persisted input amount", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
