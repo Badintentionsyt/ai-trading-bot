@@ -727,6 +727,7 @@ test("momentum-confirmed exceptional runner is not auto-closed at the fixed take
     { open: 1.04, close: 1.05, buys: 10, sells: 2 },
     { open: 1.05, close: 1.06, buys: 10, sells: 2 }
   ];
+  f.position.openedAt = new Date(Date.now() - 13 * 60 * 60 * 1000).toISOString();
   const result = await f.monitor.checkPosition(f.position);
   assert.equal(result.signal, "HOLD");
   assert.equal(result.execution, "NOT_EXECUTED");
