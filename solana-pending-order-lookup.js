@@ -281,7 +281,10 @@ function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connec
           try {
             const tx = await withRateLimitRetry(
               () => connection.getTransaction(item.signature, {
-                commitment: "confirmed", maxSupportedTransactionVersion: 0
+                // A reconstructed fill is written into the live position ledger.
+                // Confirmed-but-not-finalized transactions can still be rolled
+                // back, so never use them as authoritative fill evidence.
+                commitment: "finalized", maxSupportedTransactionVersion: 0
               }),
               retryOptions
             );
