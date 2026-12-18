@@ -213,3 +213,14 @@ test("token bucket rejects a non-finite injected clock", () => {
   const limiter = createTokenBucketRateLimiter({ now: () => NaN });
   assert.throws(() => limiter.snapshot(), /CLOCK_INVALID/);
 });
+
+
+test("bounded cache has checks TTL without confusing cached null with a miss", () => {
+  let now = 0;
+  const cache = createBoundedTtlCache({ ttlMs: 10, now: () => now });
+  cache.set("null-value", null);
+  assert.equal(cache.has("null-value"), true);
+  assert.equal(cache.get("null-value"), null);
+  now = 10;
+  assert.equal(cache.has("null-value"), false);
+});
