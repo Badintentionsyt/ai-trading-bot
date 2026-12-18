@@ -919,6 +919,8 @@ test("rejects each malformed Jupiter execution-envelope field before signing", a
     { ...base, response: { ...base.response, requestId: " " } },
     { ...base, response: { ...base.response, requestId: "x".repeat(257) } },
     { ...base, response: { ...base.response, requestId: "bad\u0000id" } },
+    { ...base, response: { ...base.response, lastValidBlockHeight: 1.5 } },
+    { ...base, response: { ...base.response, lastValidBlockHeight: -1 } },
     { ...base, response: { ...base.response, transaction: " " } }
   ];
   for (const envelope of invalidEnvelopes) {
