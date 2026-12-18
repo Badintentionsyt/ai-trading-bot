@@ -26,7 +26,7 @@ function normalizeHttpsBaseUrl(value, errorCode) {
   try { parsed = new URL(value); } catch { throw new Error(errorCode); }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
       parsed.search || parsed.hash) throw new Error(errorCode);
-  return parsed.toString().replace(/\\/+$/, "");
+  return parsed.toString().replace(/\/+$/, "");
 }
 
 class JupiterTokenSafetyChecker {
