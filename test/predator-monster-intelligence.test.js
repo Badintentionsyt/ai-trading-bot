@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildPredatorMonsterIntelligence } = require("../predator-monster-intelligence");
+const { buildPredatorMonsterIntelligence, rankCandidatesForLiveSelection } = require("../predator-monster-intelligence");
 
 test("five-pillar intelligence composes evidence without changing trade gates", () => {
   const result = buildPredatorMonsterIntelligence({
@@ -28,4 +28,16 @@ test("missing evidence remains unknown and malformed inputs are rejected", () =>
   const result = buildPredatorMonsterIntelligence({ candidates: [{ address: "mint-x" }] });
   assert.equal(result.pillars.earlyMomentum.candidates[0].status, "INSUFFICIENT_MOMENTUM_EVIDENCE");
   assert.equal(result.pillars.earlyMomentum.candidates[0].score, 0);
+});
+
+test("momentum intelligence changes actual candidate ordering but never eligibility", () => {
+  const ranked = rankCandidatesForLiveSelection([
+    { address: "late", eligible: true, brainScore: 70, priceChanges: { fiveMinutes: 12, oneHour: 20 } },
+    { address: "early", eligible: true, brainScore: 68, priceChanges: { fiveMinutes: 2, oneHour: 5 },
+      earlyEntry: { eligible: true, score: 80 } },
+    { address: "blocked", eligible: false, brainScore: 99, priceChanges: { fiveMinutes: 2, oneHour: 5 } }
+  ]);
+  assert.equal(ranked[0].address, "early");
+  assert.equal(ranked.find(row => row.address === "blocked").eligible, false);
+  assert.ok(ranked.find(row => row.address === "late").predatorDecision.signals.includes("LATE_CHASE_PENALTY"));
 });
