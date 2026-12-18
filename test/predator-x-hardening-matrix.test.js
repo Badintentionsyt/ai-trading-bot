@@ -241,3 +241,23 @@ test("concurrent mapper preserves even a falsy thrown value", async () => {
     error => error === undefined
   );
 });
+
+
+test("rolling metrics enforce a shared cardinality limit across counters and timings", () => {
+  const metrics = createRollingMetrics({ maxMetricNames: 2 });
+  metrics.increment("scan.accepted");
+  metrics.observe("quote.latency", 12);
+  assert.throws(() => metrics.increment("mint." + "A".repeat(44)), /METRIC_CARDINALITY_LIMIT/);
+  assert.throws(() => metrics.observe("provider." + "B".repeat(40), 5), /METRIC_CARDINALITY_LIMIT/);
+  assert.deepEqual(Object.keys(metrics.snapshot().counters), ["scan.accepted"]);
+  assert.deepEqual(Object.keys(metrics.snapshot().timing), ["quote.latency"]);
+});
+
+test("rolling metrics permit reuse of registered names at the cardinality limit", () => {
+  const metrics = createRollingMetrics({ maxMetricNames: 1 });
+  metrics.increment("scan.accepted");
+  metrics.increment("scan.accepted", 2);
+  metrics.observe("scan.accepted", 4);
+  assert.equal(metrics.snapshot().counters["scan.accepted"], 3);
+  assert.equal(metrics.snapshot().timing["scan.accepted"].count, 1);
+});
