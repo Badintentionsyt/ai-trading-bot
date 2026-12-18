@@ -271,8 +271,19 @@ class JupiterExecutor {
   async executeOrder(orderEnvelope, {
     keypair = createKeypairFromEnvironment(),
     confirmation = process.env.PREDATOR_X_LIVE_CONFIRMATION,
-    onSigned = null
+    onSigned = null,
+    requireOnSigned = false
   } = {}) {
+    if (typeof requireOnSigned !== "boolean") {
+      throw new Error("JUPITER_REQUIRE_ON_SIGNED_INVALID");
+    }
+    if (requireOnSigned && typeof onSigned !== "function") {
+      const error = new Error("JUPITER_SIGNED_INTENT_CALLBACK_REQUIRED");
+      error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      error.definitive = true;
+      error.executionSubmitted = false;
+      throw error;
+    }
     if (confirmation !== LIVE_CONFIRMATION) {
       throw new Error("LIVE_EXECUTION_LOCKED: explicit confirmation is not configured.");
     }
