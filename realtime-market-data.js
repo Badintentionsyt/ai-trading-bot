@@ -33,6 +33,7 @@ function createDexScreenerMarketDataProvider({
       throw new Error("REALTIME_MARKET_PROVIDER_CIRCUIT_OPEN");
     }
     const startedAt = now();
+    if (!Number.isFinite(startedAt)) throw new Error("REALTIME_MARKET_CLOCK_INVALID");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
     try {
@@ -60,6 +61,14 @@ function createDexScreenerMarketDataProvider({
       matching.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
       if (!matching.length) throw new Error("REALTIME_MARKET_LIQUIDITY_UNAVAILABLE");
       const pair = matching[0];
+      const observedAt = now();
+      if (!Number.isFinite(observedAt) || observedAt < startedAt) {
+        throw new Error("REALTIME_MARKET_CLOCK_INVALID");
+      }
+      const requestDurationMs = observedAt - startedAt;
+      if (!Number.isFinite(requestDurationMs) || requestDurationMs > requestTimeoutMs + 1_000) {
+        throw new Error("REALTIME_MARKET_REQUEST_DURATION_INVALID");
+      }
       const isBase = pair.baseToken?.address === mint;
       const symbol = isBase ? pair.baseToken?.symbol : pair.quoteToken?.symbol;
       const value = Object.freeze({
@@ -68,12 +77,12 @@ function createDexScreenerMarketDataProvider({
         liquidityUsd: Number(pair.liquidity.usd),
         pairAddress: typeof pair.pairAddress === "string" && pair.pairAddress.length <= 64 ? pair.pairAddress : null,
         source: "DEXSCREENER_LIQUIDITY_CROSSCHECK",
-        observedAt: now()
+        observedAt
       });
       cache.set(mint, value);
       breaker.recordSuccess();
       metrics.increment("requests_succeeded");
-      metrics.observe("request_duration_ms", Math.max(0, now() - startedAt));
+      metrics.observe("request_duration_ms", requestDurationMs);
       return value;
     } catch (error) {
       breaker.recordFailure();
