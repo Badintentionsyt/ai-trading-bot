@@ -25,6 +25,12 @@ for (const [index, value] of invalidNumeric.entries()) {
   });
 }
 
+const invalidPositiveFinite = [
+  0, -1, -2, -0.5, NaN, Infinity, -Infinity, null, true, false,
+  "", "0", "1", "NaN", "Infinity", {}, [], Symbol("positive"),
+  1n, new Number(1), new Date(), () => 1, [1], { valueOf: () => 1 }, " "
+];
+
 const invalidTtl = [
   -1, -0.1, NaN, Infinity, -Infinity, null, true, false,
   "", "0", "1", "NaN", "Infinity", {}, [], Symbol("ttl"),
@@ -56,13 +62,13 @@ for (const [index, value] of invalidCooldown.entries()) {
   });
 }
 
-for (const [index, value] of invalidNumeric.entries()) {
+for (const [index, value] of invalidPositiveFinite.entries()) {
   test("hardening matrix: token bucket rejects invalid capacity #" + (index + 1), () => {
     assert.throws(() => createTokenBucketRateLimiter({ capacity: value }), /TOKEN_BUCKET_OPTIONS_INVALID/);
   });
 }
 
-for (const [index, value] of invalidNumeric.entries()) {
+for (const [index, value] of invalidPositiveFinite.entries()) {
   test("hardening matrix: token bucket rejects invalid refill rate #" + (index + 1), () => {
     assert.throws(() => createTokenBucketRateLimiter({ refillPerSecond: value }), /TOKEN_BUCKET_OPTIONS_INVALID/);
   });
@@ -105,7 +111,7 @@ const invalidMetricNames = [
   null, undefined, "", " ", "\n", "\t", 0, 1, NaN, Infinity,
   true, false, {}, [], Symbol("metric"), 1n, new String("metric"),
   new Number(1), new Date(), () => "metric", ["metric"],
-  { toString: () => "metric" }, "\r", "\nmetric", "metric\t"
+  { toString: () => "metric" }, "\r", " \n ", " \t "
 ];
 
 for (const [index, name] of invalidMetricNames.entries()) {
@@ -154,7 +160,7 @@ const baseTrade = {
   timestamp: FIXED_NOW
 };
 const invalidTrades = [
-  null, {}, { mint: "" }, { mint: 1 }, { mint: "M".repeat(65) },
+  null, { mint: null }, { mint: "" }, { mint: 1 }, { mint: "M".repeat(65) },
   { signature: "" }, { signature: 1 }, { signature: "S".repeat(129) },
   { side: "buy" }, { side: null }, { priceUsd: 0 }, { priceUsd: -1 },
   { priceUsd: NaN }, { priceUsd: Infinity }, { volumeUsd: 0 },

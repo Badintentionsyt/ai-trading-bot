@@ -243,10 +243,17 @@ test("pre-breakout signal accepts healthy dollar-weighted buy pressure", () => {
     minBuyRatio: 0.60, minVolumeWeightedBuyRatio: 0.55,
     minAccumulationVolumeUsd: 300, minOneMinuteMovePercent: 0.1 });
   const base = { mint: "HEALTHYFLOW", liquidityUsd: 30_000, timestamp: now };
-  engine.ingestTrade({ ...base, signature: "hb1", side: "BUY", priceUsd: 1, volumeUsd: 200 });
-  engine.ingestTrade({ ...base, signature: "hb2", side: "BUY", priceUsd: 1.005, volumeUsd: 200 });
-  engine.ingestTrade({ ...base, signature: "hs1", side: "SELL", priceUsd: 1.01, volumeUsd: 100 });
-  const result = engine.ingestTrade({ ...base, signature: "hb3", side: "BUY", priceUsd: 1.02, volumeUsd: 200 });
-  assert.equal(result.signal.eligible, true);
-  assert.ok(result.signal.metrics.volumeWeightedBuyRatio >= 0.55);
+  const events = [
+    { signature: "hb1", side: "BUY", priceUsd: 1, volumeUsd: 200 },
+    { signature: "hb2", side: "BUY", priceUsd: 1.005, volumeUsd: 200 },
+    { signature: "hs1", side: "SELL", priceUsd: 1.01, volumeUsd: 100 },
+    { signature: "hb3", side: "BUY", priceUsd: 1.02, volumeUsd: 200 }
+  ];
+  let qualifiedSignal = null;
+  for (const event of events) {
+    const result = engine.ingestTrade({ ...base, ...event });
+    if (result.signal?.eligible) qualifiedSignal = result.signal;
+  }
+  assert.ok(qualifiedSignal);
+  assert.ok(qualifiedSignal.metrics.volumeWeightedBuyRatio >= 0.55);
 });

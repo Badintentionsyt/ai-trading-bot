@@ -32,7 +32,8 @@ test("one-minute engine flags pre-breakout accumulation before a prior candle cl
 
 test("pre-breakout accumulation can qualify without waiting for a prior completed candle", () => {
   const signal = evaluatePreBreakoutAccumulation({ liquidityUsd: 20_000, candles: [],
-    current: { open: 1, close: 1.012, trades: 3, buys: 3, sells: 0, volumeUsd: 360 } });
+    current: { open: 1, close: 1.012, trades: 3, buys: 3, sells: 0,
+      volumeUsd: 360, buyVolumeUsd: 360, sellVolumeUsd: 0 } });
   assert.equal(signal.eligible, true);
   assert.equal(signal.status, "REALTIME_PRE_BREAKOUT_ACCUMULATION");
   assert.ok(signal.metrics.oneMinuteMovePercent < 2);

@@ -67,7 +67,7 @@ function createRealtimeMarketEngine({
     const timestamp = finite(event.timestamp);
     const currentTime = now();
     if (!Number.isFinite(currentTime) || !(priceUsd > 0) || !(volumeUsd > 0) ||
-        volumeUsd > Number.MAX_SAFE_INTEGER || !(liquidityUsd >= 0) ||
+        volumeUsd > Number.MAX_SAFE_INTEGER || liquidityUsd === null || liquidityUsd < 0 ||
         timestamp === null || timestamp > currentTime + maxFutureSkewMs) {
       diagnostics.invalid += 1;
       return { accepted: false, reason: "TRADE_MARKET_DATA_INVALID" };
