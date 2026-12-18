@@ -2,7 +2,85 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { chooseExitSignal, classifySellOutcome, buildSellOperationsReport } = require("../sell-exit-operations");
+const { chooseExitSignal, reconcilePendingSell, classifySellOutcome, buildSellOperationsReport } = require("../sell-exit-operations");
+
+
+test("ambiguous sell reconciliation requires a persisted signature and finalized failure proof", async () => {
+  const base = {
+    connection: {
+      async getBlockHeight(commitment) {
+        assert.equal(commitment, "finalized");
+        return 501;
+      },
+      async getSignatureStatuses(signatures, options) {
+        assert.deepEqual(signatures, ["sell-signature"]);
+        assert.deepEqual(options, { searchTransactionHistory: true });
+        return { value: [{ confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"] } }] };
+      }
+    },
+    async readTokenBalance(owner, mint) {
+      assert.equal(owner, "wallet");
+      assert.equal(mint, "mint");
+      return { raw: "1000" };
+    },
+    walletAddress: "wallet",
+    position: { mint: "mint", tokenAmount: "1000" },
+    exitPending: { signature: "sell-signature", lastValidBlockHeight: 500 }
+  };
+
+  const missingSignature = await reconcilePendingSell({
+    ...base, exitPending: { lastValidBlockHeight: 500 }
+  });
+  assert.equal(missingSignature.status, "SIGNATURE_EVIDENCE_REQUIRED");
+
+  const confirmedFailure = await reconcilePendingSell(base);
+  assert.equal(confirmedFailure.status, "CONFIRMED_EXPIRED_NO_FILL");
+  assert.equal(confirmedFailure.finalizedFailure, true);
+  assert.equal(confirmedFailure.walletTokenAmount, "1000");
+});
+
+test("sell reconciliation never retries missing, unfinalized, successful, or malformed signatures", async () => {
+  const make = status => ({
+    connection: {
+      async getBlockHeight() { return 501; },
+      async getSignatureStatuses() { return { value: [status] }; }
+    },
+    async readTokenBalance() { throw new Error("balance must not be read"); },
+    walletAddress: "wallet",
+    position: { mint: "mint", tokenAmount: "1000" },
+    exitPending: { signature: "sell-signature", lastValidBlockHeight: 500 }
+  });
+  const common = await reconcilePendingSell({
+    ...make(null),
+    connection: {
+      async getBlockHeight() { return 501; },
+      async getSignatureStatuses() { return { value: [null] }; }
+    }
+  });
+  assert.equal(common.status, "SIGNATURE_NOT_FOUND_REQUIRES_MANUAL_RECONCILIATION");
+  assert.equal((await reconcilePendingSell(make({ confirmationStatus: "confirmed", err: { InstructionError: [0, "Custom"] } }))).status,
+    "SIGNATURE_NOT_FINALIZED");
+  assert.equal((await reconcilePendingSell(make({ confirmationStatus: "finalized", err: null }))).status,
+    "SIGNATURE_FINALIZED_SUCCESS_REQUIRES_BALANCE_RECONCILIATION");
+  assert.equal((await reconcilePendingSell(make({ confirmationStatus: "finalized" }))).status,
+    "SIGNATURE_STATUS_MALFORMED");
+});
+
+test("finalized failed sell signature still requires the exact unchanged wallet token balance", async () => {
+  const result = await reconcilePendingSell({
+    connection: {
+      async getBlockHeight() { return 501; },
+      async getSignatureStatuses() {
+        return { value: [{ confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"] } }] };
+      }
+    },
+    async readTokenBalance() { return { raw: "999" }; },
+    walletAddress: "wallet",
+    position: { mint: "mint", tokenAmount: "1000" },
+    exitPending: { signature: "sell-signature", lastValidBlockHeight: 500 }
+  });
+  assert.equal(result.status, "WALLET_BALANCE_CHANGED");
+});
 
 test("prioritizes urgent exits over take profit when several triggers coincide", () => {
   assert.equal(chooseExitSignal({ takeProfit: true, maxHold: true }), "MAX_HOLD_TIME");
