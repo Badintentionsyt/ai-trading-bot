@@ -112,7 +112,8 @@ function evaluateEarlyBreakout(market, limits = {}) {
   if (!current || current.trades < (limits.minTradesPerMinute ?? 4)) reasons.push("REALTIME_MINUTE_ACTIVITY_BELOW_MINIMUM");
   if (buyRatio === null || buyRatio < (limits.minBuyRatio ?? 0.52)) reasons.push("REALTIME_BUY_PRESSURE_BELOW_MINIMUM");
   if (current && current.close <= current.open) reasons.push("REALTIME_CANDLE_NOT_BULLISH");
-  if (previous && current && current.close <= previous.close) reasons.push("REALTIME_BREAKOUT_NOT_CONFIRMED");
+  if (!previous) reasons.push("REALTIME_PRIOR_CANDLE_UNAVAILABLE");
+  else if (current && current.close <= previous.close) reasons.push("REALTIME_BREAKOUT_NOT_CONFIRMED");
   if (oneMinuteMovePercent !== null && oneMinuteMovePercent > (limits.maxOneMinuteMovePercent ?? 8)) reasons.push("REALTIME_ONE_MINUTE_MOVE_EXTENDED");
   if (fiveMinuteMovePercent !== null && fiveMinuteMovePercent > (limits.maxFiveMinuteMovePercent ?? 25)) reasons.push("REALTIME_FIVE_MINUTE_MOVE_EXTENDED");
   return {
