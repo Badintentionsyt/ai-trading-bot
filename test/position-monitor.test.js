@@ -123,3 +123,51 @@ test("selects the deepest wrapped-SOL USD market for the free SOL price", async 
   });
   assert.equal(price, 100);
 });
+
+
+test("SOL price provider rejects malformed and oversized provider payloads", async () => {
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({ ok: true, json: async () => ({ pairs: {} }) }) }),
+    /PAYLOAD_INVALID/);
+  await assert.rejects(fetchSolUsdPrice({ maxPairs: 1, fetchImpl: async () => ({
+    ok: true, json: async () => ({ pairs: [{}, {}] })
+  }) }), /PAYLOAD_INVALID/);
+});
+
+test("SOL price provider rejects non-finite, zero, and thin-liquidity markets", async () => {
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({
+    ok: true, json: async () => ({ pairs: [
+      { chainId: "solana", baseToken: { address: SOL_MINT }, priceUsd: "NaN", liquidity: { usd: 50_000 } },
+      { chainId: "solana", baseToken: { address: SOL_MINT }, priceUsd: "100", liquidity: { usd: 999 } }
+    ] })
+  }) }), /NOT_FOUND/);
+});
+
+test("SOL price provider rejects invalid response envelopes and status codes", async () => {
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({}) }), /RESPONSE_INVALID/);
+  await assert.rejects(fetchSolUsdPrice({ fetchImpl: async () => ({ ok: false, status: 429 }) }), /HTTP_429/);
+});
+
+test("SOL price provider validates timeout, liquidity, and pair bounds", () => {
+  assert.rejects(fetchSolUsdPrice({ requestTimeoutMs: 0 }), /OPTIONS_INVALID/);
+  assert.rejects(fetchSolUsdPrice({ minimumLiquidityUsd: -1 }), /OPTIONS_INVALID/);
+  assert.rejects(fetchSolUsdPrice({ maxPairs: 0 }), /OPTIONS_INVALID/);
+});
+
+test("SOL price provider aborts timed-out requests and clears its timer", async () => {
+  let timeoutCallback, cleared = false, signal;
+  const pending = fetchSolUsdPrice({
+    requestTimeoutMs: 100,
+    setTimeoutImpl: callback => { timeoutCallback = callback; return 1; },
+    clearTimeoutImpl: id => { cleared = id === 1; },
+    fetchImpl: async (_url, options) => {
+      signal = options.signal;
+      return new Promise((resolve, reject) => signal.addEventListener("abort",
+        () => reject(new Error("request aborted")), { once: true }));
+    }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  timeoutCallback();
+  await assert.rejects(pending, /aborted/);
+  assert.equal(signal.aborted, true);
+  assert.equal(cleared, true);
+});
