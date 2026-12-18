@@ -114,6 +114,8 @@ function createSolanaRealtimeFeed({
   maxQueuedEvents = 500,
   maxSeenSignatures = 20_000,
   solUsdCacheMs = 15_000,
+  rpcRateLimitPerSecond = 10,
+  rpcBurstCapacity = 20,
   now = () => Date.now(),
   random = Math.random,
   setTimeoutImpl = setTimeout,
@@ -153,6 +155,10 @@ function createSolanaRealtimeFeed({
   }
 
   async function fetchTransaction(signature) {
+    if (!rpcRateLimiter.tryTake()) {
+      metrics.increment("rpc_requests_rate_limited_locally");
+      throw new Error("REALTIME_RPC_RATE_LIMITED_LOCALLY");
+    }
     const controller = new AbortController();
     activeControllers.add(controller);
     const timeout = setTimeoutImpl(() => controller.abort(), requestTimeoutMs);
