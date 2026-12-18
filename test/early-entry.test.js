@@ -46,7 +46,7 @@ test("early-launch lane retains minimum liquidity and real activity guardrails",
     launch({ liquidity: 14_999 }),
     launch({ activity: { fiveMinutes: { volume: 299, transactions: 18, buyRatio: 0.64 },
       oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 } } }),
-    launch({ activity: { fiveMinutes: { volume: 4_200, transactions: 3, buyRatio: 0.64 },
+    launch({ activity: { fiveMinutes: { volume: 4_200, transactions: 2, buyRatio: 0.64 },
       oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 } } })
   ]) assert.equal(evaluateEarlyEntry(token).eligible, false);
 });
@@ -136,7 +136,7 @@ test("early-entry acceleration rewards rising activity and rejects a sharp slowd
   assert.equal(rising.eligible, true);
   assert.equal(rising.evidence.accelerationRatio, 1.2);
   const slowing = evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 2_000, transactions: 18, buyRatio: 0.64 },
+    fiveMinutes: { volume: 1_333, transactions: 18, buyRatio: 0.64 },
     oneHour: { volume: 80_000, transactions: 74, buyRatio: 0.51 }
   }}));
   assert.equal(slowing.evidence.accelerationRatio, 0.3);
@@ -159,11 +159,24 @@ test("moderately lower volume floors admit developing launches but keep activity
   }})).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ activity: {
     fiveMinutes: { volume: 4_200, transactions: 18, buyRatio: 0.64 },
-    oneHour: { volume: 2_499, transactions: 74, buyRatio: 0.51 }
+    oneHour: { volume: 1_499, transactions: 74, buyRatio: 0.51 }
   }})).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ liquidity: 14_999 })).eligible, false);
   assert.equal(evaluateEarlyEntry(launch({ activity: {
-    fiveMinutes: { volume: 4_200, transactions: 3, buyRatio: 0.64 },
+    fiveMinutes: { volume: 4_200, transactions: 2, buyRatio: 0.64 },
     oneHour: { volume: 42_000, transactions: 74, buyRatio: 0.51 }
+  }})).eligible, false);
+});
+
+
+test("lower early-launch floors admit smaller but active launches", () => {
+  const result = evaluateEarlyEntry(launch({ ageHours: 36, liquidity: 15_000, activity: {
+    fiveMinutes: { volume: 200, transactions: 3, buyRatio: 0.55 },
+    oneHour: { volume: 1_500, transactions: 8, buyRatio: 0.55 }
+  }, buyRatio24h: 0.55 }));
+  assert.equal(result.eligible, true);
+  assert.equal(evaluateEarlyEntry(launch({ activity: {
+    fiveMinutes: { volume: 199, transactions: 3, buyRatio: 0.55 },
+    oneHour: { volume: 1_500, transactions: 8, buyRatio: 0.55 }
   }})).eligible, false);
 });
