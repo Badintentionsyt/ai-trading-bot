@@ -458,7 +458,19 @@ class SwapV2PositionMonitor {
     try {
       const sold = await this.executor.executeOrder(sellOrder, {
         ...(this.keypair ? { keypair: this.keypair } : {}),
-        confirmation: this.confirmation
+        confirmation: this.confirmation,
+        // Persist the exact signed transaction identity before /execute can
+        // submit it. A timeout or lost response can then be reconciled by
+        // signature instead of relying only on wallet-history inference.
+        onSigned: async ({ signature }) => {
+          if (typeof signature !== "string" || !signature.trim()) {
+            throw new Error("SWAP_V2_SELL_SIGNED_SIGNATURE_INVALID");
+          }
+          submittedSignature = signature;
+          await this.riskManager.recordExitSubmissionSignature(
+            position.mint, sellOrder.response.requestId, signature
+          );
+        }
       });
       if (typeof sold?.signature === "string") {
         submittedSignature = sold.signature;
