@@ -70,7 +70,10 @@ test("does not release a finalized failed transaction without wallet signer proo
 });
 
 test("classifies finalized failed transaction as definitive no-fill", async () => {
-  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, { meta: { err: { InstructionError: [1, "Custom"] } } }) });
+  const lookup = createSolanaPendingOrderLookup({ connection: connection({ confirmationStatus: "finalized" }, {
+    transaction: { message: { header: { numRequiredSignatures: 1 }, accountKeys: [wallet] } },
+    meta: { err: { InstructionError: [1, "Custom"] } }
+  }) });
   assert.deepEqual(await lookup(entry), { status: "FAILED_NO_FILL", orderId: signature, refundConfirmed: true, final: true });
 });
 test("reconstructs finalized fill from wallet-owned USDC and token deltas", async () => {
