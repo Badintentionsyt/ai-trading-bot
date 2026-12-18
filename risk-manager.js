@@ -256,7 +256,7 @@ class RiskManager {
         parsed.trackedRealizedPnlUsd === undefined ||
         parsed.trackedRealizedPnlBaselineAt === undefined ||
         parsed.totalClosedTradeCount === undefined ||
-        parsed.closedTrades === undefined ||
+        parsed.closedTrades === undefined ||\n        parsed.externalClosureEvents === undefined ||
         parsed.manualReentryBlocks === undefined ||
         parsed.symbolReentryBlocks === undefined ||
         (Array.isArray(parsed.manualReentryBlocks) && parsed.manualReentryBlocks.some(block =>
