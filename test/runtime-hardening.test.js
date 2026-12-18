@@ -250,3 +250,13 @@ test("token bucket reset validates the clock before refilling its allowance", ()
   now = 1000;
   assert.equal(limiter.tryTake(), true);
 });
+
+
+test("circuit breaker fails closed when its clock is invalid", () => {
+  let now = 0;
+  const breaker = createCircuitBreaker({ failureThreshold: 1, now: () => now });
+  breaker.recordFailure();
+  now = NaN;
+  assert.throws(() => breaker.state(), /CLOCK_INVALID/);
+  assert.throws(() => breaker.canRequest(), /CLOCK_INVALID/);
+});
