@@ -11,12 +11,12 @@ function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 const EARLY_ENTRY_LIMITS = Object.freeze({
   maxPairAgeHours: 48,
   minLiquidityUsd: 15_000,
-  minVolume5mUsd: 300,
-  minTransactions5m: 4,
+  minVolume5mUsd: 200,
+  minTransactions5m: 3,
   minBuyRatio5m: 0.52,
   maxBuyRatio5m: 0.95,
-  minVolume1hUsd: 2_500,
-  minTransactions1h: 12,
+  minVolume1hUsd: 1_500,
+  minTransactions1h: 8,
   minBuyRatio1h: 0.52,
   maxBuyRatio1h: 0.95,
   minBuyRatio24h: 0.52,
@@ -73,7 +73,7 @@ function evaluateEarlyEntry(token = {}) {
   if (volume1h === null || volume1h < EARLY_ENTRY_LIMITS.minVolume1hUsd) {
     reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_2500");
   }
-  if (accelerationRatio !== null && accelerationRatio < 0.40) {
+  if (accelerationRatio !== null && accelerationRatio < 0.25) {
     reasons.push("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK");
   }
   if (transactions1h === null || transactions1h < EARLY_ENTRY_LIMITS.minTransactions1h) {
