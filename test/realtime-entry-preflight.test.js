@@ -67,6 +67,7 @@ test("realtime worker emits paper signals and never submits transactions", async
     engine: {
       ingestTrade() { return { accepted: true, signal: { eligible: true, metrics: {} } }; }
     },
+    marketDataProvider: async () => ({ liquidityUsd: 20_000, symbol: "T" }),
     onSignal: async signal => emitted.push(signal)
   });
   await callbacks.onTrade({ mint: "TOKEN", symbol: "T", signature: "sig",
