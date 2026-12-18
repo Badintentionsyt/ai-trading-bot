@@ -9,7 +9,7 @@
       "costUsd": 19.936204,
       "tokenAmount": "142062628029",
       "entryPrice": 0.00014033390960450424,
-      "unrealizedPnlUsd": 1.7658580000000015,
+      "unrealizedPnlUsd": 1.768656,
       "highWaterValueUsd": 22.002511,
       "maxDrawdownPercent": 4.075535141995939,
       "openedAt": "2026-12-18T07:34:50.843Z",
@@ -37,10 +37,10 @@
       "learningPrediction": -0.048,
       "learningConfidence": 0,
       "entryStrategy": "DIP_RECOVERY",
-      "lastExecutableSellValueUsd": 21.702062,
-      "lastExecutableSellQuoteAt": "2026-12-18T09:56:12.468Z",
+      "lastExecutableSellValueUsd": 21.70486,
+      "lastExecutableSellQuoteAt": "2026-12-18T10:06:09.912Z",
       "highestExecutableSellValueUsd": 22.002511,
-      "lastMarkedAt": "2026-12-18T09:56:12.468Z",
+      "lastMarkedAt": "2026-12-18T10:06:09.912Z",
       "timeExitReferenceValueUsd": 22.002511,
       "timeExitReferenceAt": "2026-12-18T09:18:06.530Z"
     }
