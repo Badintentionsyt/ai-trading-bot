@@ -500,15 +500,33 @@ function evaluatePortfolioCorrelation(candidate = {}, positions = [], threshold 
   };
 }
 
-function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpactPercent, dropThresholdPercent = 25, impactThresholdPercent = 2 } = {}) {
-  const valid = [previousValueUsd, currentValueUsd, priceImpactPercent].every(Number.isFinite) &&
-    previousValueUsd > 0 && currentValueUsd > 0 && priceImpactPercent >= 0;
-  if (!valid) return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
-  const dropPercent = (previousValueUsd - currentValueUsd) / previousValueUsd * 100;
+function evaluateLiquidityShock({ previousValueUsd, currentValueUsd, priceImpactPercent,
+  dropThresholdPercent = 25, impactThresholdPercent = 2 } = {}) {
+  const thresholdsValid = Number.isFinite(dropThresholdPercent) &&
+    dropThresholdPercent > 0 && dropThresholdPercent <= 100 &&
+    Number.isFinite(impactThresholdPercent) && impactThresholdPercent > 0 &&
+    impactThresholdPercent <= 100;
+  if (!thresholdsValid) {
+    return { triggered: false, status: "INVALID_LIQUIDITY_THRESHOLDS", dropPercent: null };
+  }
+  const evidenceValid = [previousValueUsd, currentValueUsd, priceImpactPercent].every(Number.isFinite) &&
+    previousValueUsd > 0 && currentValueUsd > 0 &&
+    priceImpactPercent >= 0 && priceImpactPercent <= 100;
+  if (!evidenceValid) {
+    return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
+  }
+  // Divide before multiplying to keep the percentage bounded and avoid overflow
+  // when executable quote values are unusually large.
+  const dropFraction = 1 - currentValueUsd / previousValueUsd;
+  if (!Number.isFinite(dropFraction)) {
+    return { triggered: false, status: "INSUFFICIENT_LIQUIDITY_EVIDENCE", dropPercent: null };
+  }
+  const dropPercent = Math.max(0, Math.min(100, dropFraction * 100));
+  const triggered = dropPercent >= dropThresholdPercent &&
+    priceImpactPercent >= impactThresholdPercent;
   return {
-    triggered: dropPercent >= dropThresholdPercent && priceImpactPercent >= impactThresholdPercent,
-    status: dropPercent >= dropThresholdPercent && priceImpactPercent >= impactThresholdPercent
-      ? "LIQUIDITY_SHOCK" : "NO_LIQUIDITY_SHOCK",
+    triggered,
+    status: triggered ? "LIQUIDITY_SHOCK" : "NO_LIQUIDITY_SHOCK",
     dropPercent: Number(dropPercent.toFixed(3)),
     priceImpactPercent
   };
