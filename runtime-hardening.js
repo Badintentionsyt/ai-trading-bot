@@ -143,24 +143,32 @@ function safeErrorCode(error, fallback = "UNEXPECTED_ERROR", maxLength = 120) {
     .slice(0, maxLength);
 }
 
-function createRollingMetrics({ maxSamples = 500, now = () => Date.now() } = {}) {
-  if (!Number.isInteger(maxSamples) || maxSamples < 1 || typeof now !== "function") {
+function createRollingMetrics({ maxSamples = 500, maxMetricNames = 200, now = () => Date.now() } = {}) {
+  if (!Number.isInteger(maxSamples) || maxSamples < 1 ||
+      !Number.isInteger(maxMetricNames) || maxMetricNames < 1 || maxMetricNames > 10_000 ||
+      typeof now !== "function") {
     throw new Error("ROLLING_METRICS_OPTIONS_INVALID");
   }
   const counters = new Map();
   const durations = new Map();
-  function increment(name, amount = 1) {
-    if (typeof name !== "string" || !name.trim() || !Number.isFinite(amount) || amount < 0) {
-      throw new Error("METRIC_INCREMENT_INVALID");
+  const metricNames = new Set();
+  function registerMetricName(name, errorCode) {
+    if (typeof name !== "string" || !name.trim()) throw new Error(errorCode);
+    if (!metricNames.has(name)) {
+      if (metricNames.size >= maxMetricNames) throw new Error("METRIC_CARDINALITY_LIMIT");
+      metricNames.add(name);
     }
+  }
+  function increment(name, amount = 1) {
+    if (!Number.isFinite(amount) || amount < 0) throw new Error("METRIC_INCREMENT_INVALID");
+    registerMetricName(name, "METRIC_INCREMENT_INVALID");
     const next = (counters.get(name) || 0) + amount;
     if (!Number.isFinite(next)) throw new Error("METRIC_COUNTER_OVERFLOW");
     counters.set(name, next);
   }
   function observe(name, durationMs) {
-    if (typeof name !== "string" || !name.trim() || !Number.isFinite(durationMs) || durationMs < 0) {
-      throw new Error("METRIC_OBSERVATION_INVALID");
-    }
+    if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error("METRIC_OBSERVATION_INVALID");
+    registerMetricName(name, "METRIC_OBSERVATION_INVALID");
     const at = now();
     if (!Number.isFinite(at)) throw new Error("METRIC_CLOCK_INVALID");
     const samples = durations.get(name) || [];
