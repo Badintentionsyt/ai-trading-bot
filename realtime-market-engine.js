@@ -76,7 +76,8 @@ function createRealtimeMarketEngine({
       return { accepted: false, reason: "TRADE_EVENT_STALE" };
     }
     const mint = event.mint.trim();
-    const eventKey = event.signature + ":" + mint;
+    const signature = event.signature.trim();
+    const eventKey = signature + ":" + mint;
     if (seenEvents.has(eventKey)) {
       diagnostics.duplicate += 1;
       return { accepted: false, reason: "DUPLICATE_TRADE" };
