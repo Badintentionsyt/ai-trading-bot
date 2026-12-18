@@ -213,22 +213,54 @@ function evaluatePreBreakoutAccumulation(market, limits = {}) {
   };
 }
 
-function evaluateMomentumRollover(candles, { minRedCandles = 2, minimumSellRatio = 0.55 } = {}) {
+function evaluateMomentumRollover(candles, {
+  minRedCandles = 2,
+  minimumSellRatio = 0.55,
+  minimumVolumeWeightedSellRatio = 0.55
+} = {}) {
   if (!Array.isArray(candles) || !Number.isInteger(minRedCandles) || minRedCandles < 1 ||
       !Number.isFinite(minimumSellRatio) || minimumSellRatio < 0 || minimumSellRatio > 1 ||
+      !Number.isFinite(minimumVolumeWeightedSellRatio) ||
+      minimumVolumeWeightedSellRatio < 0 || minimumVolumeWeightedSellRatio > 1 ||
       candles.length < minRedCandles) {
     return { triggered: false, status: "INSUFFICIENT_CANDLE_HISTORY" };
   }
   const recent = candles.slice(-minRedCandles);
   const valid = recent.every(c => finite(c.open) > 0 && finite(c.close) > 0 &&
-    Number.isFinite(c.buys) && Number.isFinite(c.sells) && c.buys >= 0 && c.sells >= 0 && c.buys + c.sells > 0);
+    Number.isFinite(c.buys) && Number.isFinite(c.sells) && c.buys >= 0 && c.sells >= 0 &&
+    c.buys + c.sells > 0 &&
+    ((c.buyVolumeUsd === undefined && c.sellVolumeUsd === undefined) ||
+      (finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null &&
+       c.buyVolumeUsd >= 0 && c.sellVolumeUsd >= 0)));
   if (!valid) return { triggered: false, status: "INVALID_CANDLE_DATA" };
-  const sellRatio = recent.reduce((sum, c) => sum + c.sells, 0) /
-    recent.reduce((sum, c) => sum + c.buys + c.sells, 0);
+  const totalBuys = recent.reduce((sum, c) => sum + c.buys, 0);
+  const totalSells = recent.reduce((sum, c) => sum + c.sells, 0);
+  const sellRatio = totalSells / (totalBuys + totalSells);
+  const hasDirectionalVolumes = recent.every(c =>
+    finite(c.buyVolumeUsd) !== null && finite(c.sellVolumeUsd) !== null);
+  const buyVolumeUsd = hasDirectionalVolumes
+    ? recent.reduce((sum, c) => sum + c.buyVolumeUsd, 0) : null;
+  const sellVolumeUsd = hasDirectionalVolumes
+    ? recent.reduce((sum, c) => sum + c.sellVolumeUsd, 0) : null;
+  const totalVolumeUsd = hasDirectionalVolumes ? buyVolumeUsd + sellVolumeUsd : 0;
+  const volumeWeightedSellRatio = totalVolumeUsd > 0
+    ? sellVolumeUsd / totalVolumeUsd : null;
   const consecutiveRed = recent.every(c => c.close < c.open);
-  const triggered = consecutiveRed && sellRatio >= minimumSellRatio;
-  return { triggered, status: triggered ? "MOMENTUM_ROLLOVER" : "MOMENTUM_INTACT",
-    sellRatio: Number(sellRatio.toFixed(4)), consecutiveRed };
+  const sellPressureConfirmed = hasDirectionalVolumes
+    ? volumeWeightedSellRatio !== null && volumeWeightedSellRatio >= minimumVolumeWeightedSellRatio
+    : sellRatio >= minimumSellRatio;
+  const triggered = consecutiveRed && sellRatio >= minimumSellRatio && sellPressureConfirmed;
+  return {
+    triggered,
+    status: triggered ? "MOMENTUM_ROLLOVER" : "MOMENTUM_INTACT",
+    sellRatio: Number(sellRatio.toFixed(4)),
+    volumeWeightedSellRatio: volumeWeightedSellRatio === null
+      ? null : Number(volumeWeightedSellRatio.toFixed(4)),
+    buyVolumeUsd,
+    sellVolumeUsd,
+    consecutiveRed,
+    volumeWeightedValidation: hasDirectionalVolumes ? "APPLIED" : "LEGACY_COUNT_FALLBACK"
+  };
 }
 
 module.exports = { createRealtimeMarketEngine, evaluatePreBreakoutAccumulation, evaluateMomentumRollover, QUOTE_MINTS };
