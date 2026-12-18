@@ -611,6 +611,58 @@ function validateScanResult(scan) {
   return scan;
 }
 
+function hasVerifiedCandidateMarketData(candidate) {
+  if (!isRecord(candidate) || typeof candidate.address !== "string" ||
+      !candidate.address.trim() || typeof candidate.pairAddress !== "string" ||
+      !candidate.pairAddress.trim() || !Number.isFinite(candidate.price) ||
+      candidate.price <= 0 || candidate.liquidityMetricsValid !== true) {
+    return false;
+  }
+  const fiveMinutes = candidate.activity?.fiveMinutes;
+  const oneHour = candidate.activity?.oneHour;
+  if (!isRecord(fiveMinutes) || fiveMinutes.valid !== true ||
+      !isRecord(oneHour) || oneHour.valid !== true) {
+    return false;
+  }
+  return candidate.marketMetricsValid === true ||
+    candidate.earlyEntry?.eligible === true ||
+    candidate.dipRunnerIntelligence?.buyPermission === true;
+}
+
+function assessCandidateMarketData(candidates, coverage) {
+  if (!Array.isArray(candidates)) throw new Error("CANDIDATE_MARKET_DATA_INPUT_INVALID");
+  if (coverage?.complete === true) {
+    return {
+      status: "COMPLETE",
+      allowNewEntries: true,
+      checked: candidates.length,
+      accepted: candidates.length,
+      rejected: [],
+      candidates
+    };
+  }
+  const accepted = [];
+  const rejected = [];
+  for (const candidate of candidates) {
+    if (hasVerifiedCandidateMarketData(candidate)) accepted.push(candidate);
+    else rejected.push({
+      mint: typeof candidate?.address === "string" ? candidate.address : null,
+      symbol: typeof candidate?.symbol === "string" ? candidate.symbol : "UNKNOWN",
+      reason: "CANDIDATE_MARKET_DATA_UNVERIFIED"
+    });
+  }
+  return {
+    status: candidates.length === 0 ? "NO_CANDIDATES" :
+      accepted.length ? "CANDIDATE_SCOPED_PARTIAL" : "NO_VERIFIED_CANDIDATES",
+    allowNewEntries: candidates.length === 0 || accepted.length > 0,
+    checked: candidates.length,
+    accepted: accepted.length,
+    rejected,
+    candidates: accepted,
+    policy: "PARTIAL_GLOBAL_COVERAGE_IS_ALLOWED_ONLY_FOR_CANDIDATES_WITH_VERIFIED_PAIR_IDENTITY_LIQUIDITY_AND_SHORT_WINDOW_METRICS"
+  };
+}
+
 function nonNegativeInteger(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
@@ -746,8 +798,12 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
   const tierCount = (key, tier) => nonNegativeInteger(reportedTierCounts[key]) ??
     approvedCandidates.filter(token => token?.volumeTier === tier).length;
   const marketDataComplete = scan.marketDataCoverage?.complete === true;
+  const candidateMarketDataGate = isRecord(scan.marketDataCandidateGate)
+    ? scan.marketDataCandidateGate : null;
   const blockers = [];
-  if (!marketDataComplete) blockers.push("MARKET_DATA_INCOMPLETE");
+  if (!marketDataComplete && candidateMarketDataGate?.allowNewEntries !== true) {
+    blockers.push("MARKET_DATA_INCOMPLETE");
+  }
   if (scan.marketRegime?.entryAllowed === false) blockers.push("MARKET_REGIME_RISK_OFF");
   if (state?.tradingHalted === true) blockers.push("RISK_MANAGER_HALTED");
   if ((nonNegativeInteger(state?.staleMarkCount) ?? 0) > 0) {
@@ -847,6 +903,7 @@ function buildRunReport({ scan, preflight, positionMonitoring, liveExecution, st
         };
       })(),
       marketDataCoverage: scan.marketDataCoverage || null,
+      marketDataCandidateGate,
       nearMisses: Array.isArray(scan.nearMisses) ? scan.nearMisses.slice(0, 20) : [],
       earlyEntryDiagnostics: Array.isArray(scan.earlyEntryDiagnostics)
         ? scan.earlyEntryDiagnostics.slice(0, EARLY_ENTRY_DIAGNOSTICS_LIMIT) : [],
@@ -1409,14 +1466,23 @@ async function startBot({
   scan.emergencyShield = emergencyShield;
   console.log("PREDATOR EMERGENCY SHIELD:", JSON.stringify(emergencyShield));
   const preflightNow = Date.now();
-  // A partial market-data scan cannot prove that the top-ranked shortlist is
-  // complete. Keep position exits running, but fail closed on new entries.
-  const marketDataIncomplete = scan.marketDataCoverage?.complete !== true;
+  const candidatePool = scan.entryCandidates || scan.approved;
+  const candidateMarketDataGate = assessCandidateMarketData(candidatePool, scan.marketDataCoverage);
+  scan.marketDataCandidateGate = {
+    status: candidateMarketDataGate.status,
+    allowNewEntries: candidateMarketDataGate.allowNewEntries,
+    checked: candidateMarketDataGate.checked,
+    accepted: candidateMarketDataGate.accepted,
+    rejected: candidateMarketDataGate.rejected,
+    policy: candidateMarketDataGate.policy || "COMPLETE_GLOBAL_MARKET_DATA"
+  };
+  console.log("PREDATOR CANDIDATE MARKET-DATA GATE:", JSON.stringify(scan.marketDataCandidateGate));
+  const marketDataIncomplete = !candidateMarketDataGate.allowNewEntries;
   const preflight = pendingReconciliation.entryGateBlocked
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
-        skipped: (scan.entryCandidates || scan.approved).length,
+        skipped: candidatePool.length,
         results: [],
         warning: "PENDING_ORDER_RECONCILIATION_REQUIRED"
       }
@@ -1424,21 +1490,21 @@ async function startBot({
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
-        skipped: (scan.entryCandidates || scan.approved).length,
+        skipped: candidatePool.length,
         results: [],
-        warning: "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES"
+        warning: "NO_CANDIDATES_WITH_VERIFIED_MARKET_DATA"
       }
     : !emergencyShield.allowNewEntries
     ? {
         mode: "SWAP_V2_PREFLIGHT_BLOCKED",
         checked: 0,
-        skipped: (scan.entryCandidates || scan.approved).length,
+        skipped: candidatePool.length,
         results: [],
         warning: "PREDATOR_EMERGENCY_SHIELD_BLOCKED",
         blockers: emergencyShield.blockers
       }
     : await candidatePreflight({
-        candidates: scan.entryCandidates || scan.approved,
+        candidates: candidateMarketDataGate.candidates,
         riskManager,
         executor,
         mintSafetyChecker,
@@ -1467,7 +1533,7 @@ async function startBot({
         blockers: emergencyShield.blockers
       }
     : await liveCandidateExecutor({
-    candidates: scan.entryCandidates || scan.approved,
+    candidates: candidateMarketDataGate.candidates,
     preflight,
     riskManager,
     mintSafetyChecker,
