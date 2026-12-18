@@ -6,7 +6,13 @@ function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () =>
     throw new Error("BOUNDED_CACHE_OPTIONS_INVALID");
   }
   const entries = new Map();
-  function prune(at = now()) {
+  function readClock() {
+    const at = now();
+    if (!Number.isFinite(at)) throw new Error("BOUNDED_CACHE_CLOCK_INVALID");
+    return at;
+  }
+  function prune(at = readClock()) {
+    if (!Number.isFinite(at)) throw new Error("BOUNDED_CACHE_CLOCK_INVALID");
     for (const [key, entry] of entries) {
       if (at - entry.at >= ttlMs) entries.delete(key);
     }
@@ -17,7 +23,7 @@ function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () =>
       if (typeof key !== "string" || !key) return false;
       const entry = entries.get(key);
       if (!entry) return false;
-      const at = now();
+      const at = readClock();
       if (at - entry.at >= ttlMs) {
         entries.delete(key);
         return false;
@@ -32,7 +38,7 @@ function createBoundedTtlCache({ maxEntries = 1_000, ttlMs = 15_000, now = () =>
     },
     set(key, value) {
       if (typeof key !== "string" || !key) throw new Error("BOUNDED_CACHE_KEY_INVALID");
-      const at = now();
+      const at = readClock();
       entries.delete(key);
       entries.set(key, { at, value });
       prune(at);
