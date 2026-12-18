@@ -672,14 +672,16 @@ test("token safety validates rate-limit configuration and skips waits when the i
   assert.equal(checker.lastRugCheckAt, 2000);
 });
 
-test("liquidity lock accepts exact policy boundaries and rejects out-of-range values", () => {
+test("liquidity lock accepts the 59 percent policy boundary and rejects values below it", () => {
   const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.equal(checker.validateLiquidityLock({ lpLockedPct: 59 }), 59);
+  assert.equal(checker.validateLiquidityLock({ lpLockedPct: 69 }), 69);
   assert.equal(checker.validateLiquidityLock({ lpLockedPct: 70 }), 70);
   assert.equal(checker.validateLiquidityLock({ lpLockedPct: 80 }), 80);
   assert.equal(checker.validateLiquidityLock({ lpLockedPct: 100 }), 100);
-  assert.throws(() => checker.validateLiquidityLock({ lpLockedPct: 69.99 }),
-    /LP_LOCK_BELOW_70_PERCENT/);
-  for (const value of [-0.01, 100.01, Number.NaN, "80"]) {
+  assert.throws(() => checker.validateLiquidityLock({ lpLockedPct: 58.99 }),
+    /LP_LOCK_BELOW_59_PERCENT/);
+  for (const value of [-0.01, 100.01, Number.NaN, "59"]) {
     assert.throws(() => checker.validateLiquidityLock({ lpLockedPct: value }),
       /LP_LOCK_DATA_MISSING_OR_INVALID/);
   }
