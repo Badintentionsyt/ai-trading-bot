@@ -1649,10 +1649,14 @@ function getRejectionReasons(token) {
     ["fiveMinutes", "5M"], ["oneHour", "1H"], ["sixHours", "6H"], ["twentyFourHours", "24H"]
   ]) {
     // A genuinely new pair may not have a meaningful 24h price-change window.
-    // The dedicated early-entry evaluator requires verified 5m/1h/6h momentum
-    // and explicitly treats missing 24h momentum as unknown, not as a failure.
+    // The early lane requires 5m/1h momentum. Six-hour momentum cannot exist
+    // until a pair is six hours old; 24h history may also be unavailable.
+    const ageHours = optionalNumber(token.ageHours);
+    const missingSixHourForFreshPair = field === "sixHours" && alternateEntryQualified &&
+      ageHours !== null && ageHours < 6;
     if (optionalNumber(changes[field]) === null &&
-        !(field === "twentyFourHours" && alternateEntryQualified)) {
+        !(field === "twentyFourHours" && alternateEntryQualified) &&
+        !missingSixHourForFreshPair) {
       reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
     }
   }
