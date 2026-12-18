@@ -277,6 +277,13 @@ class JupiterExecutor {
     if (typeof requireOnSigned !== "boolean") {
       throw new Error("JUPITER_REQUIRE_ON_SIGNED_INVALID");
     }
+    if (onSigned !== null && typeof onSigned !== "function") {
+      const error = new Error("JUPITER_ON_SIGNED_CALLBACK_INVALID");
+      error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
+      error.definitive = true;
+      error.executionSubmitted = false;
+      throw error;
+    }
     if (requireOnSigned && typeof onSigned !== "function") {
       const error = new Error("JUPITER_SIGNED_INTENT_CALLBACK_REQUIRED");
       error.code = "JUPITER_PRE_SUBMISSION_VALIDATION_FAILED";
@@ -384,9 +391,6 @@ class JupiterExecutor {
         throw error;
       }
       signedSignature = validateSignature(bs58.encode(transactionIdBytes));
-    }
-    if (onSigned !== null && typeof onSigned !== "function") {
-      throw new Error("JUPITER_ON_SIGNED_CALLBACK_INVALID");
     }
     if (onSigned) {
       try {
