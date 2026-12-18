@@ -40,7 +40,8 @@ function createDexScreenerMarketDataProvider({
         headers: { accept: "application/json" },
         signal: controller.signal
       });
-      if (!response || typeof response.ok !== "boolean" || !Number.isInteger(response.status)) {
+      if (!response || typeof response.ok !== "boolean" ||
+          (response.status !== undefined && !Number.isInteger(response.status))) {
         throw new Error("REALTIME_MARKET_RESPONSE_INVALID");
       }
       if (!response.ok) {
