@@ -1,0 +1,272 @@
+"use strict";
+
+const path = require("node:path");
+const { startBot } = require("./bot");
+const { RiskManager } = require("./risk-manager");
+const { JupiterExecutor } = require("./jupiter-executor");
+const { JupiterTokenSafetyChecker } = require("./jupiter-token-safety");
+const { scanTokens, discoverTokens, isValidSolanaAddress } = require("./scanner");
+const { createRealtimeMarketEngine } = require("./realtime-market-engine");
+const { startRealtimeWorker } = require("./realtime-worker");
+const { LIVE_CONFIRMATION } = require("./jupiter-executor");
+
+const DEFAULT_RISK_PATH = "/var/data/risk-state.json";
+
+function createSerialQueue() {
+  let tail = Promise.resolve();
+  let pending = 0;
+  return {
+    run(task) {
+      if (typeof task !== "function") return Promise.reject(new Error("QUEUE_TASK_REQUIRED"));
+      pending += 1;
+      const result = tail.then(task, task);
+      tail = result.catch(() => {}).finally(() => { pending -= 1; });
+      return result;
+    },
+    idle() { return tail; },
+    get pending() { return pending; }
+  };
+}
+
+function validateRenderRuntimeEnvironment(env = process.env) {
+  if (!env || typeof env !== "object") throw new Error("RENDER_RUNTIME_ENV_INVALID");
+  if (typeof env.SOLANA_RPC_URL !== "string" || !/^https:\/\//i.test(env.SOLANA_RPC_URL)) {
+    throw new Error("SOLANA_RPC_URL_REQUIRED");
+  }
+  if (typeof env.SOLANA_RPC_WS_URL !== "string" || !/^wss:\/\//i.test(env.SOLANA_RPC_WS_URL)) {
+    throw new Error("SOLANA_RPC_WS_URL_REQUIRED");
+  }
+  if (typeof env.EXPECTED_WALLET !== "string" || !env.EXPECTED_WALLET.trim()) {
+    throw new Error("EXPECTED_WALLET_REQUIRED");
+  }
+  const riskPath = path.resolve(env.PREDATOR_X_RISK_STATE_PATH || DEFAULT_RISK_PATH);
+  if (riskPath !== DEFAULT_RISK_PATH) {
+    throw new Error("RENDER_PERSISTENT_RISK_PATH_REQUIRED");
+  }
+  const liveValue = env.PREDATOR_X_LIVE_TRADING_ENABLED;
+  if (liveValue !== "true" && liveValue !== "false") {
+    throw new Error("PREDATOR_X_LIVE_TRADING_ENABLED_MUST_BE_EXPLICIT");
+  }
+  const liveEnabled = liveValue === "true";
+  if (liveEnabled) {
+    if (env.PREDATOR_X_LIVE_CONFIRMATION !== LIVE_CONFIRMATION) {
+      throw new Error("LIVE_AUTOMATION_CONFIRMATION_REQUIRED");
+    }
+    for (const key of ["BS58_PRIVATE_KEY", "JUPITER_API_KEY"]) {
+      if (typeof env[key] !== "string" || !env[key].trim()) {
+        throw new Error(key + "_REQUIRED_FOR_LIVE_TRADING");
+      }
+    }
+  }
+  return Object.freeze({ liveEnabled, riskPath, walletAddress: env.EXPECTED_WALLET.trim() });
+}
+
+function createRealtimeHintScanner({
+  mints = [],
+  scan = scanTokens,
+  discover = discoverTokens
+} = {}) {
+  if (typeof scan !== "function" || typeof discover !== "function" || !Array.isArray(mints)) {
+    throw new Error("REALTIME_HINT_SCANNER_DEPENDENCIES_INVALID");
+  }
+  const hints = [...new Set(mints.filter(mint =>
+    typeof mint === "string" && isValidSolanaAddress(mint.trim())
+  ).map(mint => mint.trim()))];
+  return () => scan({
+    discover: async () => {
+      const discovered = await discover();
+      if (!Array.isArray(discovered)) throw new Error("DISCOVERY_TOKEN_COLLECTION_INVALID");
+      const merged = discovered.slice();
+      const known = new Set(merged.map(item => item?.address).filter(Boolean));
+      for (const mint of hints) {
+        if (!known.has(mint)) {
+          merged.push({ address: mint, discoverySources: ["REALTIME_ONE_MINUTE_SIGNAL"] });
+          known.add(mint);
+        }
+      }
+      Object.defineProperties(merged, {
+        discoveryCoverage: { value: discovered.discoveryCoverage || null, enumerable: false },
+        discoveryDiagnostics: {
+          value: Array.isArray(discovered.discoveryDiagnostics) ? discovered.discoveryDiagnostics : [],
+          enumerable: false
+        }
+      });
+      return merged;
+    }
+  });
+}
+
+function boundedInterval(value, fallback, minimum, maximum, name) {
+  const parsed = value === undefined || value === "" ? fallback : Number(value);
+  if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new Error(name + "_INVALID");
+  }
+  return parsed;
+}
+
+function startRenderLiveRuntime({
+  env = process.env,
+  riskManager = new RiskManager(),
+  executor = new JupiterExecutor(),
+  mintSafetyChecker = new JupiterTokenSafetyChecker(),
+  botRunner = startBot,
+  realtimeWorkerFactory = startRealtimeWorker,
+  scan = scanTokens,
+  discover = discoverTokens,
+  setIntervalImpl = setInterval,
+  clearIntervalImpl = clearInterval
+} = {}) {
+  if (typeof botRunner !== "function" || typeof realtimeWorkerFactory !== "function" ||
+      typeof setIntervalImpl !== "function" || typeof clearIntervalImpl !== "function") {
+    throw new Error("RENDER_RUNTIME_DEPENDENCIES_INVALID");
+  }
+  const config = validateRenderRuntimeEnvironment(env);
+  const scanIntervalMs = boundedInterval(env.PREDATOR_X_RENDER_SCAN_INTERVAL_MS,
+    60_000, 30_000, 600_000, "RENDER_SCAN_INTERVAL");
+  const monitorIntervalMs = boundedInterval(env.PREDATOR_X_RENDER_MONITOR_INTERVAL_MS,
+    20_000, 5_000, 120_000, "RENDER_MONITOR_INTERVAL");
+  const queue = createSerialQueue();
+  const lastSignalScanAt = new Map();
+  const queuedSignalMints = new Set();
+  let signalDrainScheduled = false;
+  let worker = null;
+  let scanTimer = null;
+  let monitorTimer = null;
+  let started = false;
+  let stopped = false;
+  let lastCycleAt = null;
+  let lastCycleError = null;
+
+  async function runCycle({ signalMints = [], monitorOnly = false } = {}) {
+    if (stopped) return { skipped: true, reason: "RUNTIME_STOPPING" };
+    const scanner = createRealtimeHintScanner({ mints: signalMints, scan, discover });
+    const result = await botRunner({
+      riskManager,
+      executor,
+      mintSafetyChecker,
+      scanner,
+      reportPath: path.join(config.riskPath === DEFAULT_RISK_PATH ? "/var/data" : path.dirname(config.riskPath),
+        "latest-run-report.json"),
+      positionMonitorOnly: monitorOnly,
+      ...(worker?.marketMomentumProvider ? { marketMomentumProvider: worker.marketMomentumProvider } : {})
+    });
+    lastCycleAt = new Date().toISOString();
+    lastCycleError = null;
+    return result;
+  }
+
+  function enqueue(task, label) {
+    return queue.run(async () => {
+      try {
+        return await task();
+      } catch (error) {
+        lastCycleError = String(error?.message || error).slice(0, 200);
+        console.error("PREDATOR X RENDER " + label + " FAILED:", lastCycleError);
+        throw error;
+      }
+    });
+  }
+
+  async function onSignal(signal) {
+    if (stopped || !signal || signal.eligible !== true ||
+        typeof signal.mint !== "string" || !isValidSolanaAddress(signal.mint)) return;
+    const now = Date.now();
+    const previous = lastSignalScanAt.get(signal.mint) || 0;
+    if (now - previous < 45_000) return;
+    lastSignalScanAt.set(signal.mint, now);
+    queuedSignalMints.add(signal.mint);
+    if (signalDrainScheduled) return;
+    signalDrainScheduled = true;
+    return enqueue(async () => {
+      const mints = [...queuedSignalMints];
+      queuedSignalMints.clear();
+      signalDrainScheduled = false;
+      console.log("PREDATOR X REALTIME DISCOVERY HINTS QUEUED FOR FULL SCANNER:", mints);
+      return runCycle({ signalMints: mints });
+    }, "SIGNAL_SCAN");
+  }
+
+  async function start() {
+    if (started) return status();
+    if (stopped) throw new Error("RENDER_RUNTIME_ALREADY_STOPPED");
+    // Reconcile pending entries and run the standard scanner/preflight/execution
+    // path before accepting real-time signals.
+    await enqueue(() => runCycle(), "STARTUP_RECONCILIATION_AND_SCAN");
+    worker = realtimeWorkerFactory({
+      engine: createRealtimeMarketEngine(),
+      onSignal,
+      onStatus: statusEvent => console.log("PREDATOR X RENDER FEED:", JSON.stringify(statusEvent))
+    });
+    if (!worker || typeof worker.start !== "function" || typeof worker.stop !== "function") {
+      throw new Error("RENDER_REALTIME_WORKER_INVALID");
+    }
+    await worker.start();
+    scanTimer = setIntervalImpl(() => {
+      if (!stopped) enqueue(() => runCycle(), "SCHEDULED_SCAN").catch(() => {});
+    }, scanIntervalMs);
+    monitorTimer = setIntervalImpl(() => {
+      if (!stopped) enqueue(() => runCycle({ monitorOnly: true }), "POSITION_MONITOR").catch(() => {});
+    }, monitorIntervalMs);
+    started = true;
+    console.log("PREDATOR X RENDER RUNTIME STARTED:", JSON.stringify({
+      liveTradingEnabled: config.liveEnabled,
+      riskLedger: config.riskPath,
+      scanIntervalMs,
+      monitorIntervalMs,
+      singleProcessQueue: true
+    }));
+    return status();
+  }
+
+  async function stop() {
+    if (stopped) return;
+    stopped = true;
+    if (scanTimer !== null) clearIntervalImpl(scanTimer);
+    if (monitorTimer !== null) clearIntervalImpl(monitorTimer);
+    if (worker) await Promise.resolve(worker.stop()).catch(error =>
+      console.error("PREDATOR X FEED SHUTDOWN ERROR:", String(error?.message || error)));
+    await queue.idle();
+  }
+
+  function status() {
+    return Object.freeze({
+      started,
+      stopped,
+      liveTradingEnabled: config.liveEnabled,
+      riskLedger: config.riskPath,
+      feed: worker?.status?.() || null,
+      queuedTasks: queue.pending,
+      lastCycleAt,
+      lastCycleError
+    });
+  }
+
+  return { start, stop, status, enqueueSignal: onSignal };
+}
+
+if (require.main === module) {
+  const runtime = startRenderLiveRuntime();
+  runtime.start().then(() => {
+    let shuttingDown = false;
+    const shutdown = async signal => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      console.log("PREDATOR X RENDER SHUTDOWN:", signal);
+      await runtime.stop();
+      process.exit(0);
+    };
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+  }).catch(error => {
+    console.error("PREDATOR X RENDER STARTUP FAILED:", String(error?.message || error));
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  DEFAULT_RISK_PATH,
+  createSerialQueue,
+  validateRenderRuntimeEnvironment,
+  createRealtimeHintScanner,
+  startRenderLiveRuntime
+};
