@@ -16,6 +16,41 @@ const {
   evaluateLiquidityShock
 } = require("../trade-intelligence");
 
+test("liquidity shock rejects invalid thresholds and out-of-range price impact", () => {
+  for (const options of [
+    { dropThresholdPercent: 0 },
+    { dropThresholdPercent: 101 },
+    { dropThresholdPercent: NaN },
+    { impactThresholdPercent: 0 },
+    { impactThresholdPercent: 101 },
+    { impactThresholdPercent: Infinity }
+  ]) {
+    const result = evaluateLiquidityShock({
+      previousValueUsd: 100, currentValueUsd: 50, priceImpactPercent: 5, ...options
+    });
+    assert.equal(result.triggered, false);
+    assert.equal(result.status, "INVALID_LIQUIDITY_THRESHOLDS");
+  }
+  const invalidImpact = evaluateLiquidityShock({
+    previousValueUsd: 100, currentValueUsd: 50, priceImpactPercent: 101
+  });
+  assert.equal(invalidImpact.triggered, false);
+  assert.equal(invalidImpact.status, "INSUFFICIENT_LIQUIDITY_EVIDENCE");
+});
+
+test("liquidity shock bounds percentage math and does not flag improving executable value", () => {
+  const improved = evaluateLiquidityShock({
+    previousValueUsd: 100, currentValueUsd: 125, priceImpactPercent: 5
+  });
+  assert.equal(improved.triggered, false);
+  assert.equal(improved.dropPercent, 0);
+  const drained = evaluateLiquidityShock({
+    previousValueUsd: Number.MAX_VALUE, currentValueUsd: Number.MIN_VALUE, priceImpactPercent: 5
+  });
+  assert.equal(drained.triggered, true);
+  assert.equal(drained.dropPercent, 100);
+});
+
 test("false-breakout intelligence flags a short spike with fading trend and selling pressure", () => {
   const result = evaluateFalseBreakout({
     priceChanges: { fiveMinutes: 12, oneHour: -2 },
