@@ -11,7 +11,7 @@ function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 const EARLY_ENTRY_LIMITS = Object.freeze({
   // Target genuinely early Solana launches; pair age is a freshness bound,
   // not a substitute for current momentum and execution checks.
-  maxPairAgeHours: 72,
+  maxPairAgeHours: 48,
   minLiquidityUsd: 10_000,
   minVolume5mUsd: 100,
   minTransactions5m: 2,
@@ -39,7 +39,9 @@ function evaluateEarlyEntry(token = {}) {
   const volume1h = finite(oneHour.volume);
   const transactions1h = finite(oneHour.transactions);
   const buyRatio1h = finite(oneHour.buyRatio);
-  const buyRatio24h = finite(token.buyRatio24h);
+  // A missing/invalid 24h window is normal for a fresh pair. Use it when it is
+  // available, but do not make accumulated history a prerequisite for entry.
+  const buyRatio24h = activity.twentyFourHours?.valid === false ? null : finite(token.buyRatio24h);
   // Compare the latest 5m turnover with the average 5m slice of the last hour.
   // A value below 1 means the current pace is below the hourly average.
   const accelerationRatio = volume5m === null || volume1h === null || volume1h <= 0
@@ -57,9 +59,14 @@ function evaluateEarlyEntry(token = {}) {
     .filter(([, value]) => value === null)
     .map(([name]) => name);
 
-  if (token.marketMetricsValid !== true) reasons.push("EARLY_ENTRY_MARKET_METRICS_UNVERIFIED");
+  // Fresh launches must have verified short-window activity and liquidity.
+  // Missing historical activity buckets are unknown, not automatic failures.
+  if (token.marketMetricsValid === false || fiveMinutes.valid === false ||
+      oneHour.valid === false || token.liquidityMetricsValid === false) {
+    reasons.push("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED");
+  }
   if (ageHours === null || ageHours < 0 || ageHours > EARLY_ENTRY_LIMITS.maxPairAgeHours) {
-    reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN");
+    reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN");
   }
   if (liquidity === null || liquidity < EARLY_ENTRY_LIMITS.minLiquidityUsd) {
     reasons.push("EARLY_ENTRY_LIQUIDITY_BELOW_10000");
@@ -87,14 +94,13 @@ function evaluateEarlyEntry(token = {}) {
       buyRatio1h > EARLY_ENTRY_LIMITS.maxBuyRatio1h) {
     reasons.push("EARLY_ENTRY_1H_BUY_RATIO_OUTSIDE_RANGE");
   }
-  if (buyRatio24h === null || buyRatio24h < EARLY_ENTRY_LIMITS.minBuyRatio24h ||
-      buyRatio24h > EARLY_ENTRY_LIMITS.maxBuyRatio24h) {
+  if (buyRatio24h !== null && (buyRatio24h < EARLY_ENTRY_LIMITS.minBuyRatio24h ||
+      buyRatio24h > EARLY_ENTRY_LIMITS.maxBuyRatio24h)) {
     reasons.push("EARLY_ENTRY_24H_BUY_PRESSURE_UNSAFE");
   }
-
-  // 5m/1h/6h are required to confirm a developing move. 12h is not exposed by
-  // every DEX feed, and 24h can be unavailable for very new pairs: unknown is
-  // recorded as unknown, never coerced to zero or treated as negative momentum.
+  // 5m/1h momentum is required. A pair younger than six hours cannot have a
+  // complete 6h price-change window, so that window remains unknown until it
+  // matures. Older pairs must provide it; 12h/24h remain optional.
   if (windows.fiveMinutes === null) reasons.push("EARLY_ENTRY_MISSING_5M_MOMENTUM_DATA");
   else if (windows.fiveMinutes < -3 || windows.fiveMinutes > 8) {
     reasons.push("EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE");
@@ -103,7 +109,9 @@ function evaluateEarlyEntry(token = {}) {
   else if (windows.oneHour < -10 || windows.oneHour > 25) {
     reasons.push("EARLY_ENTRY_1H_PRICE_MOVE_OUTSIDE_RANGE");
   }
-  if (windows.sixHours === null) reasons.push("EARLY_ENTRY_MISSING_6H_MOMENTUM_DATA");
+  if (windows.sixHours === null && (ageHours === null || ageHours >= 6)) {
+    reasons.push("EARLY_ENTRY_MISSING_6H_MOMENTUM_DATA");
+  }
   else if (windows.sixHours < -25 || windows.sixHours > 50) {
     reasons.push("EARLY_ENTRY_6H_PRICE_MOVE_OUTSIDE_RANGE");
   }

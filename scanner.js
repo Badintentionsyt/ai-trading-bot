@@ -1649,10 +1649,14 @@ function getRejectionReasons(token) {
     ["fiveMinutes", "5M"], ["oneHour", "1H"], ["sixHours", "6H"], ["twentyFourHours", "24H"]
   ]) {
     // A genuinely new pair may not have a meaningful 24h price-change window.
-    // The dedicated early-entry evaluator requires verified 5m/1h/6h momentum
-    // and explicitly treats missing 24h momentum as unknown, not as a failure.
+    // The early lane requires 5m/1h momentum. Six-hour momentum cannot exist
+    // until a pair is six hours old; 24h history may also be unavailable.
+    const ageHours = optionalNumber(token.ageHours);
+    const missingSixHourForFreshPair = field === "sixHours" && alternateEntryQualified &&
+      ageHours !== null && ageHours < 6;
     if (optionalNumber(changes[field]) === null &&
-        !(field === "twentyFourHours" && alternateEntryQualified)) {
+        !(field === "twentyFourHours" && alternateEntryQualified) &&
+        !missingSixHourForFreshPair) {
       reasons.push("MISSING_PRICE_CHANGE_DATA_" + label);
     }
   }
@@ -1684,17 +1688,33 @@ function getRejectionReasons(token) {
   // Early/dip entries accept a wider but still buyer-positive range. Standard
   // market tiers retain the stricter 60% floor. Missing metrics still fail closed.
   const minimumBuyPressure = alternateEntryQualified ? 0.52 : 0.60;
-  if (number(token.buyRatio24h) < minimumBuyPressure) reasons.push("MINIMUM_24H_BUY_PRESSURE_NOT_MET");
+  const hasValid24hActivity = token.activity?.twentyFourHours?.valid !== false &&
+    optionalNumber(token.buyRatio24h) !== null;
+  const hasValidSixHourActivity = sixHours.valid !== false &&
+    optionalNumber(sixHours.buyRatio) !== null;
+  // The early lane must not reject a fresh pair because its 24h/6h counters
+  // have not populated. If those windows are present, their pressure is still
+  // checked; 1h buyer pressure remains mandatory for every early entry.
+  if ((!alternateEntryQualified || hasValid24hActivity) &&
+      number(token.buyRatio24h) < minimumBuyPressure) {
+    reasons.push("MINIMUM_24H_BUY_PRESSURE_NOT_MET");
+  }
   if (number(oneHour.buyRatio) < minimumBuyPressure) reasons.push("MINIMUM_1H_BUY_PRESSURE_NOT_MET");
-  if (number(sixHours.buyRatio) < minimumBuyPressure) reasons.push("MINIMUM_6H_BUY_PRESSURE_NOT_MET");
-  if (number(token.buyRatio24h) < 0.30 && token.activity?.twentyFourHours?.valid !== false) reasons.push("HEAVY_SELL_PRESSURE");
+  if ((!alternateEntryQualified || hasValidSixHourActivity) &&
+      number(sixHours.buyRatio) < minimumBuyPressure) {
+    reasons.push("MINIMUM_6H_BUY_PRESSURE_NOT_MET");
+  }
+  if (hasValid24hActivity && number(token.buyRatio24h) < 0.30) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
     reasons.push("CONFIRMED_1H_SELL_PRESSURE");
   }
-  if (number(sixHours.transactions) >= 100 && number(sixHours.buyRatio) < 0.43) {
+  if (hasValidSixHourActivity && number(sixHours.transactions) >= 100 && number(sixHours.buyRatio) < 0.43) {
     reasons.push("CONFIRMED_6H_SELL_PRESSURE");
   }
-  if (number(token.buyRatio24h) > (alternateEntryQualified ? 0.95 : 0.90)) reasons.push("EXTREME_BUY_IMBALANCE");
+  if (hasValid24hActivity &&
+      number(token.buyRatio24h) > (alternateEntryQualified ? 0.95 : 0.90)) {
+    reasons.push("EXTREME_BUY_IMBALANCE");
+  }
   if (number(token.priceChanges?.fiveMinutes) < -15) reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
   if (number(token.liquidity) <= 0) reasons.push("NO_REPORTED_LIQUIDITY");
 
