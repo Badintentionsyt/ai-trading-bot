@@ -85,6 +85,26 @@ test("momentum rollover preserves count-based compatibility for legacy candles",
   assert.equal(result.volumeWeightedValidation, "LEGACY_COUNT_FALLBACK");
 });
 
+test("momentum rollover fails closed when trade-count aggregates overflow", () => {
+  const result = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: Number.MAX_VALUE, sells: Number.MAX_VALUE },
+    { open: 1.9, close: 1.8, buys: Number.MAX_VALUE, sells: Number.MAX_VALUE }
+  ]);
+  assert.equal(result.triggered, false);
+  assert.equal(result.status, "AGGREGATE_OVERFLOW");
+});
+
+test("momentum rollover fails closed when dollar-volume aggregates overflow", () => {
+  const result = evaluateMomentumRollover([
+    { open: 2, close: 1.9, buys: 1, sells: 3,
+      buyVolumeUsd: Number.MAX_VALUE, sellVolumeUsd: Number.MAX_VALUE },
+    { open: 1.9, close: 1.8, buys: 1, sells: 3,
+      buyVolumeUsd: Number.MAX_VALUE, sellVolumeUsd: Number.MAX_VALUE }
+  ]);
+  assert.equal(result.triggered, false);
+  assert.equal(result.status, "AGGREGATE_OVERFLOW");
+});
+
 test("momentum rollover rejects malformed directional volume instead of trusting counts", () => {
   const result = evaluateMomentumRollover([
     { open: 2, close: 1.9, buys: 1, sells: 3, buyVolumeUsd: 10, sellVolumeUsd: NaN },
