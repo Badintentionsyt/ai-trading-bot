@@ -2,6 +2,7 @@
 
 const { USDC_MINT } = require("./trading-constants");
 const { evaluateAdaptiveTrailingExit, evaluateLiquidityShock, evaluateProfitVelocity } = require("./trade-intelligence");
+const { evaluateMomentumRollover } = require("./realtime-market-engine");
 const { chooseExitSignal } = require("./sell-exit-operations");
 
 const USDC_DECIMALS = 1_000_000n;
@@ -38,7 +39,8 @@ class SwapV2PositionMonitor {
     momentumDrawdownExitPercent = 8,
     forceExitAll = false,
     tokenBalanceProvider,
-    pendingExitReconciler
+    pendingExitReconciler,
+    marketMomentumProvider
   }) {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
@@ -95,6 +97,10 @@ class SwapV2PositionMonitor {
       throw new Error("PENDING_EXIT_RECONCILER_INVALID");
     }
     this.pendingExitReconciler = pendingExitReconciler || null;
+    if (marketMomentumProvider !== undefined && typeof marketMomentumProvider !== "function") {
+      throw new Error("MARKET_MOMENTUM_PROVIDER_INVALID");
+    }
+    this.marketMomentumProvider = marketMomentumProvider || null;
   }
 
   async checkPosition(position, nowMs = Date.now()) {
@@ -222,6 +228,11 @@ class SwapV2PositionMonitor {
       baseDrawdownPercent: this.trailingStopDrawdownPercent
     });
 
+    const momentumCandles = this.marketMomentumProvider
+      ? await this.marketMomentumProvider(position.mint) : null;
+    const momentumRollover = Array.isArray(momentumCandles)
+      ? evaluateMomentumRollover(momentumCandles) : { triggered: false, status: "NOT_CONFIGURED" };
+
     const profitVelocity = evaluateProfitVelocity({
       previousValueUsd: Number(position.lastExecutableSellValueUsd),
       currentValueUsd: valueUsd,
@@ -237,6 +248,7 @@ class SwapV2PositionMonitor {
       stopLoss: pnlPercent <= -this.stopLossPercent,
       momentumDrawdown: pnlPercent <= -this.momentumDrawdownExitPercent &&
         profitVelocity.status === "LOSING" && profitVelocity.elapsedMinutes >= 4,
+      momentumRollover: momentumRollover.triggered && valueUsd > position.costUsd,
       trailingProfit: trailingExit.triggered,
       maxHold: heldMs >= this.maxHoldMs,
       stagnantLoss: steadyWindowElapsed && pnlPercent < 0 &&
@@ -251,7 +263,7 @@ class SwapV2PositionMonitor {
     await this.riskManager.updateMark(position.mint, valueUsd, timeExitReference);
     const retryState = position.exitRetry;
     const emergencyExit = ["MANUAL_EXIT_ALL", "LIQUIDITY_SHOCK", "STOP_LOSS",
-      "MOMENTUM_DRAWDOWN_EXIT", "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
+      "MOMENTUM_DRAWDOWN_EXIT", "MOMENTUM_ROLLOVER_EXIT", "TRAILING_PROFIT_EXIT", "MAX_HOLD_TIME"].includes(signal);
     if (retryState && Number.isInteger(retryState.attemptCount) && !this.forceExitAll) {
       if (retryState.attemptCount >= 3) {
         return { mint: position.mint, symbol: position.symbol, signal,

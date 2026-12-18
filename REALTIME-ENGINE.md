@@ -1,0 +1,36 @@
+# Predator X real-time discovery worker
+
+## What this adds
+
+- A persistent Solana WebSocket listener using `logsSubscribe` for configured DEX program IDs.
+- Transaction-level swap observations from confirmed transaction token-balance deltas, including USDC/USDT, wrapped SOL and native SOL quotes.
+- New-pool log hints with observed non-quote token mints when transaction metadata exposes them. These are discovery hints, not proof of a tradable pool.
+- DexScreener liquidity enrichment with a short cache.
+- Rolling one-minute OHLCV/trade-count candles and an early-breakout signal.
+- A momentum-rollover evaluator requiring consecutive red candles plus sell-side transaction pressure.
+- A realtime entry preflight adapter that calls the existing entry-timing, mint/RugCheck safety, persistent portfolio-risk and Jupiter round-trip quote checks.
+- An optional momentum provider hook in the Swap V2 position monitor. If configured, it can trigger a momentum-rollover exit while the executable quote remains above cost. Existing trailing, stop-loss, pending-exit and wallet-balance protections remain in force.
+
+## Run locally or as a hosted worker
+
+Use Node.js 22 or later. Set:
+
+- `SOLANA_RPC_URL`: HTTPS Solana RPC endpoint.
+- `SOLANA_RPC_WS_URL`: matching WSS endpoint (for example, a Helius RPC WebSocket endpoint).
+- `PREDATOR_X_STREAM_PROGRAM_IDS`: comma-separated DEX program IDs to subscribe to. The default is Pump.fun's program ID; add only verified program IDs for venues you intend to monitor.
+
+Start with `npm run realtime`. A hosted worker blueprint is provided in `render.yaml`.
+
+## Important operating boundary
+
+The worker is intentionally **paper-signal-only** by default. It logs qualified one-minute setups and does not sign or submit buys. `createRealtimeEntryPreflight` is a separate adapter: it can only return a read-only `QUOTE_ONLY` result after safety, portfolio and round-trip quote checks; it does not execute a buy. Wiring a live order handler requires an explicit, separately reviewed integration with the existing live execution coordinator.
+
+The realtime worker's in-memory candles reset when the process restarts. Do not treat a process restart as a continuous chart history. The listener uses standard Solana `logsSubscribe` and transaction RPC, not a guaranteed complete firehose; provider limits, dropped events, unsupported transaction formats and DEX program coverage can cause gaps. Missing or ambiguous swap data is discarded, not guessed.
+
+The optional `marketMomentumProvider` on `SwapV2PositionMonitor` must return recent one-minute candles in the engine's shape. The existing bot runner does not automatically share the worker's in-memory engine with the position monitor yet. Do not claim real-time rollover selling is active until that shared-state integration is deployed and verified.
+
+## Signal conditions
+
+A one-minute setup requires at least $15,000 observed liquidity, four confirmed trades in the current minute, at least 52% buy-side trade count, a bullish current candle and a close above the prior candle when available. One-minute moves above 8% and five-minute moves above 25% are rejected as extended. These are discovery thresholds only; they do not bypass mint/freeze authority, RugCheck, holder concentration, quote quality, wallet, position-count, exposure or daily-loss controls.
+
+All trade event prices are estimates derived from on-chain balance deltas. Ambiguous multi-token routes and transactions without a reliable quote-asset delta are ignored. DexScreener liquidity is a cross-check, not an executable quote. The Jupiter preflight remains the source for quote validation.

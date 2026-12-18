@@ -674,3 +674,18 @@ test("does not trigger early momentum drawdown exit without consecutive executab
   assert.equal(result.execution, "NOT_EXECUTED");
   assert.equal(f.state.closed.length, 0);
 });
+
+test("sells into strength when one-minute momentum rolls over while position remains profitable", async () => {
+  const f = setup({ quoteValue: "24000000" });
+  f.monitor.marketMomentumProvider = async mint => {
+    assert.equal(mint, MINT);
+    return [
+      { open: 1.1, close: 1.08, buys: 2, sells: 5 },
+      { open: 1.08, close: 1.05, buys: 1, sells: 6 }
+    ];
+  };
+  const result = await f.monitor.checkPosition(f.position);
+  assert.equal(result.signal, "MOMENTUM_ROLLOVER_EXIT");
+  assert.equal(result.execution, "SWAP_V2_SELL_CONFIRMED");
+  assert.equal(f.state.closed.length, 1);
+});
