@@ -2,7 +2,42 @@
   "version": 1,
   "day": "2026-12-18",
   "dailyRealizedPnlUsd": 0,
-  "openPositions": {},
+  "openPositions": {
+    "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump": {
+      "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
+      "symbol": "USQR",
+      "costUsd": 19.916351,
+      "tokenAmount": "75782848",
+      "entryPrice": 0.2628081620791026,
+      "unrealizedPnlUsd": 0,
+      "highWaterValueUsd": 19.916351,
+      "maxDrawdownPercent": 0,
+      "openedAt": "2026-12-18T01:09:10.712Z",
+      "entryOrderId": "4DHqwJ1oMLstDsiSxaRhM37edCDiGQuASmQ4enQc9d9zu1PSt2uj823xfZ5yEhEzXmPmJVvLQbsjSFuq8Pk62TmL",
+      "learningFeatures": {
+        "liquidity": 0.0015435321030428106,
+        "volumeLiquidityRatio": -0.15010397472739453,
+        "buyRatio24h": 0.25914678536514346,
+        "fiveMinuteMomentum": 0.015,
+        "oneHourMomentum": 0.057999999999999996,
+        "oneHourBuyRatio": 0.22132624988141547,
+        "transactions24h": 1,
+        "pairQuality": 0.8072027537709426,
+        "sixHourMomentum": 0.361,
+        "sixHourBuyRatio": 0.258991008991009,
+        "oneHourTransactions": 1,
+        "sixHourTransactions": 1,
+        "trendAlignment": 1,
+        "downsideRisk": 0,
+        "buyPressureConsistency": 0.9245147054066785,
+        "volumeAcceleration": -0.04316,
+        "transactionAcceleration": -0.27082,
+        "liquidityAcceleration": 0.0034599999999999995
+      },
+      "learningPrediction": -0.0006,
+      "learningConfidence": 0
+    }
+  },
   "processedOrderIds": [
     "v6NQ3exMQpBwvXvnc7cLXfoJN69mKthncZ1iSXkV5YB7MbxBGEHQCww1bdRdgaBcy3gLT4wpAoqHeaWk8HKjKaT",
     "2sHtMEKHxH2RMGrpxwHKAMT1t3gxPyWJWV1FcuwufTYXoZ1XTEyc3GraoDpRNgjHU4W4jFkAgNKb2rc54BHpazXc",
@@ -38,7 +73,8 @@
     "3C97dA3EdXcwmqQFN21z8T9yYcdxo4uhUsL2YH6u9DLScBK3z1vsRV4AJ8QhLUVLU3gxTXHobQJZUvLS1QvE4nCE",
     "6WErwRjenXBkppuQBJAWqo6P7nfrxwEBpR8YSo2ZgoE2t2ot2ekYKCox2nVpdLsF8ZfQspga1tS94dJEV6CzG43",
     "4gNCXs6atGa8kpiYQmjHCmvCRJiCwnvtYX2x3Y7tsQy4uWHQJhSEs2d8T9jD67Ax6XP6XcRKx88QUvXLqmkKDyZ8",
-    "z69nfnEM5AuvSG4byoCrCb2pxANb1Emp7kNoWZStufByJpZFJv7eSf6rHKdCz4s59vMK5wuGK2wMDjw7tAZ44DG"
+    "z69nfnEM5AuvSG4byoCrCb2pxANb1Emp7kNoWZStufByJpZFJv7eSf6rHKdCz4s59vMK5wuGK2wMDjw7tAZ44DG",
+    "4DHqwJ1oMLstDsiSxaRhM37edCDiGQuASmQ4enQc9d9zu1PSt2uj823xfZ5yEhEzXmPmJVvLQbsjSFuq8Pk62TmL"
   ],
   "pendingEntries": [],
   "trackedRealizedPnlUsd": -2.857561,
