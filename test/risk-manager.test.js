@@ -290,7 +290,7 @@ test("fails closed on oversized or control-character persisted processed order I
     pendingEntries: [],
     processedOrderIds: []
   };
-  for (const invalidId of ["   ", "x".repeat(257), "bad\\u0000id"]) {
+  for (const invalidId of ["   ", "x".repeat(257), "bad\u0000id"]) {
     const invalid = { ...base, processedOrderIds: [invalidId] };
     await fs.writeFile(file, JSON.stringify(invalid));
     const manager = new RiskManager(file);
