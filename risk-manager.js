@@ -7,6 +7,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { buildTradeAutopsy } = require("./trade-intelligence");
+const { normalizeEntryStrategy } = require("./strategy-success-engine");
 
 const CONFIG = Object.freeze({
   tradeSizeUsd: 20,
@@ -72,6 +73,7 @@ class RiskManager {
         (!Number.isFinite(trade.learningPrediction) || trade.learningPrediction < -1 || trade.learningPrediction > 1)) ||
       (trade.learningConfidence !== undefined &&
         (!Number.isFinite(trade.learningConfidence) || trade.learningConfidence < 0 || trade.learningConfidence > 1)) ||
+      (trade.entryStrategy !== undefined && normalizeEntryStrategy(trade.entryStrategy) === null) ||
       (trade.reentryAllowed !== undefined && typeof trade.reentryAllowed !== "boolean")
     )) fail();
 
@@ -235,6 +237,7 @@ class RiskManager {
           (!Number.isFinite(p.learningPrediction) || p.learningPrediction < -1 || p.learningPrediction > 1)) fail();
       if (p.learningConfidence !== undefined &&
           (!Number.isFinite(p.learningConfidence) || p.learningConfidence < 0 || p.learningConfidence > 1)) fail();
+      if (p.entryStrategy !== undefined && normalizeEntryStrategy(p.entryStrategy) === null) fail();
     }
     return state;
   }
@@ -661,7 +664,7 @@ class RiskManager {
     return { ok: true };
   }
 
-  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures, learningPrediction, learningConfidence }) {
+  async recordOpen({ mint, symbol, costUsd, tokenAmount, entryPrice, orderId, intentId, learningFeatures, learningPrediction, learningConfidence, entryStrategy }) {
     return this.withLock(async () => {
       await this.persistDayRoll();
       const pending = intentId ? (this.state.pendingEntries || []).find(entry => entry.intentId === intentId) : null;
@@ -696,7 +699,8 @@ class RiskManager {
           ...(Number.isFinite(learningPrediction) && learningPrediction >= -1 && learningPrediction <= 1
             ? { learningPrediction } : {}),
           ...(Number.isFinite(learningConfidence) && learningConfidence >= 0 && learningConfidence <= 1
-            ? { learningConfidence } : {})
+            ? { learningConfidence } : {}),
+          ...(normalizeEntryStrategy(entryStrategy) ? { entryStrategy: normalizeEntryStrategy(entryStrategy) } : {})
         };
         if (intentId) this.state.pendingEntries = this.state.pendingEntries.filter(entry => entry.intentId !== intentId);
         return this.snapshot();
@@ -937,7 +941,8 @@ class RiskManager {
           closedAt,
           ...(p.learningFeatures ? { learningFeatures: p.learningFeatures } : {}),
           ...(Number.isFinite(p.learningPrediction) ? { learningPrediction: p.learningPrediction } : {}),
-          ...(Number.isFinite(p.learningConfidence) ? { learningConfidence: p.learningConfidence } : {})
+          ...(Number.isFinite(p.learningConfidence) ? { learningConfidence: p.learningConfidence } : {}),
+          ...(normalizeEntryStrategy(p.entryStrategy) ? { entryStrategy: p.entryStrategy } : {})
         });
         // Keep a bounded audit trail; aggregate totals/count remain cumulative.
         if (this.state.closedTrades.length > 1000) {

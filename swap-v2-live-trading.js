@@ -254,7 +254,8 @@ async function executeLiveSwapCandidates({
         intentId,
         learningFeatures: token.learningFeatures || null,
         learningPrediction: token.learningPrediction,
-        learningConfidence: token.learningConfidence
+        learningConfidence: token.learningConfidence,
+        entryStrategy: token.entryStrategy
       });
       reserved = false;
       results.push({
