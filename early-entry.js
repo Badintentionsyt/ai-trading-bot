@@ -11,7 +11,7 @@ function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 const EARLY_ENTRY_LIMITS = Object.freeze({
   // Target genuinely early Solana launches; pair age is a freshness bound,
   // not a substitute for current momentum and execution checks.
-  maxPairAgeHours: 72,
+  maxPairAgeHours: 48,
   minLiquidityUsd: 10_000,
   minVolume5mUsd: 100,
   minTransactions5m: 2,
@@ -61,7 +61,7 @@ function evaluateEarlyEntry(token = {}) {
 
   // Early launches are evaluated on verified 5m and 1h activity plus valid\n  // liquidity. Requiring every 6h/24h activity bucket here excluded new pairs\n  // simply because those windows had not accumulated yet.\n  if (fiveMinutes.valid === false || oneHour.valid === false ||\n      token.liquidityMetricsValid === false) {\n    reasons.push("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED");\n  }
   if (ageHours === null || ageHours < 0 || ageHours > EARLY_ENTRY_LIMITS.maxPairAgeHours) {
-    reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_72H_OR_UNKNOWN");
+    reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN");
   }
   if (liquidity === null || liquidity < EARLY_ENTRY_LIMITS.minLiquidityUsd) {
     reasons.push("EARLY_ENTRY_LIQUIDITY_BELOW_10000");
