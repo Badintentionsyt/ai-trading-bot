@@ -234,3 +234,19 @@ test("safe error formatter redacts bearer headers and JSON-style credentials", (
   assert.match(value, /Bearer \[REDACTED\]/);
   assert.match(value, /x-api-key: \[REDACTED\]/);
 });
+
+
+test("token bucket rejects invalid initial clock rather than becoming unmetered", () => {
+  assert.throws(() => createTokenBucketRateLimiter({ now: () => NaN }), /CLOCK_INVALID/);
+});
+
+test("token bucket reset validates the clock before refilling its allowance", () => {
+  let now = 0;
+  const limiter = createTokenBucketRateLimiter({ capacity: 1, refillPerSecond: 1, now: () => now });
+  assert.equal(limiter.tryTake(), true);
+  now = NaN;
+  assert.throws(() => limiter.reset(), /CLOCK_INVALID/);
+  assert.throws(() => limiter.tryTake(), /CLOCK_INVALID/);
+  now = 1000;
+  assert.equal(limiter.tryTake(), true);
+});
