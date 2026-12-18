@@ -646,7 +646,7 @@ class RiskManager {
 
   async markPendingEntrySubmitted(intentId, orderId) {
     return this.withLock(async () => {
-      if (typeof orderId !== "string" || !orderId.trim()) throw new Error("ORDER_ID_REQUIRED");
+      if (typeof orderId !== "string" || !orderId.trim() || orderId.length > 256 || /[\u0000-\u001f\u007f]/.test(orderId)) throw new Error("ORDER_ID_REQUIRED");
       const entry = (this.state.pendingEntries || []).find(item => item.intentId === intentId);
       if (!entry) throw new Error("PENDING_ENTRY_NOT_FOUND");
       if (entry.status === "SUBMITTED") {
