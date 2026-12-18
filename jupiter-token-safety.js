@@ -268,8 +268,8 @@ class JupiterTokenSafetyChecker {
         summary.lpLockedPct < 0 || summary.lpLockedPct > 100) {
       throw new Error("RUGCHECK_LP_LOCK_DATA_MISSING_OR_INVALID");
     }
-    if (summary.lpLockedPct < 70) {
-      throw new Error("RUGCHECK_LP_LOCK_BELOW_70_PERCENT");
+    if (summary.lpLockedPct < 59) {
+      throw new Error("RUGCHECK_LP_LOCK_BELOW_59_PERCENT");
     }
     return Number(summary.lpLockedPct.toFixed(4));
   }
