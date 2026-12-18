@@ -418,7 +418,7 @@ test("pending reservations survive restart and unknown submissions cannot be rel
     restarted.releasePendingEntry({
       intentId: "uncertain-intent", reconciliationStatus: "NOT_FOUND_YET"
     }),
-    /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
+    /PENDING_ENTRY_RELEASE_REQUIRES_CONFIRMED_NO_ORDER_OR_REFUND/
   );
   assert.equal((await restarted.getPendingEntries()).length, 1);
   await restarted.releasePendingEntry({
