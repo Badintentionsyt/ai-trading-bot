@@ -700,9 +700,11 @@ test("rejects valid base64 that is oversized or cannot deserialize as a Solana t
 test("forwards optional block-height and actual amount-result metadata on confirmed execution", async () => {
   const keypair = Keypair.generate();
   let submittedBody;
+  let signedCallbackCompleted = false;
   const signature = bs58.encode(Buffer.alloc(64, 9));
   const executor = new JupiterExecutor({
     fetchImpl: async (_url, options) => {
+      assert.equal(signedCallbackCompleted, true, "signature persistence callback must finish before /execute");
       submittedBody = JSON.parse(options.body);
       return {
         ok: true,
@@ -730,7 +732,7 @@ test("forwards optional block-height and actual amount-result metadata on confir
       requestId: "block-height-order", lastValidBlockHeight: 987654
     }
   }, { keypair, confirmation: LIVE_CONFIRMATION,
-    onSigned: async value => { signedMetadata = value; } });
+    onSigned: async value => { signedMetadata = value; signedCallbackCompleted = true; } });
   assert.equal(submittedBody.lastValidBlockHeight, 987654);
   assert.equal(signedMetadata.lastValidBlockHeight, 987654);
   assert.equal(typeof signedMetadata.signature, "string");
