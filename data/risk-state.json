@@ -557,34 +557,6 @@
   ],
   "manualReentryBlocks": [
     {
-      "mint": "gBivDAwvqhFZ3zsqtyMfDPcKjGjv9F9NHfcK8dHpump",
-      "symbol": "USQR",
-      "closedAt": "2026-12-17T12:59:41.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "orderId": "4yC46NJVpEZ8pqpd7A55y1UMSbBt8HHvpTNgH5F4PmtwgDD4jcPLbdubMRA615KrBV9hqHtgrjJV9jXfQhJC29kq"
-    },
-    {
-      "mint": "8i51XNNpGaKaj4G4nDdmQh95v4FKAxw8mhtaRoKd9tE8",
-      "symbol": "TETSUO",
-      "closedAt": "2026-12-17T12:59:05.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "orderId": "3C97dA3EdXcwmqQFN21z8T9yYcdxo4uhUsL2YH6u9DLScBK3z1vsRV4AJ8QhLUVLU3gxTXHobQJZUvLS1QvE4nCE"
-    },
-    {
-      "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump",
-      "symbol": "PENGUIN",
-      "closedAt": "2026-12-17T12:59:19.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "orderId": "6WErwRjenXBkppuQBJAWqo6P7nfrxwEBpR8YSo2ZgoE2t2ot2ekYKCox2nVpdLsF8ZfQspga1tS94dJEV6CzG43"
-    },
-    {
-      "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
-      "symbol": "Fartcoin ",
-      "closedAt": "2026-12-17T12:59:28.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "orderId": "4gNCXs6atGa8kpiYQmjHCmvCRJiCwnvtYX2x3Y7tsQy4uWHQJhSEs2d8T9jD67Ax6XP6XcRKx88QUvXLqmkKDyZ8"
-    },
-    {
       "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",
       "symbol": "GTFS",
       "closedAt": "2026-12-18T06:05:58.485Z",
@@ -616,24 +588,6 @@
     }
   ],
   "symbolReentryBlocks": [
-    {
-      "symbol": "TETSUO",
-      "closedAt": "2026-12-17T12:59:05.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "mint": "8i51XNNpGaKaj4G4nDdmQh95v4FKAxw8mhtaRoKd9tE8"
-    },
-    {
-      "symbol": "PENGUIN",
-      "closedAt": "2026-12-17T12:59:19.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "mint": "8Jx8AAHj86wbQgUTjGuj6GTTL5Ps3cqxKRTvpaJApump"
-    },
-    {
-      "symbol": "FARTCOIN",
-      "closedAt": "2026-12-17T12:59:28.000Z",
-      "reason": "USER_CONFIRMED_EXTERNAL_SALE",
-      "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump"
-    },
     {
       "symbol": "NBC",
       "closedAt": "2026-12-18T06:05:58.670Z",
