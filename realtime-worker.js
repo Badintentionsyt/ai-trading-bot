@@ -2,13 +2,16 @@
 
 const { createSolanaRealtimeFeed } = require("./solana-realtime-feed");
 const { createRealtimeMarketEngine } = require("./realtime-market-engine");
+const { createDexScreenerMarketDataProvider } = require("./realtime-market-data");
+const { fetchSolUsdPrice } = require("./position-monitor");
 
 function startRealtimeWorker({
   feedFactory = createSolanaRealtimeFeed,
   engine = createRealtimeMarketEngine(),
   onSignal = async signal => console.log("PREDATOR X REALTIME PAPER SIGNAL:", JSON.stringify(signal)),
   onStatus = status => console.log("PREDATOR X REALTIME FEED:", JSON.stringify(status)),
-  solUsdProvider
+  marketDataProvider = createDexScreenerMarketDataProvider(),
+  solUsdProvider = () => fetchSolUsdPrice()
 } = {}) {
   if (!engine || typeof engine.ingestTrade !== "function" || typeof onSignal !== "function") {
     throw new Error("REALTIME_WORKER_DEPENDENCY_INVALID");
@@ -17,7 +20,14 @@ function startRealtimeWorker({
     ...(solUsdProvider ? { solUsdProvider } : {}),
     onStatus,
     onTrade: async event => {
-      const result = engine.ingestTrade(event);
+      let market;
+      try { market = await marketDataProvider(event.mint); }
+      catch (error) {
+        onStatus({ status: "TRADE_SKIPPED_MARKET_ENRICHMENT_FAILED", mint: event.mint,
+          reason: String(error?.message || error).slice(0, 160) });
+        return;
+      }
+      const result = engine.ingestTrade({ ...event, ...market });
       if (result.accepted && result.signal?.eligible) {
         await onSignal({ ...result.signal, mint: event.mint, symbol: event.symbol || "UNKNOWN",
           sourceSignature: event.signature, observedAt: event.timestamp,
