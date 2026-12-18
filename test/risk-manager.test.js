@@ -8,6 +8,17 @@ const path = require("node:path");
 const { RiskManager } = require("../risk-manager");
 const { PredatorBrain } = require("../learning-brain");
 
+function finalizedFailureEvidence(signature) {
+  return {
+    type: "FINALIZED_FAILED_TRANSACTION_NO_FILL",
+    commitment: "finalized",
+    signature,
+    walletSignerVerified: true,
+    transactionFailed: true,
+    matchingFillCount: 0
+  };
+}
+
 async function fixture(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "predator-x-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
@@ -889,14 +900,16 @@ test("pending-entry reconciliation binds discovered order IDs and permits only m
     manager.releasePendingEntry({
       intentId: "reconcile-intent-1",
       reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-      orderId: "different-order"
+      orderId: "different-order",
+      reconciliationEvidence: finalizedFailureEvidence("different-order")
     }),
     /SUBMITTED_ORDER_REQUIRES_TERMINAL_REFUND_RECONCILIATION/
   );
   const released = await manager.releasePendingEntry({
     intentId: "reconcile-intent-1",
     reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "order-found-1"
+    orderId: "order-found-1",
+    reconciliationEvidence: finalizedFailureEvidence("order-found-1")
   });
   assert.equal(released.released, true);
   assert.equal((await manager.getPendingEntries()).length, 0);
@@ -909,7 +922,8 @@ test("pending-entry reconciliation binds discovered order IDs and permits only m
   await manager.releasePendingEntry({
     intentId: "reconcile-intent-2",
     reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "order-found-2"
+    orderId: "order-found-2",
+    reconciliationEvidence: finalizedFailureEvidence("order-found-2")
   });
   assert.equal((await manager.getPendingEntries()).length, 0);
 });
@@ -941,14 +955,16 @@ test("unknown reservations require matching proof for every release path", async
     manager.releasePendingEntry({
       intentId: "unknown-with-order-intent",
       reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-      orderId: "wrong-order"
+      orderId: "wrong-order",
+      reconciliationEvidence: finalizedFailureEvidence("wrong-order")
     }),
     /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
   );
   await manager.releasePendingEntry({
     intentId: "unknown-with-order-intent",
     reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "order-bound"
+    orderId: "order-bound",
+    reconciliationEvidence: finalizedFailureEvidence("order-bound")
   });
 
   await manager.reservePendingEntry({
@@ -959,7 +975,8 @@ test("unknown reservations require matching proof for every release path", async
     manager.releasePendingEntry({
       intentId: "unknown-without-order-intent",
       reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-      orderId: "unbound-order"
+      orderId: "unbound-order",
+      reconciliationEvidence: finalizedFailureEvidence("unbound-order")
     }),
     /UNKNOWN_SUBMISSION_REQUIRES_PROVEN_NO_ORDER_OR_REFUND/
   );
@@ -1155,7 +1172,8 @@ test("failed persistence rolls back pending-entry reservation, submission and re
   await assert.rejects(manager.releasePendingEntry({
     intentId: "atomic-pending-intent",
     reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "atomic-pending-order"
+    orderId: "atomic-pending-order",
+    reconciliationEvidence: finalizedFailureEvidence("atomic-pending-order")
   }), /simulated release write failure/);
   assert.deepEqual(manager.state, submitted);
   assert.equal(manager.state.pendingEntries.length, 1);
@@ -1250,7 +1268,8 @@ test("unresolved submissions globally block new entries until authoritative reco
   await manager.releasePendingEntry({
     intentId: "submitted-order-intent",
     reconciliationStatus: "CONFIRMED_TERMINAL_REFUND",
-    orderId: "submitted-order-signature"
+    orderId: "submitted-order-signature",
+    reconciliationEvidence: finalizedFailureEvidence("submitted-order-signature")
   });
   assert.deepEqual(await manager.canOpen({ mint: "another-unrelated-mint", costUsd: 20 }), { ok: true });
 });
