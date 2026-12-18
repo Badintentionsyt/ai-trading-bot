@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T14:33:55.873Z",
+  "timestamp": "2026-12-18T14:37:48.247Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -1210,13 +1210,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.7819,
-          "peakPriceUsd": 0.7819,
+          "lastPriceUsd": 0.8251,
+          "peakPriceUsd": 0.8251,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T06:21:07.025Z",
+          "lastObservedAt": "2026-12-18T14:35:56.447Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -2069,7 +2069,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T14:33:55.873Z",
+      "generatedAt": "2026-12-18T14:37:48.247Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2203,7 +2203,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797604435873,
+      "checkedAt": 1797604668247,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
