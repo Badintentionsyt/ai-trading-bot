@@ -624,11 +624,14 @@ class RiskManager {
       if (entry.status !== "SUBMISSION_UNKNOWN") throw new Error("PENDING_ENTRY_NOT_AMBIGUOUS");
       if (entry.orderId && entry.orderId !== orderId) throw new Error("PENDING_ORDER_ID_CONFLICT");
       this.assertPendingOrderIdAvailable(intentId, orderId);
-      if (entry.orderId === orderId) return { ...entry, idempotent: true };
+      if (entry.orderId === orderId && entry.status === "SUBMITTED") {
+        return { ...entry, idempotent: true };
+      }
+      const idempotent = entry.orderId === orderId;
       return this.persistMutation(() => {
         entry.orderId = orderId;
         entry.status = "SUBMITTED";
-        return { ...entry };
+        return { ...entry, idempotent };
       });
     });
   }
