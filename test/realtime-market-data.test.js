@@ -51,7 +51,7 @@ test("market data provider coalesces concurrent lookups for one mint", async () 
     }
   });
   const first = provider(mint), second = provider(mint);
-  assert.equal(calls, 0);
+  assert.equal(calls, 1);
   release();
   const [a, b] = await Promise.all([first, second]);
   assert.equal(a, b);
