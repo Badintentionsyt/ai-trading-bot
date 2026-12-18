@@ -37,24 +37,41 @@ test("realtime entry signal passes only through existing safety, risk and round-
   assert.deepEqual(calls.map(call => call[0]), ["safety", "risk", "quote", "quote"]);
 });
 
-test("realtime preflight fails closed when candidate enrichment or token safety fails", async () => {
+test("realtime preflight fails closed on unverified enrichment but keeps token audit failures advisory", async () => {
+  const quoteCalls = [];
   const base = {
     candidateProvider: async () => ({ address: "OTHER", eligible: true }),
     riskManager: { async canOpen() { return { ok: true }; } },
     mintSafetyChecker: { async checkMint() { throw new Error("MINT_AUTHORITY_ENABLED"); } },
-    executor: { async getOrder() { throw new Error("must not quote"); } }
+    executor: { async getOrder(request) {
+      quoteCalls.push(request);
+      return {
+        request: { ...request, taker: undefined },
+        response: {
+          inputMint: request.inputMint,
+          outputMint: request.outputMint,
+          inAmount: request.amount,
+          outAmount: request.inputMint === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+            ? "19000000" : "1000000",
+          transaction: null
+        }
+      };
+    } }
   };
   const handler = createRealtimeEntryPreflight(base);
   assert.equal((await handler({ eligible: true, mint: "TOKEN" })).reason,
     "REALTIME_CANDIDATE_ENRICHMENT_UNVERIFIED");
-  const unsafe = createRealtimeEntryPreflight({ ...base,
+  const advisory = createRealtimeEntryPreflight({ ...base,
     candidateProvider: async () => ({
       address: "TOKEN", eligible: true,
       priceChanges: { fiveMinutes: 1, oneHour: 2, sixHours: 3 },
       activity: { oneHour: { buyRatio: 0.6, transactions: 30 } }
     })
   });
-  assert.equal((await unsafe({ eligible: true, mint: "TOKEN" })).reason, "MINT_AUTHORITY_ENABLED");
+  const result = await advisory({ eligible: true, mint: "TOKEN" });
+  assert.equal(result.mode, "QUOTE_ONLY");
+  assert.equal(result.mintAuditWarning, "MINT_AUTHORITY_ENABLED");
+  assert.equal(quoteCalls.length, 2);
 });
 
 test("realtime worker emits paper signals and never submits transactions", async () => {
