@@ -102,7 +102,7 @@ function reconstructFinalizedFill(transaction, signature, entry, owner, mint) {
   if (!Number.isFinite(costUsd) || costUsd <= 0 || costUsd > entry.costUsd + 0.000001 ||
       !Number.isFinite(tokenUnits) || tokenUnits <= 0 ||
       !Number.isFinite(entryPrice) || entryPrice <= 0) return null;
-  return { status: "FILLED", fill: { orderId: signature, costUsd, tokenAmount, entryPrice } };
+  return { status: "FILLED", fill: { orderId: signature, mint, costUsd, tokenAmount, entryPrice } };
 }
 
 function createSolanaPendingOrderLookup({ rpcUrl = resolveSolanaRpcUrl(), connection, commitment = "finalized",
