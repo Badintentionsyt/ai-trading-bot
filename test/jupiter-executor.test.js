@@ -789,7 +789,7 @@ test("Jupiter order validation rejects malformed provider payload variants", asy
     { payload: { requestId: "x".repeat(257), inputMint: SOL, outputMint: USDC,
       inAmount: "20000000", outAmount: "1", transaction: null },
       taker: undefined, error: /requestId is invalid or missing/ },
-    { payload: { requestId: "bad\\u0000id", inputMint: SOL, outputMint: USDC,
+    { payload: { requestId: "bad\u0000id", inputMint: SOL, outputMint: USDC,
       inAmount: "20000000", outAmount: "1", transaction: null },
       taker: undefined, error: /requestId is invalid or missing/ },
     { payload: { requestId: "x", inputMint: SOL, outputMint: USDC,
