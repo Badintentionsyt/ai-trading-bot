@@ -282,3 +282,12 @@ test("rolling metrics reject invalid clocks and counter overflow", () => {
   now = NaN;
   assert.throws(() => metrics.observe("latency", 10), /CLOCK_INVALID/);
 });
+
+
+test("closed circuit breaker also blocks requests when its clock becomes invalid", () => {
+  let now = 0;
+  const breaker = createCircuitBreaker({ now: () => now });
+  now = NaN;
+  assert.throws(() => breaker.canRequest(), /CLOCK_INVALID/);
+  assert.throws(() => breaker.recordFailure(), /CLOCK_INVALID/);
+});
