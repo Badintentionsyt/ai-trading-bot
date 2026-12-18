@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T06:04:51.644Z",
+  "timestamp": "2026-12-18T06:09:24.252Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -625,12 +625,12 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 33,
-      "closedObservations": 10,
-      "wins": 8,
+      "openPositions": 32,
+      "closedObservations": 11,
+      "wins": 9,
       "losses": 2,
-      "winRate": 0.8,
-      "grossRealizedPnlUsd": 41.01868,
+      "winRate": 0.8182,
+      "grossRealizedPnlUsd": 48.388338,
       "open": [
         {
           "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
@@ -909,7 +909,7 @@
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-17T15:48:44.723Z",
-          "lastObservedAt": "2026-12-18T05:43:57.316Z",
+          "lastObservedAt": "2026-12-18T06:07:02.531Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1029,13 +1029,13 @@
           "mint": "ZBeU8aubtPCgCPBxt31LiwfgboFdtpsBN7PKGwJpump",
           "symbol": "GTFS",
           "entryPriceUsd": 0.3826,
-          "lastPriceUsd": 0.4125,
-          "peakPriceUsd": 0.4125,
+          "lastPriceUsd": 0.4212,
+          "peakPriceUsd": 0.4212,
           "troughPriceUsd": 0.3826,
           "qualityScore": 68.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T02:55:58.563Z",
-          "lastObservedAt": "2026-12-18T05:43:57.316Z",
+          "lastObservedAt": "2026-12-18T06:07:02.531Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1043,13 +1043,13 @@
           "mint": "L1b7ajebyz7TMfsmdqtQ8GGjEqajGCagyFJpqnupump",
           "symbol": "NBC",
           "entryPriceUsd": 0.7459,
-          "lastPriceUsd": 0.774,
-          "peakPriceUsd": 0.774,
+          "lastPriceUsd": 0.7762,
+          "peakPriceUsd": 0.7762,
           "troughPriceUsd": 0.7459,
           "qualityScore": 69.7,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T03:21:04.711Z",
-          "lastObservedAt": "2026-12-18T05:43:57.316Z",
+          "lastObservedAt": "2026-12-18T06:07:02.531Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1067,31 +1067,17 @@
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
-          "shadowId": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT:2026-12-18",
-          "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
-          "symbol": "DOOMSDAY",
-          "entryPriceUsd": 0.00006809,
-          "lastPriceUsd": 0.0000873,
-          "peakPriceUsd": 0.0000873,
-          "troughPriceUsd": 0.00006809,
-          "qualityScore": 66.1,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-18T04:29:13.742Z",
-          "lastObservedAt": "2026-12-18T05:43:57.316Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
           "shadowId": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump:2026-12-18",
           "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
           "symbol": "USQR",
           "entryPriceUsd": 0.4418,
-          "lastPriceUsd": 0.4561,
-          "peakPriceUsd": 0.4561,
+          "lastPriceUsd": 0.4569,
+          "peakPriceUsd": 0.4569,
           "troughPriceUsd": 0.4418,
           "qualityScore": 75,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T04:47:07.902Z",
-          "lastObservedAt": "2026-12-18T05:43:57.316Z",
+          "lastObservedAt": "2026-12-18T06:07:02.531Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1285,6 +1271,25 @@
           "exitReason": "SHADOW_TAKE_PROFIT",
           "realizedReturnPercent": 32.3097,
           "grossPnlUsd": 6.461949
+        },
+        {
+          "shadowId": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT:2026-12-18",
+          "mint": "BL3fmo1caTkfrdE7dUtHNgFvpEJyPSsu6roBwAEbxQQT",
+          "symbol": "DOOMSDAY",
+          "entryPriceUsd": 0.00006809,
+          "lastPriceUsd": 0.00009318,
+          "peakPriceUsd": 0.00009318,
+          "troughPriceUsd": 0.00006809,
+          "qualityScore": 66.1,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-18T04:29:13.742Z",
+          "lastObservedAt": "2026-12-18T06:07:02.531Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.00009318,
+          "exitAt": "2026-12-18T06:07:02.531Z",
+          "exitReason": "SHADOW_TAKE_PROFIT",
+          "realizedReturnPercent": 36.8483,
+          "grossPnlUsd": 7.369658
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -1311,12 +1316,12 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 10,
-          "wins": 8,
+          "sampleCount": 11,
+          "wins": 9,
           "losses": 2,
-          "winRate": 0.8,
-          "netPnlUsd": 41.01868,
-          "expectancyPercent": 20.5093,
+          "winRate": 0.8182,
+          "netPnlUsd": 48.388338,
+          "expectancyPercent": 21.9947,
           "maxDrawdownUsd": 17.529084,
           "validated": false
         },
@@ -1687,7 +1692,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-18T06:04:51.644Z",
+      "generatedAt": "2026-12-18T06:09:24.250Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -1821,7 +1826,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797573891644,
+      "checkedAt": 1797574164250,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
