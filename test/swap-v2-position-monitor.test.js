@@ -9,7 +9,7 @@ const MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
 function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeError, forceExitAll = false, earlyLossExitPercent = 8, openedAt = new Date().toISOString(), timeExitReferenceValueUsd, timeExitReferenceAt } = {}) {
   const calls = [];
-  const state = { marks: [], pending: [], cleared: [], closed: [] };
+  const state = { marks: [], pending: [], cleared: [], closed: [], signatures: [] };
   const position = {
     mint: MINT, symbol: "TEST", costUsd: 20, tokenAmount: "1000000", openedAt,
     ...(timeExitReferenceValueUsd === undefined ? {} : { timeExitReferenceValueUsd }),
@@ -26,8 +26,13 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
     },
     async markExitPending(mint, requestId) { state.pending.push({ mint, requestId }); },
     async recordExitSubmissionSignature(mint, requestId, signature) {
-      state.signatures = state.signatures || [];
-      state.signatures.push({ mint, requestId, signature });
+      const existing = state.signatures.find(item =>
+        item.mint === mint && item.requestId === requestId
+      );
+      if (existing && existing.signature !== signature) {
+        throw new Error("EXIT_SIGNATURE_CONFLICT");
+      }
+      if (!existing) state.signatures.push({ mint, requestId, signature });
       return { recorded: true };
     },
     async recordExitFailure(value) {
