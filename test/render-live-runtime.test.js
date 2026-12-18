@@ -190,3 +190,36 @@ test("Render runtime starts with reconciliation, serializes a signal scan, and s
   assert.equal(stoppedWorker, true);
   assert.equal(runtime.status().stopped, true);
 });
+
+
+test("serial queue coalesces duplicate keyed work", async () => {
+  const queue = createSerialQueue();
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const first = queue.run(async () => { calls++; await gate; return "done"; }, { key: "monitor" });
+  const second = queue.run(async () => { calls++; return "duplicate"; }, { key: "monitor" });
+  assert.equal(queue.pending, 1);
+  assert.equal(first, second);
+  release();
+  assert.equal(await first, "done");
+  assert.equal(calls, 1);
+  assert.deepEqual(queue.queuedKeys, []);
+});
+
+test("serial queue rejects overload instead of growing without bound", async () => {
+  const queue = createSerialQueue({ maxPending: 1 });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const first = queue.run(() => gate);
+  await assert.rejects(queue.run(async () => "overflow"), /QUEUE_CAPACITY_EXCEEDED/);
+  release();
+  await first;
+  assert.equal(queue.pending, 0);
+});
+
+test("serial queue validates queue capacity and task keys", async () => {
+  assert.throws(() => createSerialQueue({ maxPending: 0 }), /QUEUE_MAX_PENDING_INVALID/);
+  const queue = createSerialQueue();
+  await assert.rejects(queue.run(async () => {}, { key: " " }), /QUEUE_TASK_KEY_INVALID/);
+});
