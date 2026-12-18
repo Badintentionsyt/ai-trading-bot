@@ -921,6 +921,24 @@ test("exit reservation cannot be cleared from a stale position-balance snapshot"
   );
 });
 
+test("exit reservation cannot be cleared using a balance different from its reserved input", async t => {
+  const manager = await fixture(t);
+  await manager.recordOpen({
+    mint: "reserved-input-mismatch", costUsd: 20, tokenAmount: "100",
+    entryPrice: 0.2, orderId: "reserved-input-entry"
+  });
+  await manager.markExitPending("reserved-input-mismatch", "reserved-input-request", {
+    expectedInputAmount: "50"
+  });
+  await assert.rejects(
+    manager.clearExitPending("reserved-input-mismatch", "reserved-input-request", "100"),
+    /EXIT_POSITION_BALANCE_CHANGED/
+  );
+  const [position] = await manager.getPositions();
+  assert.equal(position.tokenAmount, "100");
+  assert.equal(position.exitPending.expectedInputAmount, "50");
+});
+
 test("confirmed close cannot delete a position after its ledger token amount changes", async t => {
   const manager = await fixture(t);
   await manager.recordOpen({
