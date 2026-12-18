@@ -55,9 +55,14 @@ function createDexScreenerMarketDataProvider({
       if (!Array.isArray(payload?.pairs) || payload.pairs.length > 5_000) {
         throw new Error("REALTIME_MARKET_PAYLOAD_INVALID");
       }
-      const matching = payload.pairs.filter(pair => pair?.chainId === "solana" &&
-        (pair?.baseToken?.address === mint || pair?.quoteToken?.address === mint) &&
-        Number.isFinite(Number(pair?.liquidity?.usd)) && Number(pair.liquidity.usd) > 0);
+      const matching = payload.pairs.filter(pair => {
+        const rawLiquidity = pair?.liquidity?.usd;
+        const liquidityIsNumeric = typeof rawLiquidity === "number" ||
+          (typeof rawLiquidity === "string" && rawLiquidity.trim().length > 0);
+        return pair?.chainId === "solana" &&
+          (pair?.baseToken?.address === mint || pair?.quoteToken?.address === mint) &&
+          liquidityIsNumeric && Number.isFinite(Number(rawLiquidity)) && Number(rawLiquidity) > 0;
+      });
       matching.sort((a, b) => Number(b.liquidity.usd) - Number(a.liquidity.usd));
       if (!matching.length) throw new Error("REALTIME_MARKET_LIQUIDITY_UNAVAILABLE");
       const pair = matching[0];
