@@ -61,8 +61,8 @@ function evaluateEarlyEntry(token = {}) {
 
   // Fresh launches must have verified short-window activity and liquidity.
   // Missing historical activity buckets are unknown, not automatic failures.
-  if (fiveMinutes.valid === false || oneHour.valid === false ||
-      token.liquidityMetricsValid === false) {
+  if (token.marketMetricsValid === false || fiveMinutes.valid === false ||
+      oneHour.valid === false || token.liquidityMetricsValid === false) {
     reasons.push("EARLY_ENTRY_SHORT_WINDOW_METRICS_UNVERIFIED");
   }
   if (ageHours === null || ageHours < 0 || ageHours > EARLY_ENTRY_LIMITS.maxPairAgeHours) {
@@ -98,9 +98,9 @@ function evaluateEarlyEntry(token = {}) {
       buyRatio24h > EARLY_ENTRY_LIMITS.maxBuyRatio24h)) {
     reasons.push("EARLY_ENTRY_24H_BUY_PRESSURE_UNSAFE");
   }
-  // 5m/1h/6h are required to confirm a developing move. 12h is not exposed by
-  // every DEX feed, and 24h can be unavailable for very new pairs: unknown is
-  // recorded as unknown, never coerced to zero or treated as negative momentum.
+  // 5m/1h momentum is required. A pair younger than six hours cannot have a
+  // complete 6h price-change window, so that window remains unknown until it
+  // matures. Older pairs must provide it; 12h/24h remain optional.
   if (windows.fiveMinutes === null) reasons.push("EARLY_ENTRY_MISSING_5M_MOMENTUM_DATA");
   else if (windows.fiveMinutes < -3 || windows.fiveMinutes > 8) {
     reasons.push("EARLY_ENTRY_5M_PRICE_MOVE_OUTSIDE_RANGE");
@@ -109,7 +109,9 @@ function evaluateEarlyEntry(token = {}) {
   else if (windows.oneHour < -10 || windows.oneHour > 25) {
     reasons.push("EARLY_ENTRY_1H_PRICE_MOVE_OUTSIDE_RANGE");
   }
-  if (windows.sixHours === null) reasons.push("EARLY_ENTRY_MISSING_6H_MOMENTUM_DATA");
+  if (windows.sixHours === null && (ageHours === null || ageHours >= 6)) {
+    reasons.push("EARLY_ENTRY_MISSING_6H_MOMENTUM_DATA");
+  }
   else if (windows.sixHours < -25 || windows.sixHours > 50) {
     reasons.push("EARLY_ENTRY_6H_PRICE_MOVE_OUTSIDE_RANGE");
   }
