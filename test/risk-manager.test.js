@@ -38,6 +38,15 @@ async function fixture(t) {
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const manager = new RiskManager(path.join(dir, "risk.json"));
   await manager.init();
+  const markExitPending = manager.markExitPending.bind(manager);
+  manager.markExitPending = async (mint, requestId, metadata = {}) => {
+    const current = manager.state?.openPositions?.[mint]?.tokenAmount;
+    return markExitPending(mint, requestId, {
+      ...metadata,
+      ...(metadata.expectedInputAmount === undefined && current !== undefined
+        ? { expectedInputAmount: current } : {})
+    });
+  };
   return manager;
 }
 
