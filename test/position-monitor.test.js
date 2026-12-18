@@ -205,7 +205,7 @@ test("position monitor rejects malformed quote envelopes and invalid position co
   let result = await monitor.monitorAll();
   assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
   assert.match(result.results[0].error, /ENVELOPE_INVALID/);
-  monitor.riskManager.getPositions = async () => [{ mint: TOKEN, tokenAmount: "1", costUsd: 0 }];
+  monitor.riskManager.getPositions = async () => [{ mint: "ExampleMint111111111111111111111111111111", tokenAmount: "1", costUsd: 0 }];
   result = await monitor.monitorAll();
   assert.equal(result.results[0].signal, "MARK_UNAVAILABLE");
   assert.match(result.results[0].error, /POSITION_INVALID/);
