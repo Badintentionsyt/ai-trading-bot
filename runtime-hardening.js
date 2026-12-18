@@ -71,8 +71,9 @@ function createCircuitBreaker({ failureThreshold = 5, cooldownMs = 30_000, now =
     return current;
   }
   function state() {
+    const current = readClock();
     if (openedAt === null) return "CLOSED";
-    if (readClock() - openedAt < cooldownMs) return "OPEN";
+    if (current - openedAt < cooldownMs) return "OPEN";
     return probeInFlight ? "HALF_OPEN_PROBE_IN_FLIGHT" : "HALF_OPEN";
   }
   return Object.freeze({
@@ -88,9 +89,10 @@ function createCircuitBreaker({ failureThreshold = 5, cooldownMs = 30_000, now =
     },
     recordSuccess() { failures = 0; openedAt = null; probeInFlight = false; },
     recordFailure() {
+      const current = readClock();
       failures += 1;
       probeInFlight = false;
-      if (failures >= failureThreshold) openedAt = readClock();
+      if (failures >= failureThreshold) openedAt = current;
       return state();
     },
     snapshot() { return Object.freeze({ state: state(), failures, openedAt, failureThreshold, cooldownMs }); }
