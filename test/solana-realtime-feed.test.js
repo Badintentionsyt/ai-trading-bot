@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createSolanaRealtimeFeed, parseProgramIds } = require("../solana-realtime-feed");
+const { createSolanaRealtimeFeed, parseProgramIds, decodeSwapTransaction } = require("../solana-realtime-feed");
 
 class FakeWebSocket {
   static instances = [];
@@ -187,4 +187,42 @@ test("feed validates RPC token bucket settings", () => {
     WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), rpcRateLimitPerSecond: 0 }), /OPTIONS_INVALID/);
   assert.throws(() => createSolanaRealtimeFeed({ wsUrl: "wss://rpc.test", rpcUrl: "https://rpc.test",
     WebSocketImpl: FakeWebSocket, fetchImpl: async () => ({}), rpcBurstCapacity: 0 }), /OPTIONS_INVALID/);
+});
+
+
+test("transaction decoder rejects same-direction token and quote balance changes", () => {
+  const transaction = txFixture();
+  transaction.meta.postTokenBalances[1].uiTokenAmount.uiAmountString = "110";
+  assert.deepEqual(decodeSwapTransaction(transaction, { signature: "same-direction", observedAt: 1_000 }), []);
+});
+
+test("transaction decoder classifies opposite-direction balance deltas as a sell", () => {
+  const transaction = txFixture();
+  transaction.meta.preTokenBalances[0].uiTokenAmount.uiAmountString = "10";
+  transaction.meta.postTokenBalances[0].uiTokenAmount.uiAmountString = "0";
+  transaction.meta.postTokenBalances[1].uiTokenAmount.uiAmountString = "110";
+  const events = decodeSwapTransaction(transaction, { signature: "confirmed-sell", observedAt: 1_000 });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].side, "SELL");
+  assert.equal(events[0].volumeUsd, 10);
+});
+
+test("transaction decoder requires SOL balance movement to oppose token movement", () => {
+  const transaction = {
+    transaction: { message: { accountKeys: ["trader"] } },
+    meta: {
+      err: null, fee: 5_000,
+      preTokenBalances: [{ accountIndex: 1, mint: "TOKEN", owner: "trader",
+        uiTokenAmount: { uiAmountString: "0", decimals: 6 } }],
+      postTokenBalances: [{ accountIndex: 1, mint: "TOKEN", owner: "trader",
+        uiTokenAmount: { uiAmountString: "10", decimals: 6 } }],
+      preBalances: [2_000_000_000, 0],
+      postBalances: [1_900_000_000, 0]
+    }
+  };
+  const events = decodeSwapTransaction(transaction, { signature: "native-buy", observedAt: 1_000, solUsd: 100 });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].side, "BUY");
+  transaction.meta.postBalances[0] = 2_100_000_000;
+  assert.deepEqual(decodeSwapTransaction(transaction, { signature: "native-false-buy", observedAt: 1_000, solUsd: 100 }), []);
 });
