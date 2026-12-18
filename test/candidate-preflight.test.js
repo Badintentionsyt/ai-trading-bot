@@ -122,7 +122,7 @@ test("accepts expensive round-trip quotes as trade cost instead of vetoing the e
   assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
   assert.equal(result.results[0].roundTripLossPercent, 20);
   assert.equal(result.results[0].tradeEconomics.safe, false);
-  assert.equal(deps.calls.length, 0);
+  assert.equal(deps.calls.length, 2);
 });
 
 test("does not request quotes when persistent risk controls reject a candidate", async () => {
@@ -280,8 +280,11 @@ test("deduplicates repeated mint candidates before audits and quotes", async () 
   const deps = dependencies();
   let auditCalls = 0;
   const checker = {
-    async checkMints(mints) { auditCalls++; assert.deepEqual(mints, [TOKEN]); },
-    async checkMint() { return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 }; }
+    async checkMint(mint) {
+      auditCalls++;
+      assert.equal(mint, TOKEN);
+      return { safeForPreflight: true, lpLockedPct: 85, decimals: 6 };
+    }
   };
   const result = await runCandidatePreflight({
     ...deps,
@@ -322,8 +325,7 @@ test("candidate preflight redacts provider URLs from audit failure diagnostics",
   const result = await runCandidatePreflight({
     ...deps,
     mintSafetyChecker: {
-      async checkMints() { throw new Error("audit failed https://provider.example.test/check"); },
-      async checkMint() { throw new Error("must not run"); }
+      async checkMint() { throw new Error("audit failed https://provider.example.test/check"); }
     },
     candidates: [{ address: TOKEN, symbol: "SAFE", eligible: true }]
   });
