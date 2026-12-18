@@ -440,13 +440,13 @@
       "mint": "FCuRnHGymnLEhemtVm1P3wvLLz7PZEJPA6mA7D2jpump",
       "symbol": "USQR",
       "entryPriceUsd": 0.4418,
-      "lastPriceUsd": 0.4754,
-      "peakPriceUsd": 0.4754,
+      "lastPriceUsd": 0.4775,
+      "peakPriceUsd": 0.4775,
       "troughPriceUsd": 0.4418,
       "qualityScore": 75,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T04:47:07.902Z",
-      "lastObservedAt": "2026-12-18T09:18:57.574Z",
+      "lastObservedAt": "2026-12-18T09:55:39.755Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -461,20 +461,6 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-18T07:25:49.733Z",
       "lastObservedAt": "2026-12-18T07:25:49.733Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
-      "shadowId": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18",
-      "mint": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg",
-      "symbol": "X Money",
-      "entryPriceUsd": 0.00028,
-      "lastPriceUsd": 0.0003587,
-      "peakPriceUsd": 0.0003587,
-      "troughPriceUsd": 0.00028,
-      "qualityScore": 65.7,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-18T08:27:58.549Z",
-      "lastObservedAt": "2026-12-18T09:18:57.574Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -706,6 +692,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 41.1127,
       "grossPnlUsd": 8.222532
+    },
+    {
+      "shadowId": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg:2026-12-18",
+      "mint": "7ZtLmjegrUmLZ8rTcQTJik8sS1Xsxsnu7Qx4vSFWnveg",
+      "symbol": "X Money",
+      "entryPriceUsd": 0.00028,
+      "lastPriceUsd": 0.0004019,
+      "peakPriceUsd": 0.0004019,
+      "troughPriceUsd": 0.00028,
+      "qualityScore": 65.7,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-18T08:27:58.549Z",
+      "lastObservedAt": "2026-12-18T09:55:39.755Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.0004019,
+      "exitAt": "2026-12-18T09:55:39.755Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 43.5357,
+      "grossPnlUsd": 8.707143
     }
   ],
   "seenMintDays": [
