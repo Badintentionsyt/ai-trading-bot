@@ -37,6 +37,7 @@ function createRealtimeMarketEngine({
         typeof event.signature !== "string" || !event.signature.trim()) {
       return { accepted: false, reason: "TRADE_IDENTITY_INVALID" };
     }
+    if (event.side !== "BUY" && event.side !== "SELL") return { accepted: false, reason: "TRADE_SIDE_UNKNOWN" };
     const priceUsd = finite(event.priceUsd);
     const volumeUsd = finite(event.volumeUsd);
     const liquidityUsd = finite(event.liquidityUsd);
@@ -74,8 +75,7 @@ function createRealtimeMarketEngine({
     candle.volumeUsd += volumeUsd;
     candle.trades += 1;
     if (event.side === "BUY") candle.buys += 1;
-    else if (event.side === "SELL") candle.sells += 1;
-    else return { accepted: false, reason: "TRADE_SIDE_UNKNOWN" };
+    else candle.sells += 1;
 
     const signal = evaluateEarlyBreakout(market, {
       minLiquidityUsd, minTradesPerMinute, minBuyRatio,
