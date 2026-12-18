@@ -1,5 +1,7 @@
 "use strict";
 
+const { calculatePortfolioConcentrationPenalty } = require("./predator-four-engine-upgrade");
+
 const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
@@ -76,9 +78,11 @@ function rankPortfolioCandidates(candidates = [], positions = [], correlationPai
     const base = finite(candidate?.brainScore) ?? finite(candidate?.score) ?? 0;
     const momentum = finite(candidate?.predatorDecision?.momentumBonus) ?? 0;
     const qualityAdjusted = quality === null ? base : base * 0.7 + quality * 0.3;
-    return { ...candidate, _baseDecisionScore: qualityAdjusted, _heldCorrelation:
-      positions.reduce((maximum, position) => Math.max(maximum,
-        pairCorrelation.get(candidate?.address + "|" + position?.mint) || 0), 0) };
+    const heldConcentration = calculatePortfolioConcentrationPenalty({ candidateMint: candidate?.address, positions, correlationPairs });
+    return { ...candidate, _baseDecisionScore: qualityAdjusted,
+      _heldCorrelation: positions.reduce((maximum, position) => Math.max(maximum,
+        pairCorrelation.get(candidate?.address + "|" + position?.mint) || 0), 0),
+      _heldConcentration: heldConcentration };
   });
   const selected = [];
   while (pool.length) {
@@ -87,14 +91,17 @@ function rankPortfolioCandidates(candidates = [], positions = [], correlationPai
         pairCorrelation.get(candidate?.address + "|" + prior?.address) || 0), 0);
       const correlation = Math.max(candidate._heldCorrelation, selectedCorrelation);
       const correlationPenalty = correlation >= 0.9 ? 8 : correlation >= 0.8 ? 4 : 0;
+      const heldConcentrationPenalty = candidate._heldConcentration?.penalty || 0;
+      const totalConcentrationPenalty = Math.max(correlationPenalty, heldConcentrationPenalty);
       candidate.portfolioDecision = {
         baseScore: Number((finite(candidate.brainScore) ?? finite(candidate.score) ?? 0).toFixed(2)),
         qualityScore: finite(candidate?.qualityScore?.score),
         momentumBonus: Number((finite(candidate?.predatorDecision?.momentumBonus) ?? 0).toFixed(2)),
         heldPortfolioCorrelation: Number(candidate._heldCorrelation.toFixed(3)),
         selectedCandidateCorrelation: Number(selectedCorrelation.toFixed(3)),
-        correlationPenalty,
-        decisionScore: Number((candidate._baseDecisionScore - correlationPenalty).toFixed(2)),
+        correlationPenalty: totalConcentrationPenalty,
+        heldConcentration: candidate._heldConcentration,
+        decisionScore: Number((candidate._baseDecisionScore - totalConcentrationPenalty).toFixed(2)),
         status: finite(candidate?.qualityScore?.score) === null
           ? "QUALITY_EVIDENCE_INCOMPLETE" : "PORTFOLIO_RANKED"
       };
@@ -109,6 +116,7 @@ function rankPortfolioCandidates(candidates = [], positions = [], correlationPai
   for (const candidate of selected) {
     delete candidate._baseDecisionScore;
     delete candidate._heldCorrelation;
+    delete candidate._heldConcentration;
   }
   return selected;
 }
