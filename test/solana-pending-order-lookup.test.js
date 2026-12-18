@@ -564,7 +564,7 @@ test("releases a missing exact signature after blockhash expiry and complete wal
     now: () => now,
     connection: {
       async getSignatureStatuses() { return { value: [null] }; },
-      async getBlockHeight(commitment) { assert.equal(commitment, "confirmed"); return 501; },
+      async getBlockHeight(commitment) { assert.equal(commitment, "finalized"); return 501; },
       async getSignaturesForAddress() { return []; },
       async getTransaction() { throw new Error("no transactions should be fetched"); }
     }
