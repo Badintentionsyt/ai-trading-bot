@@ -21,6 +21,19 @@ function requireString(value, name) {
   return value.trim();
 }
 
+function validateRequestId(value) {
+  if (typeof value !== "string" || !value.trim() || value.length > 256 ||
+      /[\x00-\x1f\x7f]/.test(value)) {
+    throw new Error("Jupiter order requestId is invalid or missing.");
+  }
+  return value;
+}
+
+function validateRequestIdForEnvelope(value) {
+  return typeof value === "string" && value.trim().length > 0 &&
+    value.length <= 256 && !/[\x00-\x1f\x7f]/.test(value);
+}
+
 function validateAmount(amount) {
   const value = String(amount);
   if (!/^\d+$/.test(value) || BigInt(value) <= 0n) {
@@ -220,10 +233,7 @@ class JupiterExecutor {
     if (!wallet && order.transaction != null) {
       throw new Error("Jupiter quote-only response unexpectedly included a transaction.");
     }
-    if (typeof order.requestId !== "string" || !order.requestId.trim() ||
-        order.requestId.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(order.requestId)) {
-      throw new Error("Jupiter order requestId is invalid or missing.");
-    }
+    validateRequestId(order.requestId);
     // Bind the returned quote to the exact request before it can be considered
     // for signing. Jupiter documents these fields on the V2 /order response.
     if (order.inputMint !== input || order.outputMint !== output) {
@@ -285,7 +295,7 @@ class JupiterExecutor {
         order.inputMint !== inputMint || order.outputMint !== outputMint ||
         String(order.inAmount || "") !== amount ||
         !/^\d+$/.test(String(order.outAmount || "")) || BigInt(order.outAmount) <= 0n ||
-        typeof order.requestId !== "string" || !order.requestId.trim() ||
+        !validateRequestIdForEnvelope(order.requestId) ||
         typeof order.transaction !== "string" || !order.transaction.trim()) {
       throw new Error("JUPITER_ORDER_ENVELOPE_MISMATCH");
     }
