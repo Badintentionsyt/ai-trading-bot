@@ -30,6 +30,11 @@ function setup({ quoteValue = "17000000", sellQuoteValue = quoteValue, executeEr
       state.signatures.push({ mint, requestId, signature });
       return { recorded: true };
     },
+    async recordExitFailure(value) {
+      state.failures = state.failures || [];
+      state.failures.push(value);
+      return { attemptCount: 1, nextAttemptAt: new Date(Date.now() + 1000).toISOString() };
+    },
     async clearExitPending(mint, requestId) { state.cleared.push({ mint, requestId }); },
     async recordClose(value) { state.closed.push(value); },
     async recordPartialClose(value) { state.partial = value; return { remainingTokenAmount: "500000", remainingCostUsd: 10, realizedPnlUsd: 3, autopsy: { outcome: "WIN" } }; }
@@ -413,7 +418,7 @@ test("future-dated openedAt metadata fails closed without submitting a sell", as
 test("position monitor constructor rejects incomplete dependencies and unsafe threshold combinations", () => {
   const validRisk = {
     getPositions() {}, updateMark() {}, markExitPending() {},
-    recordExitSubmissionSignature() {}, clearExitPending() {},
+    recordExitSubmissionSignature() {}, recordExitFailure() {}, clearExitPending() {},
     recordClose() {}, recordPartialClose() {}
   };
   const validExecutor = { getOrder() {}, executeOrder() {} };
@@ -422,6 +427,9 @@ test("position monitor constructor rejects incomplete dependencies and unsafe th
   assert.throws(() => new SwapV2PositionMonitor({ ...base, riskManager: { ...validRisk, recordClose: null } }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({
     ...base, riskManager: { ...validRisk, recordExitSubmissionSignature: null }
+  }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
+  assert.throws(() => new SwapV2PositionMonitor({
+    ...base, riskManager: { ...validRisk, recordExitFailure: null }
   }), /PERSISTENT_RISK_MANAGER_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({ ...base, executor: null }), /JUPITER_SWAP_V2_EXECUTOR_REQUIRED/);
   assert.throws(() => new SwapV2PositionMonitor({
