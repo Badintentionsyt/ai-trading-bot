@@ -33,6 +33,7 @@ test("position-monitor-only mode monitors positions and never scans or buys", as
     async updateMark() {},
     async markExitPending() {},
     async recordExitSubmissionSignature() { return { recorded: true }; },
+    async recordExitFailure() { return { attemptCount: 0 }; },
     async clearExitPending() {},
     async recordClose() {}
   };
