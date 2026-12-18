@@ -484,10 +484,31 @@ function buildTradeAutopsy({ costUsd, proceedsUsd, openedAt, closedAt = new Date
 }
 
 function evaluatePortfolioCorrelation(candidate = {}, positions = [], threshold = 0.85) {
+  // Correlation is a risk gate: invalid configuration or malformed evidence
+  // must never be interpreted as proof that a candidate is diversified.
+  if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1) {
+    return {
+      blocked: true,
+      threshold: null,
+      correlatedOpenPositions: [],
+      status: "INVALID_CORRELATION_THRESHOLD"
+    };
+  }
   const evidence = Array.isArray(candidate.correlationSignals) ? candidate.correlationSignals : [];
-  const openMints = new Set(positions.map(position => position?.mint).filter(Boolean));
-  const overlaps = evidence.filter(item => item && openMints.has(item.mint) &&
-    Number.isFinite(item.coefficient) && Math.abs(item.coefficient) >= threshold);
+  const openMints = new Set(positions.map(position => position?.mint)
+    .filter(mint => typeof mint === "string" && mint.trim()));
+  const relevant = evidence.filter(item => item && openMints.has(item.mint));
+  const invalidEvidence = relevant.some(item =>
+    !Number.isFinite(item.coefficient) || Math.abs(item.coefficient) > 1);
+  if (invalidEvidence) {
+    return {
+      blocked: true,
+      threshold,
+      correlatedOpenPositions: [],
+      status: "INVALID_CORRELATION_EVIDENCE"
+    };
+  }
+  const overlaps = relevant.filter(item => Math.abs(item.coefficient) >= threshold);
   return {
     blocked: overlaps.length > 0,
     threshold,
