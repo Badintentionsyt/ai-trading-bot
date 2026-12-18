@@ -332,7 +332,8 @@ test("retains entry IDs for still-open positions when pruning old duplicate hist
       mint,
       proceedsUsd: 20,
       orderId: "round-trip-sell-" + i,
-      exitRequestId
+      exitRequestId,
+      expectedTokenAmount: "100"
     });
   }
 
@@ -587,7 +588,7 @@ test("persists an ambiguous exit lock and reloads it without permitting another 
   const [position] = await restarted.getPositions();
   assert.equal(position.exitPending.requestId, "swap-request-1");
   await assert.rejects(
-    restarted.markExitPending("exit-lock-mint", "different-request"),
+    restarted.markExitPending("exit-lock-mint", "different-request", { expectedInputAmount: "100" }),
     /EXIT_ALREADY_PENDING/
   );
   await restarted.clearExitPending("exit-lock-mint", "swap-request-1", "100");
