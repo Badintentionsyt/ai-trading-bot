@@ -313,7 +313,7 @@ test("SPL audit also requires a matching clean RugCheck report and holder distri
     waitImpl: async () => {}
   });
   await missingLp.checkMints([MINT_A]);
-  await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_80_PERCENT/);
+  await assert.rejects(missingLp.checkMint(MINT_A), /RUGCHECK_LP_LOCK_BELOW_70_PERCENT/);
 
   const noLpData = new JupiterTokenSafetyChecker({
     fetchImpl: async url => url.includes("/tokens/v2/search?")
@@ -674,8 +674,11 @@ test("token safety validates rate-limit configuration and skips waits when the i
 
 test("liquidity lock accepts exact policy boundaries and rejects out-of-range values", () => {
   const checker = new JupiterTokenSafetyChecker({ fetchImpl: async () => response([]) });
+  assert.equal(checker.validateLiquidityLock({ lpLockedPct: 70 }), 70);
   assert.equal(checker.validateLiquidityLock({ lpLockedPct: 80 }), 80);
   assert.equal(checker.validateLiquidityLock({ lpLockedPct: 100 }), 100);
+  assert.throws(() => checker.validateLiquidityLock({ lpLockedPct: 69.99 }),
+    /LP_LOCK_BELOW_70_PERCENT/);
   for (const value of [-0.01, 100.01, Number.NaN, "80"]) {
     assert.throws(() => checker.validateLiquidityLock({ lpLockedPct: value }),
       /LP_LOCK_DATA_MISSING_OR_INVALID/);

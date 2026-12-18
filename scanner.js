@@ -1662,11 +1662,12 @@ function getRejectionReasons(token) {
     reasons.push("LOW_TRANSACTION_ACTIVITY");
   }
 
-  // Universal entry floor: every market tier and alternate entry lane must
-  // show at least 60% buying across daily, hourly and six-hour windows.
-  if (number(token.buyRatio24h) < 0.60) reasons.push("MINIMUM_24H_BUY_PRESSURE_NOT_MET");
-  if (number(oneHour.buyRatio) < 0.60) reasons.push("MINIMUM_1H_BUY_PRESSURE_NOT_MET");
-  if (number(sixHours.buyRatio) < 0.60) reasons.push("MINIMUM_6H_BUY_PRESSURE_NOT_MET");
+  // Early/dip entries accept a wider but still buyer-positive range. Standard
+  // market tiers retain the stricter 60% floor. Missing metrics still fail closed.
+  const minimumBuyPressure = alternateEntryQualified ? 0.52 : 0.60;
+  if (number(token.buyRatio24h) < minimumBuyPressure) reasons.push("MINIMUM_24H_BUY_PRESSURE_NOT_MET");
+  if (number(oneHour.buyRatio) < minimumBuyPressure) reasons.push("MINIMUM_1H_BUY_PRESSURE_NOT_MET");
+  if (number(sixHours.buyRatio) < minimumBuyPressure) reasons.push("MINIMUM_6H_BUY_PRESSURE_NOT_MET");
   if (number(token.buyRatio24h) < 0.30 && token.activity?.twentyFourHours?.valid !== false) reasons.push("HEAVY_SELL_PRESSURE");
   if (number(oneHour.transactions) >= 30 && number(oneHour.buyRatio) < 0.40) {
     reasons.push("CONFIRMED_1H_SELL_PRESSURE");
@@ -1674,7 +1675,7 @@ function getRejectionReasons(token) {
   if (number(sixHours.transactions) >= 100 && number(sixHours.buyRatio) < 0.43) {
     reasons.push("CONFIRMED_6H_SELL_PRESSURE");
   }
-  if (number(token.buyRatio24h) > 0.90) reasons.push("EXTREME_BUY_IMBALANCE");
+  if (number(token.buyRatio24h) > (alternateEntryQualified ? 0.95 : 0.90)) reasons.push("EXTREME_BUY_IMBALANCE");
   if (number(token.priceChanges?.fiveMinutes) < -15) reasons.push("SEVERE_SHORT_TERM_PRICE_DROP");
   if (number(token.liquidity) <= 0) reasons.push("NO_REPORTED_LIQUIDITY");
 

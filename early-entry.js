@@ -10,17 +10,17 @@ function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 // token safety, quote, wallet, or portfolio-risk controls.
 const EARLY_ENTRY_LIMITS = Object.freeze({
   maxPairAgeHours: 48,
-  minLiquidityUsd: 25_000,
-  minVolume5mUsd: 750,
-  minTransactions5m: 8,
-  minBuyRatio5m: 0.60,
-  maxBuyRatio5m: 0.90,
-  minVolume1hUsd: 7_500,
-  minTransactions1h: 20,
-  minBuyRatio1h: 0.60,
-  maxBuyRatio1h: 0.90,
-  minBuyRatio24h: 0.60,
-  maxBuyRatio24h: 0.90
+  minLiquidityUsd: 15_000,
+  minVolume5mUsd: 300,
+  minTransactions5m: 4,
+  minBuyRatio5m: 0.52,
+  maxBuyRatio5m: 0.95,
+  minVolume1hUsd: 2_500,
+  minTransactions1h: 12,
+  minBuyRatio1h: 0.52,
+  maxBuyRatio1h: 0.95,
+  minBuyRatio24h: 0.52,
+  maxBuyRatio24h: 0.95
 });
 
 function evaluateEarlyEntry(token = {}) {
@@ -58,26 +58,26 @@ function evaluateEarlyEntry(token = {}) {
     reasons.push("EARLY_ENTRY_PAIR_AGE_OVER_48H_OR_UNKNOWN");
   }
   if (liquidity === null || liquidity < EARLY_ENTRY_LIMITS.minLiquidityUsd) {
-    reasons.push("EARLY_ENTRY_LIQUIDITY_BELOW_25000");
+    reasons.push("EARLY_ENTRY_LIQUIDITY_BELOW_15000");
   }
   if (volume5m === null || volume5m < EARLY_ENTRY_LIMITS.minVolume5mUsd) {
-    reasons.push("EARLY_ENTRY_5M_VOLUME_BELOW_750");
+    reasons.push("EARLY_ENTRY_5M_VOLUME_BELOW_300");
   }
   if (transactions5m === null || transactions5m < EARLY_ENTRY_LIMITS.minTransactions5m) {
-    reasons.push("EARLY_ENTRY_5M_TRANSACTIONS_BELOW_8");
+    reasons.push("EARLY_ENTRY_5M_TRANSACTIONS_BELOW_4");
   }
   if (buyRatio5m === null || buyRatio5m < EARLY_ENTRY_LIMITS.minBuyRatio5m ||
       buyRatio5m > EARLY_ENTRY_LIMITS.maxBuyRatio5m) {
     reasons.push("EARLY_ENTRY_5M_BUY_RATIO_OUTSIDE_RANGE");
   }
   if (volume1h === null || volume1h < EARLY_ENTRY_LIMITS.minVolume1hUsd) {
-    reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_7500");
+    reasons.push("EARLY_ENTRY_1H_VOLUME_BELOW_2500");
   }
   if (accelerationRatio !== null && accelerationRatio < 0.40) {
     reasons.push("EARLY_ENTRY_ACTIVITY_ACCELERATION_TOO_WEAK");
   }
   if (transactions1h === null || transactions1h < EARLY_ENTRY_LIMITS.minTransactions1h) {
-    reasons.push("EARLY_ENTRY_1H_TRANSACTIONS_BELOW_20");
+    reasons.push("EARLY_ENTRY_1H_TRANSACTIONS_BELOW_12");
   }
   if (buyRatio1h === null || buyRatio1h < EARLY_ENTRY_LIMITS.minBuyRatio1h ||
       buyRatio1h > EARLY_ENTRY_LIMITS.maxBuyRatio1h) {
