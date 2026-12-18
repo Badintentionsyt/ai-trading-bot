@@ -299,6 +299,7 @@ test("deduplicates repeated mint candidates before audits and quotes", async () 
   assert.equal(result.checked, 1);
   assert.equal(result.skipped, 1);
   assert.equal(result.results[0].symbol, "FIRST");
+  assert.equal(result.results[0].mode, "QUOTE_ONLY", JSON.stringify(result.results[0]));
   assert.equal(auditCalls, 1);
   assert.equal(deps.calls.length, 2);
 });
