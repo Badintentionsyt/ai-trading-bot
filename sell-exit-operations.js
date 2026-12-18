@@ -17,7 +17,16 @@ const SOLANA_TRANSACTION_ERROR_VARIANTS = new Set([
 function isDefinitiveSolanaTransactionError(error) {
   if (!error || typeof error !== "object" || Array.isArray(error)) return false;
   const variants = Object.keys(error);
-  return variants.length === 1 && SOLANA_TRANSACTION_ERROR_VARIANTS.has(variants[0]);
+  if (variants.length !== 1 || !SOLANA_TRANSACTION_ERROR_VARIANTS.has(variants[0])) return false;
+  if (variants[0] === "InstructionError") {
+    const detail = error.InstructionError;
+    return Array.isArray(detail) && detail.length === 2 &&
+      Number.isSafeInteger(detail[0]) && detail[0] >= 0 &&
+      (typeof detail[1] === "string" ||
+        (detail[1] !== null && typeof detail[1] === "object" && !Array.isArray(detail[1]) &&
+          Object.keys(detail[1]).length === 1));
+  }
+  return true;
 }
 
 const EXIT_PRIORITY = Object.freeze([
