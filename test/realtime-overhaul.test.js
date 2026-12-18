@@ -125,3 +125,34 @@ test("realtime engine deduplicates signatures after trimming provider whitespace
   assert.equal(engine.health().duplicate, 1);
   assert.equal(engine.snapshot("MINT").candles.at(-1).trades, 1);
 });
+
+
+test("pre-breakout signal rejects high buy counts when sell dollars dominate", () => {
+  const now = 1_800_000_000_000;
+  const engine = createRealtimeMarketEngine({ now: () => now, minTradesPerMinute: 3,
+    minBuyRatio: 0.60, minVolumeWeightedBuyRatio: 0.55,
+    minAccumulationVolumeUsd: 300, minOneMinuteMovePercent: 0.1 });
+  const base = { mint: "WASHFLOW", liquidityUsd: 30_000, timestamp: now };
+  engine.ingestTrade({ ...base, signature: "b1", side: "BUY", priceUsd: 1, volumeUsd: 10 });
+  engine.ingestTrade({ ...base, signature: "b2", side: "BUY", priceUsd: 1.005, volumeUsd: 10 });
+  engine.ingestTrade({ ...base, signature: "b3", side: "BUY", priceUsd: 1.01, volumeUsd: 10 });
+  const result = engine.ingestTrade({ ...base, signature: "s1", side: "SELL", priceUsd: 1.02, volumeUsd: 1_000 });
+  assert.equal(result.signal.metrics.buyRatio, 0.75);
+  assert.ok(result.signal.metrics.volumeWeightedBuyRatio < 0.55);
+  assert.ok(result.signal.reasons.includes("REALTIME_DOLLAR_WEIGHTED_BUY_PRESSURE_BELOW_MINIMUM"));
+  assert.equal(result.signal.eligible, false);
+});
+
+test("pre-breakout signal accepts healthy dollar-weighted buy pressure", () => {
+  const now = 1_800_000_000_000;
+  const engine = createRealtimeMarketEngine({ now: () => now, minTradesPerMinute: 3,
+    minBuyRatio: 0.60, minVolumeWeightedBuyRatio: 0.55,
+    minAccumulationVolumeUsd: 300, minOneMinuteMovePercent: 0.1 });
+  const base = { mint: "HEALTHYFLOW", liquidityUsd: 30_000, timestamp: now };
+  engine.ingestTrade({ ...base, signature: "hb1", side: "BUY", priceUsd: 1, volumeUsd: 200 });
+  engine.ingestTrade({ ...base, signature: "hb2", side: "BUY", priceUsd: 1.005, volumeUsd: 200 });
+  engine.ingestTrade({ ...base, signature: "hs1", side: "SELL", priceUsd: 1.01, volumeUsd: 100 });
+  const result = engine.ingestTrade({ ...base, signature: "hb3", side: "BUY", priceUsd: 1.02, volumeUsd: 200 });
+  assert.equal(result.signal.eligible, true);
+  assert.ok(result.signal.metrics.volumeWeightedBuyRatio >= 0.55);
+});
