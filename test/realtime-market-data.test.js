@@ -4,6 +4,45 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createDexScreenerMarketDataProvider } = require("../realtime-market-data");
 
+test("market data provider rejects non-finite or backwards observation clocks", async () => {
+  const mint = "So11111111111111111111111111111111111111112";
+  const payload = { pairs: [
+    { chainId: "solana", baseToken: { address: mint, symbol: "SOL" },
+      liquidity: { usd: 25_000 }, pairAddress: "pool" }
+  ] };
+  for (const clock of [
+    [1000, NaN],
+    [1000, Infinity],
+    [1000, 999]
+  ]) {
+    let index = 0;
+    const provider = createDexScreenerMarketDataProvider({
+      now: () => clock[Math.min(index++, clock.length - 1)],
+      fetchImpl: async () => ({ ok: true, async json() { return payload; } })
+    });
+    await assert.rejects(provider(mint), /REALTIME_MARKET_CLOCK_INVALID/);
+    assert.equal(provider.status().cache.size, 0);
+  }
+});
+
+test("market data provider rejects request durations beyond its timeout budget", async () => {
+  const mint = "So11111111111111111111111111111111111111112";
+  let now = 1000;
+  const provider = createDexScreenerMarketDataProvider({
+    now: () => now,
+    requestTimeoutMs: 100,
+    fetchImpl: async () => {
+      now = 5_000;
+      return { ok: true, async json() { return { pairs: [
+        { chainId: "solana", baseToken: { address: mint, symbol: "SOL" },
+          liquidity: { usd: 25_000 }, pairAddress: "pool" }
+      ] }; } };
+    }
+  });
+  await assert.rejects(provider(mint), /REQUEST_DURATION_INVALID/);
+  assert.equal(provider.status().cache.size, 0);
+});
+
 test("market data provider selects the deepest Solana pair and caches liquidity", async () => {
   let calls = 0, now = 1000;
   const provider = createDexScreenerMarketDataProvider({
