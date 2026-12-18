@@ -50,6 +50,7 @@ class SwapV2PositionMonitor {
     if (!riskManager || typeof riskManager.getPositions !== "function" ||
         typeof riskManager.updateMark !== "function" ||
         typeof riskManager.markExitPending !== "function" ||
+        typeof riskManager.recordExitSubmissionSignature !== "function" ||
         typeof riskManager.clearExitPending !== "function" ||
         typeof riskManager.recordClose !== "function") {
       throw new Error("PERSISTENT_RISK_MANAGER_REQUIRED");
