@@ -30,6 +30,8 @@ services:
         value: 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P
       - key: PREDATOR_X_RISK_STATE_PATH
         value: /var/data/risk-state.json
+      - key: PREDATOR_X_RENDER_RISK_STATE_IMPORT_ID
+        value: initial-main-ledger
       - key: PREDATOR_X_RENDER_SCAN_INTERVAL_MS
         value: "60000"
       - key: PREDATOR_X_RENDER_MONITOR_INTERVAL_MS
