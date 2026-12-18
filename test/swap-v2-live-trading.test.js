@@ -306,7 +306,8 @@ test("executes risk-on advisory candidates despite hot timing and expensive roun
   };
   args.preflight.results[0].roundTripLossPercent = 22;
   args.mintSafetyChecker = {
-    async checkMint() {
+    async checkMint(_mint, options) {
+      assert.deepEqual(options, { refresh: true, allowUnsafe: true });
       return { safeForPreflight: false, rejectionReason: "MINT_AUTHORITY_ENABLED", decimals: 6 };
     }
   };
