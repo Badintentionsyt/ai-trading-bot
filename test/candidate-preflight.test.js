@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { runCandidatePreflight, createRateLimitedExecutor } = require("../candidate-preflight");
+const { runCandidatePreflight, createRateLimitedExecutor, buildTradeEconomics } = require("../candidate-preflight");
 const { USDC_MINT } = require("../trading-constants");
 const bs58 = require("bs58");
 
@@ -41,6 +41,30 @@ function dependencies({ rejectRisk = false } = {}) {
     waitImpl: async () => {}
   };
 }
+
+
+test("trade economics estimates break-even and net stop/target outcomes from executable quote proceeds", () => {
+  const balanced = buildTradeEconomics({
+    tradeSizeUsd: 20,
+    estimatedExitValueUsd: 20,
+    stopLossPercent: 15,
+    takeProfitPercent: 30
+  });
+  assert.equal(balanced.breakEvenPriceMovePercent, 0);
+  assert.equal(balanced.estimatedLossAtHardStopUsd, 3);
+  assert.equal(balanced.estimatedProfitAtTakeProfitUsd, 6);
+  assert.equal(balanced.netRewardRiskRatio, 2);
+  assert.equal(balanced.safe, true);
+
+  const poor = buildTradeEconomics({
+    tradeSizeUsd: 20,
+    estimatedExitValueUsd: 14,
+    stopLossPercent: 15,
+    takeProfitPercent: 30
+  });
+  assert.equal(poor.safe, false);
+  assert.ok(poor.netRewardRiskRatio < 1);
+});
 
 test("preflights eligible candidates with buy and reverse quotes only", async () => {
   const deps = dependencies();
