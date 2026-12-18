@@ -149,7 +149,7 @@ function createSolanaRealtimeFeed({
 
   const normalizedProgramIds = parseProgramIds(programIds);
   let socket = null, stopped = false, started = false, reconnectTimer = null;
-  let reconnectDelay = reconnectDelayMs, reconnectCount = 0, rpcId = 0, heartbeatAt = now();
+  let reconnectDelay = reconnectDelayMs, reconnectCount = 0, rpcId = 0, heartbeatAt = now(), connectionGeneration = 0;
   let cachedSolUsd = null, cachedSolUsdAt = 0;
   const subscriptions = new Map(), pending = new Map(), seenSignatures = new Set();
   const pendingSignatures = new Set(), activeControllers = new Set();
@@ -302,14 +302,19 @@ function createSolanaRealtimeFeed({
 
   function connect() {
     if (stopped) return;
+    const generation = ++connectionGeneration;
+    let currentSocket;
     try {
-      socket = new WebSocketImpl(wsUrl);
+      currentSocket = new WebSocketImpl(wsUrl);
+      socket = currentSocket;
     } catch (error) {
       notifyStatus({ status: "SOCKET_CREATE_FAILED", error: safeErrorCode(error) });
       scheduleReconnect();
       return;
     }
-    socket.addEventListener("open", () => {
+    const isCurrentSocket = () => !stopped && generation === connectionGeneration && socket === currentSocket;
+    currentSocket.addEventListener("open", () => {
+      if (!isCurrentSocket()) return;
       reconnectDelay = reconnectDelayMs;
       heartbeatAt = now();
       notifyStatus({ status: "CONNECTED", programCount: normalizedProgramIds.length });
@@ -317,7 +322,7 @@ function createSolanaRealtimeFeed({
         const id = ++rpcId;
         pending.set(id, programId);
         try {
-          socket.send(JSON.stringify({ jsonrpc: "2.0", id, method: "logsSubscribe",
+          currentSocket.send(JSON.stringify({ jsonrpc: "2.0", id, method: "logsSubscribe",
             params: [{ mentions: [programId] }, { commitment: "confirmed" }] }));
         } catch (error) {
           pending.delete(id);
@@ -325,7 +330,8 @@ function createSolanaRealtimeFeed({
         }
       }
     });
-    socket.addEventListener("message", event => {
+    currentSocket.addEventListener("message", event => {
+      if (!isCurrentSocket()) return;
       let message;
       try { message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data)); }
       catch { metrics.increment("malformed_websocket_messages"); return; }
@@ -347,11 +353,13 @@ function createSolanaRealtimeFeed({
         enqueueNotification(message);
       }
     });
-    socket.addEventListener("error", () => {
+    currentSocket.addEventListener("error", () => {
+      if (!isCurrentSocket()) return;
       metrics.increment("socket_errors");
       notifyStatus({ status: "SOCKET_ERROR" });
     });
-    socket.addEventListener("close", () => {
+    currentSocket.addEventListener("close", () => {
+      if (generation !== connectionGeneration || socket !== currentSocket) return;
       subscriptions.clear();
       pending.clear();
       if (stopped) return;
@@ -368,6 +376,7 @@ function createSolanaRealtimeFeed({
     stop() {
       if (stopped) return;
       stopped = true;
+      connectionGeneration += 1;
       if (reconnectTimer !== null) clearTimeoutImpl(reconnectTimer);
       reconnectTimer = null;
       eventQueue.length = 0;
