@@ -32,10 +32,10 @@ test("early-launch lane admits building momentum below the old volume floors", (
   assert.deepEqual(result.dataQuality.unknownWindows, ["twelveHours"]);
   assert.ok(result.score > 0);
   assert.equal(EARLY_ENTRY_LIMITS.minLiquidityUsd, 15_000);
-  assert.equal(EARLY_ENTRY_LIMITS.minVolume5mUsd, 300);
-  assert.equal(EARLY_ENTRY_LIMITS.minTransactions5m, 4);
-  assert.equal(EARLY_ENTRY_LIMITS.minVolume1hUsd, 2_500);
-  assert.equal(EARLY_ENTRY_LIMITS.minTransactions1h, 12);
+  assert.equal(EARLY_ENTRY_LIMITS.minVolume5mUsd, 200);
+  assert.equal(EARLY_ENTRY_LIMITS.minTransactions5m, 3);
+  assert.equal(EARLY_ENTRY_LIMITS.minVolume1hUsd, 1_500);
+  assert.equal(EARLY_ENTRY_LIMITS.minTransactions1h, 8);
   assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio5m, 0.52);
   assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio1h, 0.52);
   assert.equal(EARLY_ENTRY_LIMITS.minBuyRatio24h, 0.52);
