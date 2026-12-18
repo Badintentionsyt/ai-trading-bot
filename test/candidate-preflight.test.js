@@ -102,7 +102,9 @@ test("preflights eligible candidates with buy and reverse quotes only", async ()
 
 test("accepts expensive round-trip quotes as trade cost instead of vetoing the entry", async () => {
   const deps = dependencies();
-  deps.executor.getOrder = async request => ({
+  deps.executor.getOrder = async request => {
+    deps.calls.push(request);
+    return {
     request,
     response: {
       inputMint: request.inputMint,
@@ -111,7 +113,8 @@ test("accepts expensive round-trip quotes as trade cost instead of vetoing the e
       outAmount: request.inputMint === USDC_MINT ? "1000000" : "16000000",
       transaction: null
     }
-  });
+  };
+  };
   const result = await runCandidatePreflight({
     ...deps,
     candidates: [{ address: TOKEN, symbol: "HIGH_COST", eligible: true }]
