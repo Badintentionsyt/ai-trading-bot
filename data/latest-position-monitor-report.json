@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T17:02:02.761Z",
+  "timestamp": "2026-12-19T17:29:21.350Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -556,7 +556,7 @@
     },
     "executionRecoveryDiagnostics": {
       "status": "NO_REPORTED_RECOVERY_ANOMALY",
-      "observedExecutionRecords": 0,
+      "observedExecutionRecords": 1,
       "duplicateIdentifiers": [],
       "ambiguousRecordCount": 0,
       "unresolvedPendingOrderCount": 0,
@@ -639,11 +639,29 @@
     "reason": "POSITION_MONITOR_ONLY_MODE"
   },
   "pendingOrderReconciliation": {
-    "checked": 0,
-    "resolved": 0,
+    "checked": 1,
+    "resolved": 1,
     "unresolved": 0,
     "entryGateBlocked": false,
-    "results": []
+    "results": [
+      {
+        "intentId": "predator-x-swap-8e3c20d6-6c30-4c0a-b2e5-877894328bad",
+        "status": "CONFIRMED_NO_SUBMISSION",
+        "reason": "EXPIRED_BLOCKHASH_AND_COMPLETE_WALLET_HISTORY",
+        "evidence": {
+          "type": "EXPIRED_BLOCKHASH_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+          "commitment": "confirmed",
+          "historyComplete": true,
+          "transactionBodiesComplete": true,
+          "matchingFillCount": 0,
+          "intentAgeMs": 73067,
+          "signaturesInspected": 100,
+          "successfulTransactionsInspected": 0,
+          "lastValidBlockHeight": 461487023,
+          "observedBlockHeight": 461487213
+        }
+      }
+    ]
   },
   "dataQuality": {
     "discoverySourcesReported": 0,

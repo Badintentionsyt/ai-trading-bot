@@ -53,17 +53,7 @@
     "2MZBJcXSfaRUY7hGtgEiLRoBZ8mrgBepJmU2G3ggexJRTPHJkgLcBNUGwwJ5A9VcS4TBa1UZqYmxSPokfGiA9NJ6",
     "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE"
   ],
-  "pendingEntries": [
-    {
-      "intentId": "predator-x-swap-8e3c20d6-6c30-4c0a-b2e5-877894328bad",
-      "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
-      "symbol": "GEMINI HEL",
-      "costUsd": 20,
-      "status": "SUBMISSION_UNKNOWN",
-      "createdAt": "2026-12-19T17:28:08.216Z",
-      "lastValidBlockHeight": 461487023
-    }
-  ],
+  "pendingEntries": [],
   "trackedRealizedPnlUsd": -36.049191,
   "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
   "totalClosedTradeCount": 17,
