@@ -730,31 +730,17 @@
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
-      "shadowId": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
-      "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
-      "symbol": "GEMINI HEL",
-      "entryPriceUsd": 0.0001111,
-      "lastPriceUsd": 0.0001275,
-      "peakPriceUsd": 0.0001275,
-      "troughPriceUsd": 0.0001111,
-      "qualityScore": 68.2,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-19T16:58:42.989Z",
-      "lastObservedAt": "2026-12-19T17:27:49.318Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
       "shadowId": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19",
       "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
       "symbol": "梁杰财",
       "entryPriceUsd": 0.00007398,
-      "lastPriceUsd": 0.00008135,
-      "peakPriceUsd": 0.00008135,
+      "lastPriceUsd": 0.00008913,
+      "peakPriceUsd": 0.00008913,
       "troughPriceUsd": 0.00007398,
       "qualityScore": 66.2,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T16:58:42.989Z",
-      "lastObservedAt": "2026-12-19T17:27:49.318Z",
+      "lastObservedAt": "2026-12-19T17:56:57.943Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -1214,6 +1200,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 35.1141,
       "grossPnlUsd": 7.022822
+    },
+    {
+      "shadowId": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
+      "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
+      "symbol": "GEMINI HEL",
+      "entryPriceUsd": 0.0001111,
+      "lastPriceUsd": 0.0001486,
+      "peakPriceUsd": 0.0001486,
+      "troughPriceUsd": 0.0001111,
+      "qualityScore": 68.2,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T16:58:42.989Z",
+      "lastObservedAt": "2026-12-19T17:56:57.943Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.0001486,
+      "exitAt": "2026-12-19T17:56:57.943Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 33.7534,
+      "grossPnlUsd": 6.750675
     }
   ],
   "seenMintDays": [
