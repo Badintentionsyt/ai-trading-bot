@@ -1100,7 +1100,7 @@ test("forwards the optional block-height execution hint and normalizes absent fi
     }
   }, { keypair, confirmation: LIVE_CONFIRMATION });
 
-  assert.equal(submittedBody.lastValidBlockHeight, 987654);
+  assert.equal(submittedBody.lastValidBlockHeight, "987654");
   assert.equal(result.status, "Success");
   assert.equal(result.inputAmountResult, null);
   assert.equal(result.outputAmountResult, null);
