@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-18T23:51:54.729Z",
+  "timestamp": "2026-12-19T00:02:50.448Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -72,7 +72,7 @@
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 0.2,
+    "durationSeconds": 1.8,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -699,7 +699,7 @@
     "recentClosedTradeRealizedPnlUsd": -33.939329,
     "openCostUsd": 0,
     "unrealizedPnlUsd": 0,
-    "dailyRealizedPlusUnrealizedPnlUsd": -33.19163,
+    "dailyRealizedPlusUnrealizedPnlUsd": 0,
     "staleMarkCount": 0,
     "oldestMarkAgeSeconds": null,
     "worstOpenPositionDrawdownPercent": 0
@@ -735,8 +735,8 @@
     "liveAutomationConfigured": true
   },
   "risk": {
-    "day": "2026-12-18",
-    "dailyRealizedPnlUsd": -33.19163,
+    "day": "2026-12-19",
+    "dailyRealizedPnlUsd": 0,
     "trackedRealizedPnlUsd": -36.049191,
     "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
     "totalClosedTradeCount": 17,
@@ -1253,13 +1253,13 @@
     "oldestPendingEntryAgeSeconds": null,
     "openCostUsd": 0,
     "unrealizedPnlUsd": 0,
-    "dailyRealizedPlusUnrealizedPnlUsd": -33.19163,
+    "dailyRealizedPlusUnrealizedPnlUsd": 0,
     "staleMarkCount": 0,
     "oldestMarkAgeSeconds": null,
     "worstOpenPositionDrawdownPercent": 0,
     "reservedExposureUsd": 0,
     "exposureUsd": 0,
-    "dailyLossUsd": 33.19,
+    "dailyLossUsd": 0,
     "tradingHalted": false,
     "config": {
       "tradeSizeUsd": 20,
