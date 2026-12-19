@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T03:12:42.120Z",
+  "timestamp": "2026-12-19T03:56:08.813Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 45,
+      "openPositions": 47,
       "closedObservations": 20,
       "wins": 18,
       "losses": 2,
@@ -1294,13 +1294,13 @@
           "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           "symbol": "WETH",
           "entryPriceUsd": 1511.36,
-          "lastPriceUsd": 1568.82,
+          "lastPriceUsd": 1551.84,
           "peakPriceUsd": 1568.82,
           "troughPriceUsd": 1511.36,
           "qualityScore": 75.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T22:37:55.219Z",
-          "lastObservedAt": "2026-12-19T02:29:58.278Z",
+          "lastObservedAt": "2026-12-19T03:14:46.532Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1308,13 +1308,13 @@
           "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
           "symbol": "JLP",
           "entryPriceUsd": 3.24,
-          "lastPriceUsd": 3.3,
+          "lastPriceUsd": 3.29,
           "peakPriceUsd": 3.3,
           "troughPriceUsd": 3.23,
           "qualityScore": 71.6,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T22:37:55.219Z",
-          "lastObservedAt": "2026-12-19T01:48:49.535Z",
+          "lastObservedAt": "2026-12-19T03:14:46.532Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1427,6 +1427,34 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-19T01:48:49.535Z",
           "lastObservedAt": "2026-12-19T01:48:49.535Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "qyQDjmi7hhRE7zZssUrPG12Nk8iNcnrnxK1bfbRpump:2026-12-19",
+          "mint": "qyQDjmi7hhRE7zZssUrPG12Nk8iNcnrnxK1bfbRpump",
+          "symbol": "USFF",
+          "entryPriceUsd": 2.66,
+          "lastPriceUsd": 2.66,
+          "peakPriceUsd": 2.66,
+          "troughPriceUsd": 2.66,
+          "qualityScore": 78.5,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T03:14:46.532Z",
+          "lastObservedAt": "2026-12-19T03:14:46.532Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "HJxGfvbvXYfu8NtqbrWgN9Agf2TN6tdfdM99YjLrAwfQ:2026-12-19",
+          "mint": "HJxGfvbvXYfu8NtqbrWgN9Agf2TN6tdfdM99YjLrAwfQ",
+          "symbol": "Google",
+          "entryPriceUsd": 0.00007095,
+          "lastPriceUsd": 0.00007095,
+          "peakPriceUsd": 0.00007095,
+          "troughPriceUsd": 0.00007095,
+          "qualityScore": 66,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T03:14:46.532Z",
+          "lastObservedAt": "2026-12-19T03:14:46.532Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2318,7 +2346,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T03:12:42.120Z",
+      "generatedAt": "2026-12-19T03:56:08.813Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2452,7 +2480,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797649962120,
+      "checkedAt": 1797652568813,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
