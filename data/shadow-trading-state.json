@@ -482,13 +482,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01682,
-      "lastPriceUsd": 0.01733,
-      "peakPriceUsd": 0.01733,
+      "lastPriceUsd": 0.01735,
+      "peakPriceUsd": 0.01735,
       "troughPriceUsd": 0.01682,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T16:39:47.391Z",
-      "lastObservedAt": "2026-12-19T15:13:20.482Z",
+      "lastObservedAt": "2026-12-19T16:18:58.342Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -496,13 +496,13 @@
       "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
       "symbol": "WETH",
       "entryPriceUsd": 1511.36,
-      "lastPriceUsd": 1561.59,
+      "lastPriceUsd": 1558.7,
       "peakPriceUsd": 1576.78,
       "troughPriceUsd": 1511.36,
       "qualityScore": 75.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-19T15:06:33.700Z",
+      "lastObservedAt": "2026-12-19T16:18:58.342Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -713,6 +713,20 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-19T14:40:50.530Z",
       "lastObservedAt": "2026-12-19T15:46:59.257Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "4po85CzSZcYDuV4tSr3HqyPp5tn1sXeM8LArnBWMRKSJ:2026-12-19",
+      "mint": "4po85CzSZcYDuV4tSr3HqyPp5tn1sXeM8LArnBWMRKSJ",
+      "symbol": "AGE",
+      "entryPriceUsd": 0.00009409,
+      "lastPriceUsd": 0.00009409,
+      "peakPriceUsd": 0.00009409,
+      "troughPriceUsd": 0.00009409,
+      "qualityScore": 66.8,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T16:18:58.342Z",
+      "lastObservedAt": "2026-12-19T16:18:58.342Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -1249,6 +1263,7 @@
     "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump:2026-12-19",
     "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq:2026-12-19",
     "29e3t2z64Z6T3oceyWpa1dYXAPiW5CgzdCjzgXxD9wAr:2026-12-19",
-    "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe:2026-12-19"
+    "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe:2026-12-19",
+    "4po85CzSZcYDuV4tSr3HqyPp5tn1sXeM8LArnBWMRKSJ:2026-12-19"
   ]
 }

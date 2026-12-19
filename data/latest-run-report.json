@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T15:44:58.039Z",
+  "timestamp": "2026-12-19T16:16:56.562Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -1498,13 +1498,13 @@
           "mint": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe",
           "symbol": "Merry Chri",
           "entryPriceUsd": 0.00008511,
-          "lastPriceUsd": 0.00009426,
-          "peakPriceUsd": 0.00009426,
+          "lastPriceUsd": 0.0001032,
+          "peakPriceUsd": 0.0001032,
           "troughPriceUsd": 0.00008511,
           "qualityScore": 68,
           "notionalUsd": 20,
           "openedAt": "2026-12-19T14:40:50.530Z",
-          "lastObservedAt": "2026-12-19T15:13:20.482Z",
+          "lastObservedAt": "2026-12-19T15:46:59.257Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2472,7 +2472,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T15:44:58.038Z",
+      "generatedAt": "2026-12-19T16:16:56.561Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2606,7 +2606,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797695098038,
+      "checkedAt": 1797697016561,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
