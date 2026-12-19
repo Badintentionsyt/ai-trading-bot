@@ -496,13 +496,13 @@
       "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
       "symbol": "WETH",
       "entryPriceUsd": 1511.36,
-      "lastPriceUsd": 1513.12,
-      "peakPriceUsd": 1519.94,
+      "lastPriceUsd": 1542.84,
+      "peakPriceUsd": 1542.84,
       "troughPriceUsd": 1511.36,
       "qualityScore": 75.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-19T00:01:53.200Z",
+      "lastObservedAt": "2026-12-19T00:57:04.107Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -510,13 +510,13 @@
       "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
       "symbol": "JLP",
       "entryPriceUsd": 3.24,
-      "lastPriceUsd": 3.23,
-      "peakPriceUsd": 3.24,
+      "lastPriceUsd": 3.28,
+      "peakPriceUsd": 3.28,
       "troughPriceUsd": 3.23,
       "qualityScore": 71.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-18T23:01:48.084Z",
+      "lastObservedAt": "2026-12-19T00:57:04.107Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -538,13 +538,55 @@
       "mint": "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX",
       "symbol": "ASTRA 6.3",
       "entryPriceUsd": 0.0001681,
-      "lastPriceUsd": 0.0001681,
-      "peakPriceUsd": 0.0001681,
+      "lastPriceUsd": 0.0001727,
+      "peakPriceUsd": 0.0001727,
       "troughPriceUsd": 0.0001681,
       "qualityScore": 66.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T00:01:53.200Z",
-      "lastObservedAt": "2026-12-19T00:01:53.200Z",
+      "lastObservedAt": "2026-12-19T00:57:04.107Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "7pAmMYdksWjduaTxWJaQW7dF4WQ6AivKBDYG3Qmxpump:2026-12-19",
+      "mint": "7pAmMYdksWjduaTxWJaQW7dF4WQ6AivKBDYG3Qmxpump",
+      "symbol": "USFF",
+      "entryPriceUsd": 0.8097,
+      "lastPriceUsd": 0.8097,
+      "peakPriceUsd": 0.8097,
+      "troughPriceUsd": 0.8097,
+      "qualityScore": 77.1,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T00:57:04.107Z",
+      "lastObservedAt": "2026-12-19T00:57:04.107Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt:2026-12-19",
+      "mint": "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt",
+      "symbol": "ANTFUN",
+      "entryPriceUsd": 0.005034,
+      "lastPriceUsd": 0.005034,
+      "peakPriceUsd": 0.005034,
+      "troughPriceUsd": 0.005034,
+      "qualityScore": 69,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T00:57:04.107Z",
+      "lastObservedAt": "2026-12-19T00:57:04.107Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "Cg1gQ9ZDNmUcD7Bb5rNpvye6htPS1CpKQR3L5rbMBw4i:2026-12-19",
+      "mint": "Cg1gQ9ZDNmUcD7Bb5rNpvye6htPS1CpKQR3L5rbMBw4i",
+      "symbol": "梁杰财",
+      "entryPriceUsd": 0.00006837,
+      "lastPriceUsd": 0.00006837,
+      "peakPriceUsd": 0.00006837,
+      "troughPriceUsd": 0.00006837,
+      "qualityScore": 68.2,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T00:57:04.107Z",
+      "lastObservedAt": "2026-12-19T00:57:04.107Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -989,6 +1031,9 @@
     "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs:2026-12-18",
     "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4:2026-12-18",
     "EZNAUk1RD9U1L9dAAFLWyhT66xcXWgnPo9YHfDS9jzLq:2026-12-18",
-    "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-19"
+    "9uShinH4akNZ83hv6BrqYU1H51tf6bNct4Q68e5wdLWX:2026-12-19",
+    "7pAmMYdksWjduaTxWJaQW7dF4WQ6AivKBDYG3Qmxpump:2026-12-19",
+    "CWZ6BsdnjkDVTGkmL6bGbJXXig6ceef12KvyGQW14cMt:2026-12-19",
+    "Cg1gQ9ZDNmUcD7Bb5rNpvye6htPS1CpKQR3L5rbMBw4i:2026-12-19"
   ]
 }
