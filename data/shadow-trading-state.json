@@ -706,13 +706,13 @@
       "mint": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe",
       "symbol": "Merry Chri",
       "entryPriceUsd": 0.00008511,
-      "lastPriceUsd": 0.00009426,
-      "peakPriceUsd": 0.00009426,
+      "lastPriceUsd": 0.0001032,
+      "peakPriceUsd": 0.0001032,
       "troughPriceUsd": 0.00008511,
       "qualityScore": 68,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T14:40:50.530Z",
-      "lastObservedAt": "2026-12-19T15:13:20.482Z",
+      "lastObservedAt": "2026-12-19T15:46:59.257Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],

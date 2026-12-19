@@ -53,7 +53,17 @@
     "2MZBJcXSfaRUY7hGtgEiLRoBZ8mrgBepJmU2G3ggexJRTPHJkgLcBNUGwwJ5A9VcS4TBa1UZqYmxSPokfGiA9NJ6",
     "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE"
   ],
-  "pendingEntries": [],
+  "pendingEntries": [
+    {
+      "intentId": "predator-x-swap-95c0da17-8ba0-442f-9817-1eb54c4c7907",
+      "mint": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe",
+      "symbol": "Merry Chri",
+      "costUsd": 20,
+      "status": "SUBMISSION_UNKNOWN",
+      "createdAt": "2026-12-19T15:47:15.146Z",
+      "lastValidBlockHeight": 461459074
+    }
+  ],
   "trackedRealizedPnlUsd": -36.049191,
   "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
   "totalClosedTradeCount": 17,
