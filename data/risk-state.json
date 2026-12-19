@@ -53,18 +53,7 @@
     "2MZBJcXSfaRUY7hGtgEiLRoBZ8mrgBepJmU2G3ggexJRTPHJkgLcBNUGwwJ5A9VcS4TBa1UZqYmxSPokfGiA9NJ6",
     "5xdUCUiyTiscs7kzZ11DtW7phbBmF1ioijCCWExefS3QYKtE5oFHDmCqCdqD8pPX2BxePpPo1juXTurc8sUFhMFE"
   ],
-  "pendingEntries": [
-    {
-      "intentId": "predator-x-swap-61845cec-5ca5-4a7f-8f4f-882c6450ca1d",
-      "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
-      "symbol": "FODF",
-      "costUsd": 20,
-      "status": "SUBMISSION_UNKNOWN",
-      "createdAt": "2026-12-19T15:13:27.200Z",
-      "orderId": "EPuzKWjJLCS6c97EJXfN7vA7ivUNo5WMjnPUgDgyqayNY2CbZpFc8TKHD2ZX1otqDpF8iDCHLBQBo8Y97B5GpTt",
-      "lastValidBlockHeight": 461449675
-    }
-  ],
+  "pendingEntries": [],
   "trackedRealizedPnlUsd": -36.049191,
   "trackedRealizedPnlBaselineAt": "2026-12-16T07:19:38.947Z",
   "totalClosedTradeCount": 17,
