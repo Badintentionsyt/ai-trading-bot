@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T17:57:48.387Z",
+  "timestamp": "2026-12-19T17:58:11.289Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -73,7 +73,7 @@
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 0.4,
+    "durationSeconds": 0.2,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -697,7 +697,7 @@
     },
     "pendingEntriesRequiringReconciliation": 1,
     "stalePendingEntryCount": 0,
-    "oldestPendingEntryAgeSeconds": 34
+    "oldestPendingEntryAgeSeconds": 57
   },
   "performance": {
     "trackedRealizedPnlUsd": -36.049191,
@@ -1263,7 +1263,7 @@
     },
     "pendingEntriesRequiringReconciliation": 1,
     "stalePendingEntryCount": 0,
-    "oldestPendingEntryAgeSeconds": 34,
+    "oldestPendingEntryAgeSeconds": 57,
     "openCostUsd": 0,
     "unrealizedPnlUsd": 0,
     "dailyRealizedPlusUnrealizedPnlUsd": 0,
