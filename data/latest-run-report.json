@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T18:29:30.466Z",
+  "timestamp": "2026-12-19T19:15:05.240Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -801,11 +801,11 @@
     "shadowTrading": {
       "status": "SHADOW_ONLY",
       "openPositions": 53,
-      "closedObservations": 25,
-      "wins": 22,
+      "closedObservations": 26,
+      "wins": 23,
       "losses": 3,
-      "winRate": 0.88,
-      "grossRealizedPnlUsd": 100.82394,
+      "winRate": 0.8846,
+      "grossRealizedPnlUsd": 107.487903,
       "open": [
         {
           "shadowId": "2NHSNdg71NDnF1qA5JX36r93gUG6Y57peFqhiAJhbFWj:2026-12-17",
@@ -1494,17 +1494,17 @@
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
-          "shadowId": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19",
-          "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
-          "symbol": "梁杰财",
-          "entryPriceUsd": 0.00007398,
-          "lastPriceUsd": 0.00008913,
-          "peakPriceUsd": 0.00008913,
-          "troughPriceUsd": 0.00007398,
-          "qualityScore": 66.2,
+          "shadowId": "BY79DF8mCXVv2Ftga4AdbXMW9bd8VWTGUvBQ9e8HDEJk:2026-12-19",
+          "mint": "BY79DF8mCXVv2Ftga4AdbXMW9bd8VWTGUvBQ9e8HDEJk",
+          "symbol": "GEN",
+          "entryPriceUsd": 0.00009751,
+          "lastPriceUsd": 0.00009751,
+          "peakPriceUsd": 0.00009751,
+          "troughPriceUsd": 0.00009751,
+          "qualityScore": 66.9,
           "notionalUsd": 20,
-          "openedAt": "2026-12-19T16:58:42.989Z",
-          "lastObservedAt": "2026-12-19T17:56:57.943Z",
+          "openedAt": "2026-12-19T18:31:45.041Z",
+          "lastObservedAt": "2026-12-19T18:31:45.041Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1983,6 +1983,25 @@
           "exitReason": "SHADOW_TAKE_PROFIT",
           "realizedReturnPercent": 33.7534,
           "grossPnlUsd": 6.750675
+        },
+        {
+          "shadowId": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19",
+          "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
+          "symbol": "梁杰财",
+          "entryPriceUsd": 0.00007398,
+          "lastPriceUsd": 0.00009863,
+          "peakPriceUsd": 0.00009863,
+          "troughPriceUsd": 0.00007398,
+          "qualityScore": 66.2,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T16:58:42.989Z",
+          "lastObservedAt": "2026-12-19T18:31:45.041Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.00009863,
+          "exitAt": "2026-12-19T18:31:45.041Z",
+          "exitReason": "SHADOW_TAKE_PROFIT",
+          "realizedReturnPercent": 33.3198,
+          "grossPnlUsd": 6.663963
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -2009,12 +2028,12 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 25,
-          "wins": 22,
+          "sampleCount": 26,
+          "wins": 23,
           "losses": 3,
-          "winRate": 0.88,
-          "netPnlUsd": 100.82394,
-          "expectancyPercent": 20.1648,
+          "winRate": 0.8846,
+          "netPnlUsd": 107.487903,
+          "expectancyPercent": 20.6707,
           "maxDrawdownUsd": 19.884385,
           "validated": true
         },
@@ -2491,7 +2510,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T18:29:30.465Z",
+      "generatedAt": "2026-12-19T19:15:05.240Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2625,7 +2644,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797704970465,
+      "checkedAt": 1797707705240,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
