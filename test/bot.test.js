@@ -6,7 +6,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { CONFIG, validateConfig, runScanner, buildRunReport, validateScanResult, applyPositionMonitorGate, writeRunReport, startBot } = require("../bot");
+const { CONFIG, validateConfig, runScanner, buildRunReport, validateScanResult, applyPositionMonitorGate, assessCandidateMarketData, writeRunReport, startBot } = require("../bot");
 const { SETTINGS: SCANNER_SETTINGS } = require("../scanner");
 const { evaluateEarlyEntry } = require("../early-entry");
 const { scoreCandidate } = require("../trade-selection");
@@ -636,7 +636,7 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
   Object.defineProperty(tokens, "marketDataCoverage", {
     value: {
       requestedTokens: 100, totalBatches: 4, completedBatches: 3,
-      failedBatchCount: 1, receivedPairs: 75, complete: false
+      failedBatchCount: 1, fallbackFailedCount: 0, receivedPairs: 75, complete: false
     }
   });
   let preflightCalled = false;
@@ -656,12 +656,112 @@ test("incomplete market-data coverage blocks new-entry preflight and execution",
   assert.equal(preflightCalled, false);
   assert.equal(liveExecutorCalled, false);
   assert.equal(result.preflight.mode, "SWAP_V2_PREFLIGHT_BLOCKED");
-  assert.equal(result.preflight.warning, "MARKET_DATA_INCOMPLETE_NO_LIVE_ENTRIES");
+  assert.equal(result.preflight.warning, "PREDATOR_EMERGENCY_SHIELD_BLOCKED");
+  assert.ok(result.liveExecution.blockers.includes("MARKET_DATA_PROVIDER_FAILURE"));
   assert.equal(result.liveExecution.mode, "LIVE_EXECUTION_BLOCKED_EMERGENCY_SHIELD");
   assert.equal(result.liveExecution.submitted, 0);
   assert.equal(result.liveExecution.noTransactionsSubmitted, true);
 });
 
+
+test("partial global coverage allows only candidates with verified pair and short-window data", () => {
+  const verified = {
+    address: "mint-verified",
+    pairAddress: "pool-verified",
+    price: 0.001,
+    liquidityMetricsValid: true,
+    marketMetricsValid: true,
+    activity: {
+      fiveMinutes: { valid: true, volume: 500, transactions: 8 },
+      oneHour: { valid: true, volume: 3000, transactions: 40 }
+    }
+  };
+  const unverified = {
+    address: "mint-unverified",
+    pairAddress: "pool-unverified",
+    price: 0.001,
+    liquidityMetricsValid: false,
+    marketMetricsValid: false,
+    activity: {
+      fiveMinutes: { valid: false },
+      oneHour: { valid: true }
+    }
+  };
+  const gate = assessCandidateMarketData([verified, unverified], {
+    complete: false,
+    requestedTokens: 1300,
+    unresolvedTokens: 79,
+    failedBatchCount: 0,
+    fallbackFailedCount: 0
+  });
+  assert.equal(gate.allowNewEntries, true);
+  assert.equal(gate.status, "CANDIDATE_SCOPED_PARTIAL");
+  assert.deepEqual(gate.candidates, [verified]);
+  assert.equal(gate.rejected.length, 1);
+  assert.equal(gate.rejected[0].reason, "CANDIDATE_MARKET_DATA_UNVERIFIED");
+});
+
+test("partial coverage with verified candidates reaches quote preflight and live executor", async () => {
+  const riskManager = fakeRiskManager();
+  const tokens = [{
+    address: "mint-verified",
+    pairAddress: "pool-verified",
+    symbol: "VERIFIED",
+    price: 0.001,
+    liquidityMetricsValid: true,
+    marketMetricsValid: true,
+    activity: {
+      fiveMinutes: { valid: true, volume: 500, transactions: 8 },
+      oneHour: { valid: true, volume: 3000, transactions: 40 }
+    },
+    eligible: true,
+    score: 90
+  }];
+  Object.defineProperty(tokens, "marketDataCoverage", {
+    value: {
+      complete: false,
+      requestedTokens: 1300,
+      unresolvedTokens: 79,
+      failedBatchCount: 0,
+      fallbackFailedCount: 0
+    }
+  });
+  Object.defineProperty(tokens, "scannerHealth", {
+    value: {
+      marketDataComplete: false,
+      failedMarketBatches: 0,
+      fallbackFailures: 0,
+      durationMs: 1000,
+      discoveryFeedCount: 10,
+      discoveryFeedFailures: 0
+    }
+  });
+  let preflightMints = [];
+  let executionMints = [];
+  const result = await startBot({
+    riskManager,
+    scanner: async () => tokens,
+    candidatePreflight: async input => {
+      preflightMints = input.candidates.map(item => item.address);
+      return {
+        mode: "QUOTE_ONLY_PREFLIGHT",
+        checked: input.candidates.length,
+        results: input.candidates.map(item => ({
+          mint: item.address, mode: "QUOTE_ONLY", execution: "NOT_EXECUTED"
+        }))
+      };
+    },
+    liveCandidateExecutor: async input => {
+      executionMints = input.candidates.map(item => item.address);
+      return { mode: "LIVE_EXECUTION_DISABLED", submitted: 0, results: [] };
+    }
+  });
+  assert.deepEqual(preflightMints, ["mint-verified"]);
+  assert.deepEqual(executionMints, ["mint-verified"]);
+  assert.equal(result.marketDataCandidateGate.status, "CANDIDATE_SCOPED_PARTIAL");
+  assert.equal(result.preflight.checked, 1);
+  assert.equal(result.liveExecution.submitted, 0);
+});
 
 test("run report separates successful, failed and ambiguous submitted transactions", () => {
   const report = buildRunReport({

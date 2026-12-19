@@ -87,8 +87,23 @@ function evaluateEmergencyShield({
 } = {}) {
   const blockers = [];
   const warnings = [];
-  if (marketDataCoverage && marketDataCoverage.complete === false) blockers.push("MARKET_DATA_INCOMPLETE");
-  if (scannerHealth && scannerHealth.marketDataComplete === false) blockers.push("SCANNER_MARKET_DATA_INCOMPLETE");
+  if (marketDataCoverage && marketDataCoverage.complete === false) {
+    const failedBatches = Number.isSafeInteger(marketDataCoverage.failedBatchCount)
+      ? marketDataCoverage.failedBatchCount : scannerHealth?.failedMarketBatches;
+    const fallbackFailures = Number.isSafeInteger(marketDataCoverage.fallbackFailedCount)
+      ? marketDataCoverage.fallbackFailedCount : scannerHealth?.fallbackFailures;
+    if (!Number.isSafeInteger(failedBatches) || !Number.isSafeInteger(fallbackFailures)) {
+      blockers.push("MARKET_DATA_COVERAGE_UNVERIFIED");
+    } else if (failedBatches > 0 || fallbackFailures > 0) {
+      blockers.push("MARKET_DATA_PROVIDER_FAILURE");
+    } else {
+      // Unresolved unrelated tokens do not veto a candidate whose own pair,
+      // liquidity and short-window metrics are independently verified.
+      warnings.push("GLOBAL_MARKET_DATA_COVERAGE_PARTIAL");
+    }
+  } else if (scannerHealth && scannerHealth.marketDataComplete === false && !marketDataCoverage) {
+    blockers.push("MARKET_DATA_COVERAGE_UNVERIFIED");
+  }
   if (scannerHealth && Number.isFinite(scannerHealth.durationMs) && scannerHealth.durationMs > 120_000) {
     blockers.push("SCANNER_DATA_STALE");
   }
