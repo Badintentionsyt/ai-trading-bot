@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T08:44:25.065Z",
+  "timestamp": "2026-12-19T09:19:47.744Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 48,
+      "openPositions": 49,
       "closedObservations": 23,
       "wins": 20,
       "losses": 3,
@@ -1294,13 +1294,13 @@
           "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           "symbol": "WETH",
           "entryPriceUsd": 1511.36,
-          "lastPriceUsd": 1576.78,
+          "lastPriceUsd": 1574.96,
           "peakPriceUsd": 1576.78,
           "troughPriceUsd": 1511.36,
           "qualityScore": 75.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T22:37:55.219Z",
-          "lastObservedAt": "2026-12-19T08:07:49.768Z",
+          "lastObservedAt": "2026-12-19T08:46:40.230Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1469,6 +1469,20 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-19T08:07:49.768Z",
           "lastObservedAt": "2026-12-19T08:07:49.768Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump:2026-12-19",
+          "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+          "symbol": "Fartcoin ",
+          "entryPriceUsd": 0.06982,
+          "lastPriceUsd": 0.06982,
+          "peakPriceUsd": 0.06982,
+          "troughPriceUsd": 0.06982,
+          "qualityScore": 73.9,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T08:46:40.230Z",
+          "lastObservedAt": "2026-12-19T08:46:40.230Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2417,7 +2431,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T08:44:25.064Z",
+      "generatedAt": "2026-12-19T09:19:47.744Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2551,7 +2565,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797669865064,
+      "checkedAt": 1797671987744,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
