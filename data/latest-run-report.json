@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T17:54:59.123Z",
+  "timestamp": "2026-12-19T18:29:30.466Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -800,13 +800,27 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 54,
-      "closedObservations": 24,
-      "wins": 21,
+      "openPositions": 53,
+      "closedObservations": 25,
+      "wins": 22,
       "losses": 3,
-      "winRate": 0.875,
-      "grossRealizedPnlUsd": 94.073265,
+      "winRate": 0.88,
+      "grossRealizedPnlUsd": 100.82394,
       "open": [
+        {
+          "shadowId": "2NHSNdg71NDnF1qA5JX36r93gUG6Y57peFqhiAJhbFWj:2026-12-17",
+          "mint": "2NHSNdg71NDnF1qA5JX36r93gUG6Y57peFqhiAJhbFWj",
+          "symbol": "DOOMSDAY",
+          "entryPriceUsd": 0.00007259,
+          "lastPriceUsd": 0.00007259,
+          "peakPriceUsd": 0.00007259,
+          "troughPriceUsd": 0.00007259,
+          "qualityScore": 65.1,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-17T06:49:40.836Z",
+          "lastObservedAt": "2026-12-17T06:49:40.836Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
         {
           "shadowId": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH:2026-12-17",
           "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
@@ -1480,31 +1494,17 @@
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
-          "shadowId": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
-          "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
-          "symbol": "GEMINI HEL",
-          "entryPriceUsd": 0.0001111,
-          "lastPriceUsd": 0.0001275,
-          "peakPriceUsd": 0.0001275,
-          "troughPriceUsd": 0.0001111,
-          "qualityScore": 68.2,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-19T16:58:42.989Z",
-          "lastObservedAt": "2026-12-19T17:27:49.318Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
           "shadowId": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19",
           "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
           "symbol": "梁杰财",
           "entryPriceUsd": 0.00007398,
-          "lastPriceUsd": 0.00008135,
-          "peakPriceUsd": 0.00008135,
+          "lastPriceUsd": 0.00008913,
+          "peakPriceUsd": 0.00008913,
           "troughPriceUsd": 0.00007398,
           "qualityScore": 66.2,
           "notionalUsd": 20,
           "openedAt": "2026-12-19T16:58:42.989Z",
-          "lastObservedAt": "2026-12-19T17:27:49.318Z",
+          "lastObservedAt": "2026-12-19T17:56:57.943Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -1964,6 +1964,25 @@
           "exitReason": "SHADOW_TAKE_PROFIT",
           "realizedReturnPercent": 35.1141,
           "grossPnlUsd": 7.022822
+        },
+        {
+          "shadowId": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
+          "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
+          "symbol": "GEMINI HEL",
+          "entryPriceUsd": 0.0001111,
+          "lastPriceUsd": 0.0001486,
+          "peakPriceUsd": 0.0001486,
+          "troughPriceUsd": 0.0001111,
+          "qualityScore": 68.2,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T16:58:42.989Z",
+          "lastObservedAt": "2026-12-19T17:56:57.943Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+          "exitPriceUsd": 0.0001486,
+          "exitAt": "2026-12-19T17:56:57.943Z",
+          "exitReason": "SHADOW_TAKE_PROFIT",
+          "realizedReturnPercent": 33.7534,
+          "grossPnlUsd": 6.750675
         }
       ],
       "policy": "NO_WALLET_ACCESS_NO_SIGNING_NO_ORDER_SUBMISSION_NO_REAL_PNL_IMPACT"
@@ -1990,12 +2009,12 @@
           "validated": false
         },
         "shadow": {
-          "sampleCount": 24,
-          "wins": 21,
+          "sampleCount": 25,
+          "wins": 22,
           "losses": 3,
-          "winRate": 0.875,
-          "netPnlUsd": 94.073265,
-          "expectancyPercent": 19.5986,
+          "winRate": 0.88,
+          "netPnlUsd": 100.82394,
+          "expectancyPercent": 20.1648,
           "maxDrawdownUsd": 19.884385,
           "validated": true
         },
@@ -2472,7 +2491,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T17:54:59.123Z",
+      "generatedAt": "2026-12-19T18:29:30.465Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2606,7 +2625,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797702899122,
+      "checkedAt": 1797704970465,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900

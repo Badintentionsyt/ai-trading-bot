@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T18:29:08.870Z",
+  "timestamp": "2026-12-19T17:58:11.289Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -547,30 +547,32 @@
       "policy": "ENTRY_TIME_PREDICTIONS_MATCHED_TO_CONFIRMED_CLOSED_TRADE_OUTCOMES; CONFIDENCE_IS_MODEL_READINESS_NOT_WIN_PROBABILITY; DRIFT_IS_REVIEW_ONLY"
     },
     "executionReliability": {
-      "status": "HEALTHY",
-      "allowNewEntries": true,
-      "blockers": [],
-      "pendingOrdersUnresolved": 0,
+      "status": "BLOCKED",
+      "allowNewEntries": false,
+      "blockers": [
+        "PENDING_ORDER_RECONCILIATION_REQUIRED"
+      ],
+      "pendingOrdersUnresolved": 1,
       "positionsChecked": 0,
       "policy": "FAIL_CLOSED_FOR_NEW_ENTRIES; NEVER_RETRIES_AMBIGUOUS_SUBMISSIONS; CONFIRMED_CHAIN_EVIDENCE_REQUIRED"
     },
     "executionRecoveryDiagnostics": {
-      "status": "NO_REPORTED_RECOVERY_ANOMALY",
+      "status": "RECOVERY_REVIEW_REQUIRED",
       "observedExecutionRecords": 1,
       "duplicateIdentifiers": [],
-      "ambiguousRecordCount": 0,
-      "unresolvedPendingOrderCount": 0,
+      "ambiguousRecordCount": 1,
+      "unresolvedPendingOrderCount": 1,
       "automaticResubmission": false,
       "policy": "IDENTIFIER_COLLISIONS_WITHIN_A_SOURCE_AND_AMBIGUOUS_OUTCOMES_ARE_REVIEWED; NEVER_AUTO_RESUBMIT_AN_UNCERTAIN_TRANSACTION"
     },
     "executionAssurance": {
-      "status": "NO_EXECUTION_ACTIVITY",
+      "status": "RECONCILIATION_REQUIRED",
       "resultCount": 0,
       "attempted": 0,
       "confirmed": 0,
       "failed": 0,
       "ambiguous": 0,
-      "unresolvedPendingOrders": 0,
+      "unresolvedPendingOrders": 1,
       "duplicateSignatures": [],
       "measuredSlippageSamples": 0,
       "averageSlippagePercent": null,
@@ -578,7 +580,9 @@
       "measuredLatencySamples": 0,
       "medianLatencyMs": null,
       "p95LatencyMs": null,
-      "blockers": [],
+      "blockers": [
+        "AMBIGUOUS_OR_UNRESOLVED_ORDER_STATE"
+      ],
       "automaticResubmission": false,
       "policy": "OBSERVED_EXECUTION_RESULTS_ONLY; MISSING_TELEMETRY_IS_NOT_ZERO; UNCERTAIN_TRANSACTIONS_ARE_NEVER_AUTO_RESUBMITTED"
     },
@@ -640,28 +644,14 @@
   },
   "pendingOrderReconciliation": {
     "checked": 1,
-    "resolved": 1,
-    "unresolved": 0,
-    "entryGateBlocked": false,
+    "resolved": 0,
+    "unresolved": 1,
+    "entryGateBlocked": true,
     "results": [
       {
         "intentId": "predator-x-swap-06b12cb5-239d-4cd4-95c1-704dac3852fa",
-        "status": "CONFIRMED_NO_SUBMISSION",
-        "reason": "EXPIRED_SIGNATURE_AND_COMPLETE_WALLET_HISTORY",
-        "evidence": {
-          "type": "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
-          "commitment": "confirmed",
-          "historyComplete": true,
-          "transactionBodiesComplete": true,
-          "matchingFillCount": 0,
-          "intentAgeMs": 1914820,
-          "signaturesInspected": 100,
-          "successfulTransactionsInspected": 0,
-          "signatureStatus": "NOT_FOUND",
-          "signature": "3piBENwcCxdSYjcxrdGFFDp3BWMa2AEGz4kezsQbapBGbHDd17LUKNMHL9MpN9wDKbW5fdMtqnUQrqw8uywPzmye",
-          "lastValidBlockHeight": 461495286,
-          "observedBlockHeight": 461503793
-        }
+        "status": "UNRESOLVED",
+        "reason": "ABSENCE_NOT_FINAL_PROOF"
       }
     ]
   },
@@ -702,12 +692,12 @@
     "invalidMarketMetricCandidates": 0,
     "pendingEntriesByStatus": {
       "reserved": 0,
-      "submissionUnknown": 0,
+      "submissionUnknown": 1,
       "submitted": 0
     },
-    "pendingEntriesRequiringReconciliation": 0,
+    "pendingEntriesRequiringReconciliation": 1,
     "stalePendingEntryCount": 0,
-    "oldestPendingEntryAgeSeconds": null
+    "oldestPendingEntryAgeSeconds": 57
   },
   "performance": {
     "trackedRealizedPnlUsd": -36.049191,
@@ -746,9 +736,11 @@
     "positionChecks": 0
   },
   "readiness": {
-    "status": "READY_FOR_PREFLIGHT",
+    "status": "BLOCKED",
     "scope": "NEW_ENTRIES_ONLY",
-    "blockers": [],
+    "blockers": [
+      "PENDING_ORDER_RECONCILIATION"
+    ],
     "marketDataComplete": true,
     "marketRegime": "NOT_RUN_POSITION_MONITOR_ONLY",
     "riskManagerHalted": false,
@@ -1263,23 +1255,23 @@
     "manualReentryBlockCount": 0,
     "reentryCooldownHours": 24,
     "openPositions": 0,
-    "pendingEntries": 0,
+    "pendingEntries": 1,
     "pendingEntriesByStatus": {
       "reserved": 0,
-      "submissionUnknown": 0,
+      "submissionUnknown": 1,
       "submitted": 0
     },
-    "pendingEntriesRequiringReconciliation": 0,
+    "pendingEntriesRequiringReconciliation": 1,
     "stalePendingEntryCount": 0,
-    "oldestPendingEntryAgeSeconds": null,
+    "oldestPendingEntryAgeSeconds": 57,
     "openCostUsd": 0,
     "unrealizedPnlUsd": 0,
     "dailyRealizedPlusUnrealizedPnlUsd": 0,
     "staleMarkCount": 0,
     "oldestMarkAgeSeconds": null,
     "worstOpenPositionDrawdownPercent": 0,
-    "reservedExposureUsd": 0,
-    "exposureUsd": 0,
+    "reservedExposureUsd": 20,
+    "exposureUsd": 20,
     "dailyLossUsd": 0,
     "tradingHalted": false,
     "config": {
