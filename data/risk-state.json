@@ -555,22 +555,8 @@
       "learningConfidence": 0
     }
   ],
-  "manualReentryBlocks": [
-    {
-      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump",
-      "symbol": "JIMMY",
-      "closedAt": "2026-12-18T10:40:43.824Z",
-      "reason": "EXTERNAL_SALE_RECONCILED"
-    }
-  ],
-  "symbolReentryBlocks": [
-    {
-      "symbol": "JIMMY",
-      "closedAt": "2026-12-18T10:40:43.824Z",
-      "reason": "EXTERNAL_SALE_RECONCILED",
-      "mint": "38M2z4UCfZEkUHFzD48vhKQhFhNyRGto8pZbLjNipump"
-    }
-  ],
+  "manualReentryBlocks": [],
+  "symbolReentryBlocks": [],
   "partialCloseEvents": [
     {
       "mint": "Cz3LEhsv5enHmwomeZG5JUcvNU7rRK52oXkkrm3Tpump",

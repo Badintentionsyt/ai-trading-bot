@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T10:30:31.953Z",
+  "timestamp": "2026-12-19T10:56:20.745Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -72,7 +72,7 @@
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 1.2,
+    "durationSeconds": 0.2,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -1239,7 +1239,7 @@
         "learningConfidence": 0
       }
     ],
-    "manualReentryBlockCount": 1,
+    "manualReentryBlockCount": 0,
     "reentryCooldownHours": 24,
     "openPositions": 0,
     "pendingEntries": 0,
