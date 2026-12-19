@@ -482,13 +482,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01682,
-      "lastPriceUsd": 0.01702,
+      "lastPriceUsd": 0.01703,
       "peakPriceUsd": 0.01703,
       "troughPriceUsd": 0.01682,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T16:39:47.391Z",
-      "lastObservedAt": "2026-12-19T05:14:27.775Z",
+      "lastObservedAt": "2026-12-19T05:51:54.871Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -496,13 +496,13 @@
       "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
       "symbol": "WETH",
       "entryPriceUsd": 1511.36,
-      "lastPriceUsd": 1551.12,
+      "lastPriceUsd": 1568.13,
       "peakPriceUsd": 1568.82,
       "troughPriceUsd": 1511.36,
       "qualityScore": 75.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-19T05:14:27.775Z",
+      "lastObservedAt": "2026-12-19T05:51:54.871Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -510,13 +510,13 @@
       "mint": "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4",
       "symbol": "JLP",
       "entryPriceUsd": 3.24,
-      "lastPriceUsd": 3.3,
-      "peakPriceUsd": 3.31,
+      "lastPriceUsd": 3.32,
+      "peakPriceUsd": 3.32,
       "troughPriceUsd": 3.23,
       "qualityScore": 71.6,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-19T05:14:27.775Z",
+      "lastObservedAt": "2026-12-19T05:51:54.871Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -643,20 +643,6 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-19T03:14:46.532Z",
       "lastObservedAt": "2026-12-19T03:14:46.532Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
-      "shadowId": "HeW9KMwjYW5P7rkSbRdtCaD6B8tko8FUWNEcQMqdKMJf:2026-12-19",
-      "mint": "HeW9KMwjYW5P7rkSbRdtCaD6B8tko8FUWNEcQMqdKMJf",
-      "symbol": "GEMINI HEL",
-      "entryPriceUsd": 0.0001011,
-      "lastPriceUsd": 0.0001297,
-      "peakPriceUsd": 0.0001297,
-      "troughPriceUsd": 0.0001011,
-      "qualityScore": 67.3,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-19T03:58:08.537Z",
-      "lastObservedAt": "2026-12-19T05:14:27.775Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -1059,6 +1045,25 @@
       "exitReason": "SHADOW_TAKE_PROFIT",
       "realizedReturnPercent": 30.9796,
       "grossPnlUsd": 6.195913
+    },
+    {
+      "shadowId": "HeW9KMwjYW5P7rkSbRdtCaD6B8tko8FUWNEcQMqdKMJf:2026-12-19",
+      "mint": "HeW9KMwjYW5P7rkSbRdtCaD6B8tko8FUWNEcQMqdKMJf",
+      "symbol": "GEMINI HEL",
+      "entryPriceUsd": 0.0001011,
+      "lastPriceUsd": 0.0001344,
+      "peakPriceUsd": 0.0001344,
+      "troughPriceUsd": 0.0001011,
+      "qualityScore": 67.3,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T03:58:08.537Z",
+      "lastObservedAt": "2026-12-19T05:51:54.871Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.0001344,
+      "exitAt": "2026-12-19T05:51:54.871Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 32.9377,
+      "grossPnlUsd": 6.587537
     }
   ],
   "seenMintDays": [
