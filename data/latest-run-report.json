@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T11:00:03.983Z",
+  "timestamp": "2026-12-19T11:33:48.088Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -1294,13 +1294,13 @@
           "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           "symbol": "WETH",
           "entryPriceUsd": 1511.36,
-          "lastPriceUsd": 1559.63,
+          "lastPriceUsd": 1569.37,
           "peakPriceUsd": 1576.78,
           "troughPriceUsd": 1511.36,
           "qualityScore": 75.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T22:37:55.219Z",
-          "lastObservedAt": "2026-12-19T10:30:00.360Z",
+          "lastObservedAt": "2026-12-19T11:02:04.591Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1490,13 +1490,13 @@
           "mint": "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq",
           "symbol": "梁杰财",
           "entryPriceUsd": 0.00007712,
-          "lastPriceUsd": 0.00008542,
-          "peakPriceUsd": 0.00008542,
+          "lastPriceUsd": 0.00009419,
+          "peakPriceUsd": 0.00009419,
           "troughPriceUsd": 0.00007712,
           "qualityScore": 67.2,
           "notionalUsd": 20,
           "openedAt": "2026-12-19T09:58:17.637Z",
-          "lastObservedAt": "2026-12-19T10:30:00.360Z",
+          "lastObservedAt": "2026-12-19T11:02:04.591Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2445,7 +2445,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T11:00:03.982Z",
+      "generatedAt": "2026-12-19T11:33:48.087Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2579,7 +2579,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797678003982,
+      "checkedAt": 1797680028087,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900

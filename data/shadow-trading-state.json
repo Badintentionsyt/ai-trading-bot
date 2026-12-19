@@ -686,20 +686,6 @@
       "openedAt": "2026-12-19T08:46:40.230Z",
       "lastObservedAt": "2026-12-19T09:21:56.631Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-    },
-    {
-      "shadowId": "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq:2026-12-19",
-      "mint": "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq",
-      "symbol": "梁杰财",
-      "entryPriceUsd": 0.00007712,
-      "lastPriceUsd": 0.00009419,
-      "peakPriceUsd": 0.00009419,
-      "troughPriceUsd": 0.00007712,
-      "qualityScore": 67.2,
-      "notionalUsd": 20,
-      "openedAt": "2026-12-19T09:58:17.637Z",
-      "lastObservedAt": "2026-12-19T11:02:04.591Z",
-      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
   "closed": [
@@ -1139,6 +1125,25 @@
       "exitReason": "SHADOW_STOP_LOSS",
       "realizedReturnPercent": -99.4219,
       "grossPnlUsd": -19.884385
+    },
+    {
+      "shadowId": "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq:2026-12-19",
+      "mint": "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq",
+      "symbol": "梁杰财",
+      "entryPriceUsd": 0.00007712,
+      "lastPriceUsd": 0.0001042,
+      "peakPriceUsd": 0.0001042,
+      "troughPriceUsd": 0.00007712,
+      "qualityScore": 67.2,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T09:58:17.637Z",
+      "lastObservedAt": "2026-12-19T11:35:57.491Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS",
+      "exitPriceUsd": 0.0001042,
+      "exitAt": "2026-12-19T11:35:57.491Z",
+      "exitReason": "SHADOW_TAKE_PROFIT",
+      "realizedReturnPercent": 35.1141,
+      "grossPnlUsd": 7.022822
     }
   ],
   "seenMintDays": [
