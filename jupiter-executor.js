@@ -442,7 +442,7 @@ class JupiterExecutor {
       body: JSON.stringify({
         signedTransaction,
         requestId: order.requestId,
-        ...(lastValidBlockHeight != null ? { lastValidBlockHeight } : {})
+        ...(lastValidBlockHeight != null ? { lastValidBlockHeight: String(lastValidBlockHeight) } : {})
       })
     });
 
