@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T12:50:29.796Z",
+  "timestamp": "2026-12-19T13:28:39.258Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -792,7 +792,7 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 49,
+      "openPositions": 50,
       "closedObservations": 24,
       "wins": 21,
       "losses": 3,
@@ -1294,13 +1294,13 @@
           "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           "symbol": "WETH",
           "entryPriceUsd": 1511.36,
-          "lastPriceUsd": 1569.37,
+          "lastPriceUsd": 1559.96,
           "peakPriceUsd": 1576.78,
           "troughPriceUsd": 1511.36,
           "qualityScore": 75.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T22:37:55.219Z",
-          "lastObservedAt": "2026-12-19T11:02:04.591Z",
+          "lastObservedAt": "2026-12-19T12:52:07.809Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1483,6 +1483,20 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-19T08:46:40.230Z",
           "lastObservedAt": "2026-12-19T09:21:56.631Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "29e3t2z64Z6T3oceyWpa1dYXAPiW5CgzdCjzgXxD9wAr:2026-12-19",
+          "mint": "29e3t2z64Z6T3oceyWpa1dYXAPiW5CgzdCjzgXxD9wAr",
+          "symbol": "GEMINI HEL",
+          "entryPriceUsd": 0.0002965,
+          "lastPriceUsd": 0.0002965,
+          "peakPriceUsd": 0.0002965,
+          "troughPriceUsd": 0.0002965,
+          "qualityScore": 65.2,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T12:52:07.809Z",
+          "lastObservedAt": "2026-12-19T12:52:07.809Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2450,7 +2464,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T12:50:29.796Z",
+      "generatedAt": "2026-12-19T13:28:39.258Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2584,7 +2598,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797684629796,
+      "checkedAt": 1797686919257,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
