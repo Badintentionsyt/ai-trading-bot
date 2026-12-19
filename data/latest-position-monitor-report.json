@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T05:54:21.971Z",
+  "timestamp": "2026-12-19T06:24:51.805Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -1239,7 +1239,7 @@
         "learningConfidence": 0
       }
     ],
-    "manualReentryBlockCount": 5,
+    "manualReentryBlockCount": 1,
     "reentryCooldownHours": 24,
     "openPositions": 0,
     "pendingEntries": 0,
