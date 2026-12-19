@@ -482,13 +482,13 @@
       "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
       "symbol": "FODF",
       "entryPriceUsd": 0.01682,
-      "lastPriceUsd": 0.01732,
-      "peakPriceUsd": 0.01732,
+      "lastPriceUsd": 0.01733,
+      "peakPriceUsd": 0.01733,
       "troughPriceUsd": 0.01682,
       "qualityScore": 65.3,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T16:39:47.391Z",
-      "lastObservedAt": "2026-12-19T14:40:50.530Z",
+      "lastObservedAt": "2026-12-19T15:13:20.482Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -706,13 +706,13 @@
       "mint": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe",
       "symbol": "Merry Chri",
       "entryPriceUsd": 0.00008511,
-      "lastPriceUsd": 0.00009239,
-      "peakPriceUsd": 0.00009239,
+      "lastPriceUsd": 0.00009426,
+      "peakPriceUsd": 0.00009426,
       "troughPriceUsd": 0.00008511,
       "qualityScore": 68,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T14:40:50.530Z",
-      "lastObservedAt": "2026-12-19T15:06:33.700Z",
+      "lastObservedAt": "2026-12-19T15:13:20.482Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
