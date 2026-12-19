@@ -728,6 +728,34 @@
       "openedAt": "2026-12-19T16:18:58.342Z",
       "lastObservedAt": "2026-12-19T16:18:58.342Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
+      "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
+      "symbol": "GEMINI HEL",
+      "entryPriceUsd": 0.0001111,
+      "lastPriceUsd": 0.0001111,
+      "peakPriceUsd": 0.0001111,
+      "troughPriceUsd": 0.0001111,
+      "qualityScore": 68.2,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T16:58:42.989Z",
+      "lastObservedAt": "2026-12-19T16:58:42.989Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19",
+      "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
+      "symbol": "梁杰财",
+      "entryPriceUsd": 0.00007398,
+      "lastPriceUsd": 0.00007398,
+      "peakPriceUsd": 0.00007398,
+      "troughPriceUsd": 0.00007398,
+      "qualityScore": 66.2,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T16:58:42.989Z",
+      "lastObservedAt": "2026-12-19T16:58:42.989Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
   "closed": [
@@ -1264,6 +1292,8 @@
     "EbQ6U2brvdveabgvhfucYVJX5RnaL6ZZDX7GXaqmyDgq:2026-12-19",
     "29e3t2z64Z6T3oceyWpa1dYXAPiW5CgzdCjzgXxD9wAr:2026-12-19",
     "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe:2026-12-19",
-    "4po85CzSZcYDuV4tSr3HqyPp5tn1sXeM8LArnBWMRKSJ:2026-12-19"
+    "4po85CzSZcYDuV4tSr3HqyPp5tn1sXeM8LArnBWMRKSJ:2026-12-19",
+    "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
+    "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19"
   ]
 }
