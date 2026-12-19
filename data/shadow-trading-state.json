@@ -496,13 +496,13 @@
       "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
       "symbol": "WETH",
       "entryPriceUsd": 1511.36,
-      "lastPriceUsd": 1576.78,
+      "lastPriceUsd": 1574.96,
       "peakPriceUsd": 1576.78,
       "troughPriceUsd": 1511.36,
       "qualityScore": 75.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-19T08:07:49.768Z",
+      "lastObservedAt": "2026-12-19T08:46:40.230Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -671,6 +671,20 @@
       "notionalUsd": 20,
       "openedAt": "2026-12-19T08:07:49.768Z",
       "lastObservedAt": "2026-12-19T08:07:49.768Z",
+      "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+    },
+    {
+      "shadowId": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump:2026-12-19",
+      "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+      "symbol": "Fartcoin ",
+      "entryPriceUsd": 0.06982,
+      "lastPriceUsd": 0.06982,
+      "peakPriceUsd": 0.06982,
+      "troughPriceUsd": 0.06982,
+      "qualityScore": 73.9,
+      "notionalUsd": 20,
+      "openedAt": "2026-12-19T08:46:40.230Z",
+      "lastObservedAt": "2026-12-19T08:46:40.230Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],
@@ -1184,6 +1198,7 @@
     "HeW9KMwjYW5P7rkSbRdtCaD6B8tko8FUWNEcQMqdKMJf:2026-12-19",
     "DrrEePxH2ftdpD93vyYsYjtuUqLBLDq6KvopnWZM3tzT:2026-12-19",
     "KqEkLhQHAwAfSAyWBN5JmZyhzVgmJ6Gpqsqag3Rpump:2026-12-19",
-    "7RA65CRwy87J394aZkocCKcVww5rzUrHGSidGbZDYNw5:2026-12-19"
+    "7RA65CRwy87J394aZkocCKcVww5rzUrHGSidGbZDYNw5:2026-12-19",
+    "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump:2026-12-19"
   ]
 }
