@@ -734,13 +734,13 @@
       "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
       "symbol": "GEMINI HEL",
       "entryPriceUsd": 0.0001111,
-      "lastPriceUsd": 0.0001111,
-      "peakPriceUsd": 0.0001111,
+      "lastPriceUsd": 0.0001275,
+      "peakPriceUsd": 0.0001275,
       "troughPriceUsd": 0.0001111,
       "qualityScore": 68.2,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T16:58:42.989Z",
-      "lastObservedAt": "2026-12-19T16:58:42.989Z",
+      "lastObservedAt": "2026-12-19T17:27:49.318Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -748,13 +748,13 @@
       "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
       "symbol": "梁杰财",
       "entryPriceUsd": 0.00007398,
-      "lastPriceUsd": 0.00007398,
-      "peakPriceUsd": 0.00007398,
+      "lastPriceUsd": 0.00008135,
+      "peakPriceUsd": 0.00008135,
       "troughPriceUsd": 0.00007398,
       "qualityScore": 66.2,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T16:58:42.989Z",
-      "lastObservedAt": "2026-12-19T16:58:42.989Z",
+      "lastObservedAt": "2026-12-19T17:27:49.318Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],

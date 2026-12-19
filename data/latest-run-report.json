@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T16:56:27.063Z",
+  "timestamp": "2026-12-19T17:25:33.435Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -800,41 +800,13 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 52,
+      "openPositions": 54,
       "closedObservations": 24,
       "wins": 21,
       "losses": 3,
       "winRate": 0.875,
       "grossRealizedPnlUsd": 94.073265,
       "open": [
-        {
-          "shadowId": "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump:2026-12-17",
-          "mint": "HjMDUdqxUZV25HTKNRQJGwBCyDZwUPnWt35fvpFmpump",
-          "symbol": "MCU",
-          "entryPriceUsd": 3.61,
-          "lastPriceUsd": 3.84,
-          "peakPriceUsd": 3.84,
-          "troughPriceUsd": 3.61,
-          "qualityScore": 70.1,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-17T06:27:46.363Z",
-          "lastObservedAt": "2026-12-17T10:06:38.803Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
-        {
-          "shadowId": "2NHSNdg71NDnF1qA5JX36r93gUG6Y57peFqhiAJhbFWj:2026-12-17",
-          "mint": "2NHSNdg71NDnF1qA5JX36r93gUG6Y57peFqhiAJhbFWj",
-          "symbol": "DOOMSDAY",
-          "entryPriceUsd": 0.00007259,
-          "lastPriceUsd": 0.00007259,
-          "peakPriceUsd": 0.00007259,
-          "troughPriceUsd": 0.00007259,
-          "qualityScore": 65.1,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-17T06:49:40.836Z",
-          "lastObservedAt": "2026-12-17T06:49:40.836Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
         {
           "shadowId": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH:2026-12-17",
           "mint": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
@@ -1505,6 +1477,34 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-19T16:18:58.342Z",
           "lastObservedAt": "2026-12-19T16:18:58.342Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC:2026-12-19",
+          "mint": "4EaAQNk8PJxP3YYbFYxPkMgQas6W2uGMAHAmzNb8JbcC",
+          "symbol": "GEMINI HEL",
+          "entryPriceUsd": 0.0001111,
+          "lastPriceUsd": 0.0001111,
+          "peakPriceUsd": 0.0001111,
+          "troughPriceUsd": 0.0001111,
+          "qualityScore": 68.2,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T16:58:42.989Z",
+          "lastObservedAt": "2026-12-19T16:58:42.989Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy:2026-12-19",
+          "mint": "6TWSwrt6fcxAHu3evys2c9VHDxddEdxrr5zkxeL75jBy",
+          "symbol": "梁杰财",
+          "entryPriceUsd": 0.00007398,
+          "lastPriceUsd": 0.00007398,
+          "peakPriceUsd": 0.00007398,
+          "troughPriceUsd": 0.00007398,
+          "qualityScore": 66.2,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T16:58:42.989Z",
+          "lastObservedAt": "2026-12-19T16:58:42.989Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2472,7 +2472,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T16:56:27.062Z",
+      "generatedAt": "2026-12-19T17:25:33.434Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2606,7 +2606,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797699387062,
+      "checkedAt": 1797701133434,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
