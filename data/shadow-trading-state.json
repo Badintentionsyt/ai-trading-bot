@@ -496,13 +496,13 @@
       "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
       "symbol": "WETH",
       "entryPriceUsd": 1511.36,
-      "lastPriceUsd": 1561.88,
+      "lastPriceUsd": 1561.59,
       "peakPriceUsd": 1576.78,
       "troughPriceUsd": 1511.36,
       "qualityScore": 75.8,
       "notionalUsd": 20,
       "openedAt": "2026-12-18T22:37:55.219Z",
-      "lastObservedAt": "2026-12-19T14:40:50.530Z",
+      "lastObservedAt": "2026-12-19T15:06:33.700Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     },
     {
@@ -706,13 +706,13 @@
       "mint": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe",
       "symbol": "Merry Chri",
       "entryPriceUsd": 0.00008511,
-      "lastPriceUsd": 0.00008511,
-      "peakPriceUsd": 0.00008511,
+      "lastPriceUsd": 0.00009239,
+      "peakPriceUsd": 0.00009239,
       "troughPriceUsd": 0.00008511,
       "qualityScore": 68,
       "notionalUsd": 20,
       "openedAt": "2026-12-19T14:40:50.530Z",
-      "lastObservedAt": "2026-12-19T14:40:50.530Z",
+      "lastObservedAt": "2026-12-19T15:06:33.700Z",
       "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
     }
   ],

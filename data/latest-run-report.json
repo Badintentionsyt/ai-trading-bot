@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T14:38:33.248Z",
+  "timestamp": "2026-12-19T15:04:22.816Z",
   "mode": "SWAP_V2_QUOTE_PREFLIGHT",
   "liveExecution": false,
   "riskLimits": {
@@ -240,6 +240,14 @@
       "totalBatches": 1,
       "completedBatches": 1,
       "failedBatchCount": 0
+    },
+    "marketDataCandidateGate": {
+      "status": "COMPLETE",
+      "allowNewEntries": true,
+      "checked": 2,
+      "accepted": 2,
+      "rejected": [],
+      "policy": "COMPLETE_GLOBAL_MARKET_DATA"
     },
     "nearMisses": [],
     "earlyEntryDiagnostics": [],
@@ -792,27 +800,13 @@
     },
     "shadowTrading": {
       "status": "SHADOW_ONLY",
-      "openPositions": 50,
+      "openPositions": 51,
       "closedObservations": 24,
       "wins": 21,
       "losses": 3,
       "winRate": 0.875,
       "grossRealizedPnlUsd": 94.073265,
       "open": [
-        {
-          "shadowId": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump:2026-12-17",
-          "mint": "FWnNiMnZxwaSituAmeRqncjXTorumvUZmADo1QPpump",
-          "symbol": "MCU",
-          "entryPriceUsd": 5.16,
-          "lastPriceUsd": 5.39,
-          "peakPriceUsd": 5.39,
-          "troughPriceUsd": 5.16,
-          "qualityScore": 76.5,
-          "notionalUsd": 20,
-          "openedAt": "2026-12-17T06:19:20.735Z",
-          "lastObservedAt": "2026-12-17T08:47:11.918Z",
-          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
-        },
         {
           "shadowId": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh:2026-12-17",
           "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
@@ -1280,13 +1274,13 @@
           "mint": "vnnsWdp2otPCqYc5MoZuNopN2K5Z7djQhi8CiPwpump",
           "symbol": "FODF",
           "entryPriceUsd": 0.01682,
-          "lastPriceUsd": 0.0172,
-          "peakPriceUsd": 0.0172,
+          "lastPriceUsd": 0.01732,
+          "peakPriceUsd": 0.01732,
           "troughPriceUsd": 0.01682,
           "qualityScore": 65.3,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T16:39:47.391Z",
-          "lastObservedAt": "2026-12-19T14:06:52.338Z",
+          "lastObservedAt": "2026-12-19T14:40:50.530Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1294,13 +1288,13 @@
           "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
           "symbol": "WETH",
           "entryPriceUsd": 1511.36,
-          "lastPriceUsd": 1561.13,
+          "lastPriceUsd": 1561.88,
           "peakPriceUsd": 1576.78,
           "troughPriceUsd": 1511.36,
           "qualityScore": 75.8,
           "notionalUsd": 20,
           "openedAt": "2026-12-18T22:37:55.219Z",
-          "lastObservedAt": "2026-12-19T14:06:52.338Z",
+          "lastObservedAt": "2026-12-19T14:40:50.530Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         },
         {
@@ -1497,6 +1491,20 @@
           "notionalUsd": 20,
           "openedAt": "2026-12-19T12:52:07.809Z",
           "lastObservedAt": "2026-12-19T13:30:51.930Z",
+          "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
+        },
+        {
+          "shadowId": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe:2026-12-19",
+          "mint": "3awY4RDJWZpK4NnX26rXwpEoy4LmuBHHuDbW49knZcVe",
+          "symbol": "Merry Chri",
+          "entryPriceUsd": 0.00008511,
+          "lastPriceUsd": 0.00008511,
+          "peakPriceUsd": 0.00008511,
+          "troughPriceUsd": 0.00008511,
+          "qualityScore": 68,
+          "notionalUsd": 20,
+          "openedAt": "2026-12-19T14:40:50.530Z",
+          "lastObservedAt": "2026-12-19T14:40:50.530Z",
           "mode": "SHADOW_ONLY_NO_TRANSACTIONS"
         }
       ],
@@ -2464,7 +2472,7 @@
     },
     "monsterIntelligence": {
       "version": 1,
-      "generatedAt": "2026-12-19T14:38:33.248Z",
+      "generatedAt": "2026-12-19T15:04:22.816Z",
       "pillars": {
         "earlyMomentum": {
           "status": "RANKED",
@@ -2598,7 +2606,7 @@
     },
     "providerHealth": {
       "status": "DISABLED",
-      "checkedAt": 1797691113248,
+      "checkedAt": 1797692662816,
       "freshness": {
         "status": "UNKNOWN",
         "maxAgeSeconds": 900
