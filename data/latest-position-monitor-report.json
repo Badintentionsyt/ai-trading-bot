@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "timestamp": "2026-12-19T14:55:07.990Z",
+  "timestamp": "2026-12-19T15:07:31.538Z",
   "mode": "JUPITER_SWAP_V2_AUTOMATION",
   "liveExecution": true,
   "riskLimits": {
@@ -66,13 +66,14 @@
     "marketDataCoverage": {
       "complete": true
     },
+    "marketDataCandidateGate": null,
     "nearMisses": [],
     "earlyEntryDiagnostics": [],
     "rejectionReasonCounts": []
   },
   "opportunityMetrics": {
     "measurement": "CURRENT_RUN_NORMALIZED_TO_ONE_HOUR",
-    "durationSeconds": 0.2,
+    "durationSeconds": 1.6,
     "scannerEligibleCount": 0,
     "portfolioApprovedCount": 0,
     "quotePreflightPassedCount": 0,
@@ -555,7 +556,7 @@
     },
     "executionRecoveryDiagnostics": {
       "status": "NO_REPORTED_RECOVERY_ANOMALY",
-      "observedExecutionRecords": 0,
+      "observedExecutionRecords": 1,
       "duplicateIdentifiers": [],
       "ambiguousRecordCount": 0,
       "unresolvedPendingOrderCount": 0,
@@ -638,11 +639,31 @@
     "reason": "POSITION_MONITOR_ONLY_MODE"
   },
   "pendingOrderReconciliation": {
-    "checked": 0,
-    "resolved": 0,
+    "checked": 1,
+    "resolved": 1,
     "unresolved": 0,
     "entryGateBlocked": false,
-    "results": []
+    "results": [
+      {
+        "intentId": "predator-x-swap-ae1d5e7b-bc61-4b97-b84f-9b62413505ac",
+        "status": "CONFIRMED_NO_SUBMISSION",
+        "reason": "EXPIRED_SIGNATURE_AND_COMPLETE_WALLET_HISTORY",
+        "evidence": {
+          "type": "EXPIRED_SIGNATURE_AND_COMPLETE_CONFIRMED_WALLET_HISTORY_NO_FILL",
+          "commitment": "confirmed",
+          "historyComplete": true,
+          "transactionBodiesComplete": true,
+          "matchingFillCount": 0,
+          "intentAgeMs": 44917,
+          "signaturesInspected": 100,
+          "successfulTransactionsInspected": 0,
+          "signatureStatus": "NOT_FOUND",
+          "signature": "yXmswhucthqDiztdppiFPkZYPykjjmFPdSNQ1zqxGTanpHCnGSMWXTHRtfuv3YK5SCNvghZhsMWAZhbAbkSWV65",
+          "lastValidBlockHeight": 461447784,
+          "observedBlockHeight": 461447861
+        }
+      }
+    ]
   },
   "dataQuality": {
     "discoverySourcesReported": 0,
